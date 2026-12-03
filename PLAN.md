@@ -1,6 +1,5 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session |
 |---|---|---|---|---|---|---|---|---|---|---|
-| T-10 | Implement Go HttpOnly cookie auth, rate limiting, and authoritative API routes | P0 | 5 | DOING | codex:cx/gpt-6.2-astra | T-05, T-08 | `server/internal/auth/`, `server/internal/api/` | `cd server && go test ./internal/auth/... ./internal/api/...` | Read .docs/security-and-vault.md and data-contracts | - |
 | T-11 | Implement PixiJS v8 Event Bus and Layer 1 Auto-Sleep Paper FX Overlay | P1 | 3 | DOING | codex:cx/gpt-6.2-sol | T-01, T-07 | `web/src/pixi-engine/` | `cd web && npm run typecheck` | Auto-stop ticker when pool empty (0% idle CPU) | - |
 | T-13 | Build AppShell, S1 Status (8-Axis Octagon Radar, Mystery Card), S10 Rank-Up/Comeback | P1 | 5 | TODO | codex:cx/gpt-6.2-sol | T-07, T-09, T-11 | `web/src/ui/shell/`, `web/src/ui/status/`, `web/src/ui/rankup/`, `web/src/app/page.tsx` | `cd web && npm run typecheck` | Match design/lifeos-rpg-screens.figcraft S1, S10, D1 | - |
 | T-14 | Build S2 Flexible Weekly Plan & Quests UI (Tempo, Cheat Day, Quota, Pixi FX) | P1 | 3 | TODO | codex:cx/gpt-6.2-sol | T-07, T-09, T-11 | `web/src/ui/plan/` | `cd web && npm run typecheck` | Match design S2; optimistic <50ms tap response | - |

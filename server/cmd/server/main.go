@@ -1,9 +1,13 @@
 package main
 
 import (
-	"encoding/json"
+	"context"
+	"flag"
+	"life-gamification/server/internal/api"
+	"life-gamification/server/internal/store"
 	"log"
 	"net/http"
+	"time"
 
 	"life-gamification/server/internal/config"
 )
@@ -11,14 +15,19 @@ import (
 func main() {
 	cfg := config.Load()
 
-	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", healthz)
+	origin := flag.String("webauthn-origin", "", "trusted HTTPS public origin for biometric vault unlock")
+	flag.Parse()
+	s, err := store.Open(context.Background(), store.SQLite, cfg.DBPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	defer s.Close()
+	h, err := api.New(s, *origin)
+	if err != nil {
+		log.Fatal(err)
+	}
 
 	log.Printf("listening on %s (db %s)", cfg.Addr, cfg.DBPath)
-	log.Fatal(http.ListenAndServe(cfg.Addr, mux))
-}
-
-func healthz(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	_ = json.NewEncoder(w).Encode(map[string]string{"status": "ok"})
+	srv := http.Server{Addr: cfg.Addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}
+	log.Fatal(srv.ListenAndServe())
 }
