@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp } from "./middleware";
+import { buildCsp } from "./csp";
 
 describe("buildCsp", () => {
   const csp = buildCsp();

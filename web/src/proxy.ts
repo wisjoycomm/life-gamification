@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { buildCsp } from "./middleware";
+import { buildCsp } from "./csp";
 
 // Next 16 proxy entry (replaces middleware.ts). Adds the CSP header to every page response.
 export function proxy(_request: NextRequest) {

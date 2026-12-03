@@ -16,4 +16,3 @@ export function buildCsp(): string {
     "form-action 'self'",
   ].join("; ");
 }
-
