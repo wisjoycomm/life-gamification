@@ -40,7 +40,7 @@ export function WorkspacePreview() {
             <li><strong>Linh &middot; Skill Lab (18:45)</strong><p>Target: PROF &middot; Lv.3</p></li>
             <li className="paper-indigo"><strong>VAULT LOCKED (Session)</strong><p>CHA Diary &amp; SOUL Chronicle</p></li>
           </ul>
-          <ButtonLink href="#soul" className="paper-button">Open Personal Vault</ButtonLink>
+          <ButtonLink href="#vault" className="paper-button">Open Personal Vault</ButtonLink>
         </Card>
       </div>
     </aside>

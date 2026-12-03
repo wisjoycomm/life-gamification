@@ -6,6 +6,7 @@ import { STAT_KEYS, type Profile } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
 import { Button, Card, StatValue } from "../primitives";
+import { primaryViews, sidebarViews, viewHref } from "../shell/navigation";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
@@ -30,16 +31,13 @@ async function loadPlayer(signal?: AbortSignal): Promise<Player> {
   };
 }
 
-const views = ["Status", "Plan", "Focus", "Hub", "Friends", "SOUL", "PROF", "Reports", "Settings"];
-
 function Navigation({ desktop = false }: { desktop?: boolean }) {
   return <nav aria-label={desktop ? "LifeOS views" : "LifeOS tabs"} className={desktop ? "hub-side-nav" : "hub-tabs"}>
-    {(desktop ? views : views.slice(0, 5)).map(view => {
-      const label = desktop && (view === "Friends" || view === "SOUL") ? `${view} · Vault` : view;
-      return view === "Hub" ? <a key={view} aria-current="page" href="/hub">{label}</a>
-        : view === "Status" ? <a key={view} href="/">{label}</a>
-        : <span key={view} aria-disabled="true">{label}</span>;
-    })}
+    {(desktop ? sidebarViews : primaryViews).map(([view, label]) => (
+      <a key={view} aria-current={view === "hub" ? "page" : undefined} href={viewHref(view)}>
+        {label}{desktop && (view === "friends" || view === "soul") ? " \u00b7 Vault" : ""}
+      </a>
+    ))}
   </nav>;
 }
 
