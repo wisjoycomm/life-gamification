@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type { Action, EngineState, Profile } from "../core-engine";
+import type { Plan } from "./plan";
 
 // Map/Set are not structured-clone friendly to query, so store them as arrays.
 export interface SnapshotRow {
@@ -15,9 +16,11 @@ export interface OutboxRow { seq?: number; clientEventId: string; action: Action
 export class LifeDB extends Dexie {
   snapshot!: Table<SnapshotRow, string>;
   syncOutbox!: Table<OutboxRow, number>;
+  plan!: Table<Plan, string>;
   constructor(name = "lifeos") {
     super(name);
     this.version(1).stores({ snapshot: "id", syncOutbox: "++seq, &clientEventId" });
+    this.version(2).stores({ plan: "id" });
   }
 }
 

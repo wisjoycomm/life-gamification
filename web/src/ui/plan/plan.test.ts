@@ -1,0 +1,37 @@
+import "fake-indexeddb/auto";
+import { expect, it } from "vitest";
+import { cheatDayStatus, usePlanStore, weeklyQuota } from "../../store/plan";
+
+it("updates before IndexedDB resolves, keeps health read-only, and reloads week-scoped progress", async () => {
+  const sunday = new Date(2026, 0, 4, 12);
+  const monday = new Date(2026, 0, 5, 12);
+  const tuesday = new Date(2026, 0, 6, 12);
+  const state = usePlanStore.getState;
+  await state().load(sunday);
+  const initial = state().plan!;
+  expect(weeklyQuota(initial, sunday).focusMinutes).toEqual({ done: 390, target: 480 });
+  state().setTempo("sprint");
+  expect(state().plan?.tempo).toBe("sprint");
+  state().useCheatDay(sunday);
+  expect(cheatDayStatus(state().plan!, sunday)).toBe("active");
+  expect(cheatDayStatus(state().plan!, monday)).toBe("available");
+  state().useCheatDay(monday);
+  state().useCheatDay(tuesday);
+  expect(cheatDayStatus(state().plan!, tuesday)).toBe("used");
+  state().reschedule(sunday);
+  state().complete("friend", sunday);
+  expect(state().plan?.quests.friend.doneOn).toBeUndefined();
+  state().complete("friend", monday);
+  state().complete("friend", tuesday);
+  state().complete("run", monday);
+  expect(state().plan?.quests.friend.doneOn).toBe("2026-01-05");
+  expect(state().plan?.quests.run).toEqual(initial.quests.run);
+  expect(weeklyQuota(state().plan!, monday).friendTouchpoints.done).toBe(1);
+  expect(state().log("   ", monday)).toBe(false);
+  expect(state().log(" A short walk ", monday)).toBe(true);
+  await state().save();
+  usePlanStore.setState({ plan: null });
+  await state().load(tuesday);
+  expect(state().plan?.tempo).toBe("sprint");
+  expect(state().plan?.logs).toEqual([{ day: "2026-01-05", text: "A short walk" }]);
+});
