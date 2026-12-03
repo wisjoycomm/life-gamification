@@ -1,3 +1,4 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session | Commit | Archived |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | T-02 | Scaffold server Go 1.27 API skeleton, config, healthcheck, Docker Self-Host files | P0 | 2 | DONE | claude:haiku | - | `server/go.mod`, `server/cmd/server/main.go`, `server/internal/config/`, `server/Dockerfile`, `docker-compose.yml` | `cd server && go test ./...` | Go skeleton, /healthz, config+tests; go test ok; docker build not run | sonpd/t-02 | | 651d524 | 2026-12-03 |
+| T-03 | Author shared spec/core-engine-vectors.json golden test vectors for TS and Go parity | P0 | 3 | DONE | codex:cx/gpt-6.2-astra | - | `spec/core-engine-vectors.json`, `spec/README.md` | `node -e "JSON.parse(require('fs').readFileSync('spec/core-engine-vectors.json','utf8'))"` | Shared parity vectors + replay conventions; JSON and shape checks pass | sonpd/t-03 | | edaba7d | 2026-12-03 |
