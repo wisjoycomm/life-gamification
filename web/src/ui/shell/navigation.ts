@@ -1,0 +1,15 @@
+export const primaryViews = [
+  ["status", "Status"], ["plan", "Plan"], ["focus", "Focus"], ["hub", "Hub"], ["friends", "Friends"],
+] as const;
+
+export const secondaryViews = [["soul", "SOUL"], ["prof", "PROF"], ["reports", "Reports"], ["settings", "Settings"]] as const;
+export const sidebarViews = [...primaryViews, ...secondaryViews] as const;
+export type View = (typeof sidebarViews)[number][0] | "vault" | "rankup";
+
+export function viewHref(view: View) {
+  return `/#${view}`;
+}
+
+export function resolveView(hash: string) {
+  return hash === "vault" || hash === "rankup" ? hash : sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
+}

@@ -1,5 +1,6 @@
-import GameHub from "../../ui/hub";
+import { redirect } from "next/navigation";
+import { viewHref } from "../../ui/shell/navigation";
 
 export default function HubPage() {
-  return <GameHub />;
+  redirect(viewHref("hub"));
 }
