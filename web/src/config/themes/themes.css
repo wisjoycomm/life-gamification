@@ -1,0 +1,94 @@
+:root,
+:root[data-theme="warm-paper"] {
+  color-scheme: light;
+  --bg-paper: #faf8f4;
+  --bg-card: #ffffff;
+  --bg-well: #f3efe7;
+  --border-hairline: #e5dfd3;
+  --border-divider: #ede8dd;
+  --ink-primary: #1c1917;
+  --ink-secondary: #57534e;
+  --ink-muted: #8c857b;
+  --accent-sage: #2d6a4f;
+  --accent-sage-bg: #e9f5ee;
+  --accent-sage-border: #b7dec9;
+  --accent-ochre: #b45309;
+  --accent-ochre-bg: #fef5e7;
+  --accent-ochre-border: #f3d19c;
+  --accent-brick: #b91c1c;
+  --accent-brick-bg: #fdecec;
+  --accent-brick-border: #f2b8b5;
+  --accent-indigo: #3730a3;
+  --accent-indigo-bg: #eef0ff;
+  --accent-indigo-border: #c7ccf5;
+  --accent-brand: #2d6a4f;
+  --font-display: "Playfair Display", Georgia, serif;
+  --font-body: Inter, system-ui, sans-serif;
+  --font-metrics: "Liberation Mono", ui-monospace, monospace;
+}
+
+:root[data-theme="minimal-white"] {
+  --bg-paper: #ffffff;
+  --bg-card: #ffffff;
+  --bg-well: #f1f5f9;
+  --border-hairline: #cbd5e1;
+  --border-divider: #e2e8f0;
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #475569;
+  --accent-brand: #0284c7;
+}
+
+:root[data-theme="tarot-arcana"],
+:root[data-theme="solo-dark"] {
+  color-scheme: dark;
+  --accent-sage: #86efac;
+  --accent-sage-bg: #143023;
+  --accent-sage-border: #30634d;
+  --accent-ochre: #fcd58d;
+  --accent-ochre-bg: #352614;
+  --accent-ochre-border: #6a4c24;
+  --accent-brick: #fda4af;
+  --accent-brick-bg: #351c25;
+  --accent-brick-border: #79404a;
+  --accent-indigo: #c7d2fe;
+  --accent-indigo-bg: #242449;
+  --accent-indigo-border: #535681;
+}
+
+:root[data-theme="tarot-arcana"] {
+  --bg-paper: #130e1c;
+  --bg-card: #21172f;
+  --bg-well: #1b1226;
+  --border-hairline: #463655;
+  --border-divider: #382947;
+  --ink-primary: #f9efdf;
+  --ink-secondary: #d8c7df;
+  --ink-muted: #b9a6c5;
+  --accent-brand: #d4af37;
+}
+
+:root[data-theme="solo-dark"] {
+  --bg-paper: #0b101b;
+  --bg-card: #121c2d;
+  --bg-well: #101827;
+  --border-hairline: #35445b;
+  --border-divider: #273447;
+  --ink-primary: #eef5ff;
+  --ink-secondary: #c0cde0;
+  --ink-muted: #9dacc3;
+  --accent-brand: #22d3ee;
+}
+
+@layer base {
+  body {
+    background-color: var(--bg-paper);
+    color: var(--ink-primary);
+    font-family: var(--font-body);
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-display);
+    font-weight: 700;
+  }
+}

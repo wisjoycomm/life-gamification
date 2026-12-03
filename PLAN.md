@@ -1,6 +1,5 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session |
 |---|---|---|---|---|---|---|---|---|---|---|
-| T-07 | Implement Warm Paper CSS theme engine (4 skins) and accessible UI primitives | P1 | 2 | DONE | codex:cx/gpt-6.2-sol | T-01, T-22 | `web/src/config/themes/`, `web/src/ui/primitives/` | `cd web && npm run typecheck` | 4 skins + primitives; typecheck, 3 tests ok; browser not checked; edited layout.tsx | sonpd/t-07 |
 | T-08 | Implement Go SQLite and Postgres repository layer and schema migrations | P1 | 3 | DOING | claude:opus | T-02 | `server/internal/store/`, `server/migrations/` | `cd server && go test ./internal/store/...` | Dual DB: SQLite WAL self-host + Postgres SaaS | - |
 | T-09 | Implement Dexie IndexedDB + Zustand local-first store and background sync worker | P0 | 3 | TODO | claude:sonnet | T-04 | `web/src/store/` | `cd web && npx vitest run src/store` | Read .docs/architecture.md; zero auth tokens in IDB | - |
 | T-10 | Implement Go HttpOnly cookie auth, rate limiting, and authoritative API routes | P0 | 5 | TODO | codex:cx/gpt-6.2-astra | T-05, T-08 | `server/internal/auth/`, `server/internal/api/` | `cd server && go test ./internal/auth/... ./internal/api/...` | Read .docs/security-and-vault.md and data-contracts | - |
