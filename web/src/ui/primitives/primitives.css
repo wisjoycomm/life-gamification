@@ -1,0 +1,71 @@
+@layer components {
+  .ui-button,
+  .ui-input {
+    min-inline-size: 44px;
+    min-block-size: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid;
+    border-radius: 0.5rem;
+  }
+
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background-color: var(--ink-primary);
+    color: var(--bg-card);
+    border-color: var(--ink-primary);
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+
+  .ui-button:disabled {
+    background-color: var(--bg-well);
+    color: var(--ink-secondary);
+    border-color: var(--border-hairline);
+    cursor: not-allowed;
+  }
+
+  .ui-button:focus-visible,
+  .ui-input:focus-visible {
+    outline: 2px solid var(--ink-primary);
+    outline-offset: 2px;
+  }
+
+  .ui-card {
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-hairline);
+    border-radius: 0.75rem;
+    padding: 1rem;
+  }
+
+  .ui-field {
+    display: grid;
+    gap: 0.375rem;
+  }
+
+  .ui-field label {
+    font-weight: 600;
+  }
+
+  .ui-input {
+    background-color: var(--bg-card);
+    color: var(--ink-primary);
+    border-color: var(--ink-secondary);
+  }
+
+  .ui-input::placeholder {
+    color: var(--ink-secondary);
+    opacity: 1;
+  }
+
+  .ui-input[aria-invalid="true"] {
+    border-color: var(--accent-brick);
+  }
+
+  .ui-stat {
+    font-family: var(--font-metrics);
+    font-variant-numeric: tabular-nums;
+  }
+}
