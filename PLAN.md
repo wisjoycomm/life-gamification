@@ -1,6 +1,5 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session |
 |---|---|---|---|---|---|---|---|---|---|---|
-| T-09 | Implement Dexie IndexedDB + Zustand local-first store and background sync worker | P0 | 3 | DONE | claude:sonnet | T-04 | `web/src/store/` | `cd web && npx vitest run src/store` | Dexie+Zustand store, outbox sync worker, 5 tests pass; deps dexie, zustand, fake-indexeddb | sonpd/t-09 |
 | T-10 | Implement Go HttpOnly cookie auth, rate limiting, and authoritative API routes | P0 | 5 | TODO | codex:cx/gpt-6.2-astra | T-05, T-08 | `server/internal/auth/`, `server/internal/api/` | `cd server && go test ./internal/auth/... ./internal/api/...` | Read .docs/security-and-vault.md and data-contracts | - |
 | T-11 | Implement PixiJS v8 Event Bus and Layer 1 Auto-Sleep Paper FX Overlay | P1 | 3 | DOING | codex:cx/gpt-6.2-sol | T-01, T-07 | `web/src/pixi-engine/` | `cd web && npm run typecheck` | Auto-stop ticker when pool empty (0% idle CPU) | - |
 | T-12 | Implement LifeOS Game Hub SDK (Host snapshot, sandboxed iframe bridge, runToken) | P1 | 3 | TODO | claude:sonnet | T-04, T-09 | `web/src/game-hub/` | `cd web && npx vitest run src/game-hub` | Read .docs/architecture.md and data-contracts.md | - |
