@@ -54,3 +54,8 @@ Designed for daily habit tracking without neon eye fatigue. All colors live as C
 ## 3. Performance & Accessibility Rules
 - Animate only `transform` and `opacity` (zero layout-thrashing animations).
 - Native `<button>` / `<a>` controls, explicit form `<label>`s, `aria-live="polite"` on optimistic stat updates, and `44×44px` minimum tap targets on mobile.
+
+---
+
+## 4. Exact layout values
+Per-screen frame trees (positions, sizes, fills, strokes, radii, fonts) for S1-S10, D1-D2: [`design-layout/`](design-layout/README.md).
