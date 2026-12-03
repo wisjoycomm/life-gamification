@@ -59,7 +59,7 @@ export function ChronicleReportsScreen({ publicHighlights, partyInviteUrl }: {
         {periods.map((option) => (
           <label key={option}>
             <input type="radio" name={tabGroup} checked={period === option} onChange={() => { setPeriod(option); setNotice(""); }} />
-            <span>{option}</span>
+            <span>{option}{period === option && <span className="chronicle-check" aria-hidden="true"> &#10003;</span>}</span>
           </label>
         ))}
       </fieldset>

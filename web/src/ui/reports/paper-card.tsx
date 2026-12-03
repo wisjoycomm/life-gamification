@@ -3,10 +3,10 @@ import type { buildChronicle } from "./chronicle";
 
 const width = 350, height = 502;
 const tokens = ["bg-card", "bg-paper", "bg-well", "border-hairline", "border-divider",
-  "ink-primary", "ink-secondary", "accent-indigo", "accent-sage", "accent-sage-bg", "accent-sage-border",
+  "ink-primary", "ink-secondary", "accent-indigo", "accent-ochre", "accent-sage", "accent-sage-bg", "accent-sage-border",
   "font-display", "font-body", "font-metrics"];
 const privacyNote = "Private Vault data excluded";
-const accents = ["accent-sage", "ink-primary", "accent-indigo", "ink-primary"];
+const accents = ["accent-sage", "ink-primary", "accent-indigo", "accent-ochre"];
 
 export function PaperCard({ report, cardRef }: {
   report: ReturnType<typeof buildChronicle>;
@@ -25,9 +25,9 @@ export function PaperCard({ report, cardRef }: {
         <text x="24" y="75" fontFamily="var(--font-display)" fontSize="22">{report.label}</text>
         <text x="24" y="96" fontSize="10" fill="var(--accent-sage)">PERIOD START: {report.from}</text>
         <path d="M24 110H326 M24 180H326" stroke="var(--border-divider)" />
-        <text x="24" y="129" fontSize="10" fill="var(--ink-secondary)">CURRENT PUBLIC STATS</text>
+        <text x="24" y="122" fontSize="10" fill="var(--ink-secondary)">CURRENT PUBLIC STATS</text>
         {report.stats.map(([stat, value], i) => (
-          <text key={stat} x={24 + (i % 3) * 104} y={149 + Math.floor(i / 3) * 18} fontSize="12">{stat} {value}</text>
+          <text key={stat} x={24 + Math.floor(i / 4) * 156 + (i % 2) * 78} y={139 + Math.floor((i % 4) / 2) * 22} fontSize="12">{stat} {value}</text>
         ))}
         <text x="24" y="206" fontSize="10" fill="var(--ink-secondary)">PERIOD HIGHLIGHTS</text>
         {report.highlights.map(({ label, value, skill }, i) => (

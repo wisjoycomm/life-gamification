@@ -123,12 +123,12 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
       ) : (
         <div className="focus-controls">
           <Button disabled={!loaded} onClick={() => { const time = Date.now(); setNow(time); toggle(time); }}>
-            {session?.status === "running" ? "Pause session" : session?.status === "paused" ? "Resume session" : "Start focus session"}
+            {session?.status === "running" ? "Pause Session" : session?.status === "paused" ? "Resume session" : "Start focus session"}
           </Button>
         </div>
       )}
       {session && <Button className="focus-abandon" onClick={() => { abandon(Date.now()); setNote(""); }}>
-        Leave / Give up &middot; Tree withers &amp; -0.1 WIS
+        Leave / Give up &rarr; Tree withers &amp; -0.1 WIS
       </Button>}
       <p className="focus-feedback" role="status">{withered ? "Tree withered. -0.1 WIS recorded locally." : session?.status === "ready" ? "Time is up. Add an output note to finish." : !session && outcome ? "Oak grown. Output saved on this device." : ""}</p>
     </section>

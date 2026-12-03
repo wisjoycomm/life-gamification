@@ -97,8 +97,8 @@ export function Status({ profile, local }: { profile: Profile; local: string }) 
         </div>
       </div>
       <Card className="status-vault mobile-only">
-        <div><h2>SOUL Chronicle &amp; PROF Portfolio</h2><p>Personal Vault Protected</p></div>
-        <ButtonLink href="#soul" aria-label="Open Personal Vault" className="paper-button">Open &rarr;</ButtonLink>
+        <div><h2>SOUL Chronicle &amp; PROF Portfolio</h2><p>Personal Vault Protected &middot; Tap to open</p></div>
+        <ButtonLink href="#vault" aria-label="Open Personal Vault" className="paper-button">Open &rarr;</ButtonLink>
       </Card>
     </div>
   );

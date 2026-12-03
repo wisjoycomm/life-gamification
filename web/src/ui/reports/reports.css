@@ -20,7 +20,7 @@
 }
 
 .chronicle-header h1 { font: 700 21px/28px var(--font-display); }
-.chronicle-export { border-radius: 22px; font-size: 11px; }
+.chronicle-export { min-height: 28px; min-width: 96px; padding-block: 4px; border-radius: 22px; font-size: 11px; }
 
 .chronicle-periods {
   display: grid;
@@ -35,10 +35,12 @@
 
 .chronicle-periods label { position: relative; }
 .chronicle-periods input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; cursor: pointer; }
-.chronicle-periods span {
-  display: grid;
-  place-items: center;
-  min-height: 44px;
+.chronicle-periods label > span {
+  display: flex;
+  gap: 3px;
+  align-items: center;
+  justify-content: center;
+  min-height: 30px;
   border: 1px solid transparent;
   border-radius: 16px;
   color: var(--ink-secondary);
@@ -54,7 +56,7 @@
 
 .chronicle-periods input:focus-visible + span { outline: 2px solid var(--ink-primary); outline-offset: -2px; }
 .chronicle-card { display: block; width: 100%; height: auto; }
-.chronicle-save { min-height: 48px; border-radius: 14px; font-size: 14px; }
-.chronicle-invite { margin-top: -4px; border-radius: 22px; font-size: 12px; }
+.chronicle-save { margin-top: 4px; min-height: 48px; border-radius: 14px; font-size: 14px; }
+.chronicle-invite { min-height: 42px; margin-top: -4px; border-radius: 22px; font-size: 12px; }
 .chronicle-invite:not(:disabled) { background: var(--bg-card); color: var(--ink-primary); border-color: var(--border-hairline); }
 .chronicle-unavailable, .chronicle-notice { margin-block: -8px 0; color: var(--ink-secondary); font-size: 12px; text-align: center; }

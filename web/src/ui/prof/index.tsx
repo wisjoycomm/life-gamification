@@ -80,17 +80,15 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
   }
   function toggle(nextPanel: "skill" | "proof") { setError(""); setPanel(panel === nextPanel ? null : nextPanel); }
 
-  return <section className="paper-screen" aria-label="Skill Portfolio">
+  return <section className="paper-screen paper-prof" aria-label="Skill Portfolio">
     <header className="paper-header"><h1>Skill Portfolio</h1>
       <Button disabled={!skills || saving} aria-expanded={panel === "skill"} onClick={() => toggle("skill")}>+ Add Skill</Button>
     </header>
-    <Card className="paper-flow">
+    <Card className="paper-flow paper-prof-summary">
       <div className="paper-row"><p className="paper-badge indigo">{shape}</p>
         <StatValue>PROF {(prof?.value ?? (skills ? computeProf(masteries) : null))?.toFixed(1) ?? "-"}</StatValue></div>
-      <p className="paper-meta">Weighted: top skill (55%) + supporting skills + breadth bonus. Specialists and polymaths both thrive.</p>
+      <p className="paper-meta">Weighted: Top Skill (55%) + Supporting Skills + Breadth Bonus.<br />Specialists and polymaths both thrive.</p>
     </Card>
-    {error && <p role="alert">{error}</p>}
-    {!skills && (error ? <Button onClick={() => { setError(""); reload(attempt => attempt + 1); }}>Try Again</Button> : <p role="status">Loading skills...</p>)}
     {panel && <Card><form key={panel} className="paper-form" onSubmit={event => void submit(event)}>
       {panel === "skill" ? <TextField label="Skill name" name="name" maxLength={120} required /> : <>
         <label>Skill<select className="ui-input" name="skill" required>{sorted.map(skill => <option key={skill.id} value={skill.id}>{skill.name}</option>)}</select></label>
@@ -99,10 +97,12 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
       <TextField label={panel === "skill" ? "HTTPS artifact link (optional)" : "HTTPS proof link"} name="link" type="url" maxLength={2048} required={panel === "proof"} />
       <Button type="submit" disabled={saving}>{panel === "skill" ? "Save Skill" : "Save Proof"}</Button>
     </form></Card>}
-    {skills && <div className="paper-flow">
-      <h2 className="paper-kicker">Skills ({skills.length} tracked / no limit)</h2>
+    <div className="paper-flow paper-prof-skills">
+      <h2 className="paper-kicker">Skills ({skills ? `${skills.length} tracked · ` : ""}no limit)</h2>
       <Card className="paper-list">
-        {sorted.length === 0 && <p>No skills yet. Add your first skill to start.</p>}
+        {error && <p role="alert">{error}</p>}
+        {!skills && (error ? <Button onClick={() => { setError(""); reload(attempt => attempt + 1); }}>Try Again</Button> : <p role="status">Loading skills...</p>)}
+        {skills && sorted.length === 0 && <p>No skills yet. Add your first skill to start.</p>}
         {sorted.map((skill, i) => {
           const days = inactiveDays(skill.lastPracticedAt);
           const rusty = days >= 7;
@@ -122,14 +122,14 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
           </article>;
         })}
       </Card>
-    </div>}
+    </div>
     <Card className="paper-flow paper-note">
       <h2 className="paper-kicker">Rank-up proof sources</h2>
-      <p className="paper-meta">Artifact link / Certificate / Scenario test / Witness</p>
+      <p className="paper-meta">Artifact Link &middot; Certificate &middot; Scenario Test &middot; Witness</p>
       <div className="paper-actions">
         <Button disabled={!onScenarioTest || !sorted.length} onClick={() => onScenarioTest?.(sorted[0]?.id)}>Take Scenario Test</Button>
         <Button className="paper-secondary" disabled={!onAddProof || !sorted.length || saving} aria-expanded={panel === "proof"}
-          onClick={() => toggle("proof")}>+ Add Proof / Cert</Button>
+          onClick={() => toggle("proof")}>+ Upload Proof / Cert</Button>
       </div>
     </Card>
   </section>;

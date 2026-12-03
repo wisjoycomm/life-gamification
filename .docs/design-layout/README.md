@@ -10,8 +10,10 @@ Source is a zip holding `document.json` + `thumbnail.png`. Regenerate:
 - Each line: `type name @(x,y) W×H fill stroke radius clip "text" font style size/line-height`. x,y are relative to the parent node. Nested lines are children.
 
 ## Common values (read from the files)
-- Screen side gutter 20px; cards 350 wide (390-40), `#FFFFFF` fill, `#E5DFD3` 1px stroke, radius 16.
+- Mobile content uses a single 20px side gutter. Cards are generally 350px wide; specialized cards use their own fill, stroke and radius (for example, the S6/S10 overlays use `#E8E3D9`).
 - Pills/buttons: radius 12-16, `#F3EFE7` fill, `#E5DFD3` stroke.
 - Fonts: Playfair Display Bold (titles, 17-22px), Inter 10-15px (body, controls), Liberation Mono 9-13px (kickers, metrics, tags).
 - Source has absolute positions only (no auto-layout); convert to flex/grid by grouping children by row.
-- Page 3 of the file (system/Octalysis/flow diagrams, 1480×560 and 1480×400) is not specced here.
+- Page 3 contains only `Paper System & Octalysis` (1480×560) and `End-to-End Architecture Flow` (1480×400). Neither is an app screen.
+- D1 maps to `/#status`; D2 maps to `/hub`. The other views have mobile frames only. On desktop they keep a centered content column beside the desktop navigation.
+- The frames show populated states. Do not substitute mock values for missing live activity, unlocked Vault content, or shareable stats that the app deliberately omits. The S8 depth-three label says 15%; the engine uses 12%.

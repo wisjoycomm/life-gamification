@@ -88,12 +88,12 @@ function Shell() {
   } satisfies Record<Exclude<View, "hub">, ReactNode>;
   if (view === "hub") return <GameHub />;
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-view={view}>
       <aside className="shell-sidebar">
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">Paper Journal &middot; 8 Stats</span></header>
         <nav className="shell-nav" aria-label="Main">
           {sidebarViews.map(([key, label], index) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} data-parent-view={key === "status" && (view === "soul" || view === "prof" || view === "reports") || undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
               <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && <small className="desktop-only"> &middot; Vault</small>}
             </a>
           ))}

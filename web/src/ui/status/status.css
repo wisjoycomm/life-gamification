@@ -4,9 +4,10 @@
 .status-hero h1 { font-size: 17px; line-height: 23px; }
 .status-hero p, .status-vault p { color: var(--ink-secondary); font-size: 11px; }
 .status-hero-meta { display: grid; justify-items: end; }
-.status-hero-meta .paper-button { padding-block: 0; }
+.status-hero-meta .paper-button { min-height: 24px; width: 70px; padding-block: 0; font-size: 10px; }
+.status-hero-meta { gap: 6px; }
 .status-local { color: var(--accent-sage); font: 700 10px/14px var(--font-metrics); }
-.status-radar { padding: 10px 5px 5px; }
+.status-radar { min-height: 256px; padding: 10px 5px 5px; }
 .status-radar header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 10px; }
 .status-radar .ui-stat { color: var(--accent-indigo); font-size: 10px; font-weight: 700; }
 .status-radar a:hover, .status-buffs a:hover { text-decoration: underline; }
@@ -19,7 +20,7 @@
 .status-radar text { fill: var(--radar-accent, var(--ink-primary)); font: 700 10px var(--font-metrics); }
 .radar-ready { --radar-accent: var(--accent-indigo); }
 .radar-low { --radar-accent: var(--accent-ochre); }
-.status-gates { display: grid; gap: 10px; padding: 11px 15px 13px; }
+.status-gates { min-height: 168px; display: grid; gap: 10px; padding: 11px 15px 13px; }
 .status-gate label { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px; font-size: 12px; font-weight: 700; }
 .status-gate { --bar: var(--accent-sage); }
 .status-floor { --bar: var(--accent-ochre); }
@@ -29,19 +30,20 @@
 .status-gate progress::-webkit-progress-value { background: var(--bar); border-radius: 99px; }
 .status-gate progress::-moz-progress-bar { background: var(--bar); border-radius: 99px; }
 .status-bottleneck { display: grid; align-items: center; min-height: 34px; padding: 6px 9px; background: var(--accent-ochre-bg); color: var(--accent-ochre); border: 1px solid var(--accent-ochre-border); border-radius: 8px; font-size: 11px; font-weight: 700; }
-.status-extras { display: grid; gap: 6px; }
+.status-extras { display: grid; gap: 16px; }
 .app-shell .status-mystery { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: 82px; padding: 10px 13px; background: var(--accent-ochre-bg); border-color: var(--accent-ochre-border); }
 .status-mystery h2, .status-vault h2 { font: 700 13px/18px var(--font-body); }
 .status-mystery h2 { margin-top: 6px; }
 .status-mystery p:not(.paper-kicker) { color: var(--accent-ochre); font-size: 11px; }
 .status-mystery .paper-kicker { background: var(--bg-card); font-size: 9px; }
-.status-mystery .mystery-open { background: var(--accent-ochre); color: var(--bg-card); border-color: var(--accent-ochre); border-radius: 999px; min-width: 62px; font-size: 11px; }
+.status-mystery .mystery-open { background: var(--accent-ochre); color: var(--bg-card); border-color: var(--accent-ochre); border-radius: 999px; min-width: 62px; min-height: 30px; font-size: 11px; }
 .status-buffs { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .status-buffs .paper-pill { min-height: 28px; padding-inline: 12px; }
 .status-buffs a { position: relative; }
 .status-buffs a::after { position: absolute; inset: -8px 0; content: ""; }
 .status-vault { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 56px; padding: 5px 13px; }
-.status-vault .paper-button { white-space: nowrap; }
+.status-vault .paper-button { white-space: nowrap; min-height: 28px; min-width: 66px; }
+@media (max-width: 759px) { .app-shell .status-vault { margin-top: 2px; border-radius: 14px; } }
 
 @media (min-width: 760px) {
   .status-stack { gap: 18px; }

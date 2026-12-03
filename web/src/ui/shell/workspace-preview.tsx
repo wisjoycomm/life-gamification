@@ -12,9 +12,9 @@ export function WorkspacePreview() {
   return (
     <aside className="workspace-preview desktop-only" aria-label="Workspace preview">
       <Card className="workspace-plan">
-        <header><div><h2>Flexible Weekly Plan</h2><p className="paper-kicker">Workspace Preview</p></div>
+        <header><div><h2>Flexible Weekly Plan</h2></div>
           <span className="paper-pill paper-ochre">Cheat Day (0/1)</span>
-          <ButtonLink href="#plan" className="paper-button">View Plan</ButtonLink>
+          <ButtonLink href="#plan">View Plan</ButtonLink>
         </header>
         <p className="workspace-quota">WEEKLY QUOTA: STR 2/3 &middot; Focus 6.5/8h &middot; Friends 2/3 &middot; Tempo: Normal</p>
         <ul>{quests.map(([title, text, badge, tone], index) => (

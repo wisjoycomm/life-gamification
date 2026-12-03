@@ -62,7 +62,7 @@ function Portfolio({ player, monthly }: { player?: Player; monthly?: Monthly }) 
 }
 
 const cards = [
-  ["PIXIJS", "PIXIJS MODULE", "Ink Dungeon", "Ink Dungeon (1–2 min)", "1–2m · 8-Stat Checks", "D&D checks across all eight stats.", `${entryMana} Mana · Shards, no EXP`, "sage"],
+  ["PIXIJS", "PIXIJS MODULE", "Ink Dungeon", "Ink Dungeon (1–2 min)", "1–2m · 8-Stat Checks", "D&D checks across all eight stats.", `${entryMana} Mana → Shards`, "sage"],
   ["PIXIJS", "PIXIJS MODULE", "Camp Garden", "Camp Garden Builder", "Arrange Focus Trees", "Place trees from Focus & SOUL Bucket List relics.", "& SOUL Relics", "", "Party friends can visit your paper camp."],
   ["BENCHMARK", "BENCHMARK TEST", "Logic Trial", "Logic & Memory Trial", "Cognitive / IQ check", "Procedural Raven Matrix & Working Memory.", "for INT Rank-Up", "indigo", "Cooldown 30d. Used for INT Rank-Up."],
   ["CUSTOM SDK", "LIFEOS GAME SDK", "+ Your Game", "+ Register Custom Game", "Plug PixiJS module", "Build your own Unity, Godot or PixiJS games.", "or Sandboxed iframe", "custom", "Reads 8 stats via SDK. Rewards via runToken."],
@@ -164,7 +164,7 @@ export default function GameHub() {
           <span className="hub-pill raid-mana hub-desktop">{mana}{player && " Available"}</span>
           <h2><span className="hub-mobile">Chronos Wyrm · Lv.10</span><span className="hub-desktop">Weekly Raid · Chronos Wyrm (Lv.10)</span></h2>
           <progress aria-label="Raid preview: Chronos Wyrm health" value={68400} max={100000} />
-          <p className="raid-meta"><span className="hub-mobile">68,400 / 100k HP · Preview</span><span className="hub-desktop">68,400 / 100,000 HP · {stats} · SOUL ULT —</span></p>
+          <p className="raid-meta"><span className="hub-mobile">68,400 / 100k HP · Preview</span><span className="hub-desktop">68,400 / 100,000 HP · Powered by 8 Real-Life Stats ({stats})</span></p>
           <svg className="raid-art" viewBox="0 0 150 138" aria-hidden="true"><path className="raid-diamond" d="M75 4 138 67 75 130 12 67Z"/><path className="raid-slash" d="M2 96 56 60 61 71 147 20" /></svg>
           <span className="hub-pill raid-crit hub-desktop">-1,420 CRIT</span>
           <Button disabled title="Co-op raid is not available yet"><span className="hub-mobile">Play · 20 Mana</span><span className="hub-desktop">Launch Raid (20 Mana)</span></Button>

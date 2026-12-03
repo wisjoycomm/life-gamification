@@ -1,9 +1,25 @@
+@font-face {
+  font-family: Inter;
+  src: url("./inter-latin.woff2") format("woff2");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Playfair Display";
+  src: url("./playfair-display-bold-latin.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+
 :root,
 :root[data-theme="warm-paper"] {
   color-scheme: light;
   --bg-paper: #faf8f4;
   --bg-card: #ffffff;
   --bg-well: #f3efe7;
+  --bg-garden: #efeae0;
+  --bg-overlay: #e8e3d9;
   --border-hairline: #e5dfd3;
   --border-divider: #ede8dd;
   --ink-primary: #1c1917;
@@ -24,13 +40,15 @@
   --accent-brand: #2d6a4f;
   --font-display: "Playfair Display", Georgia, serif;
   --font-body: Inter, system-ui, sans-serif;
-  --font-metrics: "Liberation Mono", ui-monospace, monospace;
+  --font-metrics: "Liberation Mono", "Courier New", ui-monospace, monospace;
 }
 
 :root[data-theme="minimal-white"] {
   --bg-paper: #ffffff;
   --bg-card: #ffffff;
   --bg-well: #f1f5f9;
+  --bg-garden: var(--bg-well);
+  --bg-overlay: var(--border-hairline);
   --border-hairline: #cbd5e1;
   --border-divider: #e2e8f0;
   --ink-primary: #0f172a;
@@ -42,6 +60,8 @@
 :root[data-theme="tarot-arcana"],
 :root[data-theme="solo-dark"] {
   color-scheme: dark;
+  --bg-garden: var(--bg-well);
+  --bg-overlay: var(--border-hairline);
   --accent-sage: #86efac;
   --accent-sage-bg: #143023;
   --accent-sage-border: #30634d;

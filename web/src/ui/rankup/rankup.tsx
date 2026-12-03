@@ -14,7 +14,6 @@ export function RankUp({ profile }: { profile: Profile }) {
 
   return (
     <div className="rankup-screen">
-      {ready.length > 0 && <p className="rankup-ready" role="status">{ready.map(({ key }) => key).join(", ")} ready for a Rank-Up Test. Tests are not yet available here.</p>}
       {(!recovery || recovery.targetLevel <= profile.level) && <Card className="rankup-cert">
         <p className="paper-kicker paper-pill paper-sage">{earned ? "Rank-Up & Level Up" : "Rank-Up Example"}</p>
         <div className="rankup-seal" aria-hidden="true">{levelNumber(achieved)}</div>
@@ -41,6 +40,7 @@ export function RankUp({ profile }: { profile: Profile }) {
         </div>
         <ButtonLink href={recovery ? "#focus" : "#status"} className="rankup-recovery">{recovery ? `Start Recovery Session (${multiplier}x XP)` : "Return to Status"}</ButtonLink>
       </Card>
+      {ready.length > 0 && <p className="rankup-ready" role="status">{ready.map(({ key }) => key).join(", ")} ready for a Rank-Up Test. Tests are not yet available here.</p>}
     </div>
   );
 }

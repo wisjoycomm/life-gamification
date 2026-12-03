@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
-import { useVault, useVaultDocument, VaultGate } from "../vault";
+import { useVault, useVaultDocument } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
 
 type Contact = { id: string; name: string; href: string; closeness: number; sentiment: string; addedAt: string;
@@ -15,23 +15,23 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
   const vault = useVault();
   const [addingAt, setAddingAt] = useState<number | null>(null);
   const open = vault?.unlocked && !vault.recoveryPhrase;
-  return <section className="paper-screen" aria-label="Friends">
+  return <section className="paper-screen paper-friends" aria-label="Friends">
     <header className="paper-header"><h1>Friends</h1>
-      {open && <Button aria-expanded={addingAt === vault.epoch} onClick={() => setAddingAt(addingAt === vault.epoch ? null : vault.epoch)}>+ Add Link</Button>}
+      {open ? <Button aria-expanded={addingAt === vault.epoch} onClick={() => setAddingAt(addingAt === vault.epoch ? null : vault.epoch)}>+ Add Link</Button> : <Button disabled>+ Add Link</Button>}
     </header>
     <Card className="paper-callout sage">
       <h2 className="paper-kicker">Open social (no password)</h2>
-      <p><strong>Focusing now:</strong> {focusingFriends.join(", ") || "No friends focusing"} <span className="paper-meta">/ Co-op streak: {coopStreak}d</span></p>
-      {(onJoinFocus || onJoinRaid) && <div className="paper-actions">
-        {onJoinFocus && <Button className="paper-secondary" onClick={onJoinFocus}>Join Focus Garden</Button>}
-        {onJoinRaid && <Button className="paper-secondary" onClick={onJoinRaid}>Join Boss Raid</Button>}
-      </div>}
+      <p><strong>Focusing now:</strong> {focusingFriends.join(", ") || "No friends focusing"} <span className="paper-meta">&middot; Co-op Streak: {coopStreak}d</span></p>
+      <p className="paper-meta">Join {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} or {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="/hub">Boss Raid</a>} &rarr;</p>
     </Card>
     <div className="paper-callout indigo paper-row">
-      <p>{open ? "Vault open / CHA Diary (session)" : "Vault locked / CHA Diary"}</p>
-      {open && <Button className="paper-secondary" onClick={vault.lock}>Lock Now</Button>}
+      <p>{open ? "VAULT OPEN · CHA Diary (Session)" : "VAULT LOCKED · CHA Diary"}</p>
+      {open ? <Button className="paper-secondary" onClick={vault.lock}>Lock Now</Button> : <ButtonLink className="paper-secondary" href="#vault">Open Vault</ButtonLink>}
     </div>
-    <VaultGate><Diary adding={addingAt !== null && addingAt === vault?.epoch} close={() => setAddingAt(null)} /></VaultGate>
+    <h2 className="paper-kicker">Relationship diary (private &middot; AES-256)</h2>
+    {open ? <Diary key={vault.epoch} adding={addingAt === vault.epoch} close={() => setAddingAt(null)} />
+      : <Card className="paper-list"><p>Unlock Personal Vault to view your diary.</p></Card>}
+    <p className="paper-foot">Names, links and notes are encrypted before storage. Auto-locks on exit.</p>
   </section>;
 }
 
@@ -62,8 +62,7 @@ function Diary({ adding, close }: { adding: boolean; close: () => void }) {
     if (data && await save(data.map(contact => contact.id === id ? { ...contact,
       interactions: [...contact.interactions, { at: new Date().toISOString(), note }] } : contact))) setLogging(null);
   }
-  return <div className="paper-flow">
-    <h2 className="paper-kicker">Relationship diary (private / AES-256)</h2>
+  return <>
     {(error || inputError) && <p role="alert">{error || inputError}</p>}
     {adding && data && <Card><form className="paper-form" onSubmit={event => void add(event)}>
       <TextField label="Name" name="name" maxLength={120} required />
@@ -102,6 +101,5 @@ function Diary({ adding, close }: { adding: boolean; close: () => void }) {
         </article>;
       })}
     </Card>}
-    <p className="paper-foot">Names, links and notes are encrypted before storage. Auto-locks on exit.</p>
-  </div>;
+  </>;
 }

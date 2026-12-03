@@ -51,7 +51,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
     finally { setProving(false); }
   }
 
-  return <section className="paper-screen" aria-label="SOUL Chronicle">
+  return <section className="paper-screen paper-soul" aria-label="SOUL Chronicle">
     <header className="paper-header"><h1>SOUL</h1><Button className="indigo" onClick={vault?.lock}>Lock Vault</Button></header>
     {(error || message) && <p role="alert">{error || message}</p>}
     {!data ? !error && <p role="status">Opening chronicle...</p> : <>
@@ -60,7 +60,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
         <div><h2 className="paper-name">{data.identity || "Your identity"}</h2>
           {soul && <StatValue>SOUL {soul.value.toFixed(1)} / {soul.rustState === "active" ? "Active" : "Drifting"}</StatValue>}
         </div>
-        {action("Avatar", "identity")}
+        {action("Avatar →", "identity")}
         {panel === "identity" && <form className="paper-form" onSubmit={edit(fields => ({ ...data, identity: text(fields,"identity"), avatar: text(fields,"avatar") }))}>
           <TextField label="Display name and title" name="identity" defaultValue={data.identity} maxLength={120} required />
           <TextField label="Avatar initials" name="avatar" defaultValue={data.avatar} maxLength={3} />
@@ -69,7 +69,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
       </Card>
       <Card className="paper-flow">
         <div className="paper-row"><h2 className="paper-kicker">Way of Life (my principles)</h2>{action("Edit", "principles")}</div>
-        {data.principles.length > 0 ? <ol>{data.principles.map((principle, i) => <li key={i}>{principle}</li>)}</ol> : <p>Write 3 to 5 principles to live by.</p>}
+        {data.principles.length > 0 ? <ol className="paper-principles">{data.principles.map((principle, i) => <li key={i}>{principle}</li>)}</ol> : <p>Write 3 to 5 principles to live by.</p>}
         {panel === "principles" && <form className="paper-form" onSubmit={edit(fields => {
           const principles = fields.getAll("principle").map(value => String(value).trim()).filter(Boolean);
           if (principles.length < 3) { setMessage("Enter at least three principles."); return null; }
@@ -99,7 +99,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
         })}><TextField label="Goal" name="title" maxLength={160} required /><Button type="submit" disabled={disabled}>Save Goal</Button></form>}
       </Card>
       <Card className="paper-flow">
-        <h2 className="paper-kicker">Bucket List (cross off a dream for rank-up)</h2>
+        <h2 className="paper-kicker">Bucket List (rank-up = cross off a dream)</h2>
         {data.dreams.length === 0 && <p>No bucket list dreams yet.</p>}
         {data.dreams.map(dream => {
           const memory = dream.memory;

@@ -3,7 +3,7 @@
 import Dexie, { type Table } from "dexie";
 import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createVault, createVaultSession, type Biometric, type Scope, type VaultEnvelope, type VaultSetup } from "../../vault";
-import { Button, Card, TextField } from "../primitives";
+import { Button, ButtonLink, Card, TextField } from "../primitives";
 import "./screens.css";
 
 // ponytail: device-local encrypted documents; add authenticated sync with conflict handling.
@@ -138,7 +138,7 @@ export function VaultLockScreen() {
         <circle cx="34" cy="51" r="6" fill="var(--bg-card)" />
       </svg>
       <h1>Personal Vault</h1>
-      <p>Protects your CHA Relationship Diary and SOUL Chronicle.</p>
+      <p className="paper-lock-description">Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List).</p>
       {vault?.recoveryPhrase ? <div className="paper-form">
         <p>Save this recovery key somewhere safe. It will only be shown once.</p>
         <code className="paper-note">{vault.recoveryPhrase}</code>
@@ -149,12 +149,12 @@ export function VaultLockScreen() {
         </Button>
         {!vault?.biometric && <p className="paper-meta">Biometric unlock is not enrolled on this device.</p>}
         {!ready ? <p role="status">{vault?.session && vault.accountId.trim() ? "Loading vault..." : "Vault storage is unavailable."}</p> :
-          <form className="paper-form" onSubmit={submit}>
+          <form className="paper-form paper-lock-password" onSubmit={submit}>
             <TextField key={String(recovery)} name="secret" type="password" required disabled={busy}
               label={recovery ? "Recovery key" : setup ? "Or enter vault password" : "Create a vault password"}
               autoComplete={!setup ? "new-password" : recovery ? "off" : "current-password"} />
             <Button type="submit" disabled={busy}>{setup ? "Unlock" : "Create Vault"}</Button>
-            {setup && <Button className="paper-secondary" disabled={busy} onClick={() => setRecovery(value => !value)}>
+            {setup && <Button className="paper-secondary paper-recovery-button" disabled={busy} onClick={() => setRecovery(value => !value)}>
               {recovery ? "Use vault password" : "Use recovery key"}
             </Button>}
           </form>}
@@ -162,6 +162,7 @@ export function VaultLockScreen() {
       {error && <p role="alert">{error}</p>}
       <p className="paper-note">AES-256-GCM encrypted. Locks on exit, when hidden, or after 5 minutes of inactivity.</p>
     </Card>
+    <ButtonLink href="#status" className="paper-secondary paper-lock-exit">Back to Status</ButtonLink>
   </section>;
 }
 
