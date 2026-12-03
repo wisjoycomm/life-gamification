@@ -1,6 +1,5 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session |
 |---|---|---|---|---|---|---|---|---|---|---|
-| T-05 | Implement authoritative Go engine passing shared spec/core-engine-vectors.json | P0 | 5 | DONE | codex:cx/gpt-6.2-astra | T-02, T-03 | `server/internal/engine/` | `cd server && go test ./internal/engine/...` | All 20 shared vectors pass; go test ok | sonpd/t-05 |
 | T-06 | Implement Personal Vault crypto (WebAuthn biometric, Password AES-256-GCM, RAM lock) | P0 | 3 | DONE | codex:cx/gpt-6.2-astra | T-01 | `web/src/vault/` | `cd web && npx vitest run src/vault` | Vault crypto, WebAuthn, RAM lock ok; no real authenticator test; T-10 needs endpoints | sonpd/t-06 |
 | T-07 | Implement Warm Paper CSS theme engine (4 skins) and accessible UI primitives | P1 | 2 | DONE | codex:cx/gpt-6.2-sol | T-01, T-22 | `web/src/config/themes/`, `web/src/ui/primitives/` | `cd web && npm run typecheck` | 4 skins + primitives; typecheck, 3 tests ok; browser not checked; edited layout.tsx | sonpd/t-07 |
 | T-08 | Implement Go SQLite and Postgres repository layer and schema migrations | P1 | 3 | DOING | claude:opus | T-02 | `server/internal/store/`, `server/migrations/` | `cd server && go test ./internal/store/...` | Dual DB: SQLite WAL self-host + Postgres SaaS | - |
