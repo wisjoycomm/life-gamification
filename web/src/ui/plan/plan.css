@@ -1,0 +1,149 @@
+.weekly-plan {
+  max-inline-size: 430px;
+  margin-inline: auto;
+  padding: 0 20px 26px;
+  color: var(--ink-primary);
+  background: var(--bg-paper);
+  font-family: var(--font-body);
+  font-size: 11px;
+}
+
+.plan-header, .plan-rank, .plan-log {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.plan-header {
+  min-block-size: 58px;
+  border-block-end: 1px solid var(--border-divider);
+}
+
+.plan-header h1 { font: 700 21px/28px var(--font-display); }
+
+/* Keep the visual pills small while the native buttons remain 44px tall. */
+.weekly-plan .plan-hit {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+}
+
+.plan-hit > span, .plan-tag, .plan-source {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 8px;
+  border: 1px solid var(--plan-pill-border, var(--border-hairline));
+  border-radius: 999px;
+  background: var(--plan-pill-bg, var(--bg-well));
+  color: var(--plan-pill-ink, var(--ink-primary));
+}
+
+.plan-hit:disabled { opacity: .8; }
+
+.plan-cheat, .plan-quest[data-quest="friend"][data-done="false"] {
+  --plan-pill-bg: var(--accent-ochre-bg);
+  --plan-pill-border: var(--accent-ochre-border);
+  --plan-pill-ink: var(--accent-ochre);
+}
+
+.plan-cheat > span { inline-size: 100px; min-block-size: 28px; }
+
+.plan-tempo {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-block: 14px 12px;
+  padding-inline: 4px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 12px;
+  background: var(--bg-well);
+  color: var(--ink-secondary);
+}
+
+.plan-tempo > button { margin-block: -3px; }
+.plan-tempo > button > span { width: 100%; min-height: 32px; background: transparent; border-color: transparent; color: inherit; padding-inline: 2px; }
+.plan-tempo > button[aria-pressed="true"] > span { background: var(--bg-card); border-color: var(--border-hairline); color: var(--ink-primary); font-weight: 700; }
+
+.plan-quota, .plan-rank, .plan-checklist { margin-block-end: 12px; }
+.plan-quota { min-height: 62px; padding: 9px 13px; border-radius: 14px; }
+.plan-quota h2 { margin-block-end: 8px; font: 700 9px/12px var(--font-metrics); color: var(--ink-secondary); text-transform: uppercase; }
+.plan-quota .ui-stat { font: 700 11px/15px var(--font-metrics); }
+.plan-quota .ui-stat span { white-space: nowrap; }
+
+.plan-rank {
+  min-height: 48px;
+  padding: 1px 11px;
+  border-radius: 12px;
+  background: var(--accent-indigo-bg);
+  border-color: var(--accent-indigo-border);
+  color: var(--accent-indigo);
+}
+.plan-rank .plan-hit > span {
+  min-width: 64px;
+  height: 28px;
+  background: var(--accent-indigo);
+  color: var(--bg-paper);
+  border: 0;
+  font: 700 10px/12px var(--font-metrics);
+}
+
+.plan-checklist { margin-block-end: 16px; padding: 0; border-radius: 16px; }
+.plan-checklist ul { margin: 0; padding: 0; list-style: none; }
+.plan-quest {
+  position: relative;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 2px;
+  min-height: 104px;
+  padding: 16px 13px 8px 9px;
+}
+.plan-quest:not(:last-child)::after { position: absolute; inset: auto 15px 0; border-block-end: 1px solid var(--border-divider); content: ""; }
+.plan-quest:first-child { border-radius: 15px 15px 0 0; }
+.plan-quest[data-done="true"]:not([data-quest="run"]) { background: color-mix(in srgb, var(--accent-sage-bg) 40%, var(--bg-card)); }
+.plan-quest[data-quest="friend"][data-done="false"] { background: color-mix(in srgb, var(--accent-ochre-bg) 25%, var(--bg-card)); }
+.plan-quest[data-done="true"], .plan-quest[data-quest="run"] {
+  --plan-pill-bg: var(--accent-sage-bg);
+  --plan-pill-border: var(--accent-sage-border);
+  --plan-pill-ink: var(--accent-sage);
+}
+.plan-marker { display: grid; place-items: center; width: 36px; height: 36px; }
+.weekly-plan button.plan-marker { margin: -4px 0 0 -4px; }
+.plan-marker .plan-circle {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1.5px solid var(--plan-pill-ink, var(--border-hairline));
+  border-radius: 50%;
+  background: var(--plan-pill-bg, var(--bg-paper));
+  font-weight: 700;
+}
+.plan-quest[data-done="true"]:not([data-quest="run"]) .plan-circle { background: var(--accent-sage); color: var(--bg-card); }
+.plan-quest h3 { font: 700 14px/19px var(--font-body); }
+.plan-quest p { margin-top: 5px; color: var(--plan-pill-ink, var(--ink-secondary)); font: 500 10px/14px var(--font-metrics); }
+.plan-quest small { display: block; margin-top: 9px; color: var(--ink-secondary); font: 500 11px/15px var(--font-body); }
+.plan-reward, .plan-source { font: 700 10px/12px var(--font-metrics); white-space: nowrap; }
+.plan-tag, .plan-reward > span { min-width: 62px; min-height: 26px; }
+.plan-tag { margin-top: 8px; }
+.plan-quest[data-quest="focus"] .plan-tag { min-width: 70px; min-height: 24px; margin-top: 4px; }
+.plan-quest[data-quest="run"] .plan-tag { background: var(--bg-well); color: var(--ink-primary); border-color: var(--border-hairline); }
+.plan-source { min-height: 22px; margin-top: 10px; font-size: 9px; text-transform: uppercase; }
+.plan-reschedule { margin-top: -2px; }
+.plan-reschedule > span { padding: 0; background: transparent; border: 0; color: var(--ink-secondary); }
+
+.plan-log { padding: 2px 12px 2px 15px; border: 1px solid var(--border-hairline); border-radius: 14px; min-height: 52px; background: var(--bg-card); }
+.plan-log .ui-field { flex: 1; min-width: 0; }
+.plan-log .ui-input { width: 100%; padding-inline: 0; border: 0; font-size: 13px; }
+.plan-log .plan-hit > span { width: 54px; height: 32px; background: var(--ink-primary); color: var(--bg-card); font-size: 12px; }
+.plan-notes { margin-top: 12px; overflow-wrap: anywhere; }
+.plan-notes summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
+.plan-sr, .plan-log label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+@media (max-width: 360px) {
+  .weekly-plan { padding-inline: 12px; }
+}
