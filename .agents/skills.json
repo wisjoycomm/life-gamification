@@ -1,0 +1,11 @@
+{
+  "entries": [
+    {
+      "exclude": [
+        "orca-orchestrator",
+        "orca-dream"
+      ],
+      "path": ".claude/skills"
+    }
+  ]
+}
