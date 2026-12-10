@@ -25,15 +25,17 @@ export function PaperCard({ report, cardRef }: {
         <text x="24" y="75" fontFamily="var(--font-display)" fontSize="22">{report.label}</text>
         <text x="24" y="96" fontSize="10" fill="var(--accent-sage)">PERIOD START: {report.from}</text>
         <path d="M24 110H326 M24 180H326" stroke="var(--border-divider)" />
-        <text x="24" y="122" fontSize="10" fill="var(--ink-secondary)">CURRENT PUBLIC STATS</text>
+        <text x="24" y="128" fontSize="10" fill="var(--ink-secondary)">CURRENT PUBLIC STATS</text>
         {report.stats.map(([stat, value], i) => (
-          <text key={stat} x={24 + Math.floor(i / 4) * 156 + (i % 2) * 78} y={139 + Math.floor((i % 4) / 2) * 22} fontSize="12">{stat} {value}</text>
+          <text key={stat} x={24 + (i % 3) * 104} y={148 + Math.floor(i / 3) * 20} fontSize="12">{stat} {value}</text>
         ))}
         <text x="24" y="206" fontSize="10" fill="var(--ink-secondary)">PERIOD HIGHLIGHTS</text>
         {report.highlights.map(({ label, value, skill }, i) => (
           <g key={label} transform={`translate(${24 + (i % 2) * 156},${220 + Math.floor(i / 2) * 80})`}>
             <rect width="146" height="68" rx="10" fill="var(--bg-paper)" stroke="var(--border-hairline)" />
-            <text x="12" y="29" fontSize="16" fill={`var(--${accents[i]})`}>{value}</text>
+            <svg x="12" y="10" width="122" height="24" overflow="hidden">
+              <text x="0" y="19" fontSize="16" fill={`var(--${accents[i]})`}>{value}</text>
+            </svg>
             <svg x="12" y="35" width="122" height="22" overflow="hidden">
               <text x="0" y="14" fontSize="11" fontFamily="var(--font-body)" fill="var(--ink-secondary)">{skill ? `Top PROF: ${skill}` : label}</text>
             </svg>
@@ -41,7 +43,7 @@ export function PaperCard({ report, cardRef }: {
         ))}
       </g>
       <rect x="24" y="390" width="302" height="42" rx="10" fill="var(--accent-sage-bg)" stroke="var(--accent-sage-border)" />
-      <text x="175" y="416" textAnchor="middle" fontFamily="var(--font-body)" fontSize="11" fontWeight="600" fill="var(--accent-sage)">{privacyNote} &#183; Safe to share</text>
+      <text x="175" y="416" textAnchor="middle" fontFamily="var(--font-body)" fontSize="11" fontWeight="600" fill="var(--accent-sage)">&#10003; {privacyNote} &#183; Safe to share</text>
       <text x="175" y="463" textAnchor="middle" fontFamily="var(--font-metrics)" fontSize="10" fill="var(--ink-secondary)">LIFEOS RPG</text>
     </svg>
   );

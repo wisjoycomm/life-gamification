@@ -1,0 +1,417 @@
+"use client";
+
+import { useState, useSyncExternalStore } from "react";
+import { initialState, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
+import { focusRemaining, useFocusStore, type MatureTreeRecord } from "../../store/focus";
+import { useStore } from "../../store/store";
+import { computeMoonPhase, getSpeciesGrowthMinutes, getSpeciesVariants, TREE_SPECIES } from "../focus/garden-pcg";
+import { starterProfile } from "../status/status-data";
+import {
+  getDevHourOverride,
+  getDevMoonPhaseOverride,
+  setDevHourOverride,
+  setDevMoonPhaseOverride,
+  subscribeDevHour,
+  subscribeDevMoon,
+} from "./dev-clock";
+import "./cheat-panel.css";
+
+export const CHEAT_STORAGE_KEY = "lifeos:dev-cheat";
+
+export function isCheatEnabled(): boolean {
+  if (process.env.NODE_ENV !== "development") return false;
+  try {
+    if (typeof localStorage === "undefined") return true;
+    return localStorage.getItem(CHEAT_STORAGE_KEY) !== "0";
+  } catch {
+    return true;
+  }
+}
+
+export function setCheatEnabled(enabled: boolean): void {
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.setItem(CHEAT_STORAGE_KEY, enabled ? "1" : "0");
+    }
+  } catch { /* Storage can be disabled. */ }
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("lifeos:cheat-change"));
+  }
+}
+
+function subscribeCheat(callback: () => void) {
+  window.addEventListener("lifeos:cheat-change", callback);
+  window.addEventListener("storage", callback);
+  return () => {
+    window.removeEventListener("lifeos:cheat-change", callback);
+    window.removeEventListener("storage", callback);
+  };
+}
+
+function cloneProfile(base: Profile): Profile {
+  return {
+    ...base,
+    stats: Object.fromEntries(
+      STAT_KEYS.map((key) => [key, { ...base.stats[key] }]),
+    ) as Profile["stats"],
+    comebackPact: base.comebackPact ? { ...base.comebackPact } : null,
+  };
+}
+
+function buildPreset(kind: "starter" | "lv3" | "comeback" | "lv5"): Profile {
+  if (kind === "starter") return cloneProfile(starterProfile);
+  const next = cloneProfile(starterProfile);
+  if (kind === "lv3") {
+    for (const key of STAT_KEYS) {
+      next.stats[key].value = key === "INT" ? 3.5 : 3.3;
+      next.stats[key].rankCeiling = 4;
+      next.stats[key].rankLocked = false;
+    }
+    next.level = 3;
+    next.peakLevel = 3;
+    next.mana = 120;
+    next.comebackPact = null;
+    return next;
+  }
+  if (kind === "comeback") {
+    for (const key of STAT_KEYS) {
+      next.stats[key].value = key === "STR" ? 2.7 : 3.2;
+      next.stats[key].rankCeiling = 4;
+      next.stats[key].rankLocked = false;
+    }
+    next.level = 2;
+    next.peakLevel = 3;
+    next.mana = 60;
+    next.comebackPact = {
+      active: true,
+      targetLevel: 3,
+      multiplier: 1.5,
+      expiresAt: new Date(Date.now() + 3 * 86_400_000).toISOString(),
+    };
+    return next;
+  }
+  for (const key of STAT_KEYS) {
+    next.stats[key].value = 5.6;
+    next.stats[key].rankCeiling = 6;
+    next.stats[key].rankLocked = false;
+  }
+  next.level = 5;
+  next.peakLevel = 5;
+  next.mana = 500;
+  next.comebackPact = null;
+  return next;
+}
+
+export function CheatPanel() {
+  if (process.env.NODE_ENV !== "development") return null;
+
+  const enabled = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
+  const [open, setOpen] = useState(false);
+  const [tab, setTab] = useState<"stats" | "focus">("stats");
+  const engine = useStore((state) => state.engine);
+  const setEngine = useStore((state) => state.setEngine);
+  const focus = useFocusStore();
+  const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
+  const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
+
+  if (!enabled) return null;
+
+  const currentEngine = engine ?? initialState(starterProfile);
+  const profile = currentEngine.profile;
+
+  function applyProfile(nextProfile: Profile) {
+    const base = engine ?? initialState(nextProfile);
+    void setEngine({ ...base, profile: nextProfile });
+  }
+
+  function updateStat(key: StatKey, rawValue: number) {
+    const value = Math.round(Math.max(0, Math.min(10, rawValue)) * 10) / 10;
+    const next = cloneProfile(profile);
+    const stat = next.stats[key];
+    stat.value = value;
+    stat.rankLocked = value >= stat.rankCeiling && stat.rankCeiling < 10;
+    applyProfile(next);
+  }
+
+  function bumpAll(delta: number) {
+    const next = cloneProfile(profile);
+    for (const key of STAT_KEYS) {
+      const stat = next.stats[key];
+      const v = Math.round(Math.max(0, Math.min(10, stat.value + delta)) * 10) / 10;
+      stat.value = v;
+      stat.rankLocked = v >= stat.rankCeiling && stat.rankCeiling < 10;
+    }
+    applyProfile(next);
+  }
+
+  function toggleIntLock() {
+    const next = cloneProfile(profile);
+    const stat = next.stats.INT;
+    stat.rankLocked = !stat.rankLocked;
+    if (stat.rankLocked && stat.value < stat.rankCeiling) stat.value = stat.rankCeiling;
+    applyProfile(next);
+  }
+
+  function toggleSoulDrift() {
+    const next = cloneProfile(profile);
+    next.stats.SOUL.rustState = next.stats.SOUL.rustState === "active" ? "rusty" : "active";
+    applyProfile(next);
+  }
+
+  const totalMs = focus.duration * 60_000;
+  const remaining = focus.session ? focusRemaining({ duration: focus.duration, session: focus.session }, Date.now()) : totalMs;
+  const progressPct = focus.session
+    ? Math.round((1 - remaining / totalMs) * 100)
+    : focus.history.at(-1)?.status === "grown" ? 100 : 0;
+
+  const treeTarget = focus.justMatured ? focus.justMatured.targetMinutes : focus.activeTree.targetMinutes;
+  const treeMinutes = focus.justMatured ? treeTarget : focus.activeTree.grownMinutes;
+  const treePct = treeTarget > 0 ? Math.round((treeMinutes / treeTarget) * 100) : 0;
+  const activeSpeciesVariants = getSpeciesVariants(focus.activeTree.species);
+
+  function addGrownTrees(count: number) {
+    useFocusStore.setState((state) => {
+      const added: MatureTreeRecord[] = Array.from({ length: count }, (_, idx) => {
+        const sp = TREE_SPECIES[(state.forest.length + idx) % TREE_SPECIES.length].id;
+        const mins = getSpeciesGrowthMinutes(sp);
+        return {
+          seed: Math.floor(Math.random() * 0x7fffffff) + 1,
+          species: sp,
+          grownMinutes: mins,
+          targetMinutes: mins,
+          completedAt: Date.now(),
+        };
+      });
+      return { session: null, awaySince: null, justMatured: null, forest: [...state.forest, ...added] };
+    });
+  }
+
+  function witherNow() {
+    useFocusStore.setState((state) => ({
+      session: null,
+      awaySince: null,
+      justMatured: null,
+      history: [...state.history, { status: "withered", wisDelta: -0.1 }],
+    }));
+  }
+
+  function resetGarden() {
+    useFocusStore.setState((state) => ({
+      session: null,
+      awaySince: null,
+      history: [],
+      forest: [],
+      justMatured: null,
+      activeTree: { ...state.activeTree, grownMinutes: 0 },
+    }));
+  }
+
+  function formatHour(hour: number) {
+    const h = Math.floor(hour) % 24;
+    const m = Math.round((hour - Math.floor(hour)) * 60) % 60;
+    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+  }
+  const nowDate = new Date();
+  const deviceHour = nowDate.getHours() + nowDate.getMinutes() / 60;
+  const displayHour = hourOverride ?? deviceHour;
+  const moonInfo = computeMoonPhase(nowDate, moonPhaseOverride);
+
+  return (
+    <>
+      <button
+        type="button"
+        className="dev-fab"
+        aria-expanded={open}
+        aria-label="Toggle dev cheat panel"
+        onClick={() => setOpen((v) => !v)}
+      >
+        DEV
+      </button>
+
+      {open && (
+        <aside className="dev-drawer" aria-label="Dev cheat sandbox">
+          <header className="dev-head">
+            <div>
+              <strong>Dev Sandbox</strong>
+              <span>Lv.{profile.level} &middot; {profile.mana} Mana</span>
+            </div>
+            <button type="button" className="dev-close" aria-label="Close dev panel" onClick={() => setOpen(false)}>
+              &times;
+            </button>
+          </header>
+
+          <div className="dev-tabs" role="tablist">
+            <button type="button" role="tab" aria-selected={tab === "stats"} onClick={() => setTab("stats")}>
+              Stats &amp; Rank
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "focus"} onClick={() => setTab("focus")}>
+              Focus Garden
+            </button>
+          </div>
+
+          {tab === "stats" ? (
+            <div className="dev-body">
+              <div className="dev-group">
+                <p className="dev-label">Presets</p>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => applyProfile(buildPreset("starter"))}>Starter Lv.2</button>
+                  <button type="button" onClick={() => applyProfile(buildPreset("lv3"))}>Lv.3 Earned</button>
+                  <button type="button" onClick={() => applyProfile(buildPreset("comeback"))}>Comeback</button>
+                  <button type="button" onClick={() => applyProfile(buildPreset("lv5"))}>Max Lv.5</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">Modifiers</p>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => bumpAll(0.5)}>+0.5 All</button>
+                  <button type="button" onClick={() => applyProfile({ ...cloneProfile(profile), mana: profile.mana + 100 })}>+100 Mana</button>
+                  <button type="button" aria-pressed={profile.stats.INT.rankLocked} onClick={toggleIntLock}>INT Lock</button>
+                  <button type="button" aria-pressed={profile.stats.SOUL.rustState !== "active"} onClick={toggleSoulDrift}>SOUL Drift</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">8 Axes (0.0 &ndash; 10.0)</p>
+                <div className="dev-sliders">
+                  {STAT_KEYS.map((key) => (
+                    <label key={key} className="dev-slider">
+                      <span>{key} <b>{profile.stats[key].value.toFixed(1)}</b></span>
+                      <input
+                        type="range"
+                        min={0}
+                        max={10}
+                        step={0.1}
+                        value={profile.stats[key].value}
+                        onChange={(e) => updateStat(key, e.target.valueAsNumber)}
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="dev-body">
+              <div className="dev-group">
+                <label className="dev-scrubber">
+                  <span className="dev-label">Tree Growth: {Math.round(treeMinutes)}m / {treeTarget}m ({treePct}%)</span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={treeTarget}
+                    step={5}
+                    value={treeMinutes}
+                    onChange={(e) => focus.setActiveTreeMinutes(e.target.valueAsNumber)}
+                  />
+                </label>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.grownMinutes + 50)}>+50m</button>
+                  <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.grownMinutes + 100)}>+100m</button>
+                  <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.targetMinutes)}>100%</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">Garden Actions</p>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => useFocusStore.setState({ session: { status: "ready" }, awaySince: null })}>
+                    Finish Now
+                  </button>
+                  <button type="button" onClick={() => addGrownTrees(1)}>+1 Grown Tree</button>
+                  <button type="button" onClick={() => addGrownTrees(5)}>+5 Trees</button>
+                  <button type="button" onClick={witherNow}>Wither Tree</button>
+                  <button type="button" onClick={resetGarden}>Reset Garden</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <label className="dev-scrubber">
+                  <span className="dev-label">
+                    Sky Time ({hourOverride === null ? `Device ${formatHour(displayHour)}` : `Override ${formatHour(displayHour)}`})
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={23.75}
+                    step={0.25}
+                    value={displayHour}
+                    onChange={(e) => setDevHourOverride(e.target.valueAsNumber)}
+                  />
+                </label>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => setDevHourOverride(6)}>Dawn 06:00</button>
+                  <button type="button" onClick={() => setDevHourOverride(12)}>Noon 12:00</button>
+                  <button type="button" onClick={() => setDevHourOverride(18)}>Sunset 18:00</button>
+                  <button type="button" onClick={() => setDevHourOverride(0)}>Night 00:00</button>
+                </div>
+                {hourOverride !== null && (
+                  <button type="button" className="dev-close" style={{ width: "100%", fontSize: "11px" }} onClick={() => setDevHourOverride(null)}>
+                    Device Clock
+                  </button>
+                )}
+              </div>
+
+              <div className="dev-group">
+                <label className="dev-scrubber">
+                  <span className="dev-label">
+                    Moon ({moonPhaseOverride === null ? "Real" : "Override"} &middot; {moonInfo.label} &middot; Day {moonInfo.lunarDay} &middot; {Math.round(moonInfo.illumination * 100)}%)
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={0.99}
+                    step={0.01}
+                    value={Number(moonInfo.phase.toFixed(2))}
+                    onChange={(e) => setDevMoonPhaseOverride(e.target.valueAsNumber)}
+                  />
+                </label>
+                <div className="dev-btn-row">
+                  <button type="button" onClick={() => setDevMoonPhaseOverride(0)}>New</button>
+                  <button type="button" onClick={() => setDevMoonPhaseOverride(0.14)}>Crescent</button>
+                  <button type="button" onClick={() => setDevMoonPhaseOverride(0.25)}>Quarter</button>
+                  <button type="button" onClick={() => setDevMoonPhaseOverride(0.5)}>Full</button>
+                  <button type="button" onClick={() => setDevMoonPhaseOverride(0.86)}>Waning</button>
+                </div>
+                {moonPhaseOverride !== null && (
+                  <button type="button" className="dev-close" style={{ width: "100%", fontSize: "11px" }} onClick={() => setDevMoonPhaseOverride(null)}>
+                    Real Date
+                  </button>
+                )}
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">Variants ({focus.activeTree.species})</p>
+                <div className="dev-btn-row">
+                  {activeSpeciesVariants.map((variant, vi) => (
+                    <button
+                      key={variant.name}
+                      type="button"
+                      disabled={Boolean(focus.session)}
+                      aria-pressed={focus.activeTree.variantIndex === vi}
+                      onClick={() => focus.selectVariant(focus.activeTree.species, vi)}
+                    >
+                      {variant.name}
+                    </button>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    window.location.hash = "dev-trees";
+                  }}
+                >
+                  Open Tree Catalog (26) &rarr;
+                </button>
+              </div>
+
+              <p className="dev-meta">
+                Forest trees: {focus.forest.length} &middot; Active: {Math.round(treeMinutes)}/{treeTarget}m &middot; Session: {focus.duration}m ({progressPct}%)
+              </p>
+            </div>
+          )}
+        </aside>
+      )}
+    </>
+  );
+}

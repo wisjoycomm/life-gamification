@@ -27,7 +27,7 @@ export function RankUp({ profile }: { profile: Profile }) {
         <p className="rankup-note">Lv.3+ Active: Weekly Quota enabled &middot; True Demotion ON</p>
         <ButtonLink href="#status" className="rankup-claim">{earned ? "Claim & Continue" : "Back to Status"}</ButtonLink>
       </Card>}
-      <Card className="rankup-demotion">
+      {!earned && <Card className="rankup-demotion">
         <p className="paper-kicker paper-pill paper-brick">{recovery ? "True Demotion + Comeback Pact" : "Demotion + Comeback Example"}</p>
         <h2>{target > previous ? <>Demoted: Lv. {levelNumber(target)} &rarr; Lv. {levelNumber(previous)}</> : "Comeback Pact"}</h2>
         <p>{recovery ? `Lowest stat: ${lowest.key} at ${decimal(lowest.value)}. Recovery XP applies while the pact is active.` : "STR dropped to 2.7 (below Lv.3 floor 3.0) after missing weekly quota."}</p>
@@ -39,7 +39,8 @@ export function RankUp({ profile }: { profile: Profile }) {
           </ul>
         </div>
         <ButtonLink href={recovery ? "#focus" : "#status"} className="rankup-recovery">{recovery ? `Start Recovery Session (${multiplier}x XP)` : "Return to Status"}</ButtonLink>
-      </Card>
+        {recovery && <ButtonLink href="#status" className="rankup-back">Back to Status</ButtonLink>}
+      </Card>}
       {ready.length > 0 && <p className="rankup-ready" role="status">{ready.map(({ key }) => key).join(", ")} ready for a Rank-Up Test. Tests are not yet available here.</p>}
     </div>
   );

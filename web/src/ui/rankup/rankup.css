@@ -10,7 +10,7 @@
 .rankup-sub { color: var(--accent-sage); font: 700 11px/15px var(--font-metrics); }
 .rankup-checks { width: 100%; display: grid; gap: 12px; padding: 14px; margin-top: 8px; text-align: left; color: var(--accent-sage); background: var(--bg-paper); border: 1px solid var(--border-hairline); border-radius: 12px; font: 700 11px/15px var(--font-metrics); }
 .rankup-checks li:first-child { color: var(--accent-indigo); }
-.rankup-note { align-self: center; color: var(--ink-secondary); font-size: 11px; }
+.rankup-note { align-self: center; color: var(--ink-secondary); font-size: 10.5px; }
 .rankup-claim { width: 100%; min-height: 48px; border-radius: 12px; font-size: 14px; }
 .rankup-demotion { display: grid; justify-items: start; gap: 8px; padding: 19px; border-color: var(--accent-brick-border); border-width: 1.5px; min-height: 304px; }
 .rankup-demotion h2 { color: var(--accent-brick); font-size: 21px; line-height: 29px; }
@@ -18,7 +18,11 @@
 .rankup-pact { width: 100%; min-height: 92px; padding: 10px 11px; background: var(--pill-bg); border: 1px solid var(--pill-border); border-radius: 12px; }
 .rankup-pact .paper-kicker { color: var(--tone); }
 .rankup-pact ul { padding-left: 13px; margin-top: 8px; list-style: disc; font-size: 11px; line-height: 18px; }
-.rankup-recovery { width: 100%; border-radius: 999px; text-align: center; font-size: 11px; }
+.rankup-recovery, .rankup-back { width: 100%; min-block-size: 40px; min-height: 40px; border-radius: 999px; text-align: center; font-size: 11px; }
+.rankup-back { background: var(--bg-well); color: var(--ink-primary); border-color: var(--border-hairline); }
 
-@media (max-width: 759px) { .app-shell[data-view="rankup"] { background: var(--bg-overlay); } }
+@media (max-width: 759px) {
+  .app-shell[data-view="rankup"] { background: var(--bg-overlay); }
+  .rankup-screen { min-height: 100dvh; align-content: start; }
+}
 @media (min-width: 760px) { .rankup-screen { margin-top: 0; border-radius: 24px; } }

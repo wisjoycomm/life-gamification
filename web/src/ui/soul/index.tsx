@@ -58,7 +58,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
       <Card className="paper-identity">
         <span className="paper-avatar" aria-hidden="true">{data.avatar || data.identity.slice(0, 1).toUpperCase() || "?"}</span>
         <div><h2 className="paper-name">{data.identity || "Your identity"}</h2>
-          {soul && <StatValue>SOUL {soul.value.toFixed(1)} / {soul.rustState === "active" ? "Active" : "Drifting"}</StatValue>}
+          {soul && <StatValue data-drifting={soul.rustState !== "active" || undefined}>SOUL {soul.value.toFixed(1)} &middot; {soul.rustState === "active" ? "Active" : "Drifting"}</StatValue>}
         </div>
         {action("Avatar →", "identity")}
         {panel === "identity" && <form className="paper-form" onSubmit={edit(fields => ({ ...data, identity: text(fields,"identity"), avatar: text(fields,"avatar") }))}>
@@ -104,14 +104,19 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
         {data.dreams.map(dream => {
           const memory = dream.memory;
           return <article className="paper-dream" key={dream.id}>
-            <h3>{memory ? <s>{dream.title}</s> : dream.title}</h3>
+            <div className="paper-dream-head">
+              <span className={memory ? "paper-dream-check done" : "paper-dream-check"} aria-hidden="true">{memory ? "\u2713" : ""}</span>
+              <h3 className={memory ? "paper-dream-done" : undefined}>{dream.title}</h3>
+              {!memory && action("+ Step", `${dream.id}:step`)}
+            </div>
             {dream.steps.length > 0 && <ul>{dream.steps.map((step, i) => <li key={i}>{step}</li>)}</ul>}
-            {memory ? <>
+            {!memory && <div className="paper-actions">{action("Cross Off", dream.id)}</div>}
+            {memory && <>
               <p className="paper-meta">Memory saved{memory.rankPassed ? " / Passed SOUL Rank-Up!" : ""}</p>
               <p>{memory.text}</p>
               {onBucketCrossed && memory.rankPassed === undefined && <Button className="paper-secondary" disabled={disabled}
                 onClick={() => void confirmRank(data, memory)}>Confirm Rank-Up</Button>}
-            </> : <div className="paper-actions">{action("+ Step", `${dream.id}:step`)}{action("Cross Off", dream.id)}</div>}
+            </>}
             {panel === `${dream.id}:step` && <form className="paper-form" onSubmit={edit(fields => {
               const step = text(fields,"step");
               return step ? { ...data, dreams: data.dreams.map(item => item.id === dream.id ? { ...item, steps: [...item.steps, step] } : item) } : null;

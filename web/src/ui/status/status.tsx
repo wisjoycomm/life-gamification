@@ -58,7 +58,7 @@ function Gate({ label, value, target, floor = false }: { label: string; value: n
   );
 }
 
-export function Status({ profile, local }: { profile: Profile; local: string }) {
+export function Status({ profile, local, tempo = "Normal", vaultOpen }: { profile: Profile; local: string; tempo?: string; vaultOpen?: boolean }) {
   const stats = summarizeStats(profile);
   const { lowest, ready, sum, nextLevel, targetSum } = stats;
   const maxLevel = targetSum > stats.axes.length * 10;
@@ -68,7 +68,7 @@ export function Status({ profile, local }: { profile: Profile; local: string }) 
         <span className="status-avatar" aria-hidden="true">K</span>
         <div>
           <h1>Kai <span className="mobile-only">&middot; Lv. {levelNumber(profile.level)}</span><span className="desktop-only">&middot; Game Developer</span></h1>
-          <p>Peak Lv.{profile.peakLevel} &middot; Tempo: Normal</p>
+          <p>Peak Lv.{profile.peakLevel} &middot; Tempo: {tempo}</p>
         </div>
         <div className="status-hero-meta">
           <ButtonLink href="#reports" className="paper-button mobile-only">Reports</ButtonLink>
@@ -93,12 +93,16 @@ export function Status({ profile, local }: { profile: Profile; local: string }) 
         <div className="status-buffs" aria-label="Buffs and rank-up">
           {profile === starterProfile && <span className="paper-pill paper-sage">&#9650; Well-Rested (+10%)</span>}
           <a className="paper-pill paper-indigo" href="#rankup">&#9733; {ready.length ? `${ready[0].key} Rank-Up Ready` : "Rank-Up & Comeback"}</a>
+          <a className="paper-pill" href="#settings">Skins</a>
           {profile === starterProfile && <span className="paper-pill desktop-only">Rest Day Left: 1/2</span>}
         </div>
       </div>
       <Card className="status-vault mobile-only">
         <div><h2>SOUL Chronicle &amp; PROF Portfolio</h2><p>Personal Vault Protected &middot; Tap to open</p></div>
-        <ButtonLink href="#vault" aria-label="Open Personal Vault" className="paper-button">Open &rarr;</ButtonLink>
+        <div className="status-vault-actions">
+          <ButtonLink href={vaultOpen ? "#soul" : "#vault"} aria-label={vaultOpen ? "Open SOUL Chronicle" : "Open Personal Vault for SOUL Chronicle"} className="paper-button">SOUL</ButtonLink>
+          <ButtonLink href="#prof" aria-label="Open PROF Portfolio" className="paper-button">PROF</ButtonLink>
+        </div>
       </Card>
     </div>
   );

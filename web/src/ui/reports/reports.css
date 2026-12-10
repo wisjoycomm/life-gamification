@@ -20,7 +20,7 @@
 }
 
 .chronicle-header h1 { font: 700 21px/28px var(--font-display); }
-.chronicle-export { min-height: 28px; min-width: 96px; padding-block: 4px; border-radius: 22px; font-size: 11px; }
+.chronicle-export { min-block-size: 28px; min-height: 28px; min-width: 96px; padding-block: 4px; border-radius: 22px; font-size: 11px; }
 
 .chronicle-periods {
   display: grid;
@@ -56,7 +56,7 @@
 
 .chronicle-periods input:focus-visible + span { outline: 2px solid var(--ink-primary); outline-offset: -2px; }
 .chronicle-card { display: block; width: 100%; height: auto; }
-.chronicle-save { margin-top: 4px; min-height: 48px; border-radius: 14px; font-size: 14px; }
-.chronicle-invite { min-height: 42px; margin-top: -4px; border-radius: 22px; font-size: 12px; }
+.chronicle-save { margin-top: 4px; min-block-size: 48px; min-height: 48px; border-radius: 14px; font-size: 14px; }
+.chronicle-invite { min-block-size: 42px; min-height: 42px; margin-top: -4px; border-radius: 22px; font-size: 12px; }
 .chronicle-invite:not(:disabled) { background: var(--bg-card); color: var(--ink-primary); border-color: var(--border-hairline); }
 .chronicle-unavailable, .chronicle-notice { margin-block: -8px 0; color: var(--ink-secondary); font-size: 12px; text-align: center; }

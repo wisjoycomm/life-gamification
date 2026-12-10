@@ -108,7 +108,7 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
           const rusty = days >= 7;
           return <article key={skill.id} className={rusty ? "paper-item paper-cooling" : "paper-item"}>
             <div className="paper-row"><h3>{skill.name}</h3><StatValue>Lv. {skill.mastery.toFixed(1)}</StatValue></div>
-            <p className="paper-meta">{weights[i] ?? "Breadth bonus"} / {Math.round(skill.practiceMinutes / 60 * 10) / 10}h logged</p>
+            <p className="paper-meta">{weights[i] ?? "Breadth bonus"} &middot; {Math.round(skill.practiceMinutes / 60 * 10) / 10}h logged</p>
             {rusty && <p className="paper-badge ochre">Rusty / {days}d unpracticed</p>}
             <div className="paper-actions">
               {onScenarioTest && i === 0 && prof?.rankLocked && <Button className="indigo" onClick={() => onScenarioTest(skill.id)}>Scenario Test Ready</Button>}

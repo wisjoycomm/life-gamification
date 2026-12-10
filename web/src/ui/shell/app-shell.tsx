@@ -2,16 +2,20 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { readSavedTheme, setTheme } from "../../config/themes";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
+import { CheatPanel } from "../dev/cheat-panel";
+import { TreeCatalog } from "../dev/tree-catalog";
 import { FocusGarden } from "../focus";
 import { FriendsScreen } from "../friends";
 import dynamic from "next/dynamic";
 import { WeeklyPlan } from "../plan";
-import { ButtonLink, Card } from "../primitives";
+import { Card } from "../primitives";
 import { PortfolioScreen } from "../prof";
 import { RankUp } from "../rankup/rankup";
 import { ChronicleReportsScreen } from "../reports";
+import { SettingsScreen } from "../settings";
 import { SoulScreen } from "../soul";
 import { Status } from "../status/status";
 import { starterProfile } from "../status/status-data";
@@ -50,6 +54,7 @@ function Shell() {
   const main = useRef<HTMLElement>(null);
   const previous = useRef(view);
   useEffect(() => {
+    setTheme(readSavedTheme());
     let mounted = true;
     if (!useStore.getState().engine) void load(starterProfile).catch(() => { if (mounted) setUnavailable(true); });
     return () => { mounted = false; };
@@ -68,13 +73,7 @@ function Shell() {
   const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
   const vaultOpen = vault?.unlocked && !vault.recoveryPhrase;
   const screens = {
-    status: <><Status profile={profile} local={local} />
-      <nav className="shell-more mobile-only" aria-label="More views">
-        <ButtonLink href={viewHref("vault")} className="paper-button">Personal Vault</ButtonLink>
-        {secondaryViews.filter(([key]) => key !== "reports").map(([key, label]) => (
-          <ButtonLink key={key} href={viewHref(key)} className="paper-button">{label}</ButtonLink>
-        ))}
-      </nav>
+    status: <><Status profile={profile} local={local} tempo={tempo} vaultOpen={Boolean(vaultOpen)} />
       <WorkspacePreview /></>,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
     focus: <FocusGarden />,
@@ -84,16 +83,18 @@ function Shell() {
     prof: <PortfolioScreen />,
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
-    settings: <Card className="shell-placeholder"><h1>Settings</h1><p>This view is not available yet.</p><ButtonLink href="#status">Back to Status</ButtonLink></Card>,
+    settings: <SettingsScreen />,
   } satisfies Record<Exclude<View, "hub">, ReactNode>;
-  if (view === "hub") return <GameHub />;
+  const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
+  if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
+  if (view === "hub") return <><GameHub />{devPanel}</>;
   return (
-    <div className="app-shell" data-view={view}>
+    <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <aside className="shell-sidebar">
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">Paper Journal &middot; 8 Stats</span></header>
         <nav className="shell-nav" aria-label="Main">
           {sidebarViews.map(([key, label], index) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} data-parent-view={key === "status" && (view === "soul" || view === "prof" || view === "reports") || undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} data-parent-view={key === "status" && (view === "soul" || view === "prof" || view === "reports" || view === "settings") || undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
               <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && <small className="desktop-only"> &middot; Vault</small>}
             </a>
           ))}
@@ -109,6 +110,7 @@ function Shell() {
         {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing the sample profile.</p>}
         {screens[view]}
       </main>
+      {devPanel}
     </div>
   );
 }

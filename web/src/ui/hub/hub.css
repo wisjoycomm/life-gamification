@@ -1,5 +1,5 @@
 .hub-shell { min-height: 100dvh; background: var(--bg-paper); }
-.hub-main { min-width: 0; padding: 0 20px 92px; }
+.hub-main { min-width: 0; max-width: 430px; margin-inline: auto; padding: 0 20px 92px; }
 .hub-main h1 { font-size: 21px; line-height: 28px; }
 .hub-mobile-header { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border-divider); }
 .hub-desktop, .hub-sidebar, .hub-portfolio { display: none; }
@@ -20,32 +20,33 @@
 .raid-art { position: absolute; right: 18px; top: 91px; width: 70px; pointer-events: none; }
 .raid-diamond { fill: #3f3f46; stroke: #faf8f4; stroke-width: 3; }
 .raid-slash { display: none; fill: none; stroke: #f59e0b; stroke-width: 3; }
-.hub-raid .ui-button:disabled { min-height: 32px; margin-top: 10px; min-width: 132px; padding: 3px 10px; border-radius: 999px; border-color: #e5dfd3; background: #faf8f4; color: #1c1917; font-size: 11px; }
-.hub-kicker { color: var(--ink-secondary); font: 700 10px/14px var(--font-metrics); }
+.hub-raid .ui-button { min-block-size: 32px; min-height: 32px; margin-top: 10px; min-inline-size: 132px; min-width: 132px; padding: 3px 10px; border-radius: 999px; border-color: #e5dfd3; background: #faf8f4; color: #1c1917; font-size: 11px; }
+.hub-raid .ui-button:disabled { opacity: 0.92; }
+.hub-kicker { color: var(--ink-muted); font: 700 10px/14px var(--font-metrics); }
 .hub-games { margin-top: 16px; }
 .hub-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
 .hub-game { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; min-height: 112px; padding: 11px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-card); color: var(--ink-primary); text-align: left; }
 button.hub-game:not(:disabled) { cursor: pointer; }
 button.hub-game:not(:disabled):hover { border-color: var(--accent-sage); }
-button.hub-game:disabled { cursor: not-allowed; }
+button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 .hub-game:focus-visible, .hub-shell nav a:focus-visible { outline: 2px solid var(--accent-indigo); outline-offset: 2px; }
 .hub-game strong { margin-top: 5px; font-size: 14px; line-height: 19px; }
 .hub-game-description { color: var(--ink-secondary); font-size: 11px; line-height: 16px; }
-.hub-custom-game { background: var(--bg-well); border-color: var(--ink-primary); }
+.hub-custom-game { background: var(--bg-well); border-width: 1.2px; border-color: var(--ink-primary); }
 .hub-steam { position: relative; min-height: 144px; margin-top: 20px; padding: 13px 15px 10px; border-radius: 16px; }
 .hub-steam .hub-pill { position: absolute; top: 9px; right: 13px; }
 .hub-steam h3 { margin-top: 12px; font: 700 14px/19px var(--font-body); }
 .hub-steam p { margin-top: 6px; color: var(--ink-secondary); font-size: 12px; line-height: 18px; }
-.hub-steam .ui-button { min-height: 26px; margin-top: 6px; border-radius: 999px; padding: 3px 12px; font-size: 10px; }
+.hub-steam .ui-button { min-block-size: 26px; min-height: 26px; margin-top: 6px; border-radius: 999px; padding: 3px 12px; font-size: 10px; }
 .hub-notice { margin-top: 12px; color: var(--ink-secondary); font-size: 12px; }
 .hub-notice:empty { display: none; }
 .hub-tabs { position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); z-index: 1; min-height: 72px; padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--border-hairline); background: var(--bg-card); }
-.hub-shell nav :is(a, span) { position: relative; display: flex; align-items: center; gap: 7px; color: var(--ink-secondary); }
-.hub-tabs :is(a, span) { flex-direction: column; padding: 16px 2px 12px; font: 500 11px/14px var(--font-body); }
-.hub-shell nav :is(a, span)::before { content: ""; width: 12px; height: 12px; border: 1.5px solid var(--ink-muted); border-radius: 50%; }
+.hub-shell nav :is(a, span) { position: relative; display: flex; align-items: center; gap: 7px; color: var(--ink-muted); }
+.hub-tabs :is(a, span) { flex-direction: column; gap: 8px; min-height: 72px; padding: 16px 0 20px; font: 500 11px/14px var(--font-body); }
+.hub-shell nav :is(a, span)::before { content: ""; width: 12px; height: 12px; margin: 1px 0; border: 1.5px solid var(--ink-muted); border-radius: 50%; }
 .hub-shell nav [aria-current] { color: var(--ink-primary); font-weight: 700; }
-.hub-shell nav [aria-current]::before { background: var(--ink-primary); border-color: var(--ink-primary); }
-.hub-tabs [aria-current]::after { content: ""; position: absolute; top: 0; width: 32px; height: 2px; border-radius: 2px; background: var(--ink-primary); }
+.hub-shell nav [aria-current]::before { width: 14px; height: 14px; margin: 0; background: var(--ink-primary); border-color: var(--ink-primary); }
+.hub-tabs [aria-current]::after { content: ""; position: absolute; top: 0; width: 32px; height: 2.5px; border-radius: 2px; background: var(--ink-primary); }
 .dungeon { display: grid; gap: 12px; margin-top: 20px; padding: 16px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
 .dungeon-stage { overflow: hidden; border-radius: 12px; }
 .dungeon-stage canvas { width: 100%; height: auto; }
@@ -54,7 +55,7 @@ button.hub-game:disabled { cursor: not-allowed; }
 /* The sidebar and central grid fit before the optional D2 portfolio does. */
 @media (min-width: 820px) {
   .hub-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; padding-right: 28px; }
-  .hub-main { padding: 28px 0 0; }
+  .hub-main { max-width: none; margin-inline: 0; padding: 28px 0 0; }
   .hub-notice { margin-top: 8px; line-height: 16px; }
   .hub-mobile, .hub-mobile-header, .hub-sdk, .hub-tabs { display: none; }
   .hub-desktop { display: inline; }
@@ -63,8 +64,8 @@ button.hub-game:disabled { cursor: not-allowed; }
   .hub-sidebar header strong { font: 700 22px/30px var(--font-display); }
   .hub-sidebar header p, .hub-tempo p { color: var(--ink-secondary); font: 500 10px/14px var(--font-metrics); }
   .hub-side-nav { display: grid; gap: 6px; }
-  .hub-side-nav :is(a, span) { min-height: 38px; gap: 12px; padding: 0 13px; border: 1px solid transparent; border-radius: 10px; font-size: 13px; }
-  .hub-side-nav :is(a, span)::before { width: 10px; height: 10px; }
+  .hub-side-nav :is(a, span) { min-height: 38px; gap: 12px; padding: 0 13px; border: 1px solid transparent; border-radius: 10px; font-size: 13px; color: var(--ink-secondary); }
+  .hub-side-nav :is(a, span)::before, .hub-side-nav [aria-current]::before { width: 10px; height: 10px; margin: 0; }
   .hub-side-nav [aria-current] { border-color: var(--border-hairline); background: var(--bg-card); }
   .hub-tempo { display: grid; gap: 8px; min-height: 142px; margin-top: auto; padding: 13px; }
   .hub-tempo .hub-pill { height: 26px; }
@@ -78,7 +79,7 @@ button.hub-game:disabled { cursor: not-allowed; }
   .raid-art { top: 134px; right: auto; left: 50%; width: 140px; transform: translateX(-50%); }
   .raid-slash { display: initial; }
   .raid-crit { top: 142px; left: calc(50% + 68px); color: #b91c1c; }
-  .hub-raid .ui-button:disabled { position: absolute; left: 23px; bottom: 19px; min-width: 186px; min-height: 38px; font-size: 12px; }
+  .hub-raid .ui-button { position: absolute; left: 23px; bottom: 19px; min-width: 186px; min-height: 38px; font-size: 12px; }
   .hub-games { min-height: 336px; margin-top: 20px; padding: 17px 19px 21px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
   .hub-kicker { font-size: 11px; line-height: 15px; }
   .hub-grid { gap: 16px; margin-top: 16px; }

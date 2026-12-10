@@ -27,8 +27,10 @@ Designed for daily habit tracking without neon eye fatigue. All colors live as C
 ### Optional Switchable Skins
 1. `warm-paper` *(Default)*
 2. `minimal-white` (`#FFFFFF` canvas, `#0F172A` ink, `#0284C7` accent)
-3. `tarot-arcana` (`#130E1C` plum parchment, `#D4AF37` antique gold)
-4. `solo-dark` (`#0B101B` dark slate, `#22D3EE` cyan HUD)
+3. `sakura-parchment` (`#FDF7F5` blossom paper, `#2C1D1F` ink, `#C45B6E` rose accent)
+4. `forest-moss` (`#0F1A16` botanical dusk, `#EDF5EF` ink, `#6EE7B7` emerald accent)
+5. `tarot-arcana` (`#130E1C` plum parchment, `#D4AF37` antique gold)
+6. `solo-dark` (`#0B101B` dark slate, `#22D3EE` cyan HUD)
 
 ---
 

@@ -2,7 +2,9 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { cheatDayStatus, localDay, questIds, usePlanStore, weeklyQuota } from "../../store/plan";
+import { useStore } from "../../store/store";
 import { Button, Card, StatValue, TextField } from "../primitives";
+import { decimal, starterProfile, summarizeStats } from "../status/status-data";
 import "./plan.css";
 
 const tempos = { normal: "Normal", sprint: "Sprint", recovery: "Recovery" } as const;
@@ -16,6 +18,8 @@ const quests = {
 // Bottom navigation belongs to the app shell (T-13).
 export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   const { plan, error, load, save, setTempo, useCheatDay, complete, reschedule, log } = usePlanStore();
+  const profile = useStore((state) => state.engine?.profile) ?? starterProfile;
+  const { ready } = summarizeStats(profile);
   const [notice, setNotice] = useState("");
   // Refresh on focus so a PWA left open overnight shows the current day on return.
   const [now, setNow] = useState(() => new Date());
@@ -79,10 +83,10 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
         </StatValue>
       </Card>
 
-      <Card className="plan-rank">
-        <strong>INT 3.0 ceiling {"\u00b7"} Rank-Up Test ready</strong>
+      {ready.length > 0 && <Card className="plan-rank">
+        <strong>{ready[0].key} {decimal(ready[0].value)} ceiling {"\u00b7"} Rank-Up Test ready</strong>
         <Button className="plan-hit" onClick={onRankUpTest} aria-label="Open Rank-Up Test"><span>Test {"\u2192"}</span></Button>
-      </Card>
+      </Card>}
 
       <Card className="plan-checklist">
         <ul aria-label="Weekly quests">

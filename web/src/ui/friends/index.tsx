@@ -22,7 +22,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     <Card className="paper-callout sage">
       <h2 className="paper-kicker">Open social (no password)</h2>
       <p><strong>Focusing now:</strong> {focusingFriends.join(", ") || "No friends focusing"} <span className="paper-meta">&middot; Co-op Streak: {coopStreak}d</span></p>
-      <p className="paper-meta">Join {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} or {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="/hub">Boss Raid</a>} &rarr;</p>
+      <p className="paper-meta">Join {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} or {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="#hub">Boss Raid</a>} &rarr;</p>
     </Card>
     <div className="paper-callout indigo paper-row">
       <p>{open ? "VAULT OPEN · CHA Diary (Session)" : "VAULT LOCKED · CHA Diary"}</p>
@@ -30,7 +30,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     </div>
     <h2 className="paper-kicker">Relationship diary (private &middot; AES-256)</h2>
     {open ? <Diary key={vault.epoch} adding={addingAt === vault.epoch} close={() => setAddingAt(null)} />
-      : <Card className="paper-list"><p>Unlock Personal Vault to view your diary.</p></Card>}
+      : <Card className="paper-list paper-locked-diary"><p>Unlock Personal Vault to view your diary.</p><ButtonLink href="#vault" className="paper-secondary">Unlock Personal Vault</ButtonLink></Card>}
     <p className="paper-foot">Names, links and notes are encrypted before storage. Auto-locks on exit.</p>
   </section>;
 }
@@ -56,20 +56,26 @@ function Diary({ adding, close }: { adding: boolean; close: () => void }) {
   }
   async function log(event: FormEvent<HTMLFormElement>, id: string) {
     event.preventDefault();
-    const note = String(new FormData(event.currentTarget).get("note")).trim();
+    const fields = new FormData(event.currentTarget);
+    const note = String(fields.get("note")).trim();
+    const sentiment = String(fields.get("sentiment") || "");
     if (!note) return setInputError("Enter an interaction note.");
     setInputError("");
-    if (data && await save(data.map(contact => contact.id === id ? { ...contact,
-      interactions: [...contact.interactions, { at: new Date().toISOString(), note }] } : contact))) setLogging(null);
+    if (data && await save(data.map(contact => contact.id === id ? {
+      ...contact,
+      sentiment: sentiment || contact.sentiment,
+      interactions: [...contact.interactions, { at: new Date().toISOString(), note }],
+    } : contact))) setLogging(null);
   }
   return <>
-    {(error || inputError) && <p role="alert">{error || inputError}</p>}
+    {error && <p role="alert">{error}</p>}
     {adding && data && <Card><form className="paper-form" onSubmit={event => void add(event)}>
       <TextField label="Name" name="name" maxLength={120} required />
       <TextField label="HTTPS profile link" name="link" type="url" maxLength={2048} placeholder="https://" required />
       <label>Closeness: {closeness}/5<input className="ui-input" type="range" min={1} max={5} value={closeness}
         onChange={event => setCloseness(event.target.valueAsNumber)} /></label>
       <label>Sentiment<select className="ui-input" name="sentiment"><option>Warmth</option><option>Respect</option><option>Friction</option></select></label>
+      {inputError && <p role="alert">{inputError}</p>}
       <Button type="submit" disabled={saving}>Save Link</Button>
     </form></Card>}
     {!data ? !error && <p role="status">Opening diary...</p> : <Card className="paper-list">
@@ -78,21 +84,24 @@ function Diary({ adding, close }: { adding: boolean; close: () => void }) {
         const last = contact.interactions.at(-1);
         const days = inactiveDays(last?.at ?? contact.addedAt);
         const cooling = days >= 14;
+        const tone = cooling || contact.sentiment === "Friction" ? "ochre" : contact.sentiment === "Respect" ? "indigo" : "sage";
         const link = httpsLink(contact.href);
         return <article className={cooling ? "paper-item paper-cooling" : "paper-item"} key={contact.id}>
           <header className="paper-identity">
-            <span className={`paper-avatar ${cooling ? "ochre" : "sage"}`} aria-hidden="true">{contact.name.slice(0, 1).toUpperCase()}</span>
+            <span className={`paper-avatar ${tone}`} aria-hidden="true">{contact.name.slice(0, 1).toUpperCase()}</span>
             <div><h3>{contact.name}</h3><p className="paper-meta">{link?.hostname}</p></div>
-            <p className={`paper-badge ${cooling ? "ochre" : "sage"}`}>{contact.sentiment} / {cooling ? "Cooling" : `${contact.closeness}/5`}</p>
+            <p className={`paper-badge ${tone}`}>{contact.sentiment} &middot; {cooling ? "Cooling" : `${contact.closeness}/5`}</p>
           </header>
           <p>{last ? `Last: ${last.note}` : "No interactions logged yet."}</p>
           {cooling && <p className="paper-meta">{days} days without an interaction. Time to reach out?</p>}
           <div className="paper-actions">
             {link && <ButtonLink className="paper-secondary" href={link.href} target="_blank" rel="noopener noreferrer">Open Profile</ButtonLink>}
-            <Button aria-expanded={logging === contact.id} onClick={() => { setInputError(""); setLogging(logging === contact.id ? null : contact.id); }}>+ Log Interaction</Button>
+            <Button className={cooling ? "paper-ochre-solid" : undefined} aria-expanded={logging === contact.id} onClick={() => { setInputError(""); setLogging(logging === contact.id ? null : contact.id); }}>{cooling ? "+ Resolve / Log" : "+ Log Interaction"}</Button>
           </div>
           {logging === contact.id && <form className="paper-form" onSubmit={event => void log(event, contact.id)}>
             <TextField name="note" label="Interaction note" maxLength={1000} required />
+            <label>Sentiment<select className="ui-input" name="sentiment" defaultValue={contact.sentiment}><option>Warmth</option><option>Respect</option><option>Friction</option></select></label>
+            {inputError && <p role="alert">{inputError}</p>}
             <Button type="submit" disabled={saving}>Save Interaction</Button>
           </form>}
           {contact.interactions.length > 0 && <details><summary>Interaction history ({contact.interactions.length})</summary>

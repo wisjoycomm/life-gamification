@@ -1,9 +1,9 @@
 "use client";
 
 import Dexie, { type Table } from "dexie";
-import { createContext, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { createVault, createVaultSession, type Biometric, type Scope, type VaultEnvelope, type VaultSetup } from "../../vault";
-import { Button, ButtonLink, Card, TextField } from "../primitives";
+import { Button, ButtonLink, Card } from "../primitives";
 import "./screens.css";
 
 // ponytail: device-local encrypted documents; add authenticated sync with conflict handling.
@@ -102,6 +102,7 @@ export function VaultGate({ children }: { children: ReactNode }) {
 
 export function VaultLockScreen() {
   const vault = useVault();
+  const passwordId = useId();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [recovery, setRecovery] = useState(false);
@@ -143,24 +144,36 @@ export function VaultLockScreen() {
         <p>Save this recovery key somewhere safe. It will only be shown once.</p>
         <code className="paper-note">{vault.recoveryPhrase}</code>
         <Button disabled={busy} onClick={() => void confirmRecovery()}>I saved my recovery key</Button>
-      </div> : vault?.unlocked ? <Button onClick={vault.lock}>Lock Vault</Button> : <>
+      </div> : vault?.unlocked ? <div className="paper-form paper-vault-links">
+        <ButtonLink href="#soul" className="paper-secondary">Open SOUL Chronicle &rarr;</ButtonLink>
+        <ButtonLink href="#friends" className="paper-secondary">Open Friends Diary &rarr;</ButtonLink>
+        <ButtonLink href="#prof" className="paper-secondary">Open PROF Portfolio &rarr;</ButtonLink>
+        <Button onClick={vault.lock}>Lock Vault</Button>
+      </div> : <>
         <Button className="paper-biometric" disabled={!ready || !setup || !vault?.biometric || busy} onClick={() => void unlock("biometric")}>
           Unlock with Face ID / Fingerprint
         </Button>
         {!vault?.biometric && <p className="paper-meta">Biometric unlock is not enrolled on this device.</p>}
         {!ready ? <p role="status">{vault?.session && vault.accountId.trim() ? "Loading vault..." : "Vault storage is unavailable."}</p> :
           <form className="paper-form paper-lock-password" onSubmit={submit}>
-            <TextField key={String(recovery)} name="secret" type="password" required disabled={busy}
-              label={recovery ? "Recovery key" : setup ? "Or enter vault password" : "Create a vault password"}
-              autoComplete={!setup ? "new-password" : recovery ? "off" : "current-password"} />
-            <Button type="submit" disabled={busy}>{setup ? "Unlock" : "Create Vault"}</Button>
+            <label htmlFor={passwordId}>{recovery ? "Recovery key" : setup ? "Or enter vault password" : "Create a vault password"}</label>
+            <div className="paper-lock-input-row">
+              <input id={passwordId} key={String(recovery)} name="secret" type="password" className="ui-input"
+                placeholder={recovery ? "Recovery key..." : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"}
+                required disabled={busy}
+                autoComplete={!setup ? "new-password" : recovery ? "off" : "current-password"} />
+              <Button type="submit" className="paper-secondary" disabled={busy}>{setup ? "Unlock" : "Create"}</Button>
+            </div>
             {setup && <Button className="paper-secondary paper-recovery-button" disabled={busy} onClick={() => setRecovery(value => !value)}>
               {recovery ? "Use vault password" : "Use recovery key"}
             </Button>}
           </form>}
       </>}
       {error && <p role="alert">{error}</p>}
-      <p className="paper-note">AES-256-GCM encrypted. Locks on exit, when hidden, or after 5 minutes of inactivity.</p>
+      <div className="paper-note paper-lock-secnote">
+        <p>&bull; WebAuthn + AES-256-GCM encryption</p>
+        <p>&bull; Key lives in RAM only &mdash; wiped on exit</p>
+      </div>
     </Card>
     <ButtonLink href="#status" className="paper-secondary paper-lock-exit">Back to Status</ButtonLink>
   </section>;

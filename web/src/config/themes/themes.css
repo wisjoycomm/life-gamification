@@ -44,6 +44,7 @@
 }
 
 :root[data-theme="minimal-white"] {
+  color-scheme: light;
   --bg-paper: #ffffff;
   --bg-card: #ffffff;
   --bg-well: #f1f5f9;
@@ -57,6 +58,34 @@
   --accent-brand: #0284c7;
 }
 
+:root[data-theme="sakura-parchment"] {
+  color-scheme: light;
+  --bg-paper: #fdf7f5;
+  --bg-card: #ffffff;
+  --bg-well: #f7ebe7;
+  --bg-garden: #f3e3dd;
+  --bg-overlay: #eddcd6;
+  --border-hairline: #e9d5cf;
+  --border-divider: #f1e2dd;
+  --ink-primary: #2c1d1f;
+  --ink-secondary: #664c50;
+  --ink-muted: #9b7c82;
+  --accent-sage: #2d6a4f;
+  --accent-sage-bg: #e9f5ee;
+  --accent-sage-border: #b7dec9;
+  --accent-ochre: #b45309;
+  --accent-ochre-bg: #fef5e7;
+  --accent-ochre-border: #f3d19c;
+  --accent-brick: #b91c1c;
+  --accent-brick-bg: #fdecec;
+  --accent-brick-border: #f2b8b5;
+  --accent-indigo: #6d3b8e;
+  --accent-indigo-bg: #f5ecfb;
+  --accent-indigo-border: #dfc5ee;
+  --accent-brand: #c45b6e;
+}
+
+:root[data-theme="forest-moss"],
 :root[data-theme="tarot-arcana"],
 :root[data-theme="solo-dark"] {
   color-scheme: dark;
@@ -74,6 +103,19 @@
   --accent-indigo: #c7d2fe;
   --accent-indigo-bg: #242449;
   --accent-indigo-border: #535681;
+}
+
+:root[data-theme="forest-moss"] {
+  --bg-paper: #0f1a16;
+  --bg-card: #172721;
+  --bg-well: #13211c;
+  --bg-garden: #13211c;
+  --border-hairline: #2b4439;
+  --border-divider: #21362d;
+  --ink-primary: #edf5ef;
+  --ink-secondary: #b8cec0;
+  --ink-muted: #89a695;
+  --accent-brand: #6ee7b7;
 }
 
 :root[data-theme="tarot-arcana"] {

@@ -5,8 +5,10 @@ import { defaultTheme } from "../../config/themes";
 import { STAT_KEYS, type Profile } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
+import { useStore } from "../../store/store";
 import { Button, Card, StatValue } from "../primitives";
 import { primaryViews, sidebarViews, viewHref } from "../shell/navigation";
+import { starterProfile } from "../status/status-data";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
@@ -69,6 +71,7 @@ const cards = [
 ];
 
 export default function GameHub() {
+  const engine = useStore((state) => state.engine);
   const [player, setPlayer] = useState<Player>();
   const [monthly, setMonthly] = useState<Monthly>();
   const [run, setRun] = useState<Run>();
@@ -145,9 +148,15 @@ export default function GameHub() {
     }
   }
 
-  const combat = player?.snapshot.combatStats;
-  const mana = player ? `${player.snapshot.mana} Mana` : "Mana —";
-  const stats = `HP ${combat?.hp ?? "—"} · ATK ${combat?.physAtk ?? "—"} · CRIT ${combat ? `${combat.critPct}%` : "—"}`;
+  const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? starterProfile, { shards: 0, themeId: defaultTheme, runToken: "" });
+  const combat = displaySnapshot.combatStats;
+  const mana = `${displaySnapshot.mana} Mana`;
+  const stats = `HP ${combat.hp} · ATK ${combat.physAtk} · CRIT ${combat.critPct}%`;
+  const noticeText = message || (loading ? "Loading SDK stats…" : busy ? "Contacting the game server…" : !run && player && player.snapshot.mana < entryMana ? "Not enough Mana to start Ink Dungeon." : "");
+  const noticeBlock = <>
+    <p className="hub-notice" role="status">{noticeText}</p>
+    {pending && !busy && <Button onClick={() => settle(pending)}>Retry sending result</Button>}
+  </>;
 
   return <div className="hub-shell">
     <aside className="hub-sidebar">
@@ -156,7 +165,7 @@ export default function GameHub() {
       <Card className="hub-tempo"><p className="hub-kicker">TEMPO &amp; VAULT</p><span className="hub-pill">{player?.tempo ?? "Tempo unavailable"}</span><p>Private Vault not accessed</p></Card>
     </aside>
     <main className="hub-main" ref={main} tabIndex={-1} aria-label="Game Hub">
-      {run ? <run.Cartridge snapshot={run.snapshot} startedAt={run.startedAt} busy={busy || !!pending} onResult={settle} /> : <>
+      {run ? <><run.Cartridge snapshot={run.snapshot} startedAt={run.startedAt} busy={busy || !!pending} onResult={settle} />{noticeBlock}</> : <>
         <header className="hub-mobile-header"><h1>Game Hub</h1><span className="hub-pill indigo">{mana}</span></header>
         <Card className="hub-sdk"><StatValue>SDK Stats: {stats} · SOUL ULT —</StatValue></Card>
         <section className="hub-raid" aria-label="Weekly Co-op Boss Raid">
@@ -171,6 +180,7 @@ export default function GameHub() {
         </section>
         <section className="hub-games" aria-labelledby="hub-games-title">
           <h2 id="hub-games-title" className="hub-kicker"><span className="hub-mobile">MY MINI-GAMES (LIFEOS GAME SDK)</span><span className="hub-desktop">MY GAME HUB (ROBLOX-STYLE · PLUG PIXIJS OR SANDBOXED IFRAME)</span></h2>
+          {noticeBlock}
           <div className="hub-grid">
             {cards.map(([tag, wideTag, name, wideName, desc, wideDesc, detail, tone, wideDetail], i) => {
               const content = <><span className={`hub-pill ${tone}`}><span className="hub-mobile">{tag}</span><span className="hub-desktop">{wideTag}</span></span>
@@ -189,8 +199,6 @@ export default function GameHub() {
           <Button disabled>Link Steam (Coming Soon)</Button>
         </Card>
       </>}
-      <p className="hub-notice" role="status">{message || (loading ? "Loading SDK stats…" : busy ? "Contacting the game server…" : !run && player && player.snapshot.mana < entryMana ? "Not enough Mana to start Ink Dungeon." : "")}</p>
-      {pending && !busy && <Button onClick={() => settle(pending)}>Retry sending result</Button>}
     </main>
     <Portfolio player={player} monthly={monthly} />
     <Navigation />

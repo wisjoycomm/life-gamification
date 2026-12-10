@@ -49,7 +49,7 @@
   --plan-pill-ink: var(--accent-ochre);
 }
 
-.plan-cheat > span { inline-size: 100px; min-block-size: 28px; }
+.plan-cheat > span { min-inline-size: 100px; min-block-size: 28px; white-space: nowrap; }
 
 .plan-tempo {
   display: grid;
@@ -69,7 +69,7 @@
 
 .plan-quota, .plan-rank, .plan-checklist { margin-block-end: 12px; }
 .plan-quota { min-height: 62px; padding: 9px 13px; border-radius: 14px; }
-.plan-quota h2 { margin-block-end: 8px; font: 700 9px/12px var(--font-metrics); color: var(--ink-secondary); text-transform: uppercase; }
+.plan-quota h2 { margin-block-end: 8px; font: 700 9px/12px var(--font-metrics); color: var(--ink-muted); text-transform: uppercase; }
 .plan-quota .ui-stat { font: 700 11px/15px var(--font-metrics); }
 .plan-quota .ui-stat span { white-space: nowrap; }
 
@@ -90,7 +90,7 @@
   font: 700 10px/12px var(--font-metrics);
 }
 
-.plan-checklist { margin-block-end: 16px; padding: 0; border-radius: 16px; }
+.plan-checklist { margin-block-end: 16px; padding: 0; border-radius: 16px; overflow: hidden; }
 .plan-checklist ul { margin: 0; padding: 0; list-style: none; }
 .plan-quest {
   position: relative;
@@ -105,6 +105,10 @@
 .plan-quest:first-child { border-radius: 15px 15px 0 0; }
 .plan-quest[data-done="true"]:not([data-quest="run"]) { background: color-mix(in srgb, var(--accent-sage-bg) 40%, var(--bg-card)); }
 .plan-quest[data-quest="friend"][data-done="false"] { background: color-mix(in srgb, var(--accent-ochre-bg) 25%, var(--bg-card)); }
+:root:not([data-theme]) .plan-quest[data-done="true"]:not([data-quest="run"]),
+:root[data-theme="warm-paper"] .plan-quest[data-done="true"]:not([data-quest="run"]) { background: #f6fbf8; }
+:root:not([data-theme]) .plan-quest[data-quest="friend"][data-done="false"],
+:root[data-theme="warm-paper"] .plan-quest[data-quest="friend"][data-done="false"] { background: #fffdf7; }
 .plan-quest[data-done="true"], .plan-quest[data-quest="run"] {
   --plan-pill-bg: var(--accent-sage-bg);
   --plan-pill-border: var(--accent-sage-border);
@@ -144,6 +148,9 @@
 .plan-notes summary { min-height: 44px; display: list-item; align-content: center; cursor: pointer; }
 .plan-sr, .plan-log label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
+@media (max-width: 420px) {
+  .plan-quota .ui-stat { letter-spacing: -0.02em; }
+}
 @media (max-width: 360px) {
   .weekly-plan { padding-inline: 12px; }
 }
