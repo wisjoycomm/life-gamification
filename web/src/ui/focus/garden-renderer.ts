@@ -1,4 +1,4 @@
-import type { Application, Container, Graphics, Text } from "pixi.js";
+import type { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from "pixi.js";
 import {
   BEACH_HEADLANDS,
   CLIFF_ISLETS,
@@ -24,14 +24,22 @@ import {
   type TreeSpecies,
   type TreeWonder,
 } from "./garden-pcg";
-import { createGrassWindFilter, type GrassWindShaderHandle } from "./grass-shader";
+import { createGrassFieldMesh, type GrassClusterSpec, type GrassFieldMeshHandle } from "./grass-shader";
+import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
+import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import {
+  evalAdornmentLifecycle,
   evalBirdNestCycle,
   evalFairyHouseCycle,
   evalFairyLanternCycle,
   evalGlowMushroomsCycle,
+  evalLeafTurnover,
   evalOwlHollowCycle,
+  evalShakeDropChance,
   evalWindChimeCycle,
+  stepFallingBody,
+  type FallingBody,
+  type FallingLeafShape,
 } from "./wonder-loops";
 
 export type GardenState = {
@@ -52,11 +60,13 @@ export type GardenState = {
   target: "INT" | "PROF";
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
+  loopSpeed?: number;
+  loopTimeOverride?: number | null;
 };
 
 export type GardenController = {
   update: (next: GardenState) => void;
-  rustle: (normX?: number, normY?: number) => void;
+  rustle: (normX?: number, normY?: number, screenSpace?: boolean) => void;
   tap: (localX: number, localY: number) => boolean;
   hover: (localX: number, localY: number) => boolean;
   closePopup: () => boolean;
@@ -336,7 +346,21 @@ const STARS = [
   [48, 68, 0.8], [136, 58, 0.9],
 ] as const;
 
-type CloudState = { g: Graphics; x: number; y: number; speed: number; scale: number; lobes: number };
+type CloudState = { g: Graphics; sprite: Sprite | null; x: number; y: number; speed: number; scale: number; lobes: number; idx: number };
+type CanopySpriteEntry = {
+  sprite: Sprite;
+  baseColor: number;
+  baseAlpha: number;
+  baseScaleX: number;
+  baseScaleY: number;
+  baseX: number;
+  baseY: number;
+  baseRot: number;
+  appearM: number;
+  isBlossom: boolean;
+  shedRecovery: number;
+  regrowDelay: number;
+};
 type Companion = { root: Container; swayOffset: number; swayAmp: number };
 type Mote = { g: Graphics; x: number; y: number; vy: number; phase: number; amp: number; scale: number };
 type LeafParticle = { g: Graphics; x: number; y: number; vx: number; vy: number; spin: number; active: boolean; life: number };
@@ -395,18 +419,20 @@ function perp(dx: number, dy: number): [number, number] {
   return [-dy / len, dx / len];
 }
 
-function drawTaperedBranch(
-  g: Graphics,
+type BranchRibbonSample = {
+  cx: number;
+  cy: number;
+  nx: number;
+  ny: number;
+  r: number;
+};
+
+function sampleBranchRibbon(
   seg: BranchSegment,
   t: number,
-  fillCol: number,
-  shadowCol: number,
-  hiCol: number,
-  highlight: boolean,
-  posScale = 1,
-  girthScale = 1,
-) {
-  if (t <= 0.02) return;
+  posScale: number,
+  girthScale: number,
+): BranchRibbonSample[] {
   const sx0 = seg.x0 * posScale;
   const sy0 = seg.y0 * posScale;
   const scx = seg.cx * posScale;
@@ -414,44 +440,119 @@ function drawTaperedBranch(
   const sx1 = seg.x1 * posScale;
   const sy1 = seg.y1 * posScale;
 
-  const qx0 = sx0 + (scx - sx0) * t;
-  const qy0 = sy0 + (scy - sy0) * t;
-  const qx1 = scx + (sx1 - scx) * t;
-  const qy1 = scy + (sy1 - scy) * t;
-  const bx = qx0 + (qx1 - qx0) * t;
-  const by = qy0 + (qy1 - qy0) * t;
-
+  const steps = 8;
   const tipTaper = t < 1 ? 0.42 + 0.58 * t : 1;
-  const r0 = seg.w0 * 0.5 * girthScale;
-  const r1 = (seg.w0 + (seg.w1 - seg.w0) * t) * 0.5 * girthScale * tipTaper;
-  const rMid = (r0 + r1) * 0.5;
+  const rStart = seg.w0 * 0.5 * girthScale;
+  const rEnd = (seg.w0 + (seg.w1 - seg.w0) * t) * 0.5 * girthScale * tipTaper;
 
-  const [nx0, ny0] = perp(qx0 - sx0 || bx - sx0, qy0 - sy0 || by - sy0);
-  const [nxM, nyM] = perp(bx - sx0, by - sy0);
-  const [nx1, ny1] = perp(bx - qx0 || bx - sx0, by - qy0 || by - sy0);
+  const samples: BranchRibbonSample[] = [];
+  for (let i = 0; i <= steps; i++) {
+    const u = i / steps;
+    const tt = t * u;
+    const om = 1 - tt;
+    const cx = om * om * sx0 + 2 * om * tt * scx + tt * tt * sx1;
+    const cy = om * om * sy0 + 2 * om * tt * scy + tt * tt * sy1;
 
-  g.moveTo(sx0 - nx0 * r0, sy0 - ny0 * r0)
-    .quadraticCurveTo(qx0 - nxM * rMid, qy0 - nyM * rMid, bx - nx1 * r1, by - ny1 * r1)
-    .lineTo(bx + nx1 * r1, by + ny1 * r1)
-    .quadraticCurveTo(qx0 + nxM * rMid, qy0 + nyM * rMid, sx0 + nx0 * r0, sy0 + ny0 * r0)
-    .closePath()
-    .fill(fillCol);
+    const tx = 2 * om * (scx - sx0) + 2 * tt * (sx1 - scx) || (sx1 - sx0) || 0;
+    const ty = 2 * om * (scy - sy0) + 2 * tt * (sy1 - scy) || (sy1 - sy0) || -1;
+    const [nx, ny] = perp(tx, ty);
 
-  // Seamless joint cap
-  g.circle(bx, by, r1).fill(fillCol);
+    // Smooth flared base collar where child limbs meet parent bark (eliminates pinched step seams)
+    const collarBoost = seg.depth >= 1 && u < 0.28 ? 1 + 0.16 * Math.pow(1 - u / 0.28, 2) : 1;
+    const r = (rStart + (rEnd - rStart) * u) * collarBoost;
+    samples.push({ cx, cy, nx, ny, r });
+  }
+  return samples;
+}
 
-  // Subtle shadow edge on the right side for depth
-  if (seg.depth <= 1) {
-    g.moveTo(sx0 + nx0 * r0 * 0.82, sy0 + ny0 * r0 * 0.82)
-      .quadraticCurveTo(qx0 + nxM * rMid * 0.82, qy0 + nyM * rMid * 0.82, bx + nx1 * r1 * 0.82, by + ny1 * r1 * 0.82)
-      .stroke({ color: shadowCol, width: Math.max(1, r1 * 0.55), cap: "round", alpha: 0.52 });
+function drawBranchBasePass(
+  g: Graphics,
+  seg: BranchSegment,
+  t: number,
+  fillStyle: { texture: Texture; color: number; textureSpace: "global"; matrix: Matrix } | number,
+  posScale = 1,
+  girthScale = 1,
+) {
+  if (t <= 0.02) return;
+  const samples = sampleBranchRibbon(seg, t, posScale, girthScale);
+  const polyPts: number[] = [];
+  for (let i = 0; i < samples.length; i++) {
+    const s = samples[i];
+    polyPts.push(s.cx - s.nx * s.r, s.cy - s.ny * s.r);
+  }
+  for (let i = samples.length - 1; i >= 0; i--) {
+    const s = samples[i];
+    polyPts.push(s.cx + s.nx * s.r, s.cy + s.ny * s.r);
+  }
+  g.poly(polyPts).fill(fillStyle);
+  const first = samples[0];
+  const last = samples[samples.length - 1];
+  g.circle(first.cx, first.cy, first.r * 0.96).fill(fillStyle);
+  g.circle(last.cx, last.cy, Math.max(0.6, last.r)).fill(fillStyle);
+}
+
+function drawBranchDetailPass(
+  g: Graphics,
+  seg: BranchSegment,
+  t: number,
+  shadowCol: number,
+  hiCol: number,
+  highlight: boolean,
+  posScale = 1,
+  girthScale = 1,
+) {
+  if (t <= 0.06) return;
+  const samples = sampleBranchRibbon(seg, t, posScale, girthScale);
+  // Keep shading & crevices strictly inside branch interior (avoiding u = 0 & u = 1 fork seams)
+  const startIdx = seg.depth >= 1 ? 1 : 0;
+  const endIdx = samples.length - 1;
+  if (endIdx <= startIdx) return;
+
+  // Cylindrical shaded ridge on right edge
+  if (seg.depth <= 2) {
+    const s0 = samples[startIdx];
+    g.moveTo(s0.cx + s0.nx * s0.r * 0.68, s0.cy + s0.ny * s0.r * 0.68);
+    for (let i = startIdx + 1; i <= endIdx; i++) {
+      const s = samples[i];
+      g.lineTo(s.cx + s.nx * s.r * 0.68, s.cy + s.ny * s.r * 0.68);
+    }
+    const midR = samples[Math.floor((startIdx + endIdx) * 0.5)].r;
+    g.stroke({ color: shadowCol, width: Math.max(0.85, midR * 0.42), cap: "round", alpha: 0.36 });
   }
 
-  // Sunlit rim on upper-left of trunk/primary boughs
-  if (highlight && seg.depth <= 1) {
-    g.moveTo(sx0 - nx0 * r0 * 0.78, sy0 - ny0 * r0 * 0.78)
-      .quadraticCurveTo(qx0 - nxM * rMid * 0.78, qy0 - nyM * rMid * 0.78, bx - nx1 * r1 * 0.78, by - ny1 * r1 * 0.78)
-      .stroke({ color: hiCol, width: Math.max(0.9, r1 * 0.35), cap: "round", alpha: 0.65 });
+  // Sunlit/moonlit warm rim ridge on left edge
+  if (highlight && seg.depth <= 2) {
+    const s0 = samples[startIdx];
+    g.moveTo(s0.cx - s0.nx * s0.r * 0.66, s0.cy - s0.ny * s0.r * 0.66);
+    for (let i = startIdx + 1; i <= endIdx; i++) {
+      const s = samples[i];
+      g.lineTo(s.cx - s.nx * s.r * 0.66, s.cy - s.ny * s.r * 0.66);
+    }
+    const midR = samples[Math.floor((startIdx + endIdx) * 0.5)].r;
+    g.stroke({ color: hiCol, width: Math.max(0.75, midR * 0.28), cap: "round", alpha: 0.46 });
+  }
+
+  // Curving organic interior wood-grain strands on trunks & primary boughs
+  if (seg.depth <= 1 && samples.length >= 6) {
+    const offsets = seg.depth === 0 ? [-0.32, 0.22] : [0.0];
+    for (const off of offsets) {
+      const gStart = Math.max(startIdx, 1);
+      const gEnd = Math.min(endIdx, samples.length - 2);
+      if (gEnd <= gStart) continue;
+      const pStart = samples[gStart];
+      g.moveTo(pStart.cx + pStart.nx * pStart.r * off, pStart.cy + pStart.ny * pStart.r * off);
+      for (let i = gStart + 1; i <= gEnd; i++) {
+        const s = samples[i];
+        const grainShift = off + Math.sin(i * 1.15 + seg.x1 * 0.1) * 0.08;
+        g.lineTo(s.cx + s.nx * s.r * grainShift, s.cy + s.ny * s.r * grainShift);
+      }
+      g.stroke({
+        color: off < 0 ? shadowCol : hiCol,
+        width: Math.max(0.7, 0.9 * girthScale),
+        cap: "round",
+        alpha: 0.26,
+      });
+    }
   }
 }
 
@@ -1104,6 +1205,71 @@ function drawRotatedDab(g: Graphics, x: number, y: number, rx: number, ry: numbe
   g.poly(pts).fill({ color, alpha });
 }
 
+function drawFallingLeafShape(
+  g: Graphics,
+  shape: FallingLeafShape,
+  x: number,
+  y: number,
+  size: number,
+  rot: number,
+  primary: number,
+  secondary: number,
+  alpha = 0.9,
+) {
+  const c = Math.cos(rot);
+  const s = Math.sin(rot);
+  const pt = (lx: number, ly: number): [number, number] => [x + lx * c - ly * s, y + lx * s + ly * c];
+
+  if (shape === "petal" || shape === "blossom") {
+    const [cx1, cy1] = pt(-size * 0.25, -size * 0.12);
+    const [cx2, cy2] = pt(size * 0.25, -size * 0.12);
+    const [tx, ty] = pt(0, size * 0.55);
+    const [nx, ny] = pt(0, -size * 0.45);
+    g.poly([tx, ty, cx1, cy1, nx, ny, cx2, cy2]).fill({ color: primary, alpha });
+    const [bx, by] = pt(0, size * 0.2);
+    g.circle(bx, by, Math.max(0.55, size * 0.22)).fill({ color: secondary, alpha: alpha * 0.65 });
+    return;
+  }
+
+  if (shape === "pine") {
+    const [bx, by] = pt(0, size * 0.55);
+    const [t1x, t1y] = pt(-size * 0.55, -size * 0.85);
+    const [t2x, t2y] = pt(0, -size * 1.0);
+    const [t3x, t3y] = pt(size * 0.52, -size * 0.82);
+    g.moveTo(bx, by).lineTo(t1x, t1y)
+      .moveTo(bx, by).lineTo(t2x, t2y)
+      .moveTo(bx, by).lineTo(t3x, t3y)
+      .stroke({ color: primary, width: Math.max(0.75, size * 0.24), cap: "round", alpha });
+    return;
+  }
+
+  if (shape === "willow") {
+    const L = size * 1.45;
+    const W = size * 0.34;
+    const [p0x, p0y] = pt(-L, 0);
+    const [p1x, p1y] = pt(-L * 0.25, -W);
+    const [p2x, p2y] = pt(L * 0.4, -W * 0.75);
+    const [p3x, p3y] = pt(L, 0);
+    const [p4x, p4y] = pt(L * 0.4, W * 0.75);
+    const [p5x, p5y] = pt(-L * 0.25, W);
+    g.poly([p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y, p5x, p5y]).fill({ color: primary, alpha });
+    g.moveTo(p0x, p0y).lineTo(p3x, p3y).stroke({ color: secondary, width: 0.55, alpha: alpha * 0.55 });
+    return;
+  }
+
+  // Pointed orchard/oak leaf with subtle central vein
+  const L = size * 1.08;
+  const W = size * 0.58;
+  const [p0x, p0y] = pt(-L, 0);
+  const [p1x, p1y] = pt(-L * 0.35, -W * 0.9);
+  const [p2x, p2y] = pt(L * 0.35, -W * 0.8);
+  const [p3x, p3y] = pt(L, 0);
+  const [p4x, p4y] = pt(L * 0.35, W * 0.8);
+  const [p5x, p5y] = pt(-L * 0.35, W * 0.9);
+  g.poly([p0x, p0y, p1x, p1y, p2x, p2y, p3x, p3y, p4x, p4y, p5x, p5y]).fill({ color: primary, alpha });
+  g.moveTo(p0x, p0y).lineTo(p3x, p3y).stroke({ color: secondary, width: 0.6, alpha: alpha * 0.48 });
+}
+
 function drawFlower(
   g: Graphics,
   x: number,
@@ -1229,10 +1395,11 @@ export function mountGardenScene(
   let gust = 0.35;
   let seedBurst = 0;
   let elapsed = 0;
+  let loopElapsed = 0;
   let clockCheckAccum = 0;
   let sampledHour = currentHour(state);
   let cleanupFn: (() => void) | undefined;
-  let pendingRustle: { x: number; y: number } | null = null;
+  let pendingRustle: { normX: number; normY: number; screenSpace: boolean } | null = null;
   let forceDraw: (() => void) | null = null;
   let tapHandler: ((localX: number, localY: number) => boolean) | null = null;
   let hoverHandler: ((localX: number, localY: number) => boolean) | null = null;
@@ -1250,9 +1417,9 @@ export function mountGardenScene(
       clockCheckAccum = 0;
       forceDraw?.();
     },
-    rustle(normX = 0.5, normY = 0.42) {
+    rustle(normX = 0.5, normY = 0.42, screenSpace = true) {
       gust = Math.min(1.35, gust + 0.85);
-      pendingRustle = { x: normX * W, y: normY * H };
+      pendingRustle = { normX, normY, screenSpace };
       forceDraw?.();
     },
     tap(localX, localY) {
@@ -1272,19 +1439,21 @@ export function mountGardenScene(
   };
 
   async function init() {
-    const { Application, Container, Filter, Graphics, Text, defaultFilterVert } = await import("pixi.js");
+    const { Application, Container, Filter, Geometry, Graphics, Matrix, Mesh, Shader, Sprite, Text, Texture, defaultFilterVert } = await import("pixi.js");
     await import("pixi.js/unsafe-eval");
     if (disposed) return;
 
     const app = new Application();
-    const initW = Math.max(host.clientWidth || W, 1);
-    const initH = Math.max(host.clientHeight || H, 1);
+    const initRect = host.getBoundingClientRect();
+    const initW = Math.max(Math.round(initRect.width) || host.clientWidth || W, 1);
+    const initH = Math.max(Math.round(initRect.height) || host.clientHeight || H, 1);
+    const initDpr = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
     const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
     await app.init({
       width: initW,
       height: initH,
-      resolution: Math.min(window.devicePixelRatio || 1, 2),
+      resolution: initDpr,
       autoDensity: true,
       antialias: true,
       backgroundAlpha: 1,
@@ -1306,6 +1475,10 @@ export function mountGardenScene(
     const scene = new Container();
     app.stage.addChild(scene);
 
+    const atlas: GardenTextureAtlas | null = createGardenTextureAtlas({ Texture });
+    const skyMesh: AtmosphericSkyHandle | null = createAtmosphericSkyMesh({ Geometry, Mesh, Shader });
+    const treeLighting: TreeLightingHandle | null = createTreeLightingFilter({ Filter, defaultFilterVert }, initDpr);
+
     const skyLayer = new Container();
     const skyBg = new Graphics();
     const sunHaloG = new Graphics();
@@ -1313,10 +1486,16 @@ export function mountGardenScene(
     const starsG = new Graphics();
     const cloudsLayer = new Container();
     const birdsLayer = new Container();
-    skyLayer.addChild(skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
+    if (skyMesh) {
+      skyBg.visible = false;
+      skyLayer.addChild(skyMesh.mesh, skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
+    } else {
+      skyLayer.addChild(skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
+    }
 
     const hillsLayer = new Container();
     const farHillsG = new Graphics();
+    const horizonMistG = new Graphics();
     const farForestLayer = new Container();
     const farForestG = new Graphics();
     farForestLayer.addChild(farForestG);
@@ -1324,10 +1503,21 @@ export function mountGardenScene(
     const waterFxG = new Graphics();
     const companionsLayer = new Container();
     const meadowG = new Graphics();
+    const grainSprite = atlas ? new Sprite(atlas.grain) : null;
+    if (grainSprite) {
+      grainSprite.position.set(-140, 168);
+      grainSprite.width = W + 280;
+      grainSprite.height = 510;
+      grainSprite.alpha = 0.11;
+    }
     const grassLayer = new Container();
     const backGrassG = new Graphics();
     grassLayer.addChild(backGrassG);
-    hillsLayer.addChild(farHillsG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grassLayer);
+    if (grainSprite) {
+      hillsLayer.addChild(farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer);
+    } else {
+      hillsLayer.addChild(farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grassLayer);
+    }
 
     const heroTree = new Container();
     heroTree.position.set(HERO_X, HERO_Y);
@@ -1354,7 +1544,7 @@ export function mountGardenScene(
     const tendrilsLayer = new Container();
     const tendrilsG = new Graphics();
     tendrilsLayer.addChild(tendrilsG);
-    twigsLayer.addChild(twigsG, tendrilsLayer);
+    twigsLayer.addChild(twigsG);
     const canopyFront = new Container();
     const canopyFrontG = new Graphics();
     canopyFront.addChild(canopyFrontG);
@@ -1369,8 +1559,9 @@ export function mountGardenScene(
     const sparklesG = new Graphics();
     const wonderActorsG = new Graphics();
 
-    crownRig.addChild(canopyBack, canopyMid, boughsG, twigsLayer, canopyFront, canopySun, blossoms, wondersCrownG);
-    treeBody.addChild(trunkBaseG, wondersGroundG, wondersTrunkG, crownRig);
+    crownRig.addChild(canopyMid, tendrilsLayer, canopyFront, canopySun, blossoms, wondersCrownG);
+    treeBody.addChild(canopyBack, trunkBaseG, boughsG, twigsLayer, wondersGroundG, wondersTrunkG, crownRig);
+    if (treeLighting) treeBody.filters = [treeLighting.filter];
     heroTree.addChild(heroShadow, ghostLayer, treeBody, rootForegroundG, sparklesG, wonderActorsG);
 
     let currentCrownPivotX = 0;
@@ -1383,12 +1574,12 @@ export function mountGardenScene(
 
     const foregroundGrassLayer = new Container();
     const foregroundGrassG = new Graphics();
-    foregroundGrassLayer.addChild(foregroundGrassG);
 
-    const backGrassShader: GrassWindShaderHandle | null = createGrassWindFilter({ Filter, defaultFilterVert });
-    const frontGrassShader: GrassWindShaderHandle | null = createGrassWindFilter({ Filter, defaultFilterVert });
-    if (backGrassShader) grassLayer.filters = [backGrassShader.filter];
-    if (frontGrassShader) foregroundGrassLayer.filters = [frontGrassShader.filter];
+    const backGrassField: GrassFieldMeshHandle | null = createGrassFieldMesh({ Geometry, Mesh, Shader });
+    const frontGrassField: GrassFieldMeshHandle | null = createGrassFieldMesh({ Geometry, Mesh, Shader });
+    if (backGrassField) grassLayer.addChild(backGrassField.mesh);
+    if (frontGrassField) foregroundGrassLayer.addChild(frontGrassField.mesh);
+    foregroundGrassLayer.addChild(foregroundGrassG);
 
     const particlesLayer = new Container();
     const windRibbonsG = new Graphics();
@@ -1466,7 +1657,20 @@ export function mountGardenScene(
 
     type HitRect = { x: number; y: number; w: number; h: number };
     let clouds: CloudState[] = [];
+    let canopyLeafSprites: CanopySpriteEntry[] = [];
+    let shakeStress = 0;
+    let dynamicFalls: FallingBody[] = [];
+    const knockedAdornments = new Map<number, number>();
+    let refreshPreMatureAdornments = false;
     let grassGraphics: Graphics[] = [];
+    let currentNightShade = 0;
+    let currentMistShift = 0;
+    let currentCelestial = computeCelestial(sampledHour);
+    let currentHaloColor = 0xf6deab;
+    let currentHaloStrength = 0.36;
+    let currentHorizonColor = 0xe4d6bc;
+    let currentHorizonStrength = 0.16;
+    let currentSkyStops: readonly [number, number, number, number] = [0x0f172a, 0x1e293b, 0x334155, 0x475569];
     let companions: Companion[] = [];
     let viewW = initW;
     let viewH = initH;
@@ -1796,11 +2000,13 @@ export function mountGardenScene(
     }
 
     function fitScene() {
-      const w = Math.max(host.clientWidth || W, 1);
-      const h = Math.max(host.clientHeight || H, 1);
+      const rect = host.getBoundingClientRect();
+      const w = Math.max(Math.round(rect.width) || host.clientWidth || W, 1);
+      const h = Math.max(Math.round(rect.height) || host.clientHeight || H, 1);
+      const targetRes = Math.min(Math.max(window.devicePixelRatio || 1, 1), 3);
       viewW = w;
       viewH = h;
-      app.renderer.resize(w, h);
+      app.renderer.resize(w, h, targetRes);
       if (state.zenMode) {
         const minWidthCover = w / 420;
         const scale = Math.max(minWidthCover, w < h ? (w / W) * 1.12 : Math.min((h * 0.72) / H, w / W));
@@ -1925,13 +2131,27 @@ export function mountGardenScene(
           variantIndex: state.variantIndex,
         });
         cachedMeadow = generateMeadowLayout(state.seed);
+        shakeStress = 0;
+        dynamicFalls = [];
+        knockedAdornments.clear();
+        refreshPreMatureAdornments = false;
 
-        for (const c of clouds) c.g.destroy();
+        for (const c of clouds) {
+          c.g.destroy();
+          c.sprite?.destroy();
+        }
         cloudsLayer.removeChildren();
-        clouds = cachedMeadow.clouds.map((cl) => {
+        clouds = cachedMeadow.clouds.map((cl, idx) => {
           const g = new Graphics();
-          cloudsLayer.addChild(g);
-          return { g, ...cl };
+          let sprite: Sprite | null = null;
+          if (atlas) {
+            sprite = new Sprite(atlas.clouds[idx % atlas.clouds.length]);
+            sprite.anchor.set(0.5, 0.5);
+            cloudsLayer.addChild(sprite);
+          } else {
+            cloudsLayer.addChild(g);
+          }
+          return { g, sprite, ...cl, idx };
         });
 
         for (const g of grassGraphics) g.destroy();
@@ -1981,30 +2201,59 @@ export function mountGardenScene(
       const mistCol = p.daySky?.[3] ?? 0xaab2c8;
 
       app.renderer.background.color = bandColors[0];
-      skyBg.clear();
-      skyBg.rect(-140, -360, W + 280, 345).fill(bandColors[0]);
-      const steps = 24;
-      const topY = -20;
-      const stepH = (H + 40) / steps;
-      for (let i = 0; i < steps; i++) {
-        skyBg.rect(-140, topY + i * stepH, W + 280, stepH + 1).fill(sampleSky(bandColors, i / (steps - 1)));
-      }
-      if (darkMist > 0.05) {
-        skyBg
-          .ellipse(W * 0.25, 42, 130, 20)
-          .fill({ color: mistCol, alpha: 0.14 * darkMist })
-          .ellipse(W * 0.72, 68, 145, 22)
-          .fill({ color: mistCol, alpha: 0.13 * darkMist })
-          .ellipse(W * 0.5, 118, 210, 26)
-          .fill({ color: mistCol, alpha: 0.14 * darkMist });
+      currentCelestial = celestial;
+      currentSkyStops = bandColors;
+      currentHaloColor = celestial.kind === "sun"
+        ? lerpColor(p.sunHalo, 0xf59e6c, celestial.twilight * 0.65)
+        : (p.night ? p.sunHalo : 0xcbd5e1);
+      currentHaloStrength = withered ? 0.08 : (celestial.kind === "sun" ? 0.42 : 0.24) * celestial.bodyAlpha;
+      currentHorizonColor = p.night
+        ? lerpColor(bandColors[3], mistCol, 0.32)
+        : lerpColor(bandColors[3], p.farHill, 0.35);
+      currentHorizonStrength = 0.18 + darkMist * 0.18 + celestial.twilight * 0.12;
+
+      if (skyMesh) {
+        skyMesh.update({
+          stops: currentSkyStops,
+          lightX: celestial.x,
+          lightY: celestial.y,
+          haloColor: currentHaloColor,
+          haloStrength: currentHaloStrength,
+          horizonColor: currentHorizonColor,
+          horizonStrength: currentHorizonStrength,
+          nightFactor: 1 - celestial.daylight,
+          time: elapsed,
+        });
+      } else {
+        skyBg.clear();
+        skyBg.rect(-140, -360, W + 280, 345).fill(bandColors[0]);
+        const steps = 24;
+        const topY = -20;
+        const stepH = (H + 40) / steps;
+        for (let i = 0; i < steps; i++) {
+          skyBg.rect(-140, topY + i * stepH, W + 280, stepH + 1).fill(sampleSky(bandColors, i / (steps - 1)));
+        }
+        if (darkMist > 0.05) {
+          skyBg
+            .ellipse(W * 0.25, 42, 130, 20)
+            .fill({ color: mistCol, alpha: 0.14 * darkMist })
+            .ellipse(W * 0.72, 68, 145, 22)
+            .fill({ color: mistCol, alpha: 0.13 * darkMist })
+            .ellipse(W * 0.5, 118, 210, 26)
+            .fill({ color: mistCol, alpha: 0.14 * darkMist });
+        }
       }
 
       starsG.clear();
       const starA = celestial.starAlpha;
       if (starA > 0.04) {
-        for (const [sx, sy, sr] of STARS) {
-          starsG.circle(sx, sy, sr).fill({ color: 0xfffcf2, alpha: 0.78 * starA });
-        }
+        STARS.forEach(([sx, sy, sr], idx) => {
+          if (idx % 3 === 0) {
+            drawSparkleStar(starsG, sx, sy, sr * 1.9, 0xfffcf2, 0.72 * starA);
+          } else {
+            starsG.circle(sx, sy, sr).fill({ color: 0xfffcf2, alpha: 0.78 * starA });
+          }
+        });
       }
 
       const cx = celestial.x;
@@ -2056,23 +2305,39 @@ export function mountGardenScene(
       };
 
       for (const c of clouds) {
-        c.g.clear();
         const dayCloud = lerpColor(mistCol, 0xe8edf5, 0.35);
-        const cloudCol = p.night ? lerpColor(p.cloud, dayCloud, celestial.daylight) : tint(p.cloud, 0.85);
+        const cloudCol = p.night
+          ? lerpColor(p.cloud, lerpColor(dayCloud, 0xb8c7df, 0.56), 0.54 + celestial.daylight * 0.42)
+          : tint(p.cloud, 0.85);
+        const litCloudCol = celestial.twilight > 0.05
+          ? lerpColor(cloudCol, 0xfde2c8, celestial.twilight * 0.38)
+          : cloudCol;
         const alpha = p.night
-          ? 0.36 + celestial.daylight * 0.30
-          : (withered ? 0.52 : 0.76) * (1 - nightShade * 0.35);
-        c.g
-          .ellipse(0, 0, 24 * c.scale, 8.5 * c.scale)
-          .fill({ color: cloudCol, alpha })
-          .ellipse(-11 * c.scale, -3.5 * c.scale, 13 * c.scale, 7 * c.scale)
-          .fill({ color: cloudCol, alpha })
-          .ellipse(9 * c.scale, -4 * c.scale, 15 * c.scale, 8 * c.scale)
-          .fill({ color: cloudCol, alpha });
-        if (c.lobes > 3) {
-          c.g.ellipse(18 * c.scale, -1 * c.scale, 10 * c.scale, 5.5 * c.scale).fill({ color: cloudCol, alpha });
+          ? 0.62 + celestial.daylight * 0.24
+          : (withered ? 0.52 : 0.88) * (1 - nightShade * 0.28);
+        if (c.sprite) {
+          c.sprite.tint = litCloudCol;
+          c.sprite.alpha = alpha;
+          c.sprite.scale.set(0.64 * c.scale, 0.56 * c.scale);
+          c.sprite.position.set(c.x, c.y);
+        } else {
+          c.g.clear();
+          c.g
+            .ellipse(0, 0, 24 * c.scale, 8.5 * c.scale)
+            .fill({ color: litCloudCol, alpha })
+            .ellipse(-11 * c.scale, -3.5 * c.scale, 13 * c.scale, 7 * c.scale)
+            .fill({ color: litCloudCol, alpha })
+            .ellipse(9 * c.scale, -4 * c.scale, 15 * c.scale, 8 * c.scale)
+            .fill({ color: litCloudCol, alpha });
+          if (c.lobes > 3) {
+            c.g.ellipse(18 * c.scale, -1 * c.scale, 10 * c.scale, 5.5 * c.scale).fill({ color: litCloudCol, alpha });
+          }
+          c.g.position.set(c.x, c.y);
         }
-        c.g.position.set(c.x, c.y);
+      }
+
+      if (grainSprite) {
+        grainSprite.alpha = p.night ? 0.06 + celestial.daylight * 0.05 : 0.11;
       }
 
       const curves = getHillCurves(cachedMeadow.farY, cachedMeadow.midY);
@@ -2080,11 +2345,31 @@ export function mountGardenScene(
       const biome = state.biome ?? "hills";
 
       farHillsG.clear();
+      horizonMistG.clear();
       midHillsG.clear();
       meadowG.clear();
       waterFxG.clear();
 
       let bottomFillColor = tint(p.meadow, 0.82);
+      const farPeakCol = lerpColor(tint(p.farHill), currentHorizonColor, 0.36);
+      // Distant alpine mountain silhouette behind all biomes (no flat empty skyline)
+      farHillsG
+        .moveTo(-160, 240)
+        .lineTo(-160, fy - 4)
+        .lineTo(-92, fy - 24)
+        .lineTo(-28, fy - 8)
+        .lineTo(36, fy - 30)
+        .lineTo(104, fy - 12)
+        .lineTo(166, fy - 22)
+        .lineTo(238, fy - 34)
+        .lineTo(312, fy - 13)
+        .lineTo(384, fy - 28)
+        .lineTo(458, fy - 10)
+        .lineTo(W + 160, fy - 18)
+        .lineTo(W + 160, 240)
+        .closePath()
+        .fill({ color: farPeakCol, alpha: biome === "beach" ? 0.24 : 0.48 });
+
       if (biome === "lake") {
         bottomFillColor = tint(p.meadow, 0.85);
         farHillsG
@@ -2108,6 +2393,13 @@ export function mountGardenScene(
           .lineTo(W + 40, fy - 6)
           .stroke({ color: tint(p.farTree), width: 1.2, alpha: p.night ? 0.72 : 0.55 });
 
+        // Continuous far shoreline woodland treeline & tiny pine tips
+        for (let px = -70; px <= W + 70; px += 12) {
+          const ridgeY = fy - 4 - Math.sin(px * 0.032) * 10;
+          const th = 5 + Math.abs(Math.sin(px * 0.17 + state.seed)) * 7;
+          farHillsG.poly([px - 4, ridgeY + 2, px, ridgeY - th, px + 4, ridgeY + 2]).fill({ color: tint(p.farTree), alpha: 0.72 });
+        }
+
         const waterTop = fy + 11;
         const skySample = sampleSky(bandColors, 0.75);
         const lakeBase = p.night
@@ -2123,6 +2415,21 @@ export function mountGardenScene(
           .moveTo(-40, waterTop)
           .lineTo(W + 40, waterTop)
           .stroke({ color: tint(p.farTree), width: 1, alpha: 0.45 });
+
+        // Rustic wooden dock / pier extending from the left shore + shoreline cattail reeds
+        const dockCol = tint(p.mound, 0.85);
+        midHillsG
+          .rect(18, waterTop + 8, 52, 3.2).fill(dockCol)
+          .rect(24, waterTop + 11, 2.5, 9).fill(tint(p.trunkShadow, 0.85))
+          .rect(42, waterTop + 11, 2.5, 9).fill(tint(p.trunkShadow, 0.85))
+          .rect(62, waterTop + 11, 2.5, 9).fill(tint(p.trunkShadow, 0.85));
+        for (const [rx, ry] of [[292, 168], [297, 171], [303, 167], [38, 174], [43, 172]] as const) {
+          midHillsG
+            .moveTo(rx, ry + 7)
+            .quadraticCurveTo(rx + 1.5, ry + 2, rx + 0.5, ry - 6)
+            .stroke({ color: tint(p.grass, 0.75), width: 1.1, cap: "round", alpha: 0.86 })
+            .ellipse(rx + 0.5, ry - 4.5, 1.1, 2.4).fill({ color: 0x6b4226, alpha: 0.92 });
+        }
 
         const reflectCol = celestial.kind === "sun" ? p.sunCore : p.sunHalo;
         for (let row = 0; row < 6; row++) {
@@ -2345,6 +2652,16 @@ export function mountGardenScene(
           midHillsG.ellipse(celestial.x, ry, 24 - row * 2, 1.3).fill({ color: reflectCol, alpha: 0.25 - row * 0.025 });
         }
 
+        // Distant coastal headland lighthouse silhouette + glowing warm beacon
+        const lhX = 32;
+        const lhY = fy - 4;
+        farHillsG
+          .poly([lhX - 3.2, lhY + 6, lhX - 1.8, lhY - 9, lhX + 1.8, lhY - 9, lhX + 3.2, lhY + 6])
+          .fill({ color: tint(p.farTree, 0.85), alpha: 0.92 })
+          .rect(lhX - 2.3, lhY - 12.5, 4.6, 3.6).fill({ color: tint(p.pebble, 0.85), alpha: 0.9 })
+          .circle(lhX, lhY - 10.8, 1.7).fill({ color: 0xfef08a, alpha: 0.95 })
+          .circle(lhX, lhY - 10.8, 5.2).fill({ color: 0xfde68a, alpha: 0.22 + (1 - celestial.daylight) * 0.24 });
+
         const sandCol = p.night ? lerpColor(0x453d38, 0xc9b997, celestial.daylight * 0.72) : tint(0xe6d2a4, 0.76);
         bottomFillColor = sandCol;
         const sandContour = p.night ? lerpColor(0x5c5147, 0xaa9977, celestial.daylight * 0.72) : tint(0xcbb27d, 0.8);
@@ -2383,13 +2700,28 @@ export function mountGardenScene(
           .quadraticCurveTo(curves.far.right.cx, curves.far.right.cy, curves.far.right.x1, curves.far.right.y1)
           .stroke({ color: tint(p.farTree), width: 1.1, alpha: p.night ? 0.65 : 0.45 });
 
-        const distantRidges = [28, 42, 112, 125, 228, 242, 314, 328];
-        for (let i = 0; i < distantRidges.length; i++) {
-          const dx = distantRidges[i];
-          const dy = sampleFarHillY(dx, fy) + 2 + (i % 2) * 2;
-          const r = 6 + (i % 3) * 2.5;
-          farHillsG.circle(dx, dy, r).fill({ color: tint(p.farTree), alpha: 0.85 });
+        const forestRng = mulberry32(((state.seed ^ 0x45d9f3b) >>> 0) || 1);
+        const ridgeCol = tint(p.farTree);
+        const ridgeDark = lerpColor(ridgeCol, tint(p.farHill), 0.32);
+        // Continuous organic distant forest treeline running softly along the ridge
+        for (let tx = -110; tx <= W + 110; tx += 11) {
+          const ty = sampleFarHillY(clamp(tx, 0, W), fy) + 1.5;
+          const r = 4.2 + forestRng() * 4.5;
+          farHillsG
+            .ellipse(tx, ty, r * 1.18, r * 0.74)
+            .fill({ color: forestRng() > 0.35 ? ridgeCol : ridgeDark, alpha: 0.68 });
         }
+
+        // Tiny distant hillside cottage silhouette perched gracefully on left meadow ridge
+        const cotX = 52;
+        const cotY = sampleFarHillY(cotX, fy) - 1;
+        const wallC = tint(p.farTree, 0.85);
+        farHillsG
+          .rect(cotX - 5.5, cotY - 5, 11, 6.2).fill({ color: wallC, alpha: 0.9 })
+          .poly([cotX - 7, cotY - 5, cotX, cotY - 10.5, cotX + 7, cotY - 5]).fill({ color: lerpColor(wallC, 0x3b2f2f, 0.35), alpha: 0.92 })
+          .rect(cotX + 2.2, cotY - 10.2, 2.2, 4.2).fill({ color: wallC, alpha: 0.9 })
+          .circle(cotX - 1.4, cotY - 2.3, 1.25).fill({ color: 0xfef08a, alpha: 0.65 + (1 - celestial.daylight) * 0.32 })
+          .circle(cotX - 1.4, cotY - 2.3, 4.2).fill({ color: 0xfde68a, alpha: 0.14 + (1 - celestial.daylight) * 0.22 });
 
         midHillsG
           .moveTo(curves.mid.left.x0, 240)
@@ -2403,6 +2735,31 @@ export function mountGardenScene(
           .quadraticCurveTo(curves.mid.left.cx, curves.mid.left.cy, curves.mid.left.x1, curves.mid.left.y1)
           .quadraticCurveTo(curves.mid.right.cx, curves.mid.right.cy, curves.mid.right.x1, curves.mid.right.y1)
           .stroke({ color: tint(p.midContour), width: 1.2, alpha: 0.65 });
+
+        // Soft layered midground shrub groves & mossy boulders on both flanks
+        const midSlopeCol = tint(p.meadowShadow, 0.88);
+        const shrubCol = tint(p.grass, 0.72);
+        const rockCol = tint(p.pebble, 0.8);
+        const fenceCol = tint(p.mound, 0.82);
+        for (const [sx, sy, sr] of [[28, 166, 7.5], [40, 169, 5.5], [312, 164, 8], [326, 167, 6], [-24, 170, 9], [374, 168, 8.5]] as const) {
+          midHillsG
+            .ellipse(sx, sy, sr * 1.45, sr * 0.72).fill({ color: midSlopeCol, alpha: 0.72 })
+            .ellipse(sx - sr * 0.35, sy - sr * 0.28, sr * 0.85, sr * 0.56).fill({ color: shrubCol, alpha: 0.68 });
+        }
+        // Gentle winding hillside footpath & rustic wooden fence posts curving behind the tree meadow
+        midHillsG
+          .moveTo(cotX + 3, 152)
+          .quadraticCurveTo(84, 164, 118, 178)
+          .stroke({ color: tint(p.moundHighlight, 0.65), width: 2.8, cap: "round", alpha: 0.32 });
+        for (const fx of [246, 258, 270, 282]) {
+          const fyPost = 166 + ((fx - 246) * 0.08);
+          midHillsG.rect(fx, fyPost - 5.5, 1.5, 5.8).fill({ color: fenceCol, alpha: 0.72 });
+        }
+        midHillsG
+          .moveTo(245, 163).lineTo(284, 165.8).stroke({ color: fenceCol, width: 0.9, alpha: 0.65 })
+          .ellipse(98, 172, 5.2, 2.8).fill({ color: rockCol, alpha: 0.85 })
+          .ellipse(104, 173.5, 3.2, 1.9).fill({ color: rockCol, alpha: 0.8 })
+          .ellipse(254, 174, 4.4, 2.3).fill({ color: rockCol, alpha: 0.82 });
 
         meadowG
           .moveTo(curves.meadow.left.x0, 250)
@@ -2448,6 +2805,22 @@ export function mountGardenScene(
           .fill({ color: colBand, alpha: aBand });
       }
 
+      // Scattered mossy stones & leafy foreground meadow clusters for grounded richness
+      const stoneMeadowCol = tint(p.pebble, 0.76);
+      const bushMeadowCol = tint(p.meadowShadow, 0.86);
+      for (const [mx, my, rx, ry] of [
+        [-42, 224, 5.5, 2.6],
+        [44, 214, 4.4, 2.1],
+        [296, 218, 5.2, 2.5],
+        [388, 242, 6.2, 2.8],
+        [102, 266, 3.8, 1.8],
+        [248, 282, 4.2, 2.0],
+      ] as const) {
+        meadowG
+          .ellipse(mx, my + 0.8, rx * 1.35, ry * 1.15).fill({ color: bushMeadowCol, alpha: 0.34 })
+          .ellipse(mx, my, rx, ry).fill({ color: stoneMeadowCol, alpha: 0.84 });
+      }
+
       // Feathered multi-ring earth mound & warm soil bed under hero tree
       meadowG
         .ellipse(HERO_X, HERO_Y + 3.5, 42, 11)
@@ -2478,16 +2851,38 @@ export function mountGardenScene(
       const grassMidCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageMid, 0.85);
       const grassTipCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageLight, 0.85);
 
-      // Update the 12 core meadow tufts cleanly
+      // Back meadow tufts & core meadow tufts (rendered via pinned-root vertex shader when active)
+      const backClusters: GrassClusterSpec[] = [];
+      const frontClusters: GrassClusterSpec[] = [];
+      const inRootClearing = (x: number, y: number): boolean => {
+        const dx = (x - HERO_X) / 36;
+        const dy = (y - (HERO_Y + 4)) / 15.5;
+        return dx * dx + dy * dy < 1;
+      };
+
       grassGraphics.forEach((g, idx) => {
         const tuft = cachedMeadow.grass[idx];
-        if (!tuft) return;
         g.clear();
-        drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, grassBaseCol, grassMidCol, grassTipCol, 0.90);
-        g.position.set(tuft.x, tuft.y);
+        if (!tuft || inRootClearing(tuft.x, tuft.y)) return;
+        if (backGrassField) {
+          backClusters.push({
+            x: tuft.x,
+            y: tuft.y,
+            scale: tuft.s * 0.92,
+            lean: tuft.lean,
+            bladeCount: 3,
+            baseColor: grassBaseCol,
+            midColor: grassMidCol,
+            tipColor: grassTipCol,
+            rootShadowColor: groundShade,
+            alpha: 0.90,
+          });
+        } else {
+          drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, grassBaseCol, grassMidCol, grassTipCol, 0.90);
+          g.position.set(tuft.x, tuft.y);
+        }
       });
 
-      // Multi-depth meadow grass (back hill tufts + lush fullscreen foreground + root-hugging blades)
       backGrassG.clear();
       foregroundGrassG.clear();
       const fieldRng = mulberry32(((state.seed ^ 0x6c078965) >>> 0) || 1);
@@ -2497,33 +2892,65 @@ export function mountGardenScene(
       const backCount = isZenOrBeach ? 18 : 34;
       for (let i = 0; i < backCount; i++) {
         const gx = -75 + (i / Math.max(1, backCount - 1)) * (W + 150) + (fieldRng() - 0.5) * 14;
-        const distFromTree = Math.abs(gx - HERO_X);
-        if (distFromTree < 18) continue;
         const baseY = biome === "beach" || biome === "cliff" ? 174 : sampleMeadowY(clamp(gx, 0, W));
         const gy = baseY + 2 + fieldRng() * 9;
+        if (inRootClearing(gx, gy)) continue;
         const sc = 0.68 + fieldRng() * 0.28;
         const lean = (fieldRng() - 0.35) * 0.35;
-        drawGrassBladeCluster(backGrassG, gx, gy, sc, lean, isZenOrBeach ? 3 : 4, grassBaseCol, grassMidCol, grassTipCol, 0.78);
+        const blades = isZenOrBeach ? 3 : 4;
+        if (backGrassField) {
+          backClusters.push({
+            x: gx,
+            y: gy,
+            scale: sc,
+            lean,
+            bladeCount: blades,
+            baseColor: grassBaseCol,
+            midColor: grassMidCol,
+            tipColor: grassTipCol,
+            rootShadowColor: groundShade,
+            alpha: 0.78,
+          });
+        } else {
+          drawGrassBladeCluster(backGrassG, gx, gy, sc, lean, blades, grassBaseCol, grassMidCol, grassTipCol, 0.78);
+        }
       }
 
-      // Foreground grass wrapping directly in front of the tree roots so trunk blends into ground
-      const collarOffsets = [-21, -15, -9, -3, 4, 11, 17, 23];
-      for (const dx of collarOffsets) {
+      // Outer meadow framing tufts well outside the root mound (leaving roots & soil clear)
+      const outerRingOffsets = [-45, -38, 38, 46];
+      for (const dx of outerRingOffsets) {
         const jitterX = dx + (fieldRng() - 0.5) * 2.5;
-        const jitterY = HERO_Y + 3.2 + (Math.abs(dx) < 10 ? 1.8 : 0.6) + (fieldRng() - 0.5) * 1.4;
-        const sc = 0.78 + fieldRng() * 0.28;
-        drawGrassBladeCluster(
-          foregroundGrassG,
-          HERO_X + jitterX,
-          jitterY,
-          sc,
-          (dx >= 0 ? 0.16 : -0.12) + (fieldRng() - 0.5) * 0.15,
-          isZenOrBeach ? 3 : 4,
-          grassBaseCol,
-          grassMidCol,
-          grassTipCol,
-          0.95,
-        );
+        const jitterY = HERO_Y + 5.5 + (fieldRng() - 0.5) * 2.4;
+        const sc = 0.72 + fieldRng() * 0.22;
+        const lean = (dx >= 0 ? 0.16 : -0.12) + (fieldRng() - 0.5) * 0.15;
+        const blades = isZenOrBeach ? 3 : 4;
+        if (frontGrassField) {
+          frontClusters.push({
+            x: HERO_X + jitterX,
+            y: jitterY,
+            scale: sc,
+            lean,
+            bladeCount: blades,
+            baseColor: grassBaseCol,
+            midColor: grassMidCol,
+            tipColor: grassTipCol,
+            rootShadowColor: groundShade,
+            alpha: 0.88,
+          });
+        } else {
+          drawGrassBladeCluster(
+            foregroundGrassG,
+            HERO_X + jitterX,
+            jitterY,
+            sc,
+            lean,
+            blades,
+            grassBaseCol,
+            grassMidCol,
+            grassTipCol,
+            0.88,
+          );
+        }
       }
 
       // Rich perspective-scaled foreground grass & wildflowers across y = 186..401 (eliminates blank middle & tall portrait gaps!)
@@ -2532,23 +2959,38 @@ export function mountGardenScene(
         const depthT = Math.pow(fieldRng(), 0.85);
         const gy = 186 + depthT * 215;
         const gx = -95 + fieldRng() * (W + 190);
-        // Leave slight breathing margin directly around the hero tree collar already filled above
-        if (gy < HERO_Y + 11 && Math.abs(gx - HERO_X) < 26) continue;
+        if (inRootClearing(gx, gy)) continue;
         const perspectiveScale = 0.74 + depthT * 0.82;
         const blades = isZenOrBeach ? 3 : (depthT > 0.5 ? 5 : 4);
         const lean = 0.08 + (fieldRng() - 0.4) * 0.35;
-        drawGrassBladeCluster(
-          foregroundGrassG,
-          gx,
-          gy,
-          perspectiveScale,
-          lean,
-          blades,
-          grassBaseCol,
-          grassMidCol,
-          grassTipCol,
-          0.84 + depthT * 0.12,
-        );
+        const clusterAlpha = 0.84 + depthT * 0.12;
+        if (frontGrassField) {
+          frontClusters.push({
+            x: gx,
+            y: gy,
+            scale: perspectiveScale,
+            lean,
+            bladeCount: blades,
+            baseColor: grassBaseCol,
+            midColor: grassMidCol,
+            tipColor: grassTipCol,
+            rootShadowColor: groundShade,
+            alpha: clusterAlpha,
+          });
+        } else {
+          drawGrassBladeCluster(
+            foregroundGrassG,
+            gx,
+            gy,
+            perspectiveScale,
+            lean,
+            blades,
+            grassBaseCol,
+            grassMidCol,
+            grassTipCol,
+            clusterAlpha,
+          );
+        }
 
         // Occasional tiny wildflowers & clover blossoms across the sunlit foreground meadow
         if (!withered && !isZenOrBeach && fieldRng() < 0.28) {
@@ -2562,6 +3004,29 @@ export function mountGardenScene(
             .circle(fx, fyFlower, fr * 0.42)
             .fill({ color: p.moundHighlight, alpha: 0.96 });
         }
+      }
+
+      backGrassField?.rebuild(backClusters);
+      frontGrassField?.rebuild(frontClusters);
+
+      // Soft feathered aerial-perspective valley mist between distant ridge and midground hills (no straight rect seams)
+      const valleyMistCol = lerpColor(currentHorizonColor, mistCol, 0.35);
+      horizonMistG
+        .ellipse(W * 0.14, fy + 10, 145, 19)
+        .fill({ color: valleyMistCol, alpha: p.night ? 0.12 : 0.16 })
+        .ellipse(W * 0.52, fy + 13, 185, 22)
+        .fill({ color: valleyMistCol, alpha: p.night ? 0.14 : 0.18 })
+        .ellipse(W * 0.88, fy + 10, 145, 18)
+        .fill({ color: valleyMistCol, alpha: p.night ? 0.12 : 0.16 });
+
+      // Soft inverted sky/tree reflection shimmer for water biomes
+      if (biome === "lake" || biome === "beach") {
+        const reflTint = tintTreeColor(cachedTree.colors.foliage[0], (1 - celestial.daylight) * 0.35, darkMist * 0.1);
+        midHillsG
+          .ellipse(HERO_X + 2, fy + 26, 26, 5.5)
+          .fill({ color: reflTint, alpha: 0.14 })
+          .ellipse(HERO_X - 4, fy + 33, 18, 3.2)
+          .fill({ color: reflTint, alpha: 0.10 });
       }
     }
 
@@ -2612,7 +3077,7 @@ export function mountGardenScene(
           .fill({ color: tintTreeColor(p.farHill, nightShade, mistShift, slot.fog * 0.5, hazeBase), alpha: 0.42 });
 
         for (const seg of tree.branches) {
-          drawTaperedBranch(
+          drawBranchBasePass(
             farForestG,
             {
               ...seg,
@@ -2625,6 +3090,21 @@ export function mountGardenScene(
             },
             1,
             trunkCol,
+          );
+        }
+        for (const seg of tree.branches) {
+          drawBranchDetailPass(
+            farForestG,
+            {
+              ...seg,
+              x0: slot.x + seg.x0,
+              y0: slot.y + seg.y0,
+              cx: slot.x + seg.cx,
+              cy: slot.y + seg.cy,
+              x1: slot.x + seg.x1,
+              y1: slot.y + seg.y1,
+            },
+            1,
             shadowCol,
             hiCol,
             false,
@@ -2660,7 +3140,10 @@ export function mountGardenScene(
         const shadowCol = tintTreeColor(tree.colors.bark[1], nightShade, mistShift, slot.fog, hazeBase);
         const hiCol = tintTreeColor(tree.colors.bark[2], nightShade, mistShift, slot.fog, hazeBase);
         for (const seg of tree.branches) {
-          drawTaperedBranch(g, seg, 1, trunkCol, shadowCol, hiCol, false);
+          drawBranchBasePass(g, seg, 1, trunkCol);
+        }
+        for (const seg of tree.branches) {
+          drawBranchDetailPass(g, seg, 1, shadowCol, hiCol, false);
         }
         for (const root of tree.aerialRoots) {
           g.moveTo(root.x, root.y)
@@ -2768,16 +3251,23 @@ export function mountGardenScene(
       const treeScale = withered ? 0.85 : 0.34 + Math.pow(clamp((m - 0.04) / 0.96, 0, 1), 0.72) * 0.68;
       const girthScale = withered ? 0.82 : 0.08 + Math.pow(m, 1.95) * 0.92;
 
+      const shadowOffsetX = clamp((HERO_X - celestial.x) * 0.14, -20, 20);
       heroShadow.clear();
       const shadowW = withered ? 22 : 7 + Math.pow(m, 1.1) * 34;
       const shadowH = withered ? 5.2 : 2.6 + m * 3.8;
       heroShadow
-        .ellipse(0, 2.6, shadowW * 1.18, shadowH * 1.15)
-        .fill({ color: p.meadowShadow, alpha: 0.18 })
-        .ellipse(0, 2.2, shadowW * 0.84, shadowH * 0.82)
-        .fill({ color: p.meadowShadow, alpha: 0.28 })
-        .ellipse(0, 1.8, shadowW * 0.52, shadowH * 0.48)
+        .ellipse(shadowOffsetX * 1.1, 2.8, shadowW * 1.24, shadowH * 1.18)
+        .fill({ color: p.meadowShadow, alpha: 0.16 })
+        .ellipse(shadowOffsetX * 0.72, 2.2, shadowW * 0.88, shadowH * 0.84)
+        .fill({ color: p.meadowShadow, alpha: 0.26 })
+        .ellipse(shadowOffsetX * 0.35, 1.8, shadowW * 0.54, shadowH * 0.50)
         .fill({ color: p.meadowShadow, alpha: 0.36 });
+
+      for (const entry of canopyLeafSprites) {
+        entry.sprite.parent?.removeChild(entry.sprite);
+        entry.sprite.destroy();
+      }
+      canopyLeafSprites = [];
 
       trunkBaseG.clear();
       wondersGroundG.clear();
@@ -2832,6 +3322,8 @@ export function mountGardenScene(
       currentBarkHi = hiCol;
       currentTreeScale = treeScale;
       currentNightFactor = 1 - celestial.daylight;
+      currentNightShade = nightShade;
+      currentMistShift = mistShift;
       const deepCol = tintTreeColor(tree.colors.foliage[0], nightShade, mistShift);
       const midCol = tintTreeColor(tree.colors.foliage[1], nightShade, mistShift);
       const lightCol = tintTreeColor(tree.colors.foliage[2], nightShade, mistShift);
@@ -2865,7 +3357,16 @@ export function mountGardenScene(
         }
       }
 
-      // Organic curving surface roots hugging the earth mound (eliminates straight cut-off bottom edge)
+      const woodFillStyle = atlas
+        ? {
+            texture: atlas.bark,
+            color: trunkCol,
+            textureSpace: "global" as const,
+            matrix: new Matrix().scale(0.28, 0.28),
+          }
+        : trunkCol;
+
+      // Organic curving surface roots hugging the earth mound (with tiled bark grain)
       const rootScale = withered ? 1 : clamp((m - 0.26) / 0.40, 0, 1);
       if (rootScale > 0.02) {
         const rootSpan = trunkSegs.length >= 2 ? 1.24 : 1;
@@ -2881,7 +3382,7 @@ export function mountGardenScene(
           .quadraticCurveTo(rootW * 0.45, 5.2, 0, 4.4)
           .quadraticCurveTo(-rootW * 0.45, 5.2, -leftReach, 3.6)
           .closePath()
-          .fill(trunkCol);
+          .fill(woodFillStyle);
 
         // Tapered surface root toes curving into soil
         const rootToes: [number, number, number][] = [
@@ -2924,57 +3425,70 @@ export function mountGardenScene(
           .fill({ color: stoneCol, alpha: 0.86 });
       }
 
+      // Pass 1: Draw all trunk, boughs & twigs into one unified bark-textured silhouette (zero fork seams!)
       for (const seg of tree.branches) {
         if (branchM <= seg.startM) continue;
         const t = clamp((branchM - seg.startM) / (seg.endM - seg.startM), 0, 1);
-        const branchTarget = seg.depth === 0 ? trunkBaseG : seg.depth <= 2 ? boughsG : twigsG;
-        drawTaperedBranch(branchTarget, seg, t, trunkCol, shadowCol, hiCol, true, treeScale, girthScale);
+        const segAngle = Math.atan2(seg.y1 - seg.y0, seg.x1 - seg.x0) + Math.PI * 0.5;
+        const segFill = atlas
+          ? {
+              texture: atlas.bark,
+              color: trunkCol,
+              textureSpace: "global" as const,
+              matrix: new Matrix().scale(0.28, 0.28).rotate(segAngle),
+            }
+          : trunkCol;
+        drawBranchBasePass(trunkBaseG, seg, t, segFill, treeScale, girthScale);
+      }
+
+      // Pass 2: Draw interior cylindrical volume shading & species bark texture without slicing across branch joints
+      for (const seg of tree.branches) {
+        if (branchM <= seg.startM) continue;
+        const t = clamp((branchM - seg.startM) / (seg.endM - seg.startM), 0, 1);
+        drawBranchDetailPass(boughsG, seg, t, shadowCol, hiCol, true, treeScale, girthScale);
         if (!withered && seg.depth === 0 && m > 0.25 && t > 0.4) {
           const midX = ((seg.x0 + seg.cx * 2 + seg.x1) * 0.25) * treeScale;
           const midY = ((seg.y0 + seg.cy * 2 + seg.y1) * 0.25) * treeScale;
           const topX = seg.x1 * treeScale;
           const topY = seg.y1 * treeScale;
           if (tree.barkStyle === "lenticel") {
-            // Horizontal sakura/cherry bark lenticel stripes along curving trunk
             for (let bIdx = 1; bIdx <= 4; bIdx++) {
               const frac = bIdx / 5;
               const bx = ((1 - frac) * seg.x0 + frac * (seg.cx * 0.6 + seg.x1 * 0.4)) * treeScale;
               const by = ((1 - frac) * seg.y0 + frac * seg.y1) * treeScale * t;
               const barW = (3.2 - frac * 0.9) * girthScale;
-              trunkBaseG
+              boughsG
                 .moveTo(bx - barW, by)
                 .lineTo(bx + barW, by - 0.5)
-                .stroke({ color: hiCol, width: Math.max(0.9, 1.0 * girthScale), cap: "round", alpha: 0.58 });
+                .stroke({ color: hiCol, width: Math.max(0.9, 1.0 * girthScale), cap: "round", alpha: 0.52 });
             }
           } else if (tree.barkStyle === "scaly") {
-            // Layered alpine pine bark plate arcs along straight vertical spire
             for (let bIdx = 1; bIdx <= 4; bIdx++) {
               const by = -5 - bIdx * 5.2 * treeScale;
               const bw = 2.6 * girthScale;
-              trunkBaseG
+              boughsG
                 .moveTo(-bw, by)
                 .quadraticCurveTo(0, by + 1.8, bw, by)
-                .stroke({ color: shadowCol, width: Math.max(0.9, 1.0 * girthScale), cap: "round", alpha: 0.45 });
+                .stroke({ color: shadowCol, width: Math.max(0.9, 1.0 * girthScale), cap: "round", alpha: 0.42 });
             }
           } else if (tree.barkStyle === "gnarled") {
-            trunkBaseG
+            boughsG
               .moveTo(midX - 2.4 * girthScale, seg.y0 * treeScale - 3)
               .quadraticCurveTo(midX + 1.8 * girthScale, midY, topX * 0.65, topY * t + 3)
-              .stroke({ color: shadowCol, width: Math.max(1, 1.2 * girthScale), cap: "round", alpha: 0.45 });
+              .stroke({ color: shadowCol, width: Math.max(1, 1.2 * girthScale), cap: "round", alpha: 0.42 });
           } else if (tree.barkStyle === "orchard") {
-            trunkBaseG
+            boughsG
               .moveTo(midX - 1.5 * girthScale, seg.y0 * treeScale - 4)
               .quadraticCurveTo(midX - 0.8 * girthScale, midY, midX + 0.5 * girthScale, midY - 6 * treeScale)
-              .stroke({ color: hiCol, width: Math.max(0.9, 1.1 * girthScale), cap: "round", alpha: 0.46 });
+              .stroke({ color: hiCol, width: Math.max(0.9, 1.1 * girthScale), cap: "round", alpha: 0.42 });
           } else {
-            // Furrowed stout oak bark crevices
-            trunkBaseG
+            boughsG
               .moveTo(midX - 2.4 * girthScale, seg.y0 * treeScale - 4)
               .quadraticCurveTo(midX - 1.5 * girthScale, midY, midX - 0.8 * girthScale, midY - 12 * treeScale)
-              .stroke({ color: shadowCol, width: Math.max(1, 1.4 * girthScale), cap: "round", alpha: 0.50 })
+              .stroke({ color: shadowCol, width: Math.max(1, 1.4 * girthScale), cap: "round", alpha: 0.46 })
               .moveTo(midX + 2.0 * girthScale, seg.y0 * treeScale - 6)
               .quadraticCurveTo(midX + 2.2 * girthScale, midY + 2, midX + 1.2 * girthScale, midY - 10 * treeScale)
-              .stroke({ color: hiCol, width: Math.max(0.9, 1.1 * girthScale), cap: "round", alpha: 0.48 });
+              .stroke({ color: hiCol, width: Math.max(0.9, 1.1 * girthScale), cap: "round", alpha: 0.44 });
           }
         }
       }
@@ -3034,28 +3548,6 @@ export function mountGardenScene(
         return;
       }
 
-      // Willow / trailing tendrils
-      if (tree.tendrils.length > 0) {
-        for (const vine of tree.tendrils) {
-          if (m < vine.appearM) continue;
-          const vt = clamp((m - vine.appearM) / 0.22, 0, 1);
-          const vx = vine.x * treeScale;
-          const vy = vine.y * treeScale;
-          const len = vine.length * treeScale * vt;
-          const swayX = Math.sin(vine.phase) * 3;
-          tendrilsG
-            .moveTo(vx, vy)
-            .quadraticCurveTo(vx + swayX, vy + len * 0.55, vx + swayX * 0.7, vy + len)
-            .stroke({ color: midCol, width: 1.5, cap: "round", alpha: 0.88 });
-          // Tiny hanging leaf beads
-          for (let step = 0.30; step <= 0.96; step += 0.26) {
-            const lx = vx + swayX * step;
-            const ly = vy + len * step;
-            tendrilsG.ellipse(lx, ly, 2.3, 3.8).fill({ color: lightCol, alpha: 0.9 });
-          }
-        }
-      }
-
       for (const leaf of tree.leaves) {
         if (m < leaf.appearM) continue;
         const pop = clamp((m - leaf.appearM) / 0.16, 0.25, 1);
@@ -3064,12 +3556,66 @@ export function mountGardenScene(
         const rx = leaf.rx * treeScale * pop;
         const ry = leaf.ry * treeScale * pop;
 
-        if (leaf.blossom) {
-          drawRotatedDab(canopyFrontG, lx, ly, rx * 0.86, ry * 0.86, leaf.rot, blossomCol, 0.86);
+        const targetColor = leaf.blossom
+          ? blossomCol
+          : leaf.shade === 0
+            ? deepCol
+            : leaf.shade === 1
+              ? midCol
+              : leaf.shade === 2
+                ? lightCol
+                : sunCol;
+        const targetAlpha = leaf.blossom
+          ? 0.88
+          : leaf.shade === 0
+            ? 0.96
+            : leaf.shade === 1
+              ? 0.95
+              : leaf.shade === 2
+                ? 0.94
+                : 0.86;
+
+        if (atlas) {
+          const tex = leaf.blossom ? atlas.blossomSpray : atlas.foliage[tree.species];
+          const sp = new Sprite(tex);
+          sp.anchor.set(0.5, 0.5);
+          sp.position.set(lx, ly);
+          sp.rotation = leaf.rot;
+          const sx = (rx * 3.15) / Math.max(1, tex.width);
+          const sy = (ry * 3.15) / Math.max(1, tex.height);
+          sp.scale.set(sx, sy);
+          sp.tint = targetColor;
+          sp.alpha = targetAlpha;
+          const parentContainer = leaf.blossom
+            ? canopyFront
+            : leaf.shade === 0
+              ? canopyBack
+              : leaf.shade === 1
+                ? canopyMid
+                : leaf.shade === 2
+                  ? canopyFront
+                  : canopySun;
+          parentContainer.addChild(sp);
+          canopyLeafSprites.push({
+            sprite: sp,
+            baseColor: targetColor,
+            baseAlpha: targetAlpha,
+            baseScaleX: sx,
+            baseScaleY: sy,
+            baseX: lx,
+            baseY: ly,
+            baseRot: leaf.rot,
+            appearM: leaf.appearM,
+            isBlossom: Boolean(leaf.blossom),
+            shedRecovery: 1,
+            regrowDelay: 0,
+          });
           continue;
         }
 
-        if (leaf.shade === 0) {
+        if (leaf.blossom) {
+          drawRotatedDab(canopyFrontG, lx, ly, rx * 0.86, ry * 0.86, leaf.rot, blossomCol, 0.86);
+        } else if (leaf.shade === 0) {
           drawRotatedDab(canopyBackG, lx, ly, rx, ry, leaf.rot, deepCol, 0.96);
         } else if (leaf.shade === 1) {
           drawRotatedDab(canopyMidG, lx, ly, rx, ry, leaf.rot, midCol, 0.95);
@@ -3080,19 +3626,21 @@ export function mountGardenScene(
         }
       }
 
-      for (const ad of tree.adornments) {
-        if (m < ad.appearM) continue;
-        const pop = clamp((m - ad.appearM) / 0.16, 0.25, 1);
-        const ax = ad.x * treeScale;
-        const ay = ad.y * treeScale;
-        const ar = ad.r * treeScale * pop;
-        const colA = tintTreeColor(ad.color, nightShade, mistShift);
-        const colB = tintTreeColor(ad.secondary, nightShade, mistShift);
-        const colC = tintTreeColor(ad.center, nightShade, mistShift);
-        if (ad.kind === "flower") {
-          drawFlower(blossomsG, ax, ay, ar, ad.rot, colA, colB, colC, 0.96);
-        } else {
-          drawFruit(blossomsG, ax, ay, ar, colA, colB, colC, 0.98);
+      if (m < 0.995) {
+        for (const ad of tree.adornments) {
+          if (m < ad.appearM) continue;
+          const pop = clamp((m - ad.appearM) / 0.16, 0.25, 1);
+          const ax = ad.x * treeScale;
+          const ay = ad.y * treeScale;
+          const ar = ad.r * treeScale * pop;
+          const colA = tintTreeColor(ad.color, nightShade, mistShift);
+          const colB = tintTreeColor(ad.secondary, nightShade, mistShift);
+          const colC = tintTreeColor(ad.center, nightShade, mistShift);
+          if (ad.kind === "flower") {
+            drawFlower(blossomsG, ax, ay, ar, ad.rot, colA, colB, colC, 0.96);
+          } else {
+            drawFruit(blossomsG, ax, ay, ar, colA, colB, colC, 0.98);
+          }
         }
       }
 
@@ -3124,6 +3672,217 @@ export function mountGardenScene(
       wondersTrunkG.clear();
       wondersCrownG.clear();
       wonderActorsG.clear();
+      tendrilsG.clear();
+
+      // Root-pinned willow tendrils: top stays locked to branch point, mid & tip drape naturally in wind
+      if (!state.withered && cachedTree.tendrils.length > 0) {
+        const vineMidCol = tintTreeColor(cachedTree.colors.foliage[1], currentNightShade, currentMistShift);
+        const vineLightCol = tintTreeColor(cachedTree.colors.foliage[2], currentNightShade, currentMistShift);
+        const postMatureTurn = visualM >= 0.995;
+        for (let vi = 0; vi < cachedTree.tendrils.length; vi++) {
+          const vine = cachedTree.tendrils[vi];
+          if (visualM < vine.appearM) continue;
+          const vt = clamp((visualM - vine.appearM) / 0.22, 0, 1);
+          const vx = vine.x * currentTreeScale;
+          const vy = vine.y * currentTreeScale;
+          const len = vine.length * currentTreeScale * vt;
+          const swayTip = windVal * 95 + Math.sin(elapsed * 2.1 + vine.phase) * (2.6 + gustVal * 5);
+          const cpx = vx + swayTip * 0.42;
+          const cpy = vy + len * 0.56;
+          const ex = vx + swayTip;
+          const ey = vy + len - Math.abs(swayTip) * 0.14;
+          const leafCol = postMatureTurn && vi % 7 === 0
+            ? tintTreeColor(0xe5a238, currentNightShade, currentMistShift)
+            : vineLightCol;
+
+          tendrilsG
+            .moveTo(vx, vy)
+            .quadraticCurveTo(cpx, cpy, ex, ey)
+            .stroke({ color: vineMidCol, width: 1.25, cap: "round", alpha: 0.85 });
+
+          for (let sIdx = 0; sIdx < 4; sIdx++) {
+            const st = 0.22 + sIdx * 0.23;
+            const u = 1 - st;
+            const lx = u * u * vx + 2 * u * st * cpx + st * st * ex;
+            const ly = u * u * vy + 2 * u * st * cpy + st * st * ey;
+            const side = sIdx % 2 === 0 ? -1 : 1;
+            drawRotatedDab(tendrilsG, lx + side * 1.4, ly, 1.35, 3.0, side * 0.35 + swayTip * 0.04, leafCol, 0.86);
+          }
+        }
+      }
+      const postMature = visualM >= 0.995 && !state.withered;
+      const amberLeaf = tintTreeColor(0xe5a238, currentNightShade, currentMistShift);
+      const youngSprout = tintTreeColor(0xa6d96a, currentNightShade, currentMistShift);
+
+      // Update canopy cluster scale, alpha, and spring sprout regrowth tint across all stages
+      if (!state.withered && canopyLeafSprites.length > 0) {
+        const tree = cachedTree;
+        for (let i = 0; i < canopyLeafSprites.length; i++) {
+          const entry = canopyLeafSprites[i];
+          const shedScale = entry.shedRecovery;
+          const shedSproutMix = shedScale < 0.96 ? clamp((1 - shedScale) * 1.15, 0, 0.88) : 0;
+          if (postMature) {
+            const turn = evalLeafTurnover(timeSec, i, tree.seed);
+            let nextTint = entry.baseColor;
+            if (turn.autumnMix > 0.02) {
+              nextTint = lerpColor(nextTint, amberLeaf, turn.autumnMix * 0.82);
+            } else if (turn.sproutMix > 0.02 || shedSproutMix > 0.02) {
+              nextTint = lerpColor(nextTint, youngSprout, Math.max(turn.sproutMix * 0.72, shedSproutMix * 0.72));
+            }
+            entry.sprite.tint = nextTint;
+            const totalScale = Math.max(0.08, turn.scale * shedScale);
+            entry.sprite.scale.set(entry.baseScaleX * totalScale, entry.baseScaleY * totalScale);
+            entry.sprite.alpha = entry.baseAlpha * clamp(0.18 + shedScale * 0.82, 0.18, 1);
+            if (turn.stage === "shed" && turn.shedDrop > 0.01 && i % 2 === 0 && shedScale > 0.45) {
+              const [wx, wy] = wonderWorldPoint(
+                "crown",
+                entry.baseX,
+                entry.baseY,
+                currentCrownPivotX,
+                currentCrownPivotY,
+                treeBody.rotation,
+                crownRig.rotation,
+              );
+              const dropDist = (26 + ((i * 7) % 18)) * turn.shedDrop;
+              const lx = wx + Math.sin(turn.shedDrop * Math.PI * 3 + i) * 7 + windVal * 60 * turn.shedDrop;
+              const ly = Math.min(5.5, wy + dropDist);
+              const fadeOut = clamp((turn.shedDrop - 0.55) / 0.45, 0, 1);
+              const alpha = (1 - fadeOut) * 0.86;
+              if (alpha > 0.04) {
+                drawFallingLeafShape(
+                  wonderActorsG,
+                  entry.isBlossom ? "petal" : tree.species,
+                  lx,
+                  ly,
+                  2.5 * currentTreeScale,
+                  turn.shedDrop * 5 + i,
+                  amberLeaf,
+                  youngSprout,
+                  alpha,
+                );
+              }
+            }
+          } else {
+            entry.sprite.tint = shedSproutMix > 0.02
+              ? lerpColor(entry.baseColor, youngSprout, shedSproutMix * 0.72)
+              : entry.baseColor;
+            entry.sprite.scale.set(entry.baseScaleX * shedScale, entry.baseScaleY * shedScale);
+            entry.sprite.alpha = entry.baseAlpha * clamp(0.18 + shedScale * 0.82, 0.18, 1);
+          }
+        }
+      }
+
+      if (postMature || (!state.withered && (knockedAdornments.size > 0 || refreshPreMatureAdornments))) {
+        refreshPreMatureAdornments = false;
+        // Redraw blossomsG adornments dynamically (preserving glowOrbs cleanly!)
+        blossomsG.clear();
+        const tree = cachedTree;
+
+        // Flower/fruit bud -> ripe -> mass-based drop & bounce -> soil decay -> rebirth
+        for (let i = 0; i < tree.adornments.length; i++) {
+          const ad = tree.adornments[i];
+          if (visualM < ad.appearM) continue;
+          const knockRem = knockedAdornments.get(i);
+          if (knockRem !== undefined && knockRem >= 4) continue;
+          const regrowFactor = knockRem !== undefined ? clamp(1 - knockRem / 4, 0.2, 1) : 1;
+          const regrowBudMix = knockRem !== undefined ? 1 - regrowFactor : 0;
+
+          if (!postMature) {
+            const pop = clamp((visualM - ad.appearM) / 0.16, 0.25, 1) * regrowFactor;
+            const ax = ad.x * currentTreeScale;
+            const ay = ad.y * currentTreeScale;
+            const ar = ad.r * currentTreeScale * pop;
+            let colA = tintTreeColor(ad.color, currentNightShade, currentMistShift);
+            let colB = tintTreeColor(ad.secondary, currentNightShade, currentMistShift);
+            const colC = tintTreeColor(ad.center, currentNightShade, currentMistShift);
+            if (regrowBudMix > 0.02) {
+              colA = lerpColor(colA, youngSprout, regrowBudMix * 0.65);
+              colB = lerpColor(colB, youngSprout, regrowBudMix * 0.55);
+            }
+            if (ad.kind === "flower") {
+              drawFlower(blossomsG, ax, ay, ar, ad.rot, colA, colB, colC, 0.96);
+            } else {
+              drawFruit(blossomsG, ax, ay, ar, colA, colB, colC, 0.98);
+            }
+            continue;
+          }
+
+          const lc = evalAdornmentLifecycle(timeSec, i, tree.seed, ad.kind);
+          if (lc.stage === "rest" || lc.alpha <= 0.02 || lc.scale <= 0.05) continue;
+          const ax = ad.x * currentTreeScale;
+          const ay = ad.y * currentTreeScale;
+          const ar = ad.r * currentTreeScale * lc.scale * regrowFactor;
+          let colA = tintTreeColor(ad.color, currentNightShade, currentMistShift);
+          let colB = tintTreeColor(ad.secondary, currentNightShade, currentMistShift);
+          let colC = tintTreeColor(ad.center, currentNightShade, currentMistShift);
+          const budBlend = Math.max(lc.budMix, regrowBudMix);
+          if (budBlend > 0.02) {
+            colA = lerpColor(colA, youngSprout, budBlend * 0.65);
+            colB = lerpColor(colB, youngSprout, budBlend * 0.55);
+          } else if (lc.decayMix > 0.02) {
+            colA = lerpColor(colA, 0x5c4734, lc.decayMix * 0.78);
+            colB = lerpColor(colB, 0x453526, lc.decayMix * 0.78);
+            colC = lerpColor(colC, 0x3b2d20, lc.decayMix * 0.78);
+          }
+
+          if (lc.onBranch) {
+            if (ad.kind === "flower") {
+              drawFlower(blossomsG, ax, ay, ar, ad.rot + lc.rotOffset, colA, colB, colC, 0.96 * lc.alpha);
+            } else {
+              drawFruit(blossomsG, ax, ay, ar, colA, colB, colC, 0.98 * lc.alpha);
+            }
+          } else {
+            const [wx, wy] = wonderWorldPoint(
+              "crown",
+              ax,
+              ay,
+              currentCrownPivotX,
+              currentCrownPivotY,
+              treeBody.rotation,
+              crownRig.rotation,
+            );
+            const restY = 2.0 + (i % 5) * 1.3;
+            const px = wx + lc.driftX * currentTreeScale;
+            const py = wy + (restY - wy) * lc.dropT - lc.bounceY * currentTreeScale;
+            if (ad.kind === "flower") {
+              drawFlower(wonderActorsG, px, py, ar, ad.rot + lc.rotOffset, colA, colB, colC, 0.95 * lc.alpha);
+            } else {
+              drawFruit(wonderActorsG, px, py, ar, colA, colB, colC, 0.96 * lc.alpha);
+            }
+            if (lc.stage === "decay" && lc.decayMix < 0.85) {
+              const sporeY = py - lc.decayMix * 11 * currentTreeScale;
+              wonderActorsG.circle(px + Math.sin(i + timeSec * 2) * 2, sporeY, 0.85).fill({
+                color: 0xd9f99d,
+                alpha: (1 - lc.decayMix) * 0.45,
+              });
+            }
+          }
+        }
+
+        // Re-render glowOrbs on canopy cleanly
+        for (const orb of tree.glowOrbs) {
+          if (visualM < orb.appearM) continue;
+          const pop = clamp((visualM - orb.appearM) / 0.16, 0.25, 1);
+          const ox = orb.x * currentTreeScale;
+          const oy = orb.y * currentTreeScale;
+          const r = orb.r * currentTreeScale * pop;
+          const col = tintTreeColor(orb.color, currentNightShade, currentMistShift);
+          if (orb.stemLen && orb.stemLen > 0) {
+            blossomsG
+              .moveTo(ox, oy - orb.stemLen * currentTreeScale * pop)
+              .lineTo(ox, oy)
+              .stroke({ color: currentBarkHi, width: 0.9, cap: "round", alpha: 0.65 });
+          }
+          blossomsG
+            .circle(ox, oy, r * 2.4)
+            .fill({ color: col, alpha: 0.20 })
+            .circle(ox, oy, r * 1.45)
+            .fill({ color: col, alpha: 0.45 })
+            .circle(ox, oy, Math.max(1.1, r * 0.72))
+            .fill({ color: 0xfffbeb, alpha: 0.95 });
+        }
+      }
+
       if (state.withered) return;
       const m = visualM;
       for (let i = 0; i < cachedTree.wonders.length; i++) {
@@ -3159,6 +3918,55 @@ export function mountGardenScene(
           crownRig.rotation,
         );
       }
+
+      // Draw interactive mass-physics falling leaves, blossoms, and heavy fruits
+      for (const b of dynamicFalls) {
+        const decayEase = b.decay > 0.35 ? clamp((b.decay - 0.35) / 0.65, 0, 1) : 0;
+        const alpha = (1 - decayEase) * (b.kind === "fruit" ? 0.98 : b.kind === "flower" ? 0.95 : 0.88);
+        if (alpha <= 0.03) continue;
+        const sizeScale = 1 - b.decay * 0.45;
+        let colA = b.primary;
+        let colB = b.secondary;
+        let colC = b.center;
+        if (b.decay > 0.05) {
+          colA = lerpColor(colA, 0x5c4734, b.decay * 0.78);
+          colB = lerpColor(colB, 0x453526, b.decay * 0.78);
+          colC = lerpColor(colC, 0x3b2d20, b.decay * 0.78);
+        }
+
+        if (b.kind === "leaf") {
+          drawFallingLeafShape(
+            wonderActorsG,
+            b.shape ?? cachedTree.species,
+            b.x,
+            b.y,
+            b.size * sizeScale,
+            b.rot,
+            colA,
+            colB,
+            alpha,
+          );
+        } else if (b.kind === "flower") {
+          drawFlower(wonderActorsG, b.x, b.y, b.size * sizeScale, b.rot, colA, colB, colC, alpha);
+        } else {
+          if (b.y > -22) {
+            const groundDist = Math.max(0, b.groundY - b.y);
+            const shadowAlpha = clamp(1 - groundDist / 22, 0.1, 1) * (1 - b.decay) * 0.28;
+            wonderActorsG.ellipse(b.x, b.groundY + b.size * 0.55, b.size * 1.15, b.size * 0.4).fill({
+              color: 0x0f172a,
+              alpha: shadowAlpha,
+            });
+          }
+          drawFruit(wonderActorsG, b.x, b.y, b.size * sizeScale, colA, colB, colC, alpha);
+          if (b.settled && b.decay < 0.85) {
+            const sporeY = b.y - b.decay * 10 * currentTreeScale;
+            wonderActorsG.circle(b.x + Math.sin(b.phase + elapsed * 2) * 2, sporeY, 0.85).fill({
+              color: 0xd9f99d,
+              alpha: (1 - b.decay) * 0.45,
+            });
+          }
+        }
+      }
     }
 
     function drawParticlesStyle() {
@@ -3178,7 +3986,17 @@ export function mountGardenScene(
       const altCol = state.withered ? WITHERED_COLORS.leafDark : cachedTree.colors.adornmentPrimary;
       leaves.forEach((l, idx) => {
         l.g.clear();
-        l.g.ellipse(0, 0, 3.2, 1.6).fill({ color: idx % 3 === 0 ? altCol : leafCol, alpha: 0.88 });
+        drawFallingLeafShape(
+          l.g,
+          isSakura ? "petal" : cachedTree.species,
+          0,
+          0,
+          2.8,
+          0,
+          idx % 3 === 0 ? altCol : leafCol,
+          altCol,
+          0.88,
+        );
       });
 
       butterflyG.clear();
@@ -3235,13 +4053,20 @@ export function mountGardenScene(
       }
       if (Math.abs(visualM - lastDrawnM) > 0.004 || lastDrawnM < 0) {
         drawHeroTree(visualM);
-        drawAnimatedWonders(elapsed, currentWindVal, gust);
+        const loopTime = typeof state.loopTimeOverride === "number" && Number.isFinite(state.loopTimeOverride)
+          ? state.loopTimeOverride
+          : loopElapsed;
+        drawAnimatedWonders(loopTime, currentWindVal, gust);
         lastDrawnM = visualM;
       }
     }
 
     function stepAnimation(dt: number) {
       elapsed += dt;
+      const speedMul = clamp(state.loopSpeed ?? 1, 0.25, 30);
+      const loopDt = dt * speedMul;
+      loopElapsed += loopDt;
+      shakeStress = Math.max(0, shakeStress - dt * 0.42);
       clockCheckAccum += dt;
       if (clockCheckAccum >= 15) {
         clockCheckAccum = 0;
@@ -3252,17 +4077,208 @@ export function mountGardenScene(
       if (pendingRustle) {
         const origin = pendingRustle;
         pendingRustle = null;
-        let spawned = 0;
-        for (let i = 8; i < leaves.length && spawned < 6; i++) {
-          const leaf = leaves[i];
-          if (!leaf.active) {
-            leaf.active = true;
-            leaf.life = 1;
-            leaf.x = clamp(origin.x + (spawned - 2.5) * 14, 75, 275);
-            leaf.y = clamp(origin.y + ((spawned % 3) - 1) * 12, 40, 145);
-            leaf.vx = 18 + (spawned % 3) * 9;
-            leaf.vy = 16 + (spawned % 2) * 8;
-            spawned++;
+        shakeStress = clamp(shakeStress + 0.52, 0, 2.4);
+
+        if (!state.withered && canopyLeafSprites.length > 0 && visualM >= 0.2) {
+          const tapLocalX = origin.screenSpace
+            ? (origin.normX * viewW - scene.position.x) / Math.max(0.01, scene.scale.x) - HERO_X
+            : 0;
+          const tapLocalY = origin.screenSpace
+            ? (origin.normY * viewH - scene.position.y) / Math.max(0.01, scene.scale.y) - HERO_Y
+            : -52 * currentTreeScale;
+          const tapRng = mulberry32(
+            ((Math.round(elapsed * 1000) ^ cachedTree.seed ^ Math.round(tapLocalX * 17 + tapLocalY * 31)) >>> 0) || 1,
+          );
+
+          // Whole-canopy leaf & petal shedding: closer clusters drop much more densely, distant branches still shed lightly
+          const leafMatches: Array<{ idx: number; prox: number; wx: number; wy: number }> = [];
+          for (let i = 0; i < canopyLeafSprites.length; i++) {
+            const entry = canopyLeafSprites[i];
+            if (entry.shedRecovery <= 0.25 || visualM < entry.appearM) continue;
+            const [wx, wy] = wonderWorldPoint(
+              "crown",
+              entry.baseX,
+              entry.baseY,
+              currentCrownPivotX,
+              currentCrownPivotY,
+              treeBody.rotation,
+              crownRig.rotation,
+            );
+            const dist = Math.hypot(wx - tapLocalX, wy - tapLocalY);
+            const prox = Math.exp(-(dist * dist) / (2 * 30 * 30));
+            const chance = evalShakeDropChance(dist, shakeStress, "leaf");
+            if (tapRng() < chance) {
+              leafMatches.push({ idx: i, prox, wx, wy });
+            }
+          }
+          if (leafMatches.length > 20) {
+            leafMatches.sort((a, b) => (b.prox + tapRng() * 0.35) - (a.prox + tapRng() * 0.35));
+            leafMatches.length = 20;
+          }
+          for (let k = 0; k < leafMatches.length; k++) {
+            const hit = leafMatches[k];
+            const entry = canopyLeafSprites[hit.idx];
+            entry.shedRecovery = Math.max(0.12, entry.shedRecovery - (0.28 + 0.45 * hit.prox));
+            entry.regrowDelay = 4 + ((hit.idx * 3) % 5);
+            if (dynamicFalls.length >= 110) dynamicFalls.shift();
+            const liveTint = typeof entry.sprite.tint === "number" ? entry.sprite.tint : entry.baseColor;
+            const leafCol = entry.isBlossom
+              ? tintTreeColor(cachedTree.colors.adornmentPrimary, currentNightShade, currentMistShift)
+              : liveTint;
+            const veinCol = lerpColor(leafCol, 0xfffbeb, 0.28);
+            const leafShape: FallingLeafShape = entry.isBlossom ? "petal" : cachedTree.species;
+            dynamicFalls.push({
+              kind: entry.isBlossom ? "flower" : "leaf",
+              shape: leafShape,
+              x: hit.wx + (tapRng() - 0.5) * 3,
+              y: hit.wy + (tapRng() - 0.5) * 3,
+              vx: clamp((hit.wx - tapLocalX) * 0.14, -14, 14) + currentWindVal * 32 + (tapRng() - 0.5) * 8,
+              vy: -3 + tapRng() * 6,
+              rot: entry.baseRot,
+              vrot: (hit.idx % 2 === 0 ? 1 : -1) * (1.8 + (k % 4) * 0.45),
+              groundY: 2.5 + ((hit.idx * 7) % 10) * 1.1,
+              size: (2.3 + (hit.idx % 3) * 0.45) * currentTreeScale,
+              primary: leafCol,
+              secondary: veinCol,
+              center: 0xfffbeb,
+              phase: hit.idx * 1.13,
+              age: 0,
+              settled: false,
+              bounces: 0,
+              decay: 0,
+            });
+          }
+
+          // Whole-canopy flower & fruit detachment right from exact branch coordinates
+          if (visualM >= 0.45 && cachedTree.adornments.length > 0) {
+            const postMatureNow = visualM >= 0.995;
+            const curLoopTime = typeof state.loopTimeOverride === "number" && Number.isFinite(state.loopTimeOverride)
+              ? state.loopTimeOverride
+              : loopElapsed;
+            const youngSprout = tintTreeColor(0xa6d96a, currentNightShade, currentMistShift);
+            type AdCandidate = {
+              i: number;
+              dist: number;
+              prox: number;
+              wx: number;
+              wy: number;
+              scale: number;
+              rot: number;
+              budMix: number;
+            };
+            const adMatches: AdCandidate[] = [];
+            let closestAd: AdCandidate | null = null;
+
+            for (let i = 0; i < cachedTree.adornments.length; i++) {
+              const ad = cachedTree.adornments[i];
+              if (knockedAdornments.has(i) || visualM < ad.appearM) continue;
+              let liveScale = clamp((visualM - ad.appearM) / 0.16, 0.25, 1);
+              let liveRot = ad.rot;
+              let budMix = 0;
+              if (postMatureNow) {
+                const lc = evalAdornmentLifecycle(curLoopTime, i, cachedTree.seed, ad.kind);
+                if (!lc.onBranch || lc.scale <= 0.05 || lc.alpha <= 0.02) continue;
+                liveScale = lc.scale;
+                liveRot = ad.rot + lc.rotOffset;
+                budMix = lc.budMix;
+              }
+              const [wx, wy] = wonderWorldPoint(
+                "crown",
+                ad.x * currentTreeScale,
+                ad.y * currentTreeScale,
+                currentCrownPivotX,
+                currentCrownPivotY,
+                treeBody.rotation,
+                crownRig.rotation,
+              );
+              const dist = Math.hypot(wx - tapLocalX, wy - tapLocalY);
+              const prox = Math.exp(-(dist * dist) / (2 * 26 * 26));
+              const cand: AdCandidate = { i, dist, prox, wx, wy, scale: liveScale, rot: liveRot, budMix };
+              if (!closestAd || dist < closestAd.dist) closestAd = cand;
+              if (tapRng() < evalShakeDropChance(dist, shakeStress, ad.kind)) {
+                adMatches.push(cand);
+              }
+            }
+
+            if (adMatches.length === 0 && closestAd && (closestAd.dist < 48 || !origin.screenSpace)) {
+              adMatches.push(closestAd);
+            }
+            const maxAdDrops = Math.min(6, 2 + Math.round(shakeStress * 2));
+            if (adMatches.length > maxAdDrops) {
+              adMatches.sort((a, b) => (b.prox + tapRng() * 0.35) - (a.prox + tapRng() * 0.35));
+              adMatches.length = maxAdDrops;
+            }
+
+            for (let k = 0; k < adMatches.length; k++) {
+              const chosen = adMatches[k];
+              const ad = cachedTree.adornments[chosen.i];
+              knockedAdornments.set(chosen.i, 24 + (chosen.i % 4) * 3);
+              if (dynamicFalls.length >= 110) dynamicFalls.shift();
+              let colA = tintTreeColor(ad.color, currentNightShade, currentMistShift);
+              let colB = tintTreeColor(ad.secondary, currentNightShade, currentMistShift);
+              const colC = tintTreeColor(ad.center, currentNightShade, currentMistShift);
+              if (chosen.budMix > 0.02) {
+                colA = lerpColor(colA, youngSprout, chosen.budMix * 0.65);
+                colB = lerpColor(colB, youngSprout, chosen.budMix * 0.55);
+              }
+              const swayDir = chosen.i % 2 === 0 ? 1 : -1;
+              dynamicFalls.push({
+                kind: ad.kind,
+                x: chosen.wx,
+                y: chosen.wy,
+                vx: clamp((chosen.wx - tapLocalX) * 0.08, -8, 8) + currentWindVal * (ad.kind === "fruit" ? 4 : 18),
+                vy: ad.kind === "fruit" ? 6 : -2,
+                rot: chosen.rot,
+                vrot: swayDir * (ad.kind === "fruit" ? 1.1 : 2.6),
+                groundY: 2.5 + ((chosen.i * 5) % 9) * 1.1,
+                size: Math.max(1.8, ad.r * currentTreeScale * chosen.scale),
+                primary: colA,
+                secondary: colB,
+                center: colC,
+                phase: chosen.i * 1.71,
+                age: 0,
+                settled: false,
+                bounces: 0,
+                decay: 0,
+              });
+            }
+          }
+        } else {
+          const tapSceneX = origin.normX * W;
+          const tapSceneY = origin.normY * H;
+          let spawned = 0;
+          for (let i = 8; i < leaves.length && spawned < 6; i++) {
+            const leaf = leaves[i];
+            if (!leaf.active) {
+              leaf.active = true;
+              leaf.life = 1;
+              leaf.x = clamp(tapSceneX + (spawned - 2.5) * 14, 75, 275);
+              leaf.y = clamp(tapSceneY + ((spawned % 3) - 1) * 12, 40, 145);
+              leaf.vx = 18 + (spawned % 3) * 9;
+              leaf.vy = 16 + (spawned % 2) * 8;
+              spawned++;
+            }
+          }
+        }
+      }
+
+      // Canopy regrowth & knocked fruit/flower recovery scaled by loop speed
+      for (let i = 0; i < canopyLeafSprites.length; i++) {
+        const entry = canopyLeafSprites[i];
+        if (entry.regrowDelay > 0) {
+          entry.regrowDelay = Math.max(0, entry.regrowDelay - loopDt);
+        } else if (entry.shedRecovery < 1) {
+          entry.shedRecovery = Math.min(1, entry.shedRecovery + loopDt / 22);
+        }
+      }
+      if (knockedAdornments.size > 0) {
+        for (const [adIdx, rem] of knockedAdornments) {
+          const nextRem = rem - loopDt;
+          if (nextRem <= 0) {
+            knockedAdornments.delete(adIdx);
+            refreshPreMatureAdornments = true;
+          } else {
+            knockedAdornments.set(adIdx, nextRem);
           }
         }
       }
@@ -3282,8 +4298,24 @@ export function mountGardenScene(
       clouds.forEach((c, idx) => {
         c.x += c.speed * (1.45 + (windActive ? 0.85 : 0)) * motionScale * dt;
         if (c.x > W + 120) c.x = -120;
-        c.g.position.set(c.x, c.y + Math.sin(elapsed * 0.45 + idx * 1.9) * 1.6);
+        const cy = c.y + Math.sin(elapsed * 0.45 + idx * 1.9) * 1.6;
+        if (c.sprite) c.sprite.position.set(c.x, cy);
+        else c.g.position.set(c.x, cy);
       });
+
+      if (skyMesh) {
+        skyMesh.update({
+          stops: currentSkyStops,
+          lightX: currentCelestial.x,
+          lightY: currentCelestial.y,
+          haloColor: currentHaloColor,
+          haloStrength: currentHaloStrength,
+          horizonColor: currentHorizonColor,
+          horizonStrength: currentHorizonStrength,
+          nightFactor: 1 - currentCelestial.daylight,
+          time: elapsed,
+        });
+      }
 
       // Gliding distant birds (transform-only wing flap)
       for (const b of birds) {
@@ -3304,42 +4336,82 @@ export function mountGardenScene(
         butterflyG.rotation = Math.cos(elapsed * 0.72) * 0.25;
       }
 
-      // Connected hierarchical breeze sway: trunk -> boughs -> outer twigs -> leaves & blooms
-      const windBoost = windActive ? 1.85 : state.zenMode ? 0.78 : 1.08;
+      // Cohesive skeleton sway: unified hierarchy pivot so branches, twigs, and leaves stay 100% connected
+      const windBoost = windActive ? 1.65 : state.zenMode ? 0.78 : 1.05;
       const breezeWave = (0.82 + 0.48 * Math.sin(elapsed * 0.58)) * windBoost * motionScale;
-      const wind = (Math.sin(elapsed * 1.45) * 0.040 + Math.sin(elapsed * 2.8) * 0.015) * breezeWave + Math.sin(elapsed * 11) * gust * 0.06;
-      const flutter = Math.sin(elapsed * 4.4) * 0.012 * breezeWave + Math.sin(elapsed * 13) * gust * 0.03;
+      const wind = (Math.sin(elapsed * 1.45) * 0.036 + Math.sin(elapsed * 2.8) * 0.014) * breezeWave + Math.sin(elapsed * 11) * gust * 0.05;
       currentWindVal = wind;
-      treeBody.rotation = wind * 0.28;
-      crownRig.rotation = wind * 0.82;
-      twigsLayer.rotation = wind * 0.36 + flutter * 0.7;
-      tendrilsLayer.rotation = wind * 0.45 + flutter * 1.5;
-      canopyBack.rotation = -wind * 0.08 + flutter * 0.45;
-      canopyMid.rotation = wind * 0.12 + flutter * 0.75;
-      canopyFront.rotation = wind * 0.24 + flutter * 1.1;
-      canopySun.rotation = wind * 0.28 + flutter * 1.25;
-      blossoms.rotation = wind * 0.28 + flutter * 1.3;
+      treeBody.rotation = wind * 0.34;
+      crownRig.rotation = 0;
+      twigsLayer.rotation = 0;
+      tendrilsLayer.rotation = 0;
+      canopyBack.rotation = 0;
+      canopyMid.rotation = 0;
+      canopyFront.rotation = 0;
+      canopySun.rotation = 0;
+      blossoms.rotation = 0;
 
-      drawAnimatedWonders(elapsed, wind, gust);
+      // Local per-cluster rustle around each sprite's own anchor without detaching from branches
+      for (let i = 0; i < canopyLeafSprites.length; i++) {
+        const entry = canopyLeafSprites[i];
+        entry.sprite.rotation = entry.baseRot + Math.sin(elapsed * 2.9 + i * 0.91) * (0.04 + Math.abs(wind) * 0.75);
+      }
+
+      const loopTime = typeof state.loopTimeOverride === "number" && Number.isFinite(state.loopTimeOverride)
+        ? state.loopTimeOverride
+        : loopElapsed;
+      for (let i = dynamicFalls.length - 1; i >= 0; i--) {
+        if (!stepFallingBody(dynamicFalls[i], dt, wind / 0.06, speedMul)) {
+          dynamicFalls.splice(i, 1);
+        }
+      }
+      drawAnimatedWonders(loopTime, wind, gust);
+
+      if (treeLighting) {
+        const lx = clamp((currentCelestial.x - HERO_X) / 145, -0.82, 0.82);
+        const ly = clamp((currentCelestial.y - (HERO_Y - 48)) / 145, -0.92, -0.22);
+        const nightMix = 1 - currentCelestial.daylight;
+        const hasWarmWonder = !state.withered && cachedTree.wonders.some(
+          (w) => w.kind === "fairy_house" || w.kind === "fairy_lanterns" || w.kind === "glow_mushrooms",
+        );
+        const lightCol = state.withered
+          ? 0xd6d3cd
+          : currentCelestial.kind === "sun"
+            ? lerpColor(palette.sunCore, 0xffd6a5, currentCelestial.twilight * 0.65)
+            : (palette.night ? 0xdbeafe : 0xe2e8f0);
+        const ambientCol = state.withered
+          ? 0xa8a29e
+          : lerpColor(0x9cb3d1, 0x6b7aa1, nightMix * 0.72);
+        const rimCol = currentCelestial.kind === "sun"
+          ? lerpColor(palette.sunHalo, 0xfef08a, 0.45)
+          : 0xbfdbfe;
+        treeLighting.update({
+          lightDir: [lx, ly, 0.58],
+          lightColor: lightCol,
+          ambientColor: ambientCol,
+          rimColor: rimCol,
+          nightFactor: nightMix,
+          pointColor: 0xfde68a,
+          pointStrength: hasWarmWonder ? 0.35 + nightMix * 0.48 : nightMix * 0.16,
+        });
+      }
 
       farForestLayer.x = Math.sin(elapsed * 0.85) * 0.7 * motionScale;
       for (const comp of companions) {
         comp.root.rotation = Math.sin(elapsed * 1.15 + comp.swayOffset) * comp.swayAmp * breezeWave + Math.sin(elapsed * 9 + comp.swayOffset) * gust * 0.04;
       }
 
-      // GPU GLSL wind-wave grass shader animation across both meadow depths
-      const shaderStrength = (windActive ? 1.15 : state.zenMode ? 0.28 : 0.72) * (1 + gust * 0.6) * motionScale;
+      // Pinned-root vertex-shader wind bend (only stems & tips sway; roots stay fixed on ground)
+      const grassStrength = (windActive ? 1.25 : state.zenMode ? 0.45 : 0.82) * (1 + gust * 0.6) * motionScale;
       const daylightMix = computeCelestial(sampledHour).daylight;
       const sheenRgb: readonly [number, number, number] = [
         0.78 + daylightMix * 0.22,
         0.92 + daylightMix * 0.04,
         0.96 - daylightMix * 0.18,
       ];
-      const invW = 1 / Math.max(app.screen.width, 1);
-      const invH = 1 / Math.max(app.screen.height, 1);
-      if (backGrassShader) backGrassShader.update(elapsed, shaderStrength * 0.75, sheenRgb, invW, invH);
-      if (frontGrassShader) frontGrassShader.update(elapsed + 0.35, shaderStrength, sheenRgb, invW, invH);
-      if (!backGrassShader) {
+      if (backGrassField) backGrassField.update(elapsed, grassStrength * 0.78, sheenRgb);
+      if (frontGrassField) frontGrassField.update(elapsed + 0.35, grassStrength, sheenRgb);
+      if (!backGrassField) {
         grassGraphics.forEach((g, idx) => {
           g.rotation = Math.sin(elapsed * 2.2 + idx * 0.8) * 0.085 * breezeWave + Math.sin(elapsed * 10 + idx) * gust * 0.14;
         });
@@ -3534,6 +4606,13 @@ export function mountGardenScene(
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       app.ticker.remove(tick);
+      for (const entry of canopyLeafSprites) entry.sprite.destroy();
+      canopyLeafSprites = [];
+      backGrassField?.destroy();
+      frontGrassField?.destroy();
+      skyMesh?.destroy();
+      treeLighting?.destroy();
+      atlas?.destroy();
       app.destroy({ removeView: true }, { children: true });
     };
   }

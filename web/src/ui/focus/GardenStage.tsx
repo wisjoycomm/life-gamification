@@ -22,6 +22,9 @@ type Props = {
   target: "INT" | "PROF";
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
+  loopSpeed?: number;
+  loopTimeOverride?: number | null;
+  shakeNonce?: number;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
   onRollSeed?: () => void;
   onSelectBiome?: (biome: GardenBiome) => void;
@@ -69,6 +72,9 @@ export default function GardenStage({
   target,
   hourOverride,
   moonPhaseOverride,
+  loopSpeed,
+  loopTimeOverride,
+  shakeNonce,
   onSelectSpecies,
   onRollSeed,
   onSelectBiome,
@@ -78,11 +84,11 @@ export default function GardenStage({
   const controllerRef = useRef<GardenController | null>(null);
   const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen });
   callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen };
-  const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride });
+  const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride };
+  latestRef.current = { progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -101,8 +107,13 @@ export default function GardenStage({
   }, []);
 
   useEffect(() => {
-    controllerRef.current?.update({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride });
-  }, [progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride]);
+    controllerRef.current?.update({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
+  }, [progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride]);
+
+  useEffect(() => {
+    if (!shakeNonce) return;
+    controllerRef.current?.rustle(0.5, 0.38, false);
+  }, [shakeNonce]);
 
   useEffect(() => {
     if (zenMode) return;
@@ -124,7 +135,7 @@ export default function GardenStage({
     }
     const normX = rect.width ? localX / rect.width : 0.5;
     const normY = rect.height ? localY / rect.height : 0.42;
-    controllerRef.current?.rustle(normX, normY);
+    controllerRef.current?.rustle(normX, normY, true);
   }
 
   function handleMove(event: MouseEvent<HTMLDivElement>) {

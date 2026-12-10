@@ -2,7 +2,16 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
-import { getDevHourOverride, getDevMoonPhaseOverride, subscribeDevHour, subscribeDevMoon } from "../dev/dev-clock";
+import {
+  getDevHourOverride,
+  getDevLoopSpeed,
+  getDevLoopTimeOverride,
+  getDevMoonPhaseOverride,
+  subscribeDevHour,
+  subscribeDevLoop,
+  subscribeDevMoon,
+  subscribeDevShake,
+} from "../dev/dev-clock";
 import { Button, Card, TextField } from "../primitives";
 import {
   GARDEN_BIOMES,
@@ -46,9 +55,12 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   const [previewFresh, setPreviewFresh] = useState(false);
   const [zenMode, setZenMode] = useState(false);
   const [windEnabled, setWindEnabled] = useState(false);
+  const [shakeNonce, setShakeNonce] = useState(0);
   const windAudioRef = useRef<GentleWindAudio | null>(null);
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
+  const loopSpeed = useSyncExternalStore(subscribeDevLoop, getDevLoopSpeed, () => 1);
+  const loopTimeOverride = useSyncExternalStore(subscribeDevLoop, getDevLoopTimeOverride, () => null);
   const rollSeed = (fresh = false) => {
     rollTreeSeed();
     if (fresh) setPreviewFresh(true);
@@ -59,6 +71,10 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
       window.localStorage.setItem("lifeos-garden-biome", next);
     } catch {}
   };
+
+  useEffect(() => {
+    return subscribeDevShake(() => setShakeNonce((n) => n + 1));
+  }, []);
 
   useEffect(() => {
     const wind = createGentleWindAudio();
@@ -200,6 +216,9 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             target={target}
             hourOverride={hourOverride}
             moonPhaseOverride={moonPhaseOverride}
+            loopSpeed={loopSpeed}
+            loopTimeOverride={loopTimeOverride}
+            shakeNonce={shakeNonce}
             onSelectSpecies={(choice) => { setPreviewFresh(true); selectSpecies(choice); }}
             onRollSeed={() => rollSeed(true)}
             onSelectBiome={chooseBiome}

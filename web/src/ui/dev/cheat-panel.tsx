@@ -4,15 +4,29 @@ import { useState, useSyncExternalStore } from "react";
 import { initialState, MAX_STAT, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import { focusRemaining, useFocusStore, type MatureTreeRecord } from "../../store/focus";
 import { useStore } from "../../store/store";
-import { computeMoonPhase, getSpeciesGrowthMinutes, getSpeciesVariants, TREE_SPECIES } from "../focus/garden-pcg";
+import {
+  computeMoonPhase,
+  findSeedForWonder,
+  getSpeciesGrowthMinutes,
+  getSpeciesVariants,
+  TREE_SPECIES,
+  TREE_WONDERS,
+  type TreeWonderKind,
+} from "../focus/garden-pcg";
 import { starterProfile } from "../status/status-data";
 import {
   getDevHourOverride,
+  getDevLoopSpeed,
+  getDevLoopTimeOverride,
   getDevMoonPhaseOverride,
   setDevHourOverride,
+  setDevLoopSpeed,
+  setDevLoopTimeOverride,
   setDevMoonPhaseOverride,
   subscribeDevHour,
+  subscribeDevLoop,
   subscribeDevMoon,
+  triggerDevShake,
 } from "./dev-clock";
 import "./cheat-panel.css";
 
@@ -117,6 +131,8 @@ export function CheatPanel() {
   const focus = useFocusStore();
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
+  const loopSpeed = useSyncExternalStore(subscribeDevLoop, getDevLoopSpeed, () => 1);
+  const loopTimeOverride = useSyncExternalStore(subscribeDevLoop, getDevLoopTimeOverride, () => null);
 
   if (!enabled) return null;
 
@@ -210,6 +226,25 @@ export function CheatPanel() {
       justMatured: null,
       activeTree: { ...state.activeTree, grownMinutes: 0 },
     }));
+  }
+
+  function spawnWonderMature(kind: TreeWonderKind) {
+    useFocusStore.setState((state) => {
+      const seed = findSeedForWonder(kind, state.activeTree.seed + 1);
+      const mins = getSpeciesGrowthMinutes(state.activeTree.species);
+      return {
+        session: null,
+        awaySince: null,
+        justMatured: null,
+        history: state.history.at(-1)?.status === "withered" ? state.history.slice(0, -1) : state.history,
+        activeTree: {
+          ...state.activeTree,
+          seed,
+          grownMinutes: mins,
+          targetMinutes: mins,
+        },
+      };
+    });
   }
 
   function formatHour(hour: number) {
@@ -314,6 +349,59 @@ export function CheatPanel() {
                   <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.grownMinutes + 50)}>+50m</button>
                   <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.grownMinutes + 100)}>+100m</button>
                   <button type="button" onClick={() => focus.setActiveTreeMinutes(focus.activeTree.targetMinutes)}>100%</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">
+                  Post-100% Loop ({treePct >= 100 ? `Active · ${loopSpeed}x` : "Grow to 100% first"})
+                </p>
+                <div className="dev-btn-row">
+                  {([1, 4, 10, 20] as const).map((spd) => (
+                    <button
+                      key={spd}
+                      type="button"
+                      aria-pressed={loopSpeed === spd && loopTimeOverride === null}
+                      onClick={() => {
+                        setDevLoopTimeOverride(null);
+                        setDevLoopSpeed(spd);
+                      }}
+                    >
+                      {spd}&times;
+                    </button>
+                  ))}
+                  <button type="button" onClick={triggerDevShake}>
+                    Shake Tree
+                  </button>
+                </div>
+                <label className="dev-scrubber">
+                  <span className="dev-label">
+                    Loop Time ({loopTimeOverride === null ? "Live" : `${loopTimeOverride.toFixed(1)}s`})
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={110}
+                    step={0.5}
+                    value={loopTimeOverride ?? 0}
+                    onChange={(e) => setDevLoopTimeOverride(e.target.valueAsNumber)}
+                  />
+                </label>
+                {loopTimeOverride !== null && (
+                  <button type="button" className="dev-close" style={{ width: "100%", fontSize: "11px" }} onClick={() => setDevLoopTimeOverride(null)}>
+                    Live Play
+                  </button>
+                )}
+                <div className="dev-btn-row">
+                  {TREE_WONDERS.map((wonder) => (
+                    <button
+                      key={wonder.id}
+                      type="button"
+                      onClick={() => spawnWonderMature(wonder.id)}
+                    >
+                      100% {wonder.short}
+                    </button>
+                  ))}
                 </div>
               </div>
 

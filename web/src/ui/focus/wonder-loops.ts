@@ -5,6 +5,8 @@ export const WONDER_LOOP_SECONDS = {
   glow_mushrooms: 60,
   fairy_lanterns: 54,
   wind_chime: 42,
+  adornment: 84,
+  leaf_turnover: 110,
 } as const;
 
 export type BirdNestStage = "incubate" | "hatch" | "feed" | "fledge" | "empty" | "return";
@@ -522,5 +524,333 @@ export function evalFairyLanternCycle(
       dy: -2.5 + Math.sin(ang * 1.4) * (3.2 + roam * 11),
       pulse: 0.68 + 0.32 * Math.sin(tSec * 3.8 + seedOffset),
     },
+  };
+}
+
+export type FallingBodyKind = "leaf" | "flower" | "fruit";
+
+export type FallingLeafShape = "oak" | "blossom" | "fruit" | "willow" | "pine" | "petal";
+
+/** Distance-weighted shake drop probability: intense near tap, tapering across whole canopy. */
+export function evalShakeDropChance(dist: number, shakeStress: number, kind: FallingBodyKind): number {
+  const radius = kind === "leaf" ? 30 : 26;
+  const prox = Math.exp(-(dist * dist) / (2 * radius * radius));
+  const stress = Math.max(0, Math.min(2.4, shakeStress));
+  if (kind === "fruit") return clamp01(0.05 + stress * 0.05 + (0.48 + stress * 0.2) * prox);
+  if (kind === "flower") return clamp01(0.06 + stress * 0.05 + (0.42 + stress * 0.18) * prox);
+  return clamp01(0.055 + stress * 0.045 + (0.34 + stress * 0.16) * prox);
+}
+
+export type FallingBodyPhysicsSpec = {
+  mass: number;
+  gravity: number;
+  dragY: number;
+  terminalVy: number;
+  windDrift: number;
+  flutterAmp: number;
+  flutterFreq: number;
+  restitution: number;
+};
+
+export const FALLING_BODY_PHYSICS: Record<FallingBodyKind, FallingBodyPhysicsSpec> = {
+  leaf: {
+    mass: 0.15,
+    gravity: 28,
+    dragY: 2.7,
+    terminalVy: 20,
+    windDrift: 24,
+    flutterAmp: 9.5,
+    flutterFreq: 4.8,
+    restitution: 0,
+  },
+  flower: {
+    mass: 0.38,
+    gravity: 48,
+    dragY: 1.9,
+    terminalVy: 30,
+    windDrift: 15,
+    flutterAmp: 6.0,
+    flutterFreq: 3.6,
+    restitution: 0.08,
+  },
+  fruit: {
+    mass: 2.8,
+    gravity: 240,
+    dragY: 0.22,
+    terminalVy: 165,
+    windDrift: 2.4,
+    flutterAmp: 0,
+    flutterFreq: 0,
+    restitution: 0.28,
+  },
+};
+
+export type FallingBody = {
+  kind: FallingBodyKind;
+  shape?: FallingLeafShape;
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  rot: number;
+  vrot: number;
+  groundY: number;
+  size: number;
+  primary: number;
+  secondary: number;
+  center: number;
+  phase: number;
+  age: number;
+  settled: boolean;
+  bounces: number;
+  decay: number;
+};
+
+/**
+ * Advances one falling leaf, flower, or fruit by `dt` seconds.
+ * Returns `true` while still visible, `false` once decayed after landing.
+ */
+export function stepFallingBody(
+  body: FallingBody,
+  dt: number,
+  windVal: number,
+  decaySpeed = 1,
+): boolean {
+  const safeDt = Math.max(0, Math.min(0.05, dt));
+  const spec = FALLING_BODY_PHYSICS[body.kind];
+  body.age += safeDt;
+
+  if (!body.settled) {
+    // Heavier objects accelerate faster under gravity and resist vertical air drag.
+    body.vy = Math.min(
+      spec.terminalVy,
+      body.vy + (spec.gravity - body.vy * spec.dragY) * safeDt,
+    );
+    const flutter =
+      spec.flutterAmp > 0
+        ? Math.sin(body.age * spec.flutterFreq + body.phase) * spec.flutterAmp
+        : 0;
+    const targetVx = windVal * spec.windDrift + flutter;
+    const airFollow = body.kind === "fruit" ? 0.9 : 3.2;
+    body.vx += (targetVx - body.vx) * Math.min(1, safeDt * airFollow);
+
+    body.x += body.vx * safeDt;
+    body.y += body.vy * safeDt;
+    body.rot += body.vrot * safeDt + flutter * 0.015 * safeDt;
+
+    if (body.y >= body.groundY) {
+      body.y = body.groundY;
+      if (spec.restitution > 0 && body.bounces < 2 && body.vy > 18) {
+        body.vy = -body.vy * spec.restitution;
+        body.vx *= 0.6;
+        body.vrot *= 0.55;
+        body.bounces += 1;
+      } else {
+        body.vy = 0;
+        body.vx = 0;
+        body.vrot = 0;
+        body.settled = true;
+      }
+    }
+    return true;
+  }
+
+  // After landing, gradually decompose back into earth before removal.
+  const decayDuration = body.kind === "fruit" ? 7.5 : 4.5;
+  body.decay = Math.min(1, body.decay + (safeDt * Math.max(0.2, decaySpeed)) / decayDuration);
+  return body.decay < 1;
+}
+
+export type AdornmentLifecycleStage = "bud" | "ripe" | "drop" | "decay" | "rest";
+
+export type AdornmentLifecycleState = {
+  phase: number;
+  stage: AdornmentLifecycleStage;
+  onBranch: boolean;
+  scale: number;
+  alpha: number;
+  decayMix: number;
+  budMix: number;
+  dropT: number;
+  bounceY: number;
+  driftX: number;
+  rotOffset: number;
+};
+
+/** 84s staggered post-100% flower/fruit cycle with mass-based drop physics. */
+export function evalAdornmentLifecycle(
+  elapsed: number,
+  index: number,
+  seed: number,
+  kind: "flower" | "fruit" = "flower",
+): AdornmentLifecycleState {
+  const stagger = (((index * 0.6180339887 + (seed % 97) * 0.017) % 1) + 1) % 1;
+  const phase = loopPhase(elapsed, WONDER_LOOP_SECONDS.adornment, stagger, 0);
+
+  if (phase < 0.12) {
+    const u = smoothstep(0.0, 0.12, phase);
+    return {
+      phase,
+      stage: "bud",
+      onBranch: true,
+      scale: 0.25 + u * 0.75,
+      alpha: 0.7 + u * 0.3,
+      decayMix: 0,
+      budMix: 1 - u,
+      dropT: 0,
+      bounceY: 0,
+      driftX: 0,
+      rotOffset: (1 - u) * -0.4,
+    };
+  }
+  if (phase < 0.72) {
+    return {
+      phase,
+      stage: "ripe",
+      onBranch: true,
+      scale: 1,
+      alpha: 1,
+      decayMix: 0,
+      budMix: 0,
+      dropT: 0,
+      bounceY: 0,
+      driftX: 0,
+      rotOffset: Math.sin(elapsed * 1.8 + index) * 0.08,
+    };
+  }
+
+  // Heavy fruit drops steeply and bounces sharply; light flower flutters slowly sideways.
+  const dropEnd = kind === "fruit" ? 0.735 : 0.79;
+  const swayDir = index % 2 === 0 ? 1 : -1;
+
+  if (phase < dropEnd) {
+    const u = (phase - 0.72) / (dropEnd - 0.72);
+    if (kind === "fruit") {
+      const impactU = 0.68;
+      const fall = u < impactU ? Math.pow(u / impactU, 2.0) : 1;
+      let bounce = 0;
+      if (u >= impactU) {
+        const b = (u - impactU) / (1 - impactU);
+        bounce = b < 0.65
+          ? Math.sin((b / 0.65) * Math.PI) * 5.2
+          : Math.sin(((b - 0.65) / 0.35) * Math.PI) * 1.9;
+      }
+      return {
+        phase,
+        stage: "drop",
+        onBranch: false,
+        scale: 1,
+        alpha: 1,
+        decayMix: 0,
+        budMix: 0,
+        dropT: fall,
+        bounceY: bounce,
+        driftX: swayDir * 1.4 * fall,
+        rotOffset: swayDir * fall * 0.65,
+      };
+    }
+
+    const fall = u < 0.9 ? u / 0.9 : 1;
+    const bounce = u >= 0.9 ? Math.sin(((u - 0.9) / 0.1) * Math.PI) * 1.1 : 0;
+    return {
+      phase,
+      stage: "drop",
+      onBranch: false,
+      scale: 1,
+      alpha: 1,
+      decayMix: 0,
+      budMix: 0,
+      dropT: fall,
+      bounceY: bounce,
+      driftX: swayDir * (6.2 * fall + Math.sin(fall * Math.PI * 3) * 4.5),
+      rotOffset: swayDir * fall * 3.1,
+    };
+  }
+  if (phase < 0.94) {
+    const u = smoothstep(dropEnd, 0.94, phase);
+    const settleX = kind === "fruit" ? swayDir * 1.4 : swayDir * 6.2;
+    const settleRot = kind === "fruit" ? swayDir * 0.65 : swayDir * 3.1;
+    return {
+      phase,
+      stage: "decay",
+      onBranch: false,
+      scale: 1 - u * 0.55,
+      alpha: Math.max(0, 1 - smoothstep(0.35, 1.0, u)),
+      decayMix: u,
+      budMix: 0,
+      dropT: 1,
+      bounceY: 0,
+      driftX: settleX,
+      rotOffset: settleRot,
+    };
+  }
+  return {
+    phase,
+    stage: "rest",
+    onBranch: false,
+    scale: 0,
+    alpha: 0,
+    decayMix: 1,
+    budMix: 0,
+    dropT: 1,
+    bounceY: 0,
+    driftX: 0,
+    rotOffset: 0,
+  };
+}
+
+export type LeafTurnoverStage = "lush" | "autumn" | "shed" | "sprout";
+
+export type LeafTurnoverState = {
+  phase: number;
+  stage: LeafTurnoverStage;
+  scale: number;
+  autumnMix: number;
+  sproutMix: number;
+  shedDrop: number;
+};
+
+/** 110s staggered post-100% canopy cluster cycle: lush -> amber autumn -> shed golden leaf -> fresh sprout. */
+export function evalLeafTurnover(
+  elapsed: number,
+  index: number,
+  seed: number,
+): LeafTurnoverState {
+  const stagger = (((index * 0.3819660113 + (seed % 131) * 0.013) % 1) + 1) % 1;
+  const phase = loopPhase(elapsed, WONDER_LOOP_SECONDS.leaf_turnover, stagger, 0);
+
+  if (phase < 0.74) {
+    return { phase, stage: "lush", scale: 1, autumnMix: 0, sproutMix: 0, shedDrop: 0 };
+  }
+  if (phase < 0.85) {
+    const u = smoothstep(0.74, 0.85, phase);
+    return {
+      phase,
+      stage: "autumn",
+      scale: 1 - u * 0.14,
+      autumnMix: u,
+      sproutMix: 0,
+      shedDrop: 0,
+    };
+  }
+  if (phase < 0.91) {
+    const u = (phase - 0.85) / 0.06;
+    return {
+      phase,
+      stage: "shed",
+      scale: 0.86 - u * 0.42,
+      autumnMix: 1 - u * 0.3,
+      sproutMix: 0,
+      shedDrop: u,
+    };
+  }
+  const u = smoothstep(0.91, 1.0, phase);
+  return {
+    phase,
+    stage: "sprout",
+    scale: 0.44 + u * 0.56,
+    autumnMix: 0,
+    sproutMix: 1 - u,
+    shedDrop: 0,
   };
 }
