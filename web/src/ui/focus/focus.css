@@ -26,8 +26,8 @@
   text-transform: uppercase;
   white-space: nowrap;
 }
-.focus-skin-link::after, .focus-seed-btn::after { position: absolute; inset: -8px -4px; content: ""; }
-.focus-live, .focus-badges span, .focus-seed-btn {
+.focus-skin-link::after { position: absolute; inset: -8px -4px; content: ""; }
+.focus-live, .focus-badges span {
   border: 1px solid var(--accent-sage-border);
   border-radius: 14px;
   background: var(--accent-sage-bg);
@@ -51,16 +51,37 @@
   position: relative;
   display: flex;
   flex-direction: column;
-  justify-content: flex-start;
-  block-size: 236px;
+  justify-content: space-between;
+  block-size: 260px;
   margin-block: 14px;
   padding: 11px;
   overflow: hidden;
   border-radius: 16px;
   background: var(--bg-garden);
 }
+.focus-stage[data-zen="true"] {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  width: 100dvw;
+  height: 100dvh;
+  block-size: 100dvh;
+  margin: 0;
+  padding: calc(12px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom));
+  border: 0;
+  border-radius: 0;
+}
 .focus-art { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; cursor: pointer; }
+.focus-art[data-seed-hover="true"] { cursor: pointer; }
 .focus-art canvas { display: block; inline-size: 100%; block-size: 100%; }
+.focus-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 .focus-hill { fill: color-mix(in srgb, var(--bg-well) 55%, #cfc8ad); stroke: var(--border-hairline); }
 .focus-aura { fill: var(--bg-paper); stroke: var(--border-hairline); stroke-width: 1.5; }
 :root:not([data-theme]) .focus-hill, :root[data-theme="warm-paper"] .focus-hill { fill: #e4dec9; stroke: #d5cdba; }
@@ -69,33 +90,98 @@
 .focus-leaves { stroke: var(--accent-sage); }
 .focus-crown { fill: var(--accent-sage); stroke: var(--ink-primary); }
 .focus-wilt { fill: var(--accent-ochre); opacity: 0.65; }
-.focus-badges { position: relative; gap: 8px; pointer-events: none; }
-.focus-badges { justify-content: space-between; align-items: center; }
+.focus-badges { position: relative; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
 .focus-badge-group { display: flex; align-items: center; gap: 6px; }
-.focus-badges span, .focus-seed-btn { padding: 4px 6px; font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
+.focus-badges span { padding: 4px 6px; font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
 .focus-badge-group > span:first-child { background: var(--bg-card); border-color: var(--border-hairline); color: var(--ink-secondary); }
-.focus-seed-btn {
+.focus-zen-hint {
   position: relative;
-  pointer-events: auto;
-  cursor: pointer;
-  background: color-mix(in srgb, var(--bg-card) 92%, transparent);
-  border-color: var(--border-hairline);
-  color: var(--ink-primary);
+  align-self: flex-start;
+  padding: 4px 9px;
+  border: 1px solid color-mix(in srgb, var(--border-hairline) 80%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 78%, transparent);
+  color: var(--ink-secondary);
+  font: 700 9px/12px var(--font-metrics);
+  text-transform: uppercase;
+  pointer-events: none;
 }
-.focus-seed-btn:hover { background: var(--bg-card); border-color: var(--accent-sage); color: var(--accent-sage); }
-.focus-seed-btn:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
-.focus-buddies { display: flex; gap: 8px; margin-top: 10px; list-style: none; }
+.focus-zen-top {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.focus-zen-top > * { pointer-events: auto; }
+.focus-glass-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-block-size: 32px;
+  padding: 4px 12px;
+  border: 1px solid color-mix(in srgb, var(--border-hairline) 85%, transparent);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--bg-card) 82%, transparent);
+  backdrop-filter: blur(10px);
+  color: var(--ink-primary);
+  font: 700 10px/1.2 var(--font-metrics);
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.focus-glass-btn[aria-pressed="true"] {
+  background: color-mix(in srgb, var(--accent-sage-bg) 90%, transparent);
+  border-color: var(--accent-sage-border);
+  color: var(--accent-sage);
+}
+.focus-glass-btn:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+.focus-zen-hud {
+  position: relative;
+  z-index: 2;
+  width: fit-content;
+  min-width: 196px;
+  max-width: min(100%, 320px);
+  margin-inline: auto;
+  padding: 10px 18px;
+  border: 1px solid color-mix(in srgb, var(--border-hairline) 75%, transparent);
+  border-radius: 22px;
+  background: color-mix(in srgb, var(--bg-card) 58%, transparent);
+  backdrop-filter: blur(10px);
+  text-align: center;
+}
+.focus-zen-clock {
+  margin-block: 0 5px;
+  font: 700 32px/36px var(--font-metrics);
+  font-variant-numeric: tabular-nums;
+}
+.focus-progress.focus-zen-progress {
+  inline-size: 100%;
+  block-size: 3px;
+}
+.focus-zen-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 8px;
+}
+.focus-zen-actions .ui-button {
+  min-block-size: 34px;
+  min-height: 34px;
+  padding-inline: 22px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.focus-buddies { display: grid; gap: 8px; margin-top: 10px; list-style: none; }
 .focus-buddies li {
-  flex: 1;
-  padding: 10px;
-  overflow: hidden;
+  padding: 10px 12px;
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
   background: var(--bg-card);
   font-size: 11px;
   font-weight: 600;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 .focus-coop-note {
   margin-top: 10px;
@@ -162,32 +248,23 @@
 .focus-tree-bar::-moz-progress-bar { background: var(--accent-ochre); }
 .focus-durations { justify-content: center; gap: 10px; margin-top: 8px; }
 .focus-durations .ui-button, .focus-targets .ui-button { position: relative; border-color: var(--border-hairline); border-radius: 22px; color: var(--ink-secondary); background: var(--bg-well); }
-.focus-durations .ui-button::after, .focus-targets .ui-button::after { position: absolute; inset: -8px -4px; content: ""; }
+.focus-durations .ui-button::after { position: absolute; inset: -8px -4px; content: ""; }
 .focus-durations .ui-button { inline-size: 66px; min-block-size: 28px; padding-block: 4px; border-radius: 14px; font-size: 11px; }
 .focus-durations .ui-button[aria-pressed="true"] { color: var(--bg-card); background: var(--ink-primary); border-color: var(--ink-primary); }
-.focus-targets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-block: 16px 14px; }
-.focus-targets .ui-button { min-block-size: 36px; min-height: 36px; padding-block: 4px; border-radius: 18px; background: var(--bg-card); font-size: 12px; }
-.focus-targets .ui-button[aria-pressed="true"] { background: var(--accent-sage-bg); color: var(--accent-sage); border-color: var(--accent-sage-border); }
-.focus-biomes { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-bottom: 8px; }
-.focus-species { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 14px; }
-.focus-biomes .ui-button, .focus-species .ui-button {
-  position: relative;
-  min-inline-size: 0;
-  min-block-size: 30px;
-  min-height: 30px;
-  padding: 4px;
+.focus-targets { display: grid; grid-template-columns: 1fr; gap: 8px; margin-block: 14px 10px; }
+.focus-targets .ui-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-block-size: 40px;
+  min-height: 40px;
+  padding: 8px 14px;
   border-radius: 14px;
-  border-color: var(--border-hairline);
-  background: var(--bg-well);
-  color: var(--ink-secondary);
-  font: 700 10px/12px var(--font-metrics);
+  background: var(--bg-card);
+  font-size: 12px;
 }
-.focus-biomes .ui-button::after, .focus-species .ui-button::after { position: absolute; inset: -7px -2px; content: ""; }
-.focus-biomes .ui-button[aria-pressed="true"], .focus-species .ui-button[aria-pressed="true"] {
-  background: var(--accent-sage-bg);
-  color: var(--accent-sage);
-  border-color: var(--accent-sage-border);
-}
+.focus-targets .ui-button[aria-pressed="true"] { background: var(--accent-sage-bg); color: var(--accent-sage); border-color: var(--accent-sage-border); }
+.focus-target-mark { font: 700 10px/1 var(--font-metrics); opacity: 0.78; }
 .app-shell .focus-rewards { min-height: 62px; border-radius: 12px; padding: 10px 8px; background: var(--bg-well); font-size: 10px; font-weight: 700; text-align: center; }
 .focus-rewards p + p { margin-top: 8px; color: var(--accent-ochre); }
 .focus-controls { display: grid; gap: 8px; margin-top: 20px; }
@@ -195,3 +272,9 @@
 .focus-abandon.ui-button { inline-size: 100%; margin-top: 2px; border-color: transparent; background: transparent; color: var(--accent-brick); font-size: 12px; }
 .focus-abandon-hint { margin-top: 12px; text-align: center; color: var(--accent-brick); font-size: 12px; font-weight: 600; }
 .focus-feedback { margin-top: 4px; text-align: center; color: var(--ink-secondary); }
+.focus-feedback:empty { display: none; }
+
+@media (min-width: 760px) {
+  .focus-garden { max-inline-size: 560px; padding-inline: 0; }
+  .focus-stage:not([data-zen="true"]) { block-size: 300px; }
+}

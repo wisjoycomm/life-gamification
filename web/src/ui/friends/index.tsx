@@ -2,22 +2,29 @@
 
 import { useState, type FormEvent } from "react";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
-import { useVault, useVaultDocument } from "../vault";
+import { useVault, useVaultDocument, VaultGate } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
 
 type Contact = { id: string; name: string; href: string; closeness: number; sentiment: string; addedAt: string;
   interactions: { at: string; note: string }[] };
 const noContacts: Contact[] = [];
 
-export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocus, onJoinRaid }: {
+type FriendsProps = {
   focusingFriends?: readonly string[]; coopStreak?: number; onJoinFocus?: () => void; onJoinRaid?: () => void;
-}) {
+};
+
+export function FriendsScreen(props: FriendsProps) {
+  return <VaultGate><FriendsContent {...props} /></VaultGate>;
+}
+
+function FriendsContent({ focusingFriends = [], coopStreak = 0, onJoinFocus, onJoinRaid }: FriendsProps) {
   const vault = useVault();
   const [addingAt, setAddingAt] = useState<number | null>(null);
-  const open = vault?.unlocked && !vault.recoveryPhrase;
+  const disabled = vault?.disabled === true;
+  const epoch = vault?.epoch ?? 0;
   return <section className="paper-screen paper-friends" aria-label="Friends">
     <header className="paper-header"><h1>Friends</h1>
-      {open ? <Button aria-expanded={addingAt === vault.epoch} onClick={() => setAddingAt(addingAt === vault.epoch ? null : vault.epoch)}>+ Add Link</Button> : <Button disabled>+ Add Link</Button>}
+      <Button aria-expanded={addingAt === epoch} onClick={() => setAddingAt(addingAt === epoch ? null : epoch)}>+ Add Link</Button>
     </header>
     <Card className="paper-callout sage">
       <h2 className="paper-kicker">Open social (no password)</h2>
@@ -25,13 +32,17 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
       <p className="paper-meta">Join {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} or {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="#hub">Boss Raid</a>} &rarr;</p>
     </Card>
     <div className="paper-callout indigo paper-row">
-      <p>{open ? "VAULT OPEN · CHA Diary (Session)" : "VAULT LOCKED · CHA Diary"}</p>
-      {open ? <Button className="paper-secondary" onClick={vault.lock}>Lock Now</Button> : <ButtonLink className="paper-secondary" href="#vault">Open Vault</ButtonLink>}
+      <p>{disabled ? "VAULT OFF \u00b7 Local Storage" : "VAULT OPEN \u00b7 CHA Diary (Session)"}</p>
+      {disabled ? <ButtonLink className="paper-secondary" href="#settings">Vault Settings</ButtonLink>
+        : <Button className="paper-secondary" onClick={vault?.lock}>Lock Now</Button>}
     </div>
-    <h2 className="paper-kicker">Relationship diary (private &middot; AES-256)</h2>
-    {open ? <Diary key={vault.epoch} adding={addingAt === vault.epoch} close={() => setAddingAt(null)} />
-      : <Card className="paper-list paper-locked-diary"><p>Unlock Personal Vault to view your diary.</p><ButtonLink href="#vault" className="paper-secondary">Unlock Personal Vault</ButtonLink></Card>}
-    <p className="paper-foot">Names, links and notes are encrypted before storage. Auto-locks on exit.</p>
+    <h2 className="paper-kicker">Relationship diary ({disabled ? "local \u00b7 no password" : "private \u00b7 AES-256"})</h2>
+    <Diary key={epoch} adding={addingAt === epoch} close={() => setAddingAt(null)} />
+    <p className="paper-foot">
+      {disabled
+        ? "Personal Vault is off. Data is stored locally on this device without a password. Enable anytime in Settings."
+        : "Names, links and notes are encrypted before storage. Auto-locks on exit."}
+    </p>
   </section>;
 }
 

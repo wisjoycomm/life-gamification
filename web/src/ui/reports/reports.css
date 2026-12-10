@@ -60,3 +60,7 @@
 .chronicle-invite { min-block-size: 42px; min-height: 42px; margin-top: -4px; border-radius: 22px; font-size: 12px; }
 .chronicle-invite:not(:disabled) { background: var(--bg-card); color: var(--ink-primary); border-color: var(--border-hairline); }
 .chronicle-unavailable, .chronicle-notice { margin-block: -8px 0; color: var(--ink-secondary); font-size: 12px; text-align: center; }
+
+@media (min-width: 760px) {
+  .chronicle-screen { width: min(100%, 560px); padding-inline: 0; }
+}

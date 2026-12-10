@@ -94,7 +94,43 @@ export type GlowOrb = {
   stemLen?: number;
 };
 
+export type TreeWonderKind =
+  | "bird_nest"
+  | "fairy_house"
+  | "fairy_lanterns"
+  | "glow_mushrooms"
+  | "wind_chime"
+  | "owl_hollow";
+
+export type TreeWonder = {
+  kind: TreeWonderKind;
+  x: number;
+  y: number;
+  side: -1 | 1;
+  scale: number;
+  color: number;
+  accent: number;
+  appearM: number;
+  attach: "trunk" | "crown" | "ground";
+};
+
 export const MUTATION_CHANCE = 0.18;
+export const RARE_WONDER_CHANCE = 0.12;
+
+export const TREE_WONDERS: readonly {
+  id: TreeWonderKind;
+  label: string;
+  short: string;
+  weight: number;
+  summary: string;
+}[] = [
+  { id: "bird_nest", label: "Tổ Chim · Bird Nest", short: "Bird Nest", weight: 3, summary: "A woven twig nest with robin-blue eggs and a perched songbird" },
+  { id: "fairy_house", label: "Nhà Tiên · Fairy Hollow", short: "Fairy Hollow", weight: 2, summary: "A warm arched wooden door & glowing window tucked inside the trunk" },
+  { id: "fairy_lanterns", label: "Đèn Đom Đóm · Fairy Lanterns", short: "Fairy Lanterns", weight: 2.2, summary: "Tiny hanging dewdrops glowing along the outer boughs" },
+  { id: "glow_mushrooms", label: "Nấm Phát Sáng · Glow Mushrooms", short: "Glow Mushrooms", weight: 2.5, summary: "Luminous forest toadstools sprouting beside the roots" },
+  { id: "wind_chime", label: "Chuông Gió · Spirit Chime", short: "Wind Chime", weight: 2, summary: "A glass & jade wind chime swaying softly under a bough" },
+  { id: "owl_hollow", label: "Hốc Cú · Little Owl", short: "Little Owl", weight: 1.5, summary: "A cozy upper hollow with a wide-eyed golden owl peeking out" },
+];
 
 export const TREE_MUTATIONS: readonly {
   id: Exclude<TreeMutation, "none">;
@@ -128,6 +164,9 @@ export type ProceduralTree = {
   tendrils: WillowTendril[];
   aerialRoots: AerialRoot[];
   glowOrbs: GlowOrb[];
+  wonders: TreeWonder[];
+  rarity: MutationRarity | null;
+  rarityLabel: string | null;
   rootLeft: number;
   rootRight: number;
 };
@@ -497,6 +536,66 @@ export function findSeedForMutation(
   return cursor;
 }
 
+export function getWonderMeta(kind: TreeWonderKind) {
+  return TREE_WONDERS.find((item) => item.id === kind) ?? null;
+}
+
+function pickWeightedWonder(rng: () => number, exclude: ReadonlySet<TreeWonderKind>): TreeWonderKind {
+  const pool = TREE_WONDERS.filter((item) => !exclude.has(item.id));
+  if (pool.length === 0) return TREE_WONDERS[0].id;
+  const total = pool.reduce((acc, item) => acc + item.weight, 0);
+  let pick = rng() * total;
+  for (const item of pool) {
+    pick -= item.weight;
+    if (pick <= 0) return item.id;
+  }
+  return pool[0].id;
+}
+
+export function rollTreeWonders(seed: number, mutation: TreeMutation = "none"): TreeWonderKind[] {
+  const safeSeed = (seed >>> 0) || 1;
+  const salted = ((safeSeed ^ 0x9e3779b9) >>> 0) || 1;
+  const wrng = mulberry32(salted);
+  const picked = new Set<TreeWonderKind>();
+  const addRandom = () => {
+    picked.add(pickWeightedWonder(wrng, picked));
+  };
+
+  if (mutation === "ancient_banyan") {
+    picked.add("fairy_house");
+    picked.add("bird_nest");
+    picked.add(wrng() < 0.5 ? "glow_mushrooms" : "fairy_lanterns");
+    return [...picked];
+  }
+
+  const mutMeta = getMutationMeta(mutation);
+  if (mutMeta?.rarity === "Epic") {
+    addRandom();
+    if (wrng() < 0.45) addRandom();
+    return [...picked];
+  }
+
+  if (mutMeta?.rarity === "Rare") {
+    if (wrng() < 0.55) addRandom();
+    return [...picked];
+  }
+
+  if (wrng() >= RARE_WONDER_CHANCE) return [];
+  addRandom();
+  if (wrng() < 0.14) addRandom();
+  return [...picked];
+}
+
+export function findSeedForWonder(kind: TreeWonderKind, startSeed = 1): number {
+  let cursor = ((Math.floor(startSeed) % 0x7fffffff) + 0x7fffffff) % 0x7fffffff || 1;
+  for (let i = 0; i < 50_000; i++) {
+    const mut = rollTreeMutation(cursor);
+    if (rollTreeWonders(cursor, mut).includes(kind)) return cursor;
+    cursor = (cursor % 0x7fffffff) + 1;
+  }
+  return cursor;
+}
+
 export function generateProceduralTree(
   seed: number,
   options?: { maxDepth?: number; scale?: number; species?: TreeSpecies; variantIndex?: number; mutation?: TreeMutation },
@@ -597,9 +696,9 @@ export function generateProceduralTree(
     const count = countOverride ?? (isHero ? (depth >= 4 ? 4 : depth === 3 ? 5 : 6) : (depth >= 2 ? 3 : 4));
     for (let i = 0; i < count; i++) {
       const ang = rng() * Math.PI * 2;
-      const dist = (species === "pine" ? range(rng, 0, 12) : species === "willow" ? range(rng, 0, 10) : range(rng, 0, 12.5)) * radiusScale * scale;
+      const dist = (species === "pine" ? range(rng, 0, 8.2) : species === "willow" ? range(rng, 0, 6.2) : range(rng, 0, 7.0)) * radiusScale * scale;
       const lx = cx + Math.cos(ang) * dist;
-      const yOffset = species === "oak" ? -range(rng, 0, 6) * radiusScale * scale : species === "willow" ? range(rng, 0, 5) * radiusScale * scale : 0;
+      const yOffset = species === "oak" ? -range(rng, 0, 2.2) * radiusScale * scale : species === "willow" ? range(rng, 0, 2.2) * radiusScale * scale : 0;
       const yStretch = species === "pine" ? 0.30 : species === "willow" ? 1.1 : species === "oak" ? 0.65 : 0.78;
       const ly = cy + yOffset + Math.sin(ang) * dist * yStretch;
 
@@ -633,7 +732,7 @@ export function generateProceduralTree(
 
       const blossomChance = species === "blossom" ? 0.26 : species === "oak" ? 0.05 : species === "fruit" ? 0.04 : 0.02;
       const blossom = rng() < blossomChance;
-      const appearM = clamp(baseAppear + range(rng, 0.04, 0.16) + (blossom ? 0.08 : 0), 0.42, 0.96);
+      const appearM = clamp(baseAppear + range(rng, 0.0, 0.08) + (blossom ? 0.03 : 0), Math.max(0.42, baseAppear), 0.96);
 
       leaves.push({
         x: lx,
@@ -662,11 +761,11 @@ export function generateProceduralTree(
     for (let i = 0; i < adornCount; i++) {
       const isFruit = colors.adornmentKind === "fruit";
       const ax = isFruit
-        ? cx + range(rng, -9, 9) * radiusScale * scale
-        : cx + range(rng, -11, 11) * radiusScale * scale;
+        ? cx + range(rng, -5.0, 5.0) * radiusScale * scale
+        : cx + range(rng, -5.8, 5.8) * radiusScale * scale;
       const ay = isFruit
-        ? cy + range(rng, 3, 8.5) * radiusScale * scale
-        : cy + range(rng, -8, 8) * radiusScale * scale;
+        ? cy + range(rng, 1.5, 4.8) * radiusScale * scale
+        : cy + range(rng, -4.6, 4.6) * radiusScale * scale;
       const r = (isFruit ? range(rng, 2.8, 3.9) : species === "blossom" ? range(rng, 2.3, 3.5) : range(rng, 1.9, 2.8)) * radiusScale * scale;
       const useAlt = rng() < 0.38;
       adornments.push({
@@ -678,7 +777,7 @@ export function generateProceduralTree(
         color: useAlt ? colors.adornmentSecondary : colors.adornmentPrimary,
         secondary: useAlt ? colors.adornmentPrimary : colors.adornmentSecondary,
         center: colors.adornmentCenter,
-        appearM: clamp(baseAppear + range(rng, isFruit ? 0.12 : 0.08, 0.26), isFruit ? 0.62 : 0.56, 0.96),
+        appearM: clamp(baseAppear + range(rng, isFruit ? 0.06 : 0.03, 0.14), Math.max(0.56, baseAppear), 0.96),
       });
     }
   }
@@ -787,7 +886,8 @@ export function generateProceduralTree(
             endM: wB,
           };
           branches.push(archSeg);
-          addLeafCluster(archSeg.cx, archSeg.cy, 2, 0.82, wA + 0.05);
+          const archMid = pointOnQuad(archSeg, 0.5);
+          addLeafCluster(archMid.x, archMid.y, 2, 0.82, (wA + wB) * 0.5);
           // Outward low needle tier keeping iconic wide bottom silhouette
           pineQueue.push({
             x0: root.tipX,
@@ -831,7 +931,7 @@ export function generateProceduralTree(
               pineTier: true,
             });
           }
-          if (d === Math.min(maxDepth, 4)) addLeafCluster(nextX, nextY - 2 * scale, d, 0.72, wA + 0.05, 6);
+          if (d === Math.min(maxDepth, 4)) addLeafCluster(nextX, nextY - 2 * scale, d, 0.72, wB - 0.04, 6);
           prevX = nextX;
           prevY = nextY;
           prevW = nextW;
@@ -859,7 +959,7 @@ export function generateProceduralTree(
             const seg: BranchSegment = { x0: prevX, y0: prevY, cx: (prevX + nextX) * 0.5, cy: (prevY + nextY) * 0.5, x1: nextX, y1: nextY, w0: prevW, w1: nextW, depth: d, startM: wA, endM: wB };
             branches.push(seg);
             spireSegs.push(seg);
-            if (sIdx === 3 || d === maxDepth) addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, wA + 0.05, 6);
+            if (sIdx === 3 || d === maxDepth) addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, wB - 0.04, 6);
             prevX = nextX;
             prevY = nextY;
             prevW = nextW;
@@ -941,7 +1041,7 @@ export function generateProceduralTree(
         branches.push(spineSeg);
         spineSegments.push(spineSeg);
         if (sIdx === spineFracs.length - 1 || d === maxDepth) {
-          addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, winA + 0.05, 6);
+          addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, winB - 0.04, 6);
         }
         prevX = nextX;
         prevY = nextY;
@@ -1000,11 +1100,13 @@ export function generateProceduralTree(
       const w1 = w0 * 0.56;
       const [startM, endM] = depthWindows[Math.min(depth, depthWindows.length - 1)];
 
-      branches.push({ x0, y0, cx, cy, x1, y1, w0, w1, depth, startM, endM });
+      const pSeg: BranchSegment = { x0, y0, cx, cy, x1, y1, w0, w1, depth, startM, endM };
+      branches.push(pSeg);
       const rScale = depth <= 1 ? 0.96 : depth === 2 ? 0.88 : depth === 3 ? 0.78 : 0.68;
-      addLeafCluster(x1, y1, depth, rScale, startM + 0.04);
+      addLeafCluster(x1, y1, depth, rScale, endM - 0.04);
       if (depth <= 2) {
-        addLeafCluster(cx, cy, depth, rScale * 0.9, startM + 0.03, maxDepth >= 4 ? 5 : 3);
+        const pMid = pointOnQuad(pSeg, 0.5);
+        addLeafCluster(pMid.x, pMid.y, depth, rScale * 0.9, (startM + endM) * 0.5, maxDepth >= 4 ? 5 : 3);
       }
 
       if (mutation === "ancient_banyan" && depth <= 2 && Math.abs(x1) > 14 * scale) {
@@ -1136,9 +1238,10 @@ export function generateProceduralTree(
       const skipHeartPortal = mutation === "heart_arch" && Math.abs(x1) < 12 * scale && y1 > -60 * scale && y1 < -22 * scale;
       if ((depth >= 2 || (maxDepth <= 2 && depth >= 1)) && !skipHeartPortal) {
         const rScale = depth === 1 ? 0.92 : depth === 2 ? 0.88 : depth === 3 ? 0.84 : 0.74;
-        addLeafCluster(x1, y1, depth, rScale, startM + 0.04);
+        addLeafCluster(x1, y1, depth, rScale, endM - 0.04);
         if (species === "blossom" && depth === 1 && maxDepth >= 4) {
-          addLeafCluster(cx, cy, depth, rScale * 0.85, startM + 0.06, 4);
+          const segMid = pointOnQuad(seg, 0.5);
+          addLeafCluster(segMid.x, segMid.y, depth, rScale * 0.85, (startM + endM) * 0.5, 4);
         }
         if (species === "willow" && depth >= 2 && tendrils.length < maxTendrils) {
           const drop = Math.min(range(rng, 24, 50) * scale * stature, Math.max(12 * scale, -y1 - 8 * scale));
@@ -1464,21 +1567,145 @@ export function generateProceduralTree(
       archOrbs.forEach(([ox, oy], idx) => maybePushOrb(ox * scale, oy * scale, 0.55 + idx * 0.04, false));
     }
 
-    // Light upper crown clusters matching species silhouette
+    // Attach accent crown clusters directly to the highest real branches (never floating in open sky)
     if (maxDepth >= 4 && mutation !== "heart_arch") {
-      if (species === "fruit") {
-        addLeafCluster(range(rng, -16, 16) * scale, range(rng, -76, -58) * scale, 3, 0.88, 0.62, 6);
-        addLeafCluster(range(rng, -24, 24) * scale, range(rng, -62, -46) * scale, 3, 0.84, 0.66, 6);
-      } else {
-        const xOff = mutation === "windswept" ? windDir * 24 : species === "blossom" ? leanDir * 14 : 0;
-        addLeafCluster((xOff + range(rng, -22, 22)) * scale, range(rng, -100, -80) * scale, 3, 0.88, 0.62, 6);
-        addLeafCluster((xOff * 0.6 + range(rng, -28, 28)) * scale, range(rng, -88, -72) * scale, 3, 0.84, 0.66, 6);
+      const topBranches = branches
+        .filter((b) => b.depth >= 2)
+        .sort((a, b) => a.y1 - b.y1)
+        .slice(0, 2);
+      for (const topSeg of topBranches) {
+        const pt = pointOnQuad(topSeg, 0.78);
+        addLeafCluster(pt.x, pt.y, 3, 0.86, topSeg.endM - 0.04, 6);
       }
     }
   }
 
   // Sort leaves back-to-front by shade so deep shadow layer paints behind highlights
   leaves.sort((a, b) => a.shade - b.shade);
+
+  const wonderKinds = rollTreeWonders(safeSeed, mutation);
+  const wonders: TreeWonder[] = [];
+  if (wonderKinds.length > 0) {
+    const placeRng = mulberry32(((safeSeed ^ 0x243f6a88) >>> 0) || 1);
+    const trunks = branches.filter((b) => b.depth === 0);
+    const primaryTrunk = trunks[0] ?? branches[0];
+    const boughs12 = branches.filter((b) => (b.depth === 1 || b.depth === 2) && Math.abs(b.x1) >= 10);
+    const outerBoughs = branches.filter((b) => b.depth === 2 && Math.abs(b.x1) >= 14);
+    let nestBranch: BranchSegment | undefined;
+
+    for (const kind of wonderKinds) {
+      const side: -1 | 1 = placeRng() < 0.5 ? -1 : 1;
+      if (kind === "fairy_house" && primaryTrunk) {
+        const pt = pointOnQuad(primaryTrunk, 0.21);
+        wonders.push({
+          kind,
+          x: pt.x + side * 0.2 * scale,
+          y: pt.y,
+          side,
+          scale: 0.88 * scale,
+          color: 0xfde68a,
+          accent: 0x78350f,
+          appearM: 0.50,
+          attach: "trunk",
+        });
+      } else if (kind === "owl_hollow" && primaryTrunk) {
+        const pt = pointOnQuad(primaryTrunk, 0.56);
+        wonders.push({
+          kind,
+          x: pt.x,
+          y: pt.y,
+          side,
+          scale: 0.86 * scale,
+          color: 0xfef08a,
+          accent: 0x57534e,
+          appearM: 0.56,
+          attach: "trunk",
+        });
+      } else if (kind === "glow_mushrooms") {
+        const rootSide: -1 | 1 = wonderKinds.includes("fairy_house") ? (-side as -1 | 1) : side;
+        wonders.push({
+          kind,
+          x: rootSide * range(placeRng, 11, 16) * scale,
+          y: 1.5 * scale,
+          side: rootSide,
+          scale: range(placeRng, 0.9, 1.1) * scale,
+          color: colors.adornmentPrimary,
+          accent: 0xfef3c7,
+          appearM: 0.40,
+          attach: "ground",
+        });
+      } else if (kind === "bird_nest") {
+        const pool = boughs12.length > 0 ? boughs12 : branches.filter((b) => b.depth >= 1);
+        const seg = pool.length > 0 ? pool[Math.floor(placeRng() * pool.length)] : primaryTrunk;
+        nestBranch = seg;
+        if (seg) {
+          const pt = pointOnQuad(seg, 0.68);
+          wonders.push({
+            kind,
+            x: pt.x,
+            y: pt.y - 1.5 * scale,
+            side: pt.x >= 0 ? 1 : -1,
+            scale: 0.98 * scale,
+            color: 0x93c5fd,
+            accent: 0xf97316,
+            appearM: 0.62,
+            attach: "crown",
+          });
+        }
+      } else if (kind === "wind_chime") {
+        const pool = outerBoughs.length > 0 ? outerBoughs : boughs12;
+        const seg = pool.length > 0 ? pool[Math.floor(placeRng() * pool.length)] : primaryTrunk;
+        if (seg) {
+          const pt = pointOnQuad(seg, 0.85);
+          wonders.push({
+            kind,
+            x: pt.x,
+            y: pt.y,
+            side: pt.x >= 0 ? 1 : -1,
+            scale: 1.0 * scale,
+            color: 0xa7f3d0,
+            accent: 0xf43f5e,
+            appearM: 0.68,
+            attach: "crown",
+          });
+        }
+      } else if (kind === "fairy_lanterns") {
+        const filtered = outerBoughs.filter((b) => b !== nestBranch);
+        const pool = filtered.length > 0 ? filtered : (boughs12.length > 0 ? boughs12 : branches);
+        const seg = pool[Math.floor(placeRng() * pool.length)];
+        if (seg) {
+          const pt = pointOnQuad(seg, 0.9);
+          wonders.push({
+            kind,
+            x: pt.x,
+            y: pt.y,
+            side: pt.x >= 0 ? 1 : -1,
+            scale: 0.96 * scale,
+            color: 0xfef08a,
+            accent: 0x67e8f9,
+            appearM: 0.66,
+            attach: "crown",
+          });
+        }
+      }
+    }
+  }
+
+  const rarity: MutationRarity | null = mutationMeta?.rarity === "Mythic" || wonders.length >= 3
+    ? "Mythic"
+    : mutationMeta?.rarity === "Epic" || wonders.length >= 2
+      ? "Epic"
+      : mutationMeta?.rarity === "Rare" || wonders.length >= 1
+        ? "Rare"
+        : null;
+
+  const labelParts: string[] = [];
+  if (mutationMeta) labelParts.push(mutationMeta.short);
+  for (const w of wonders) {
+    const meta = getWonderMeta(w.kind);
+    if (meta) labelParts.push(meta.short);
+  }
+  const rarityLabel = labelParts.length > 0 ? labelParts.join(" \u00b7 ") : null;
 
   return {
     seed: safeSeed,
@@ -1496,6 +1723,9 @@ export function generateProceduralTree(
     tendrils,
     aerialRoots,
     glowOrbs,
+    wonders,
+    rarity,
+    rarityLabel,
     rootLeft,
     rootRight,
   };

@@ -12,15 +12,33 @@
 .status-radar header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 10px; }
 .status-radar .ui-stat { color: var(--accent-indigo); font-size: 10px; font-weight: 700; }
 .status-radar a:hover, .status-buffs a:hover { text-decoration: underline; }
-.status-radar svg { width: 100%; max-height: 225px; }
+.status-radar-stage { position: relative; width: 100%; max-width: 390px; margin-inline: auto; aspect-ratio: 380 / 250; cursor: pointer; touch-action: manipulation; }
+.status-radar-canvas { position: absolute; inset: 0; pointer-events: none; }
+.status-radar-labels { position: relative; display: block; width: 100%; height: 100%; pointer-events: none; }
+.status-radar-labels g:focus { outline: none; }
+.status-radar-labels g:focus-visible text { text-decoration: underline; }
 .radar-ring, .radar-grid { fill: none; stroke: var(--border-hairline); }
 .radar-ring:first-of-type { fill: var(--bg-paper); }
-.radar-ring:nth-of-type(2) { stroke: color-mix(in srgb, var(--border-hairline) 75%, var(--ink-muted)); }
+.radar-ring-outer { stroke: color-mix(in srgb, var(--border-hairline) 55%, var(--ink-muted)); stroke-width: 1.25; }
+.radar-ring-zero { stroke-dasharray: 2 2; opacity: 0.7; }
 .radar-shape { fill: color-mix(in srgb, var(--accent-sage) 15%, transparent); stroke: var(--accent-sage); stroke-width: 2; }
 .status-radar circle { fill: var(--radar-accent, var(--accent-sage)); stroke: var(--bg-card); stroke-width: 1.5; }
-.status-radar text { fill: var(--radar-accent, var(--ink-primary)); font: 700 10px var(--font-metrics); }
-.radar-ready { --radar-accent: var(--accent-indigo); }
+.status-radar text { fill: var(--radar-accent, var(--ink-primary)); font: 700 10px var(--font-metrics); transition: opacity 0.15s ease; }
+.radar-label-selected text { text-decoration: underline; text-underline-offset: 3px; }
+.radar-ready, .radar-overcap { --radar-accent: var(--accent-indigo); }
 .radar-low { --radar-accent: var(--accent-ochre); }
+.radar-inspector { display: grid; gap: 8px; margin: 4px 8px 6px; padding: 10px 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-paper); }
+.radar-inspector-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.radar-inspector-title { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.radar-inspector-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.radar-inspector-title strong { font: 700 13px/18px var(--font-body); color: var(--ink-primary); }
+.radar-inspector-close { width: 26px; height: 26px; border: 1px solid var(--border-hairline); border-radius: 50%; background: var(--bg-card); color: var(--ink-secondary); font-size: 14px; line-height: 1; cursor: pointer; flex-shrink: 0; }
+.radar-inspector-summary { color: var(--ink-secondary); font-size: 11px; line-height: 1.45; }
+.radar-inspector-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 6px; border-top: 1px solid var(--border-divider); }
+.radar-inspector-metrics dt { color: var(--ink-muted); font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
+.radar-inspector-metrics dd { margin-top: 2px; color: var(--ink-primary); font: 700 11px/15px var(--font-metrics); }
+.radar-inspector-links { display: flex; flex-wrap: wrap; gap: 6px; }
+.radar-inspector-links .paper-button { min-block-size: 28px; min-height: 28px; padding: 4px 10px; font-size: 10.5px; }
 .status-gates { min-height: 168px; display: grid; gap: 10px; padding: 11px 15px 13px; }
 .status-gate label { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 4px; font-size: 12px; font-weight: 700; }
 .status-gate { --bar: var(--accent-sage); }
@@ -52,14 +70,14 @@
 @media (max-width: 759px) { .app-shell .status-vault { margin-top: 2px; border-radius: 14px; } }
 
 @media (min-width: 760px) {
-  .status-stack { gap: 18px; }
+  .status-stack { gap: 18px; max-width: 560px; margin-inline: auto; }
   .status-hero { min-height: 88px; gap: 16px; padding: 12px 17px; }
   .status-avatar { width: 56px; font-size: 24px; }
   .status-hero h1 { font-size: 20px; line-height: 28px; }
   .status-hero p { font-size: 12px; }
   .status-hero-meta { gap: 7px; }
   .status-radar { min-height: 336px; padding: 15px 10px 9px; }
-  .status-radar svg { max-height: 285px; }
+  .status-radar-stage { max-width: 440px; }
   .status-gates { min-height: 200px; padding: 15px 19px 17px; }
   .status-radar .paper-kicker { font-size: 11px; }
   .status-gate label { font-size: 13px; }

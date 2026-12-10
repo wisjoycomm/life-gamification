@@ -4,6 +4,7 @@
 
 Every character begins at **Level 1** with all 8 primary stats at **`1.0`** (`Total = 8.0`).
 All stat values and deltas use **tenths precision (`0.1`)** internally alongside an integer `Stat-XP` pool so floating-point drift never breaks threshold checks.
+Each stat caps at **`6.0`** (max reachable character level **`Lv.5`**): the Status octagon frames **`-1.0` (center) to `5.0` (outer ring)** so `0.0` vs `0.5` stay visually distinct, while **`5.1 – 6.0`** (genius breakout tier) pierces past the outer ring.
 
 | Key | Pillar | Real-Life Meaning | Primary Proof / Tracking | Derived Arena Role |
 |---|---|---|---|---|
@@ -28,8 +29,7 @@ One-tap ticks never grant instant unbounded stat jumps. Every action awards **in
 | `1.0 – 1.9` | `100 XP` | Fast early momentum in Week 1 |
 | `2.0 – 2.9` | `125 XP` | Steady daily habit reinforcement |
 | `3.0 – 4.9` | `150 XP` | Intermediate effort required |
-| `5.0 – 7.9` | `200 XP` | Progressive overload at higher ranks |
-| `8.0 – 10.0` | `250 XP` | Mastery tier |
+| `5.0 – 6.0` | `200 XP` | Progressive overload &amp; genius breakout tier (hard cap `6.0`) |
 
 ### 2.2 Daily Caps & Overtraining (Diminishing Returns)
 - **Soft Cap per stat/day:** `400 XP` at `100%` rate.
@@ -68,7 +68,7 @@ Daily XP raises a stat up to the next integer ceiling (**`2.0`, `3.0`, `4.0`...*
 Users can add **unlimited skills** (`Unity/C#`, `English`, `Guitar`, `Muay Thai`, etc.), each with individual `mastery` (`0.0 – 10.0`), `practiceMinutes`, `artifacts`, `certificates`, and independent `lastPracticedAt` decay.
 
 To stay fair to both **Specialists** (1 deep skill) and **Generalists / Polymaths** (many skills), `PROF` computes from skills sorted descending ($s_1 \ge s_2 \ge \dots \ge s_n$):
-- `PROF = clamp(1.0, 10.0, 1.0 + weightedSkillSum)` where:
+- `PROF = clamp(1.0, 6.0, 1.0 + weightedSkillSum)` where:
   - $s_1 \times 0.55 + s_2 \times 0.25 + s_3 \times 0.12 + \min(0.8, \sum_{k=4}^{n} s_k \times 0.03)$ *(calibrated so 1 deep Lv.9 skill still reaches high `PROF`, while Lv.1 spam hits the `0.8` breadth cap)*.
 - Shape label: **`Specialist`** ($s_1 - s_2 \ge 2.5$), **`T-Shaped`** ($s_1 \ge 3.0$ and $n \ge 3$), or **`Polymath`** ($n \ge 4$ with balanced spread).
 

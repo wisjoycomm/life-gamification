@@ -7,14 +7,12 @@ import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameR
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
 import { useStore } from "../../store/store";
 import { Button, Card, StatValue } from "../primitives";
-import { primaryViews, sidebarViews, viewHref } from "../shell/navigation";
 import { starterProfile } from "../status/status-data";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
 type Run = { Cartridge: ComponentType<Parameters<Cartridge>[0]>; snapshot: GameHostSnapshot; startedAt: number };
 type Player = { snapshot: GameHostSnapshot; skills: { name: string; mastery: number }[]; tempo: string };
-type Monthly = { focusMinutes: number; questsCompleted: number; runsCompleted: number };
 const number = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
 async function loadPlayer(signal?: AbortSignal): Promise<Player> {
@@ -33,36 +31,6 @@ async function loadPlayer(signal?: AbortSignal): Promise<Player> {
   };
 }
 
-function Navigation({ desktop = false }: { desktop?: boolean }) {
-  return <nav aria-label={desktop ? "LifeOS views" : "LifeOS tabs"} className={desktop ? "hub-side-nav" : "hub-tabs"}>
-    {(desktop ? sidebarViews : primaryViews).map(([view, label]) => (
-      <a key={view} aria-current={view === "hub" ? "page" : undefined} href={viewHref(view)}>
-        {label}{desktop && (view === "friends" || view === "soul") ? " \u00b7 Vault" : ""}
-      </a>
-    ))}
-  </nav>;
-}
-
-function Portfolio({ player, monthly }: { player?: Player; monthly?: Monthly }) {
-  return <Card className="hub-portfolio">
-    <header><h2>PROF Skill Portfolio</h2>{player && <span className="hub-pill indigo">PROF · {player.snapshot.stats.PROF}</span>}</header>
-    {player?.skills.length ? [...player.skills].sort((a, b) => b.mastery - a.mastery).slice(0, 3).map(skill => (
-      <Card className="hub-skill" key={skill.name + skill.mastery}><strong>{skill.name}</strong><p>Mastery · {skill.mastery}</p></Card>
-    )) : <p className="hub-empty">{player ? "No skills logged yet." : "Portfolio unavailable."}</p>}
-    <h2 className="hub-paper-title">Monthly Paper Card</h2>
-    <Card className="hub-paper">
-      <p className="hub-kicker">{new Intl.DateTimeFormat("en", { month: "short", year: "numeric", timeZone: "UTC" }).format(new Date())}{player && ` · LV.${player.snapshot.playerLevel}`}</p>
-      {monthly ? <p>{monthly.focusMinutes} focus minutes<br />{monthly.questsCompleted} quests completed<br />{monthly.runsCompleted} cartridge runs</p>
-        : <p>Monthly activity unavailable.</p>}
-      {player && <p className="hub-axis-list">{STAT_KEYS.map(key => <span key={key}>{key} {player.snapshot.stats[key]}</span>)}</p>}
-      <p className="hub-private">Private Vault hidden</p>
-      <p className="hub-empty">Available: Weekly · Monthly · Yearly</p>
-    </Card>
-    {/* ponytail: The PNG action belongs to Reports (T-18); enable it when that exporter is wired. */}
-    <Button disabled>Export Shareable Card (PNG)</Button>
-  </Card>;
-}
-
 const cards = [
   ["PIXIJS", "PIXIJS MODULE", "Ink Dungeon", "Ink Dungeon (1–2 min)", "1–2m · 8-Stat Checks", "D&D checks across all eight stats.", `${entryMana} Mana → Shards`, "sage"],
   ["PIXIJS", "PIXIJS MODULE", "Camp Garden", "Camp Garden Builder", "Arrange Focus Trees", "Place trees from Focus & SOUL Bucket List relics.", "& SOUL Relics", "", "Party friends can visit your paper camp."],
@@ -73,7 +41,6 @@ const cards = [
 export default function GameHub() {
   const engine = useStore((state) => state.engine);
   const [player, setPlayer] = useState<Player>();
-  const [monthly, setMonthly] = useState<Monthly>();
   const [run, setRun] = useState<Run>();
   const [pending, setPending] = useState<GameRunResult>();
   const [busy, setBusy] = useState(false);
@@ -81,7 +48,7 @@ export default function GameHub() {
   const [loading, setLoading] = useState(true);
   const locked = useRef(false);
   const launch = useRef<HTMLButtonElement>(null);
-  const main = useRef<HTMLElement>(null);
+  const main = useRef<HTMLDivElement>(null);
   const restoreFocus = useRef(false);
 
   useEffect(() => {
@@ -90,11 +57,6 @@ export default function GameHub() {
     void loadPlayer(signal).then(setPlayer).catch(() => {
       if (!signal.aborted) setMessage("Live stats unavailable. Sign in or check your connection to play Ink Dungeon.");
     }).finally(() => { if (!signal.aborted) setLoading(false); });
-    void fetch("/api/v1/reports?period=monthly", { signal }).then(async response => {
-      if (!response.ok) return;
-      const data = await response.json() as Monthly | null;
-      if (number(data?.focusMinutes) && number(data?.questsCompleted) && number(data?.runsCompleted)) setMonthly(data);
-    }).catch(() => {});
     return () => controller.abort();
   }, []);
 
@@ -158,13 +120,8 @@ export default function GameHub() {
     {pending && !busy && <Button onClick={() => settle(pending)}>Retry sending result</Button>}
   </>;
 
-  return <div className="hub-shell">
-    <aside className="hub-sidebar">
-      <header><strong>LifeOS RPG</strong><p>Paper Journal · 8 Stats</p></header>
-      <Navigation desktop />
-      <Card className="hub-tempo"><p className="hub-kicker">TEMPO &amp; VAULT</p><span className="hub-pill">{player?.tempo ?? "Tempo unavailable"}</span><p>Private Vault not accessed</p></Card>
-    </aside>
-    <main className="hub-main" ref={main} tabIndex={-1} aria-label="Game Hub">
+  return <div className="hub-view">
+    <div className="hub-content" ref={main} tabIndex={-1} aria-label="Game Hub">
       {run ? <><run.Cartridge snapshot={run.snapshot} startedAt={run.startedAt} busy={busy || !!pending} onResult={settle} />{noticeBlock}</> : <>
         <header className="hub-mobile-header"><h1>Game Hub</h1><span className="hub-pill indigo">{mana}</span></header>
         <Card className="hub-sdk"><StatValue>SDK Stats: {stats} · SOUL ULT —</StatValue></Card>
@@ -199,8 +156,6 @@ export default function GameHub() {
           <Button disabled>Link Steam (Coming Soon)</Button>
         </Card>
       </>}
-    </main>
-    <Portfolio player={player} monthly={monthly} />
-    <Navigation />
+    </div>
   </div>;
 }

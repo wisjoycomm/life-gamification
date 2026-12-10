@@ -311,8 +311,8 @@
     }
   },
   {
-    "id": "threshold-250",
-    "description": "Cross the tier threshold and retain one XP.",
+    "id": "cap-max-6",
+    "description": "Cap stats at 6.0 and stop rank-up attempts past ceiling 6.",
     "initialProfile": {
       "id": "test-player",
       "displayName": "Fixture",
@@ -320,10 +320,10 @@
       "level": 1,
       "peakLevel": 1,
       "stats": {
-        "STR": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "STR": {"value":5.9,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "INT": {"value":8.4,"xp":226,"rankCeiling":9,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
@@ -349,21 +349,28 @@
     "intents": [
       {
         "kind": "quest_complete",
-        "statKey": "INT",
-        "questId": "test-25",
-        "tier": "micro",
+        "statKey": "STR",
+        "questId": "test-200",
+        "tier": "core",
         "clientEventId": "00000000-0000-4000-8000-000000000001",
         "occurredAt": "2026-12-03T12:00:00Z"
+      },
+      {
+        "kind": "rank_up_attempt",
+        "statKey": "STR",
+        "sessionId": "test-pass",
+        "clientEventId": "00000000-0000-4000-8000-000000000002",
+        "occurredAt": "2026-12-03T12:05:00Z"
       }
     ],
     "expected": {
       "level": 1,
       "peakLevel": 1,
       "stats": {
-        "STR": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "STR": {"value":6,"xp":0,"rankCeiling":6,"rankLocked":true},
         "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
-        "INT": {"value":8.5,"xp":1,"rankCeiling":9,"rankLocked":false},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
@@ -371,7 +378,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":8.5,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":10,"physAtk":6,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
     }
   },
   {
@@ -1118,7 +1125,7 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "PROF": {"value":1,"xp":0,"rankCeiling":10,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":1,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
       },
@@ -1159,7 +1166,7 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
-        "PROF": {"value":6,"xp":0,"rankCeiling":10,"rankLocked":false},
+        "PROF": {"value":6,"xp":0,"rankCeiling":6,"rankLocked":true},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false}
       },
@@ -1183,7 +1190,7 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "PROF": {"value":1,"xp":0,"rankCeiling":10,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":1,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
       },
@@ -1224,7 +1231,7 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
-        "PROF": {"value":2.7,"xp":0,"rankCeiling":10,"rankLocked":false},
+        "PROF": {"value":2.7,"xp":0,"rankCeiling":6,"rankLocked":false},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false}
       },
@@ -1248,7 +1255,7 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "PROF": {"value":1,"xp":0,"rankCeiling":10,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":1,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
       },
@@ -1269,7 +1276,7 @@
       "cheatDayUsed": false,
       "quotas": {"physicalSessions":{"done":0,"target":3},"focusMinutes":{"done":0,"target":360},"friendTouchpoints":{"done":0,"target":2}}
     },
-    "context": {"postPracticeMasteries":[2,8,4]},
+    "context": {"postPracticeMasteries":[2,6,4]},
     "intents": [
       {
         "kind": "prof_practice",
@@ -1289,13 +1296,13 @@
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
-        "PROF": {"value":6.6,"xp":0,"rankCeiling":10,"rankLocked":false},
+        "PROF": {"value":5.5,"xp":0,"rankCeiling":6,"rankLocked":false},
         "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false}
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":6.6,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":5.5,"evasionPct":1,"resist":1,"auraPct":1}
     }
   },
   {
@@ -1309,13 +1316,13 @@
       "peakLevel": 1,
       "stats": {
         "STR": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "END": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "INT": {"value":4,"xp":0,"rankCeiling":5,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "WIS": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "PROF": {"value":6,"xp":0,"rankCeiling":7,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "CHA": {"value":7,"xp":0,"rankCeiling":8,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
-        "SOUL": {"value":8,"xp":0,"rankCeiling":9,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+        "END": {"value":1.5,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":2.5,"xp":0,"rankCeiling":3,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3.5,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":4,"xp":0,"rankCeiling":5,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":4.5,"xp":0,"rankCeiling":5,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
       },
       "mana": 0,
       "shards": 0,
@@ -1340,17 +1347,17 @@
       "peakLevel": 1,
       "stats": {
         "STR": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
-        "END": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false},
-        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
-        "INT": {"value":4,"xp":0,"rankCeiling":5,"rankLocked":false},
-        "WIS": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false},
-        "PROF": {"value":6,"xp":0,"rankCeiling":7,"rankLocked":false},
-        "CHA": {"value":7,"xp":0,"rankCeiling":8,"rankLocked":false},
-        "SOUL": {"value":8,"xp":0,"rankCeiling":9,"rankLocked":false}
+        "END": {"value":1.5,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "DEX": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false},
+        "INT": {"value":2.5,"xp":0,"rankCeiling":3,"rankLocked":false},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":3.5,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":4,"xp":0,"rankCeiling":5,"rankLocked":false},
+        "SOUL": {"value":4.5,"xp":0,"rankCeiling":5,"rankLocked":false}
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":20,"physAtk":1,"magicAtk":4,"critPct":6,"evasionPct":3,"resist":5,"auraPct":7}
+      "combatStats": {"hp":15,"physAtk":1,"magicAtk":2.5,"critPct":3.5,"evasionPct":2,"resist":3,"auraPct":4}
     }
   }
 ]

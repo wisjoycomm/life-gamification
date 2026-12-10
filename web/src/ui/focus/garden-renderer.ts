@@ -1,15 +1,20 @@
-import type { Application, Container, Graphics } from "pixi.js";
+import type { Application, Container, Graphics, Text } from "pixi.js";
 import {
   BEACH_HEADLANDS,
   CLIFF_ISLETS,
   computeCelestial,
   computeMoonPhase,
+  GARDEN_BIOMES,
   generateForestSlots,
   generateMeadowLayout,
   generateProceduralTree,
   getHillCurves,
+  getSpeciesGrowthMinutes,
   MAX_FOREST_TREES,
+  mulberry32,
   sampleFarHillY,
+  sampleMeadowY,
+  TREE_SPECIES,
   type BranchSegment,
   type CelestialState,
   type GardenBiome,
@@ -17,7 +22,17 @@ import {
   type MoonPhaseState,
   type ProceduralTree,
   type TreeSpecies,
+  type TreeWonder,
 } from "./garden-pcg";
+import { createGrassWindFilter, type GrassWindShaderHandle } from "./grass-shader";
+import {
+  evalBirdNestCycle,
+  evalFairyHouseCycle,
+  evalFairyLanternCycle,
+  evalGlowMushroomsCycle,
+  evalOwlHollowCycle,
+  evalWindChimeCycle,
+} from "./wonder-loops";
 
 export type GardenState = {
   progress: number;
@@ -26,11 +41,14 @@ export type GardenState = {
   grownSpecies?: readonly TreeSpecies[];
   seed: number;
   species: TreeSpecies | "auto";
+  preferredSpecies?: TreeSpecies | "auto";
   variantIndex?: number;
   biome: GardenBiome;
   withered: boolean;
   running: boolean;
   hasSession: boolean;
+  zenMode?: boolean;
+  windActive?: boolean;
   target: "INT" | "PROF";
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
@@ -39,7 +57,17 @@ export type GardenState = {
 export type GardenController = {
   update: (next: GardenState) => void;
   rustle: (normX?: number, normY?: number) => void;
+  tap: (localX: number, localY: number) => boolean;
+  hover: (localX: number, localY: number) => boolean;
+  closePopup: () => boolean;
   destroy: () => void;
+};
+
+export type GardenSceneCallbacks = {
+  onUnavailable?: () => void;
+  onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
+  onRollSeed?: () => void;
+  onSelectBiome?: (biome: GardenBiome) => void;
 };
 
 type Palette = {
@@ -427,6 +455,642 @@ function drawTaperedBranch(
   }
 }
 
+function drawSeedVectorIcon(
+  g: Graphics,
+  choice: TreeSpecies | "auto",
+  cx: number,
+  cy: number,
+  s = 1,
+  alpha = 1,
+) {
+  if (choice === "auto") {
+    g.circle(cx, cy, 8.5 * s).fill({ color: 0x8b5cf6, alpha: alpha * 0.22 });
+    g.circle(cx, cy, 6.2 * s).fill({ color: 0xfde68a, alpha: alpha * 0.28 });
+    g.ellipse(cx, cy + 0.5 * s, 4.4 * s, 5.6 * s)
+      .fill({ color: 0x6d28d9, alpha })
+      .stroke({ color: 0xfde68a, width: 1.1 * s, alpha });
+    // Tiny 4-point star sparkle in center of mystery seed
+    g.poly([
+      cx, cy - 3.2 * s,
+      cx + 1.0 * s, cy - 0.5 * s,
+      cx + 3.2 * s, cy + 0.3 * s,
+      cx + 1.0 * s, cy + 1.1 * s,
+      cx, cy + 3.8 * s,
+      cx - 1.0 * s, cy + 1.1 * s,
+      cx - 3.2 * s, cy + 0.3 * s,
+      cx - 1.0 * s, cy - 0.5 * s,
+    ]).fill({ color: 0xfef3c7, alpha });
+    return;
+  }
+
+  if (choice === "oak") {
+    // Stem + warm oak acorn + cross-textured cap
+    g.moveTo(cx, cy - 4.5 * s)
+      .lineTo(cx + 0.8 * s, cy - 7.4 * s)
+      .stroke({ color: 0x5c4033, width: 1.4 * s, cap: "round", alpha });
+    g.ellipse(cx, cy + 1.2 * s, 4.3 * s, 5.1 * s).fill({ color: 0xb47b48, alpha });
+    g.ellipse(cx - 1.3 * s, cy + 0.4 * s, 1.3 * s, 2.2 * s).fill({ color: 0xdca56c, alpha: alpha * 0.7 });
+    g.ellipse(cx, cy - 2.6 * s, 4.9 * s, 2.5 * s)
+      .fill({ color: 0x5c4033, alpha })
+      .stroke({ color: 0x3e2723, width: 0.7 * s, alpha: alpha * 0.65 });
+    return;
+  }
+
+  if (choice === "blossom") {
+    // Pale rose sakura pit with a tiny 5-petal bloom bud at top
+    g.ellipse(cx, cy + 1.4 * s, 3.8 * s, 4.8 * s).fill({ color: 0xe69db0, alpha });
+    g.ellipse(cx - 1.0 * s, cy + 0.8 * s, 1.1 * s, 2.3 * s).fill({ color: 0xfce7f3, alpha: alpha * 0.85 });
+    drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, 0xf9a8d4, 0xfdf2f8, 0xfacc15, alpha);
+    return;
+  }
+
+  if (choice === "fruit") {
+    // Plump orchard pip with bright green sprout leaf
+    g.moveTo(cx, cy - 3.6 * s)
+      .lineTo(cx + 0.4 * s, cy - 6.8 * s)
+      .stroke({ color: 0x5c4033, width: 1.3 * s, cap: "round", alpha });
+    g.ellipse(cx + 3.0 * s, cy - 5.2 * s, 2.6 * s, 1.3 * s).fill({ color: 0x22c55e, alpha });
+    g.circle(cx, cy + 1.4 * s, 4.9 * s).fill({ color: 0xe11d48, alpha });
+    g.circle(cx - 1.5 * s, cy - 0.1 * s, 1.8 * s).fill({ color: 0xfda4af, alpha: alpha * 0.6 });
+    return;
+  }
+
+  if (choice === "willow") {
+    // Graceful sage teardrop catkin with twin wispy filaments
+    g.moveTo(cx, cy - 5.4 * s)
+      .quadraticCurveTo(cx + 4.4 * s, cy - 0.5 * s, cx, cy + 5.6 * s)
+      .quadraticCurveTo(cx - 4.4 * s, cy - 0.5 * s, cx, cy - 5.4 * s)
+      .closePath()
+      .fill({ color: 0x3b8c66, alpha });
+    g.moveTo(cx - 0.8 * s, cy - 2.6 * s)
+      .quadraticCurveTo(cx - 1.8 * s, cy + 0.6 * s, cx - 0.4 * s, cy + 3.4 * s)
+      .stroke({ color: 0xa7f3d0, width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
+    g.moveTo(cx, cy + 5.2 * s)
+      .quadraticCurveTo(cx + 2.4 * s, cy + 7.2 * s, cx + 1.2 * s, cy + 8.6 * s)
+      .stroke({ color: 0x6ee7b7, width: 1.0 * s, cap: "round", alpha: alpha * 0.8 });
+    return;
+  }
+
+  // Pine: tiered conifer cone with emerald needles
+  g.moveTo(cx - 3.6 * s, cy - 3.6 * s)
+    .lineTo(cx, cy - 7.4 * s)
+    .lineTo(cx + 3.6 * s, cy - 3.6 * s)
+    .stroke({ color: 0x15803d, width: 1.4 * s, cap: "round", alpha });
+  for (let row = 0; row < 3; row++) {
+    const ry = cy - 2.2 * s + row * 2.9 * s;
+    const rw = (4.6 - row * 0.7) * s;
+    g.ellipse(cx, ry, rw, 2.2 * s)
+      .fill({ color: row % 2 === 0 ? 0x7c4a2d : 0x5c341e, alpha })
+      .stroke({ color: 0xa1623b, width: 0.6 * s, alpha: alpha * 0.6 });
+  }
+}
+
+function drawBiomeVectorIcon(
+  g: Graphics,
+  biome: GardenBiome,
+  cx: number,
+  cy: number,
+  s = 1,
+  alpha = 1,
+) {
+  if (biome === "hills") {
+    g.circle(cx + 4.4 * s, cy - 4.4 * s, 2.3 * s).fill({ color: 0xf59e0b, alpha });
+    g.moveTo(cx - 7.5 * s, cy + 5.2 * s)
+      .quadraticCurveTo(cx - 2.2 * s, cy - 3.2 * s, cx + 2.8 * s, cy + 5.2 * s)
+      .closePath()
+      .fill({ color: 0x52796f, alpha });
+    g.moveTo(cx - 1.5 * s, cy + 5.2 * s)
+      .quadraticCurveTo(cx + 3.5 * s, cy - 1.6 * s, cx + 7.5 * s, cy + 5.2 * s)
+      .closePath()
+      .fill({ color: 0x84a98c, alpha });
+    return;
+  }
+
+  if (biome === "lake") {
+    g.poly([cx - 7 * s, cy + 0.5 * s, cx - 2 * s, cy - 6.2 * s, cx + 2.5 * s, cy + 0.5 * s])
+      .fill({ color: 0x64748b, alpha });
+    g.poly([cx - 1 * s, cy + 0.5 * s, cx + 3.5 * s, cy - 4.8 * s, cx + 7.2 * s, cy + 0.5 * s])
+      .fill({ color: 0x475569, alpha });
+    g.roundRect(cx - 7.4 * s, cy + 0.6 * s, 14.8 * s, 5.2 * s, 2 * s).fill({ color: 0x38bdf8, alpha: alpha * 0.85 });
+    g.moveTo(cx - 4.5 * s, cy + 3.2 * s)
+      .lineTo(cx + 4.5 * s, cy + 3.2 * s)
+      .stroke({ color: 0xe0f2fe, width: 1.0 * s, cap: "round", alpha });
+    return;
+  }
+
+  if (biome === "zen") {
+    // Crimson/sage Torii gate + raked sand lines
+    g.rect(cx - 4.2 * s, cy - 3.6 * s, 1.5 * s, 7.6 * s).fill({ color: 0xdc2626, alpha });
+    g.rect(cx + 2.7 * s, cy - 3.6 * s, 1.5 * s, 7.6 * s).fill({ color: 0xdc2626, alpha });
+    g.roundRect(cx - 6.8 * s, cy - 5.2 * s, 13.6 * s, 1.8 * s, 0.8 * s).fill({ color: 0xb91c1c, alpha });
+    g.rect(cx - 5.2 * s, cy - 2.0 * s, 10.4 * s, 1.2 * s).fill({ color: 0xdc2626, alpha });
+    g.moveTo(cx - 6.5 * s, cy + 5.4 * s)
+      .lineTo(cx + 6.5 * s, cy + 5.4 * s)
+      .stroke({ color: 0xb5a68a, width: 1.2 * s, cap: "round", alpha });
+    return;
+  }
+
+  if (biome === "cliff") {
+    g.poly([cx - 7.2 * s, cy + 5.2 * s, cx - 2.0 * s, cy - 6.2 * s, cx + 3.2 * s, cy - 2.0 * s, cx + 6.8 * s, cy + 5.2 * s])
+      .fill({ color: 0x57534e, alpha });
+    g.poly([cx - 2.0 * s, cy - 6.2 * s, cx + 0.5 * s, cy - 1.2 * s, cx - 3.8 * s, cy + 1.2 * s])
+      .fill({ color: 0x84a98c, alpha: alpha * 0.9 });
+    g.ellipse(cx + 2.2 * s, cy + 2.8 * s, 5.2 * s, 2.0 * s).fill({ color: 0xe2e8f0, alpha: alpha * 0.9 });
+    return;
+  }
+
+  // Beach: sunny coast + sea wave + golden sand
+  g.circle(cx + 4.2 * s, cy - 4.2 * s, 2.5 * s).fill({ color: 0xfacc15, alpha });
+  g.moveTo(cx - 7.2 * s, cy + 1.8 * s)
+    .quadraticCurveTo(cx - 1.5 * s, cy - 2.5 * s, cx + 7.2 * s, cy + 1.2 * s)
+    .lineTo(cx + 7.2 * s, cy + 4.0 * s)
+    .lineTo(cx - 7.2 * s, cy + 4.0 * s)
+    .closePath()
+    .fill({ color: 0x0ea5e9, alpha: alpha * 0.85 });
+  g.moveTo(cx - 7.4 * s, cy + 3.4 * s)
+    .quadraticCurveTo(cx, cy + 1.6 * s, cx + 7.4 * s, cy + 3.8 * s)
+    .lineTo(cx + 7.4 * s, cy + 5.8 * s)
+    .lineTo(cx - 7.4 * s, cy + 5.8 * s)
+    .closePath()
+    .fill({ color: 0xeab308, alpha });
+}
+
+function drawSparkleStar(g: Graphics, x: number, y: number, r: number, color: number, alpha: number) {
+  const arm = r;
+  const waist = r * 0.26;
+  g.circle(x, y, arm * 1.25).fill({ color, alpha: alpha * 0.22 });
+  g.poly([
+    x, y - arm,
+    x + waist, y - waist,
+    x + arm, y,
+    x + waist, y + waist,
+    x, y + arm,
+    x - waist, y + waist,
+    x - arm, y,
+    x - waist, y - waist,
+  ]).fill({ color, alpha });
+  g.circle(x, y, Math.max(0.7, r * 0.28)).fill({ color: 0xffffff, alpha });
+}
+
+function rotateAround(px: number, py: number, ox: number, oy: number, angle: number): [number, number] {
+  if (Math.abs(angle) < 1e-6) return [px, py];
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  const dx = px - ox;
+  const dy = py - oy;
+  return [ox + dx * cos - dy * sin, oy + dx * sin + dy * cos];
+}
+
+function wonderWorldPoint(
+  attach: TreeWonder["attach"],
+  lx: number,
+  ly: number,
+  pivotX: number,
+  pivotY: number,
+  trunkRot: number,
+  crownRot: number,
+): [number, number] {
+  let px = lx;
+  let py = ly;
+  if (attach === "crown") {
+    [px, py] = rotateAround(px, py, pivotX, pivotY, crownRot);
+  }
+  return rotateAround(px, py, 0, 0, trunkRot);
+}
+
+function drawTinyBird(
+  g: Graphics,
+  x: number,
+  y: number,
+  s: number,
+  bodyCol: number,
+  breastCol: number,
+  facing: -1 | 1,
+  wingAngle: number,
+  chirpOpen: number,
+  hasFood: boolean,
+  alpha: number,
+) {
+  if (alpha <= 0.02) return;
+  // Plump body & soft breast
+  g.ellipse(x, y, 2.35 * s, 1.7 * s).fill({ color: bodyCol, alpha });
+  g.ellipse(x + facing * 0.45 * s, y + 0.35 * s, 1.35 * s, 1.0 * s).fill({ color: breastCol, alpha: alpha * 0.9 });
+  // Head & eye
+  const hx = x + facing * 1.45 * s;
+  const hy = y - 1.25 * s;
+  g.circle(hx, hy, 1.32 * s).fill({ color: bodyCol, alpha });
+  g.circle(hx + facing * 0.42 * s, hy - 0.18 * s, 0.38 * s).fill({ color: 0x1c1917, alpha });
+  // Beak (opens slightly when chirping; holds warm berry when foraging back)
+  const beakLen = 1.15 * s;
+  const gap = chirpOpen * 0.55 * s;
+  g.poly([
+    hx + facing * 0.9 * s, hy - 0.15 * s - gap * 0.4,
+    hx + facing * (0.9 * s + beakLen), hy - gap * 0.7,
+    hx + facing * 0.9 * s, hy + 0.28 * s,
+  ]).fill({ color: 0xf59e0b, alpha });
+  if (gap > 0.12 * s) {
+    g.poly([
+      hx + facing * 0.9 * s, hy + 0.12 * s,
+      hx + facing * (0.9 * s + beakLen * 0.9), hy + gap * 0.7,
+      hx + facing * 0.9 * s, hy + 0.42 * s,
+    ]).fill({ color: 0xd97706, alpha });
+  }
+  if (hasFood) {
+    g.circle(hx + facing * (1.25 * s + beakLen * 0.6), hy + 0.2 * s, 0.72 * s).fill({ color: 0xfbbf24, alpha });
+  }
+  // Flapping wing + tail
+  const liftY = -Math.sin(wingAngle) * 2.4 * s;
+  g.moveTo(x - facing * 1.5 * s, y - 0.2 * s)
+    .lineTo(x - facing * 3.1 * s, y - 1.0 * s)
+    .stroke({ color: bodyCol, width: Math.max(0.9, 1.15 * s), cap: "round", alpha });
+  g.moveTo(x - facing * 0.2 * s, y - 0.3 * s)
+    .quadraticCurveTo(x - facing * 1.2 * s, y - 1.9 * s + liftY, x - facing * 2.6 * s, y - 0.8 * s + liftY)
+    .stroke({ color: bodyCol, width: Math.max(1.0, 1.5 * s), cap: "round", alpha: alpha * 0.95 });
+}
+
+function drawAnimatedTreeWonder(
+  anchorG: Graphics,
+  actorG: Graphics,
+  wonder: TreeWonder,
+  pop: number,
+  nightFactor: number,
+  barkShadow: number,
+  barkHi: number,
+  timeSec: number,
+  windVal: number,
+  gustVal: number,
+  seedOffset: number,
+  pivotX: number,
+  pivotY: number,
+  trunkRot: number,
+  crownRot: number,
+) {
+  const s = wonder.scale * pop;
+  const x = wonder.x;
+  const y = wonder.y;
+  const [wx, wy] = wonderWorldPoint(wonder.attach, x, y, pivotX, pivotY, trunkRot, crownRot);
+
+  if (wonder.kind === "glow_mushrooms") {
+    const loop = evalGlowMushroomsCycle(timeSec, seedOffset);
+    const spots: [number, number, number][] = [
+      [0, 0, 1.0],
+      [-5.2 * s, 1.2 * s, 0.72],
+      [4.6 * s, 1.5 * s, 0.65],
+    ];
+    for (const [dx, dy, ms] of spots) {
+      const mx = x + dx;
+      const my = y + dy;
+      const r = 3.8 * s * ms;
+      const glowA = (0.12 + nightFactor * 0.18) * loop.glowPulse;
+      anchorG.circle(mx, my - r * 0.8, r * (1.6 + loop.glowPulse * 0.35)).fill({ color: wonder.color, alpha: glowA });
+      anchorG.rect(mx - r * 0.24, my - r * 0.9, r * 0.48, r * 0.95).fill({ color: 0xfef3c7, alpha: 0.95 });
+      anchorG
+        .moveTo(mx - r, my - r * 0.65)
+        .quadraticCurveTo(mx, my - r * 1.9, mx + r, my - r * 0.65)
+        .closePath()
+        .fill({ color: wonder.color, alpha: 0.95 });
+      anchorG.circle(mx - r * 0.35, my - r * 1.05, Math.max(0.55, r * 0.18)).fill({ color: 0xffffff, alpha: 0.9 });
+      anchorG.circle(mx + r * 0.32, my - r * 0.92, Math.max(0.5, r * 0.15)).fill({ color: 0xffffff, alpha: 0.88 });
+    }
+    for (const sp of loop.spores) {
+      if (sp.alpha <= 0.03) continue;
+      actorG
+        .circle(wx + sp.dx * s, wy + sp.dy * s, sp.r * 1.9 * s)
+        .fill({ color: wonder.color, alpha: sp.alpha * 0.32 })
+        .circle(wx + sp.dx * s, wy + sp.dy * s, sp.r * s)
+        .fill({ color: wonder.accent, alpha: sp.alpha });
+    }
+    return;
+  }
+
+  if (wonder.kind === "fairy_house") {
+    const loop = evalFairyHouseCycle(timeSec, seedOffset);
+    const dw = 5.0 * s;
+    const dh = 6.6 * s;
+    // Recessed dark bark doorway niche carved organically into lower trunk
+    anchorG
+      .moveTo(x - dw * 0.60, y + dh * 0.45)
+      .lineTo(x - dw * 0.60, y - dh * 0.24)
+      .quadraticCurveTo(x, y - dh * 0.92, x + dw * 0.60, y - dh * 0.24)
+      .lineTo(x + dw * 0.60, y + dh * 0.45)
+      .closePath()
+      .fill({ color: barkShadow, alpha: 0.94 });
+
+    // Glowing warm interior revealed when the tiny wooden door swings open
+    if (loop.doorOpen > 0.02) {
+      anchorG
+        .moveTo(x - dw * 0.44, y + dh * 0.41)
+        .lineTo(x - dw * 0.44, y - dh * 0.20)
+        .quadraticCurveTo(x, y - dh * 0.72, x + dw * 0.44, y - dh * 0.20)
+        .lineTo(x + dw * 0.44, y + dh * 0.41)
+        .closePath()
+        .fill({ color: 0xfde68a, alpha: loop.doorOpen * (0.65 + 0.25 * loop.hearthGlow) });
+    }
+
+    // Warm arched wooden fairy door hinged cleanly on left edge
+    const hingeScale = 1 - loop.doorOpen * 0.78;
+    const doorRight = x - dw * 0.46 + dw * 0.92 * hingeScale;
+    const doorMid = x - dw * 0.46 + dw * 0.46 * hingeScale;
+    anchorG
+      .moveTo(x - dw * 0.46, y + dh * 0.42)
+      .lineTo(x - dw * 0.46, y - dh * 0.21)
+      .quadraticCurveTo(doorMid, y - dh * 0.75, doorRight, y - dh * 0.21)
+      .lineTo(doorRight, y + dh * 0.42)
+      .closePath()
+      .fill({ color: 0x9a5b2c, alpha: 0.98 });
+    if (hingeScale > 0.45) {
+      anchorG
+        .moveTo(x - dw * 0.14 * hingeScale, y - dh * 0.02)
+        .lineTo(x - dw * 0.14 * hingeScale, y + dh * 0.40)
+        .stroke({ color: 0x78350f, width: Math.max(0.45, 0.55 * s), alpha: 0.42 });
+      anchorG.circle(x - dw * 0.46 + dw * 0.70 * hingeScale, y + dh * 0.13, 0.68 * s).fill({ color: 0xfacc15, alpha: 1 });
+    }
+
+    // Mossy roof trim & tiny stone doorstep
+    anchorG
+      .moveTo(x - dw * 0.68, y - dh * 0.23)
+      .quadraticCurveTo(x, y - dh * 1.04, x + dw * 0.68, y - dh * 0.23)
+      .stroke({ color: 0x4d7c0f, width: Math.max(1.2, 1.7 * s), cap: "round", alpha: 0.95 });
+    anchorG.ellipse(x, y + dh * 0.48, dw * 0.54, 1.0 * s).fill({ color: 0x9c9588, alpha: 0.94 });
+
+    // Warm flickering round fairy window & compact in-trunk bloom
+    const winY = y - dh * 0.20;
+    anchorG
+      .circle(x, winY, 1.35 * s)
+      .fill({ color: 0xfef08a, alpha: 0.86 + 0.14 * loop.hearthGlow })
+      .circle(x, winY, 1.35 * s)
+      .stroke({ color: 0x78350f, width: 0.6 * s, alpha: 0.9 });
+    anchorG.circle(x, winY, 4.5 * s).fill({ color: wonder.color, alpha: (0.04 + nightFactor * 0.08) * loop.hearthGlow });
+    anchorG.circle(x, winY, 2.6 * s).fill({ color: wonder.color, alpha: (0.10 + nightFactor * 0.14) * loop.hearthGlow });
+
+    // Gentle curling chimney smoke puffs & emerging dancing fairy in world-aligned actorG
+    for (const puff of loop.smokePuffs) {
+      if (puff.alpha <= 0.02) continue;
+      actorG.circle(wx + puff.dx * s, wy + puff.dy * s, puff.r * s).fill({ color: 0xfef3c7, alpha: puff.alpha });
+    }
+    if (loop.fairy.visible) {
+      for (const tr of loop.fairy.trail) {
+        actorG.circle(wx + tr.dx * s, wy + tr.dy * s, 0.9 * s).fill({ color: 0xfef08a, alpha: tr.alpha });
+      }
+      const fx = wx + loop.fairy.dx * s;
+      const fy = wy + loop.fairy.dy * s;
+      const flap = Math.abs(Math.sin(loop.fairy.wingPhase));
+      actorG.circle(fx, fy, 4.4 * s).fill({ color: 0xfef08a, alpha: 0.24 * loop.fairy.glow });
+      actorG
+        .ellipse(fx - 1.5 * s, fy - 0.6 * s, (1.2 + flap * 0.9) * s, 0.95 * s)
+        .fill({ color: 0xe0f2fe, alpha: 0.78 })
+        .ellipse(fx + 1.5 * s, fy - 0.6 * s, (1.2 + flap * 0.9) * s, 0.95 * s)
+        .fill({ color: 0xe0f2fe, alpha: 0.78 });
+      actorG.circle(fx, fy, 1.35 * s).fill({ color: 0xffffff, alpha: 0.98 });
+    }
+    return;
+  }
+
+  if (wonder.kind === "owl_hollow") {
+    const loop = evalOwlHollowCycle(timeSec, seedOffset);
+    const r = 3.7 * s;
+    anchorG.ellipse(x, y, r * 1.15, r * 1.35).fill({ color: barkShadow, alpha: 0.45 });
+    anchorG
+      .ellipse(x, y, r * 1.02, r * 1.22)
+      .fill({ color: 0x1c1917, alpha: 0.94 })
+      .stroke({ color: barkHi, width: 0.85 * s, alpha: 0.78 });
+
+    if (loop.inHollow) {
+      const tiltDx = Math.sin(loop.headTilt) * 0.7 * s;
+      anchorG.circle(x, y + r * 0.24, r * 0.72).fill({ color: 0xa8a29e, alpha: 0.96 });
+      anchorG
+        .poly([x - r * 0.58 + tiltDx, y - r * 0.18, x - r * 0.74 + tiltDx, y - r * 0.62, x - r * 0.22 + tiltDx, y - r * 0.34])
+        .fill({ color: 0x78716c, alpha: 0.95 });
+      anchorG
+        .poly([x + r * 0.58 + tiltDx, y - r * 0.18, x + r * 0.74 + tiltDx, y - r * 0.62, x + r * 0.22 + tiltDx, y - r * 0.34])
+        .fill({ color: 0x78716c, alpha: 0.95 });
+      const eyeRy = Math.max(0.22, loop.eyeOpen * 1.15) * s;
+      anchorG.ellipse(x - r * 0.26 + tiltDx, y - r * 0.04, 1.15 * s, eyeRy).fill({ color: 0xfef08a, alpha: 1 });
+      anchorG.ellipse(x + r * 0.26 + tiltDx, y - r * 0.04, 1.15 * s, eyeRy).fill({ color: 0xfef08a, alpha: 1 });
+      if (loop.eyeOpen > 0.38) {
+        anchorG.circle(x - r * 0.26 + tiltDx, y - r * 0.04, 0.52 * s).fill({ color: 0x1c1917, alpha: 1 });
+        anchorG.circle(x + r * 0.26 + tiltDx, y - r * 0.04, 0.52 * s).fill({ color: 0x1c1917, alpha: 1 });
+      }
+      anchorG
+        .poly([x - 0.65 * s + tiltDx, y + 0.55 * s, x + 0.65 * s + tiltDx, y + 0.55 * s, x + tiltDx, y + 1.55 * s])
+        .fill({ color: 0xf59e0b, alpha: 1 });
+
+      if (loop.hootRing > 0.02) {
+        actorG
+          .circle(wx, wy, (4.5 + loop.hootRing * 10) * s)
+          .stroke({ color: 0xfef08a, width: 0.9 * s, alpha: (1 - loop.hootRing) * 0.52 });
+      }
+    } else if (loop.flyingOwl.visible && loop.flyingOwl.alpha > 0.02) {
+      const ox = wx + loop.flyingOwl.dx * s;
+      const oy = wy + loop.flyingOwl.dy * s;
+      const wingLift = -Math.sin(loop.flyingOwl.wingAngle) * 4.2 * s;
+      const oa = loop.flyingOwl.alpha;
+      anchorG.circle(x, y - 0.1 * s, 0.6 * s).fill({ color: 0xfef08a, alpha: 0.14 });
+      actorG
+        .moveTo(ox, oy)
+        .quadraticCurveTo(ox - 3.6 * s, oy - 2.6 * s + wingLift, ox - 7.2 * s, oy + wingLift * 0.7)
+        .stroke({ color: 0x78716c, width: Math.max(1.4, 2.1 * s), cap: "round", alpha: oa })
+        .moveTo(ox, oy)
+        .quadraticCurveTo(ox + 3.6 * s, oy - 2.6 * s + wingLift, ox + 7.2 * s, oy + wingLift * 0.7)
+        .stroke({ color: 0x78716c, width: Math.max(1.4, 2.1 * s), cap: "round", alpha: oa });
+      actorG.ellipse(ox, oy, 2.8 * s, 2.1 * s).fill({ color: 0xa8a29e, alpha: oa });
+      actorG.circle(ox + loop.flyingOwl.facing * 2.1 * s, oy - 1.2 * s, 1.8 * s).fill({ color: 0xa8a29e, alpha: oa });
+      actorG.circle(ox + loop.flyingOwl.facing * 2.7 * s, oy - 1.4 * s, 0.62 * s).fill({ color: 0xfef08a, alpha: oa });
+    }
+    return;
+  }
+
+  if (wonder.kind === "bird_nest") {
+    const loop = evalBirdNestCycle(timeSec, seedOffset);
+    const nw = 6.8 * s;
+    const nh = 3.6 * s;
+
+    // 1) Animated eggs (warming gently -> rapid wiggle & shell crack -> hatch)
+    for (let i = 0; i < loop.eggs.length; i++) {
+      const egg = loop.eggs[i];
+      if (!egg.visible) continue;
+      const ex = x + (egg.xOff + egg.wiggle * 1.1) * s;
+      const ey = y + (egg.yOff - Math.abs(egg.wiggle) * 0.5) * s;
+      const col = i === 0 ? wonder.color : 0xbae6fd;
+      anchorG.ellipse(ex, ey, 1.65 * s, 2.05 * s).fill({ color: col, alpha: 0.98 });
+      if (egg.crack > 0.08) {
+        anchorG
+          .moveTo(ex - 0.8 * s, ey - 0.5 * s)
+          .lineTo(ex, ey + 0.1 * s)
+          .lineTo(ex + 0.9 * s, ey - 0.4 * s)
+          .stroke({ color: 0x44403c, width: Math.max(0.55, 0.75 * s), alpha: Math.min(0.95, egg.crack * 1.2) });
+      }
+    }
+
+    // 2) Chicks perched/hopping inside the woven nest
+    for (let i = 0; i < loop.chicks.length; i++) {
+      const ch = loop.chicks[i];
+      if (!ch.visible || !ch.inNest) continue;
+      const cs = s * (0.68 + ch.growth * 0.24);
+      drawTinyBird(
+        anchorG,
+        x + ch.dx * s,
+        y + (ch.dy - ch.hopY) * s,
+        cs,
+        i === 0 ? 0xfbbf24 : 0xfde68a,
+        0xfffbeb,
+        ch.facing,
+        ch.wingAngle,
+        ch.chirpOpen,
+        false,
+        ch.alpha,
+      );
+    }
+
+    // 3) Woven twig bowl in front of eggs/nested feet
+    anchorG
+      .moveTo(x - nw, y - 1.4 * s)
+      .quadraticCurveTo(x, y + nh * 1.45, x + nw, y - 1.4 * s)
+      .quadraticCurveTo(x, y - 0.4 * s, x - nw, y - 1.4 * s)
+      .closePath()
+      .fill({ color: 0x78492a, alpha: 0.98 });
+    anchorG
+      .moveTo(x - nw * 0.95, y - 1.1 * s)
+      .quadraticCurveTo(x, y + 0.9 * s, x + nw * 0.95, y - 1.1 * s)
+      .stroke({ color: 0xb47b48, width: 1.0 * s, cap: "round", alpha: 0.85 });
+
+    // 4) Mother songbird (either warming/rim on crown, or flying across sky in actorG)
+    const mo = loop.mother;
+    if (mo.alpha > 0.02) {
+      if (mo.mode === "nest" || mo.mode === "rim") {
+        drawTinyBird(
+          anchorG,
+          x + mo.dx * s,
+          y + mo.dy * s,
+          s * 1.05,
+          wonder.accent,
+          0xfef3c7,
+          mo.headTurn >= 0 ? mo.facing : (-mo.facing as -1 | 1),
+          mo.wingPhase,
+          mo.hasFood ? 0.45 : 0.05,
+          mo.hasFood,
+          mo.alpha,
+        );
+      } else {
+        drawTinyBird(
+          actorG,
+          wx + mo.dx * s,
+          wy + mo.dy * s,
+          s * 1.05,
+          wonder.accent,
+          0xfef3c7,
+          mo.facing,
+          mo.wingPhase,
+          0.1,
+          mo.hasFood,
+          mo.alpha,
+        );
+      }
+    }
+
+    // 5) Fledging chicks flying off into the sky & tiny falling feather during empty phase
+    for (let i = 0; i < loop.chicks.length; i++) {
+      const ch = loop.chicks[i];
+      if (!ch.visible || ch.inNest) continue;
+      drawTinyBird(
+        actorG,
+        wx + ch.dx * s,
+        wy + ch.dy * s,
+        s * 0.88,
+        i === 0 ? 0xfbbf24 : 0xfde68a,
+        0xfffbeb,
+        ch.facing,
+        ch.wingAngle,
+        ch.chirpOpen,
+        false,
+        ch.alpha,
+      );
+    }
+    if (loop.strayFeather.visible && loop.strayFeather.alpha > 0.02) {
+      const fx = wx + loop.strayFeather.dx * s;
+      const fy = wy + loop.strayFeather.dy * s;
+      const [fx2, fy2] = rotateAround(fx + 2.4 * s, fy + 0.5 * s, fx, fy, loop.strayFeather.rot);
+      actorG
+        .moveTo(fx, fy)
+        .lineTo(fx2, fy2)
+        .stroke({ color: 0xfde68a, width: Math.max(1.0, 1.3 * s), cap: "round", alpha: loop.strayFeather.alpha });
+    }
+    return;
+  }
+
+  if (wonder.kind === "wind_chime") {
+    const loop = evalWindChimeCycle(timeSec, windVal, gustVal, seedOffset);
+    const cord = 6.5 * s;
+    const [bx, by] = rotateAround(x, y + cord, x, y, loop.bellAngle);
+    const [bLeftX, bLeftY] = rotateAround(x - 3.3 * s, y + cord + 4.4 * s, x, y, loop.bellAngle);
+    const [bRightX, bRightY] = rotateAround(x + 3.3 * s, y + cord + 4.4 * s, x, y, loop.bellAngle);
+    const [bMidX, bMidY] = rotateAround(x, y + cord + 4.4 * s, x, y, loop.bellAngle);
+    const [slipTopX, slipTopY] = rotateAround(bMidX, bMidY + 2.0 * s, bMidX, bMidY, loop.slipAngle);
+    const [slipBotX, slipBotY] = rotateAround(bMidX, bMidY + 7.2 * s, bMidX, bMidY, loop.slipAngle);
+
+    anchorG.moveTo(x, y).lineTo(bx, by).stroke({ color: 0xd6d3d1, width: 0.85 * s, alpha: 0.9 });
+    anchorG
+      .poly([bLeftX, bLeftY, bx - 2.6 * s, by + 0.3 * s, bx, by, bx + 2.6 * s, by + 0.3 * s, bRightX, bRightY])
+      .fill({ color: wonder.color, alpha: 0.88 })
+      .stroke({ color: 0xffffff, width: 0.75 * s, alpha: 0.75 });
+    anchorG.moveTo(bMidX, bMidY).lineTo(slipTopX, slipTopY).stroke({ color: 0xd6d3d1, width: 0.7 * s, alpha: 0.9 });
+    anchorG.moveTo(slipTopX, slipTopY).lineTo(slipBotX, slipBotY).stroke({ color: wonder.accent, width: Math.max(1.6, 2.2 * s), alpha: 0.92 });
+    if (loop.ringPulse > 0.05) {
+      const [ringX, ringY] = wonderWorldPoint(wonder.attach, bx, by + 2.2 * s, pivotX, pivotY, trunkRot, crownRot);
+      actorG
+        .circle(ringX, ringY, (4.2 + loop.ringPulse * 11) * s)
+        .stroke({ color: wonder.color, width: 0.85 * s, alpha: (1 - loop.ringPulse) * 0.45 });
+    }
+    return;
+  }
+
+  // fairy_lanterns
+  const loop = evalFairyLanternCycle(timeSec, windVal, gustVal, seedOffset);
+  const drop = 7.2 * s;
+  const [lx, ly] = rotateAround(x, y + drop, x, y, loop.swingAngle);
+  anchorG
+    .moveTo(x, y)
+    .lineTo(lx, ly - 2.6 * s)
+    .stroke({ color: 0x78716c, width: 0.85 * s, alpha: 0.85 });
+  anchorG.circle(lx, ly, (5.8 + loop.flameFlicker * 0.8) * s).fill({ color: wonder.color, alpha: (0.20 + nightFactor * 0.24) * loop.flameFlicker });
+  anchorG.circle(lx, ly, 3.2 * s).fill({ color: wonder.color, alpha: 0.55 });
+  anchorG.ellipse(lx, ly, 1.9 * s, 2.4 * s).fill({ color: 0xfffbeb, alpha: 0.98 });
+  anchorG.rect(lx - 2.0 * s, ly - 3.1 * s, 4.0 * s, 1.1 * s).fill({ color: 0x44403c, alpha: 0.95 });
+
+  // Wandering glowing dewdrop orb around the canopy
+  const ox = wx + loop.orb.dx * s;
+  const oy = wy + loop.orb.dy * s;
+  actorG.circle(ox, oy, 3.6 * s).fill({ color: wonder.accent, alpha: (0.20 + nightFactor * 0.22) * loop.orb.pulse });
+  actorG.circle(ox, oy, 1.3 * s).fill({ color: 0xffffff, alpha: 0.95 });
+}
+
+function drawGrassBladeCluster(
+  g: Graphics,
+  x: number,
+  y: number,
+  scale: number,
+  lean: number,
+  bladeCount: number,
+  baseCol: number,
+  midCol: number,
+  tipCol: number,
+  alpha = 0.94,
+) {
+  for (let b = 0; b < bladeCount; b++) {
+    const frac = bladeCount > 1 ? b / (bladeCount - 1) - 0.5 : 0;
+    const bx = x + frac * 7.2 * scale;
+    const h = (7.5 + ((b * 7) % 5) * 1.45 - Math.abs(frac) * 2.2) * scale;
+    const bw = (1.35 + (b % 2) * 0.35) * scale;
+    const curveLean = (lean * 6.5 + frac * 5.2) * scale;
+    const col = b === 0 ? baseCol : b % 2 === 1 ? midCol : tipCol;
+    g.moveTo(bx - bw, y + 1.2 * scale)
+      .quadraticCurveTo(bx + curveLean * 0.45, y - h * 0.55, bx + curveLean, y - h)
+      .quadraticCurveTo(bx + curveLean * 0.5 + bw * 0.65, y - h * 0.5, bx + bw, y + 1.2 * scale)
+      .closePath()
+      .fill({ color: col, alpha });
+  }
+}
+
 function drawRotatedDab(g: Graphics, x: number, y: number, rx: number, ry: number, rot: number, color: number, alpha = 1) {
   const c = Math.cos(rot);
   const s = Math.sin(rot);
@@ -541,8 +1205,11 @@ function drawMoonPhase(
 export function mountGardenScene(
   host: HTMLElement,
   initial: GardenState,
-  onUnavailable?: () => void,
+  callbacksOrOnUnavailable?: (() => void) | GardenSceneCallbacks,
 ): GardenController {
+  const callbacks: GardenSceneCallbacks = typeof callbacksOrOnUnavailable === "function"
+    ? { onUnavailable: callbacksOrOnUnavailable }
+    : (callbacksOrOnUnavailable ?? {});
   let disposed = false;
   let state: GardenState = { ...initial };
   let palette = readThemePalette();
@@ -556,16 +1223,23 @@ export function mountGardenScene(
   let targetM = visualM;
   let lastDrawnM = -1;
   let lastDrawnStateKey = "";
-  let gust = 0;
+  let lastHasSession = state.hasSession;
+  let lastZenMode = Boolean(state.zenMode);
+  let lastWindActive = Boolean(state.windActive);
+  let gust = 0.35;
+  let seedBurst = 0;
   let elapsed = 0;
   let clockCheckAccum = 0;
   let sampledHour = currentHour(state);
   let cleanupFn: (() => void) | undefined;
   let pendingRustle: { x: number; y: number } | null = null;
   let forceDraw: (() => void) | null = null;
+  let tapHandler: ((localX: number, localY: number) => boolean) | null = null;
+  let hoverHandler: ((localX: number, localY: number) => boolean) | null = null;
+  let closePopupHandler: (() => boolean) | null = null;
 
   void init().catch(() => {
-    if (!disposed) onUnavailable?.();
+    if (!disposed) callbacks.onUnavailable?.();
   });
 
   return {
@@ -581,6 +1255,15 @@ export function mountGardenScene(
       pendingRustle = { x: normX * W, y: normY * H };
       forceDraw?.();
     },
+    tap(localX, localY) {
+      return tapHandler ? tapHandler(localX, localY) : false;
+    },
+    hover(localX, localY) {
+      return hoverHandler ? hoverHandler(localX, localY) : false;
+    },
+    closePopup() {
+      return closePopupHandler ? closePopupHandler() : false;
+    },
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -589,7 +1272,7 @@ export function mountGardenScene(
   };
 
   async function init() {
-    const { Application, Container, Graphics } = await import("pixi.js");
+    const { Application, Container, Filter, Graphics, Text, defaultFilterVert } = await import("pixi.js");
     await import("pixi.js/unsafe-eval");
     if (disposed) return;
 
@@ -606,7 +1289,7 @@ export function mountGardenScene(
       antialias: true,
       backgroundAlpha: 1,
       backgroundColor: palette.sky[0],
-      autoStart: !reducedMotion.matches,
+      autoStart: true,
       sharedTicker: false,
     });
 
@@ -642,6 +1325,8 @@ export function mountGardenScene(
     const companionsLayer = new Container();
     const meadowG = new Graphics();
     const grassLayer = new Container();
+    const backGrassG = new Graphics();
+    grassLayer.addChild(backGrassG);
     hillsLayer.addChild(farHillsG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grassLayer);
 
     const heroTree = new Container();
@@ -654,6 +1339,8 @@ export function mountGardenScene(
 
     const treeBody = new Container();
     const trunkBaseG = new Graphics();
+    const wondersGroundG = new Graphics();
+    const wondersTrunkG = new Graphics();
     const crownRig = new Container();
     const canopyBack = new Container();
     const canopyBackG = new Graphics();
@@ -677,20 +1364,121 @@ export function mountGardenScene(
     const blossoms = new Container();
     const blossomsG = new Graphics();
     blossoms.addChild(blossomsG);
+    const wondersCrownG = new Graphics();
+    const rootForegroundG = new Graphics();
+    const sparklesG = new Graphics();
+    const wonderActorsG = new Graphics();
 
-    crownRig.addChild(canopyBack, canopyMid, boughsG, twigsLayer, canopyFront, canopySun, blossoms);
-    treeBody.addChild(trunkBaseG, crownRig);
-    heroTree.addChild(heroShadow, ghostLayer, treeBody);
+    crownRig.addChild(canopyBack, canopyMid, boughsG, twigsLayer, canopyFront, canopySun, blossoms, wondersCrownG);
+    treeBody.addChild(trunkBaseG, wondersGroundG, wondersTrunkG, crownRig);
+    heroTree.addChild(heroShadow, ghostLayer, treeBody, rootForegroundG, sparklesG, wonderActorsG);
+
+    let currentCrownPivotX = 0;
+    let currentCrownPivotY = -12;
+    let currentBarkShadow = 0x452b20;
+    let currentBarkHi = 0x7c533e;
+    let currentTreeScale = 1;
+    let currentNightFactor = 0;
+    let currentWindVal = 0;
+
+    const foregroundGrassLayer = new Container();
+    const foregroundGrassG = new Graphics();
+    foregroundGrassLayer.addChild(foregroundGrassG);
+
+    const backGrassShader: GrassWindShaderHandle | null = createGrassWindFilter({ Filter, defaultFilterVert });
+    const frontGrassShader: GrassWindShaderHandle | null = createGrassWindFilter({ Filter, defaultFilterVert });
+    if (backGrassShader) grassLayer.filters = [backGrassShader.filter];
+    if (frontGrassShader) foregroundGrassLayer.filters = [frontGrassShader.filter];
 
     const particlesLayer = new Container();
+    const windRibbonsG = new Graphics();
     const butterflyG = new Graphics();
-    particlesLayer.addChild(butterflyG);
+    particlesLayer.addChild(windRibbonsG, butterflyG);
 
-    scene.addChild(skyLayer, hillsLayer, heroTree, particlesLayer);
+    scene.addChild(skyLayer, hillsLayer, heroTree, foregroundGrassLayer, particlesLayer);
 
+    const seedTrayLayer = new Container();
+    const trayBgG = new Graphics();
+    const popupHeaderText = new Text({
+      text: "Choose Seed",
+      style: {
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: 12,
+        fontWeight: "700",
+        fill: 0x1c1917,
+      },
+    });
+    const closeText = new Text({
+      text: "\u00d7",
+      style: {
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: 14,
+        fontWeight: "700",
+        fill: 0x57534e,
+      },
+    });
+    const rerollText = new Text({
+      text: "\u21bb Reroll Seed",
+      style: {
+        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontSize: 10,
+        fontWeight: "700",
+        fill: 0x1c1917,
+      },
+    });
+    const seedSlotsMeta: readonly { id: TreeSpecies | "auto"; name: string; sub: string }[] = [
+      { id: "auto", name: "Mystery", sub: "Random" },
+      ...TREE_SPECIES.map((sp) => ({ id: sp.id, name: sp.short, sub: `${sp.growthMinutes}m` })),
+    ];
+    const seedSlotTexts = seedSlotsMeta.map((slot) => ({
+      title: new Text({
+        text: slot.name,
+        style: {
+          fontFamily: "system-ui, -apple-system, sans-serif",
+          fontSize: 10.5,
+          fontWeight: "700",
+          fill: 0x1c1917,
+        },
+      }),
+      sub: new Text({
+        text: slot.sub,
+        style: {
+          fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+          fontSize: 8.5,
+          fontWeight: "600",
+          fill: 0x57534e,
+        },
+      }),
+    }));
+    const biomeSlotTexts = GARDEN_BIOMES.map((item) => new Text({
+      text: item.label,
+      style: {
+        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontSize: 10.5,
+        fontWeight: "700",
+        fill: 0x1c1917,
+      },
+    }));
+    seedTrayLayer.addChild(trayBgG, popupHeaderText, closeText, rerollText);
+    for (const st of seedSlotTexts) seedTrayLayer.addChild(st.title, st.sub);
+    for (const bt of biomeSlotTexts) seedTrayLayer.addChild(bt);
+    app.stage.addChild(seedTrayLayer);
+
+    type HitRect = { x: number; y: number; w: number; h: number };
     let clouds: CloudState[] = [];
     let grassGraphics: Graphics[] = [];
     let companions: Companion[] = [];
+    let viewW = initW;
+    let viewH = initH;
+    let activePopup: "none" | "seed" | "biome" = "none";
+    let hoveredTarget: TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "reroll" | "close" | null = null;
+    let triggerSeedRect: HitRect | null = null;
+    let triggerBiomeRect: HitRect | null = null;
+    let popupRect: HitRect | null = null;
+    let closeRect: HitRect | null = null;
+    let rerollRect: HitRect | null = null;
+    let slotRects: ({ id: TreeSpecies | "auto" } & HitRect)[] = [];
+    let biomeRects: ({ id: GardenBiome } & HitRect)[] = [];
 
     const birds: Bird[] = [
       { g: new Graphics(), x: 64, y: 54, speed: 12, phase: 0.4, scale: 0.85 },
@@ -712,30 +1500,421 @@ export function mountGardenScene(
       };
     });
 
-    const leaves: LeafParticle[] = Array.from({ length: 10 }, (_, i) => {
+    const leaves: LeafParticle[] = Array.from({ length: 14 }, (_, i) => {
       const g = new Graphics();
       particlesLayer.addChild(g);
-      const ambient = i < 4;
+      const ambient = i < 8;
       return {
         g,
-        x: 115 + i * 28,
-        y: 65 + (i % 3) * 22,
-        vx: 8 + (i % 3) * 4,
-        vy: 14 + (i % 4) * 4,
+        x: 40 + i * 32,
+        y: 50 + (i % 4) * 22,
+        vx: 11 + (i % 3) * 5,
+        vy: 12 + (i % 4) * 3.5,
         spin: i * 0.7,
         active: ambient,
         life: ambient ? 1 : 0,
       };
     });
 
+    function pointInRect(x: number, y: number, r: HitRect | null): boolean {
+      return Boolean(r && x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h);
+    }
+
+    function drawSeedTray() {
+      if (state.zenMode) activePopup = "none";
+      if (state.hasSession && activePopup === "seed") activePopup = "none";
+      seedTrayLayer.visible = !state.zenMode;
+      if (state.zenMode) {
+        triggerSeedRect = null;
+        triggerBiomeRect = null;
+        popupRect = null;
+        closeRect = null;
+        rerollRect = null;
+        slotRects = [];
+        biomeRects = [];
+        return;
+      }
+
+      const activeChoice: TreeSpecies | "auto" = state.preferredSpecies ?? "auto";
+      const activeBiome: GardenBiome = state.biome ?? "hills";
+      const dark = palette.night;
+      const isRare = cachedTree.rarity !== null;
+      trayBgG.clear();
+
+      if (activePopup === "none") {
+        popupHeaderText.visible = false;
+        closeText.visible = false;
+        rerollText.visible = false;
+        for (const st of seedSlotTexts) {
+          st.title.visible = false;
+          st.sub.visible = false;
+        }
+        for (const bt of biomeSlotTexts) bt.visible = false;
+        popupRect = null;
+        closeRect = null;
+        rerollRect = null;
+        slotRects = [];
+        biomeRects = [];
+
+        const btnSize = 38;
+        const bx = viewW - 11 - btnSize;
+        const bgCol = dark ? 0x0f172a : 0xfbf8f1;
+
+        if (!state.hasSession) {
+          const sy = 40;
+          triggerSeedRect = { x: bx, y: sy, w: btnSize, h: btnSize };
+          const seedHover = hoveredTarget === "trigger-seed";
+          const seedBorder = isRare ? 0xf59e0b : seedHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2);
+          trayBgG
+            .roundRect(bx, sy, btnSize, btnSize, 12)
+            .fill({ color: bgCol, alpha: seedHover ? 0.96 : 0.88 })
+            .stroke({ color: seedBorder, width: isRare || seedHover ? 1.5 : 1.1, alpha: 0.95 });
+          drawSeedVectorIcon(trayBgG, activeChoice, bx + btnSize * 0.5, sy + btnSize * 0.5, 1.08, 1);
+          if (isRare) {
+            drawSparkleStar(trayBgG, bx + btnSize - 7, sy + 7, 3.1, 0xf59e0b, 0.96);
+          }
+        } else {
+          triggerSeedRect = null;
+        }
+
+        const by = state.hasSession ? 40 : 84;
+        triggerBiomeRect = { x: bx, y: by, w: btnSize, h: btnSize };
+        const biomeHover = hoveredTarget === "trigger-biome";
+        const biomeBorder = biomeHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2);
+        trayBgG
+          .roundRect(bx, by, btnSize, btnSize, 12)
+          .fill({ color: bgCol, alpha: biomeHover ? 0.96 : 0.88 })
+          .stroke({ color: biomeBorder, width: biomeHover ? 1.5 : 1.1, alpha: 0.95 });
+        drawBiomeVectorIcon(trayBgG, activeBiome, bx + btnSize * 0.5, by + btnSize * 0.5, 1.05, 1);
+        return;
+      }
+
+      triggerSeedRect = null;
+      triggerBiomeRect = null;
+      popupHeaderText.visible = true;
+      closeText.visible = true;
+
+      // Dim scrim
+      trayBgG.rect(0, 0, viewW, viewH).fill({ color: 0x0f172a, alpha: dark ? 0.52 : 0.36 });
+
+      if (activePopup === "biome") {
+        rerollText.visible = false;
+        rerollRect = null;
+        slotRects = [];
+        for (const st of seedSlotTexts) {
+          st.title.visible = false;
+          st.sub.visible = false;
+        }
+        for (const bt of biomeSlotTexts) bt.visible = true;
+
+        const popW = Math.min(Math.max(viewW - 24, 240), 340);
+        const popH = Math.min(Math.max(viewH - 20, 186), 196);
+        const popX = (viewW - popW) * 0.5;
+        const popY = (viewH - popH) * 0.5;
+        popupRect = { x: popX, y: popY, w: popW, h: popH };
+
+        trayBgG
+          .roundRect(popX, popY, popW, popH, 16)
+          .fill({ color: dark ? 0x0f172a : 0xfbf8f1, alpha: 0.98 })
+          .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1.4, alpha: 0.95 });
+
+        const activeLabel = GARDEN_BIOMES.find((item) => item.id === activeBiome)?.label ?? "Hills";
+        popupHeaderText.text = `Garden Biome \u00b7 ${activeLabel}`;
+        popupHeaderText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
+        popupHeaderText.position.set(popX + 14, popY + 12);
+
+        const closeSize = 24;
+        const cx = popX + popW - closeSize - 10;
+        const cy = popY + 9;
+        closeRect = { x: cx, y: cy, w: closeSize, h: closeSize };
+        const closeHover = hoveredTarget === "close";
+        trayBgG
+          .circle(cx + closeSize * 0.5, cy + closeSize * 0.5, closeSize * 0.5)
+          .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: closeHover ? 1 : 0.85 })
+          .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1, alpha: 0.9 });
+        closeText.style.fill = dark ? 0xe2e8f0 : 0x44403c;
+        closeText.position.set(cx + (closeSize - closeText.width) * 0.5, cy + (closeSize - closeText.height) * 0.5 - 0.5);
+
+        const padX = 12;
+        const gridX = popX + padX;
+        const gridY = popY + 42;
+        const gridW = popW - padX * 2;
+        const gridH = popH - 56;
+        const gap = 8;
+        const tileW = (gridW - gap * 2) / 3;
+        const tileH = (gridH - gap) / 2;
+        const nextBiomeRects: ({ id: GardenBiome } & HitRect)[] = [];
+
+        GARDEN_BIOMES.forEach((item, i) => {
+          const row = i < 3 ? 0 : 1;
+          const col = i < 3 ? i : i - 3;
+          const rowStartX = row === 0 ? gridX : popX + (popW - (tileW * 2 + gap)) * 0.5;
+          const bx = rowStartX + col * (tileW + gap);
+          const by = gridY + row * (tileH + gap);
+          nextBiomeRects.push({ id: item.id, x: bx, y: by, w: tileW, h: tileH });
+
+          const selected = activeBiome === item.id;
+          const hovered = hoveredTarget === item.id;
+          const bgCol = selected
+            ? (dark ? 0x1e293b : 0xffffff)
+            : hovered
+              ? (dark ? 0x1e293b : 0xf3eee3)
+              : (dark ? 0x172033 : 0xf4efe4);
+          const borderCol = selected
+            ? 0x2d6a4f
+            : hovered
+              ? (dark ? 0x64748b : 0xa8a29e)
+              : (dark ? 0x334155 : 0xe2dbce);
+
+          trayBgG
+            .roundRect(bx, by, tileW, tileH, 12)
+            .fill({ color: bgCol, alpha: selected ? 1 : hovered ? 0.95 : 0.84 })
+            .stroke({ color: borderCol, width: selected ? 1.6 : 1, alpha: 0.95 });
+
+          drawBiomeVectorIcon(trayBgG, item.id, bx + tileW * 0.5, by + tileH * 0.36, 1.15, selected || hovered ? 1 : 0.86);
+
+          const bt = biomeSlotTexts[i];
+          bt.style.fill = selected
+            ? (dark ? 0xa7f3d0 : 0x14532d)
+            : (dark ? 0xe2e8f0 : 0x292524);
+          bt.position.set(bx + (tileW - bt.width) * 0.5, by + tileH * 0.65);
+        });
+        biomeRects = nextBiomeRects;
+        return;
+      }
+
+      biomeRects = [];
+      for (const bt of biomeSlotTexts) bt.visible = false;
+      rerollText.visible = true;
+      for (const st of seedSlotTexts) {
+        st.title.visible = true;
+        st.sub.visible = true;
+      }
+
+      const popW = Math.min(Math.max(viewW - 28, 260), 360);
+      const popH = Math.min(Math.max(viewH - 20, 206), 224);
+      const popX = (viewW - popW) * 0.5;
+      const popY = (viewH - popH) * 0.5;
+      popupRect = { x: popX, y: popY, w: popW, h: popH };
+
+      trayBgG
+        .roundRect(popX, popY, popW, popH, 16)
+        .fill({ color: dark ? 0x0f172a : 0xfbf8f1, alpha: 0.98 })
+        .stroke({ color: isRare ? 0xf59e0b : (dark ? 0x475569 : 0xd6cfc2), width: 1.4, alpha: 0.95 });
+
+      // Header title & close button
+      const mins = getSpeciesGrowthMinutes(cachedTree.species);
+      popupHeaderText.text = isRare
+        ? `\u2726 ${cachedTree.rarity} \u00b7 ${cachedTree.label} (${mins}m)`
+        : `Choose Seed \u00b7 ${cachedTree.label} (${mins}m)`;
+      popupHeaderText.style.fill = isRare
+        ? (dark ? 0xfde68a : 0x92400e)
+        : (dark ? 0xf1f5f9 : 0x1c1917);
+      popupHeaderText.position.set(popX + 14, popY + 12);
+
+      const closeSize = 24;
+      const cx = popX + popW - closeSize - 10;
+      const cy = popY + 9;
+      closeRect = { x: cx, y: cy, w: closeSize, h: closeSize };
+      const closeHover = hoveredTarget === "close";
+      trayBgG
+        .circle(cx + closeSize * 0.5, cy + closeSize * 0.5, closeSize * 0.5)
+        .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: closeHover ? 1 : 0.85 })
+        .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1, alpha: 0.9 });
+      closeText.style.fill = dark ? 0xe2e8f0 : 0x44403c;
+      closeText.position.set(cx + (closeSize - closeText.width) * 0.5, cy + (closeSize - closeText.height) * 0.5 - 0.5);
+
+      // 3x2 grid of seed tiles
+      const padX = 12;
+      const gridX = popX + padX;
+      const gridY = popY + 38;
+      const gridW = popW - padX * 2;
+      const gridH = popH - 80;
+      const gap = 7;
+      const tileW = (gridW - gap * 2) / 3;
+      const tileH = (gridH - gap) / 2;
+      const nextRects: ({ id: TreeSpecies | "auto" } & HitRect)[] = [];
+
+      for (let i = 0; i < seedSlotsMeta.length; i++) {
+        const meta = seedSlotsMeta[i];
+        const col = i % 3;
+        const row = Math.floor(i / 3);
+        const sx = gridX + col * (tileW + gap);
+        const sy = gridY + row * (tileH + gap);
+        nextRects.push({ id: meta.id, x: sx, y: sy, w: tileW, h: tileH });
+
+        const selected = activeChoice === meta.id;
+        const hovered = hoveredTarget === meta.id;
+        const accent = isRare && selected ? 0xd97706 : 0x2d6a4f;
+        const bgCol = selected
+          ? (dark ? 0x1e293b : 0xffffff)
+          : hovered
+            ? (dark ? 0x1e293b : 0xf3eee3)
+            : (dark ? 0x172033 : 0xf4efe4);
+        const borderCol = selected
+          ? accent
+          : hovered
+            ? (dark ? 0x64748b : 0xa8a29e)
+            : (dark ? 0x334155 : 0xe2dbce);
+
+        trayBgG
+          .roundRect(sx, sy, tileW, tileH, 11)
+          .fill({ color: bgCol, alpha: selected ? 1 : hovered ? 0.95 : 0.84 })
+          .stroke({ color: borderCol, width: selected ? 1.6 : 1, alpha: 0.95 });
+
+        if (selected && isRare) {
+          drawSparkleStar(trayBgG, sx + tileW - 8, sy + 8, 3.2, 0xf59e0b, 0.96);
+        }
+
+        drawSeedVectorIcon(trayBgG, meta.id, sx + tileW * 0.5, sy + tileH * 0.34, 1.0, selected || hovered ? 1 : 0.86);
+
+        const texts = seedSlotTexts[i];
+        texts.title.style.fill = selected
+          ? (dark ? 0xfef3c7 : 0x14532d)
+          : (dark ? 0xe2e8f0 : 0x292524);
+        texts.sub.style.fill = selected
+          ? (dark ? 0xfbbf24 : 0x15803d)
+          : (dark ? 0x94a3b8 : 0x78716c);
+        texts.title.position.set(sx + (tileW - texts.title.width) * 0.5, sy + tileH * 0.56);
+        texts.sub.position.set(sx + (tileW - texts.sub.width) * 0.5, sy + tileH * 0.76);
+      }
+      slotRects = nextRects;
+
+      // Footer reroll button
+      const rw = 136;
+      const rh = 26;
+      const rx = popX + (popW - rw) * 0.5;
+      const ry = popY + popH - rh - 9;
+      rerollRect = { x: rx, y: ry, w: rw, h: rh };
+      const rerollHover = hoveredTarget === "reroll";
+      trayBgG
+        .roundRect(rx, ry, rw, rh, 13)
+        .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: rerollHover ? 1 : 0.9 })
+        .stroke({ color: rerollHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2), width: 1.1, alpha: 0.95 });
+      rerollText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
+      rerollText.position.set(rx + (rw - rerollText.width) * 0.5, ry + (rh - rerollText.height) * 0.5);
+    }
+
     function fitScene() {
       const w = Math.max(host.clientWidth || W, 1);
       const h = Math.max(host.clientHeight || H, 1);
+      viewW = w;
+      viewH = h;
       app.renderer.resize(w, h);
-      const scale = Math.max(w / W, h / H);
-      scene.scale.set(scale);
-      scene.position.set((w - W * scale) / 2, (h - H * scale) / 2);
+      if (state.zenMode) {
+        const minWidthCover = w / 420;
+        const scale = Math.max(minWidthCover, w < h ? (w / W) * 1.12 : Math.min((h * 0.72) / H, w / W));
+        scene.scale.set(scale);
+        const heroAnchorY = h * (w < h ? 0.60 : 0.68);
+        scene.position.set((w - W * scale) / 2, heroAnchorY - HERO_Y * scale);
+      } else {
+        const scale = Math.max(w / W, h / H);
+        scene.scale.set(scale);
+        scene.position.set((w - W * scale) / 2, (h - H * scale) / 2);
+      }
+      drawSeedTray();
     }
+
+    function hitTargetAt(localX: number, localY: number): TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "reroll" | "close" | null {
+      if (state.zenMode) return null;
+      if (activePopup === "none") {
+        if (!state.hasSession && pointInRect(localX, localY, triggerSeedRect)) return "trigger-seed";
+        if (pointInRect(localX, localY, triggerBiomeRect)) return "trigger-biome";
+        return null;
+      }
+      if (pointInRect(localX, localY, closeRect)) return "close";
+      if (activePopup === "biome") {
+        for (const rect of biomeRects) {
+          if (pointInRect(localX, localY, rect)) return rect.id;
+        }
+        return null;
+      }
+      if (pointInRect(localX, localY, rerollRect)) return "reroll";
+      for (const rect of slotRects) {
+        if (pointInRect(localX, localY, rect)) return rect.id;
+      }
+      return null;
+    }
+
+    tapHandler = (localX, localY) => {
+      if (state.zenMode) return false;
+      if (activePopup === "none") {
+        if (!state.hasSession && pointInRect(localX, localY, triggerSeedRect)) {
+          activePopup = "seed";
+          drawSeedTray();
+          if (reducedMotion.matches) app.render();
+          return true;
+        }
+        if (pointInRect(localX, localY, triggerBiomeRect)) {
+          activePopup = "biome";
+          drawSeedTray();
+          if (reducedMotion.matches) app.render();
+          return true;
+        }
+        return false;
+      }
+
+      if (pointInRect(localX, localY, closeRect) || !pointInRect(localX, localY, popupRect)) {
+        activePopup = "none";
+        drawSeedTray();
+        if (reducedMotion.matches) app.render();
+        return true;
+      }
+
+      if (activePopup === "biome") {
+        const hitBiome = biomeRects.find((rect) => pointInRect(localX, localY, rect));
+        if (hitBiome) {
+          callbacks.onSelectBiome?.(hitBiome.id);
+          activePopup = "none";
+          drawSeedTray();
+          forceDraw?.();
+          return true;
+        }
+        return true;
+      }
+
+      if (pointInRect(localX, localY, rerollRect)) {
+        seedBurst = 1;
+        callbacks.onRollSeed?.();
+        forceDraw?.();
+        return true;
+      }
+
+      const hit = slotRects.find((rect) => pointInRect(localX, localY, rect));
+      if (hit) {
+        seedBurst = 1;
+        const currentChoice = state.preferredSpecies ?? "auto";
+        if (hit.id === currentChoice) {
+          callbacks.onRollSeed?.();
+        } else {
+          callbacks.onSelectSpecies?.(hit.id);
+        }
+        activePopup = "none";
+        drawSeedTray();
+        forceDraw?.();
+        return true;
+      }
+
+      return true;
+    };
+
+    hoverHandler = (localX, localY) => {
+      const nextHover = hitTargetAt(localX, localY);
+      if (nextHover !== hoveredTarget) {
+        hoveredTarget = nextHover;
+        drawSeedTray();
+        if (reducedMotion.matches) app.render();
+      }
+      return Boolean(nextHover);
+    };
+
+    closePopupHandler = () => {
+      if (activePopup === "none") return false;
+      activePopup = "none";
+      drawSeedTray();
+      if (reducedMotion.matches) app.render();
+      return true;
+    };
 
     function ensurePCGForSeed() {
       const nextKey = `${state.seed}|${state.species}|${state.variantIndex ?? "auto"}`;
@@ -756,7 +1935,6 @@ export function mountGardenScene(
         });
 
         for (const g of grassGraphics) g.destroy();
-        grassLayer.removeChildren();
         grassGraphics = cachedMeadow.grass.map(() => {
           const g = new Graphics();
           grassLayer.addChild(g);
@@ -804,11 +1982,12 @@ export function mountGardenScene(
 
       app.renderer.background.color = bandColors[0];
       skyBg.clear();
+      skyBg.rect(-140, -360, W + 280, 345).fill(bandColors[0]);
       const steps = 24;
       const topY = -20;
       const stepH = (H + 40) / steps;
       for (let i = 0; i < steps; i++) {
-        skyBg.rect(-40, topY + i * stepH, W + 80, stepH + 1).fill(sampleSky(bandColors, i / (steps - 1)));
+        skyBg.rect(-140, topY + i * stepH, W + 280, stepH + 1).fill(sampleSky(bandColors, i / (steps - 1)));
       }
       if (darkMist > 0.05) {
         skyBg
@@ -831,10 +2010,9 @@ export function mountGardenScene(
       const cx = celestial.x;
       const cy = celestial.y;
       sunBeams.clear();
-      if (!withered) {
-        const isSun = celestial.kind === "sun";
-        const beamAlpha = (state.running ? 0.14 : 0.08) * (isSun ? (p.night ? 0.65 : 1) : 0.42) * celestial.bodyAlpha;
-        const beamColor = isSun ? lerpColor(p.sunbeam, 0xf7b277, celestial.twilight * 0.6) : 0xe2e8f0;
+      if (!withered && celestial.kind === "sun") {
+        const beamAlpha = (state.running ? 0.14 : 0.08) * (p.night ? 0.65 : 1) * celestial.bodyAlpha;
+        const beamColor = lerpColor(p.sunbeam, 0xf7b277, celestial.twilight * 0.6);
         sunBeams
           .poly([cx - 18, cy + 8, cx + 14, cy + 8, cx + 88, 200, cx - 22, 200])
           .fill({ color: beamColor, alpha: beamAlpha })
@@ -906,7 +2084,9 @@ export function mountGardenScene(
       meadowG.clear();
       waterFxG.clear();
 
+      let bottomFillColor = tint(p.meadow, 0.82);
       if (biome === "lake") {
+        bottomFillColor = tint(p.meadow, 0.85);
         farHillsG
           .moveTo(-40, 240)
           .lineTo(-40, fy + 4)
@@ -980,6 +2160,7 @@ export function mountGardenScene(
           .quadraticCurveTo(curves.mid.right.cx + 10, curves.mid.right.cy + 10, W + 40, curves.mid.right.y1 + 2)
           .stroke({ color: tint(p.meadowContour, 0.85), width: 1.4, alpha: 0.8 });
       } else if (biome === "zen") {
+        bottomFillColor = tint(p.meadow, 0.85);
         farHillsG
           .moveTo(curves.far.left.x0, 240)
           .lineTo(curves.far.left.x0, curves.far.left.y0)
@@ -1061,6 +2242,7 @@ export function mountGardenScene(
           }
         }
       } else if (biome === "cliff") {
+        bottomFillColor = tint(p.mound, 0.8);
         farHillsG
           .moveTo(-40, 240)
           .lineTo(-40, fy + 16)
@@ -1164,6 +2346,7 @@ export function mountGardenScene(
         }
 
         const sandCol = p.night ? lerpColor(0x453d38, 0xc9b997, celestial.daylight * 0.72) : tint(0xe6d2a4, 0.76);
+        bottomFillColor = sandCol;
         const sandContour = p.night ? lerpColor(0x5c5147, 0xaa9977, celestial.daylight * 0.72) : tint(0xcbb27d, 0.8);
         const foamCol = p.night ? lerpColor(0x8da4b8, 0xf2eee4, celestial.daylight * 0.75) : 0xfffaf0;
         meadowG
@@ -1235,22 +2418,53 @@ export function mountGardenScene(
           .stroke({ color: tint(p.meadowContour, 0.85), width: 1.4, alpha: 0.75 });
       }
 
+      // Organic rolling meadow depth & soil grounding (replaces the old flat dark oval)
+      const groundShade = biome === "beach"
+        ? lerpColor(bottomFillColor, 0x9c8253, 0.22)
+        : biome === "cliff"
+          ? tint(p.pebble, 0.78)
+          : tint(p.meadowShadow, 0.85);
+      const groundGlow = biome === "beach"
+        ? lerpColor(bottomFillColor, 0xfef3c7, 0.24)
+        : tint(p.moundHighlight, 0.7);
+
+      meadowG.rect(-140, 240, W + 280, 440).fill(bottomFillColor);
+
+      // Gentle rolling ground bands & sun-dappled meadow washes (no hard horizontal stripe strokes)
+      const contourBands = [
+        [206, 8, groundShade, 0.12],
+        [234, -9, groundGlow, 0.10],
+        [268, 10, groundShade, 0.14],
+        [312, -8, groundShade, 0.18],
+        [358, 9, groundGlow, 0.08],
+      ] as const;
+      for (const [cyBand, curveBow, colBand, aBand] of contourBands) {
+        meadowG
+          .moveTo(-140, cyBand)
+          .quadraticCurveTo(W * 0.5, cyBand + curveBow, W + 140, cyBand - curveBow * 0.4)
+          .lineTo(W + 140, cyBand + 42)
+          .lineTo(-140, cyBand + 42)
+          .closePath()
+          .fill({ color: colBand, alpha: aBand });
+      }
+
+      // Feathered multi-ring earth mound & warm soil bed under hero tree
       meadowG
-        .ellipse(175, 226, 200, 32)
-        .fill({ color: tint(p.meadowShadow, 0.85), alpha: 0.42 })
-        .ellipse(HERO_X, HERO_Y + 3, 27, 7.5)
-        .fill(tint(p.mound, 0.7))
-        .ellipse(HERO_X - 4, HERO_Y + 1.5, 17, 4)
-        .fill({ color: tint(p.moundHighlight, 0.7), alpha: 0.55 })
-        .ellipse(HERO_X - 24, HERO_Y + 6, 4.5, 2.2)
+        .ellipse(HERO_X, HERO_Y + 3.5, 42, 11)
+        .fill({ color: groundShade, alpha: 0.24 })
+        .ellipse(HERO_X, HERO_Y + 2.5, 30, 8.2)
+        .fill({ color: tint(p.mound, 0.72), alpha: 0.78 })
+        .ellipse(HERO_X - 3, HERO_Y + 1.2, 20, 4.8)
+        .fill({ color: tint(p.moundHighlight, 0.7), alpha: 0.48 })
+        .ellipse(HERO_X - 24, HERO_Y + 5.5, 4.5, 2.2)
         .fill(tint(p.pebble, 0.75))
-        .ellipse(HERO_X + 22, HERO_Y + 7, 3.5, 1.8)
+        .ellipse(HERO_X + 22, HERO_Y + 6.5, 3.5, 1.8)
         .fill(tint(p.pebble, 0.75))
-        .ellipse(HERO_X + 12, HERO_Y + 10, 2.5, 1.4)
+        .ellipse(HERO_X + 11, HERO_Y + 9.2, 2.6, 1.4)
         .fill(tint(p.pebble, 0.75));
 
+      const accentFlower = state.target === "PROF" ? p.blossomProf : p.blossomInt;
       if (!withered) {
-        const accentFlower = state.target === "PROF" ? p.blossomProf : p.blossomInt;
         for (const f of cachedMeadow.flowers) {
           meadowG
             .circle(f.x, f.y, 2.2 * f.s)
@@ -1260,29 +2474,95 @@ export function mountGardenScene(
         }
       }
 
+      const grassBaseCol = withered ? WITHERED_COLORS.leafDark : tint(p.grass, 0.85);
+      const grassMidCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageMid, 0.85);
+      const grassTipCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageLight, 0.85);
+
+      // Update the 12 core meadow tufts cleanly
       grassGraphics.forEach((g, idx) => {
         const tuft = cachedMeadow.grass[idx];
         if (!tuft) return;
         g.clear();
-        const col = withered ? WITHERED_COLORS.leafDark : tint(p.grass, 0.75);
-        const lean = tuft.lean * 12;
-        g.moveTo(-3 * tuft.s, 0)
-          .quadraticCurveTo(-5 * tuft.s + lean, -7 * tuft.s, -7 * tuft.s + lean, -11 * tuft.s)
-          .quadraticCurveTo(-2.5 * tuft.s, -6 * tuft.s, -1 * tuft.s, 0)
-          .closePath()
-          .fill(col)
-          .moveTo(0, 0)
-          .quadraticCurveTo(lean, -8 * tuft.s, 1 * tuft.s + lean, -13 * tuft.s)
-          .quadraticCurveTo(2.5 * tuft.s, -6 * tuft.s, 2.5 * tuft.s, 0)
-          .closePath()
-          .fill(col)
-          .moveTo(2.5 * tuft.s, 0)
-          .quadraticCurveTo(5 * tuft.s + lean, -6 * tuft.s, 7 * tuft.s + lean, -9 * tuft.s)
-          .quadraticCurveTo(4 * tuft.s, -4 * tuft.s, 4 * tuft.s, 0)
-          .closePath()
-          .fill(col);
+        drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, grassBaseCol, grassMidCol, grassTipCol, 0.90);
         g.position.set(tuft.x, tuft.y);
       });
+
+      // Multi-depth meadow grass (back hill tufts + lush fullscreen foreground + root-hugging blades)
+      backGrassG.clear();
+      foregroundGrassG.clear();
+      const fieldRng = mulberry32(((state.seed ^ 0x6c078965) >>> 0) || 1);
+      const isZenOrBeach = biome === "beach" || biome === "zen";
+
+      // Back meadow tufts behind the hero tree (-75..425)
+      const backCount = isZenOrBeach ? 18 : 34;
+      for (let i = 0; i < backCount; i++) {
+        const gx = -75 + (i / Math.max(1, backCount - 1)) * (W + 150) + (fieldRng() - 0.5) * 14;
+        const distFromTree = Math.abs(gx - HERO_X);
+        if (distFromTree < 18) continue;
+        const baseY = biome === "beach" || biome === "cliff" ? 174 : sampleMeadowY(clamp(gx, 0, W));
+        const gy = baseY + 2 + fieldRng() * 9;
+        const sc = 0.68 + fieldRng() * 0.28;
+        const lean = (fieldRng() - 0.35) * 0.35;
+        drawGrassBladeCluster(backGrassG, gx, gy, sc, lean, isZenOrBeach ? 3 : 4, grassBaseCol, grassMidCol, grassTipCol, 0.78);
+      }
+
+      // Foreground grass wrapping directly in front of the tree roots so trunk blends into ground
+      const collarOffsets = [-21, -15, -9, -3, 4, 11, 17, 23];
+      for (const dx of collarOffsets) {
+        const jitterX = dx + (fieldRng() - 0.5) * 2.5;
+        const jitterY = HERO_Y + 3.2 + (Math.abs(dx) < 10 ? 1.8 : 0.6) + (fieldRng() - 0.5) * 1.4;
+        const sc = 0.78 + fieldRng() * 0.28;
+        drawGrassBladeCluster(
+          foregroundGrassG,
+          HERO_X + jitterX,
+          jitterY,
+          sc,
+          (dx >= 0 ? 0.16 : -0.12) + (fieldRng() - 0.5) * 0.15,
+          isZenOrBeach ? 3 : 4,
+          grassBaseCol,
+          grassMidCol,
+          grassTipCol,
+          0.95,
+        );
+      }
+
+      // Rich perspective-scaled foreground grass & wildflowers across y = 186..401 (eliminates blank middle & tall portrait gaps!)
+      const fgCount = isZenOrBeach ? 40 : 96;
+      for (let i = 0; i < fgCount; i++) {
+        const depthT = Math.pow(fieldRng(), 0.85);
+        const gy = 186 + depthT * 215;
+        const gx = -95 + fieldRng() * (W + 190);
+        // Leave slight breathing margin directly around the hero tree collar already filled above
+        if (gy < HERO_Y + 11 && Math.abs(gx - HERO_X) < 26) continue;
+        const perspectiveScale = 0.74 + depthT * 0.82;
+        const blades = isZenOrBeach ? 3 : (depthT > 0.5 ? 5 : 4);
+        const lean = 0.08 + (fieldRng() - 0.4) * 0.35;
+        drawGrassBladeCluster(
+          foregroundGrassG,
+          gx,
+          gy,
+          perspectiveScale,
+          lean,
+          blades,
+          grassBaseCol,
+          grassMidCol,
+          grassTipCol,
+          0.84 + depthT * 0.12,
+        );
+
+        // Occasional tiny wildflowers & clover blossoms across the sunlit foreground meadow
+        if (!withered && !isZenOrBeach && fieldRng() < 0.28) {
+          const fx = gx + (fieldRng() - 0.5) * 9 * perspectiveScale;
+          const fyFlower = gy - (3.5 + fieldRng() * 4.5) * perspectiveScale;
+          const fr = (1.6 + fieldRng() * 1.1) * perspectiveScale;
+          const petalCol = fieldRng() < 0.62 ? p.flower : accentFlower;
+          foregroundGrassG
+            .circle(fx, fyFlower, fr)
+            .fill({ color: petalCol, alpha: 0.94 })
+            .circle(fx, fyFlower, fr * 0.42)
+            .fill({ color: p.moundHighlight, alpha: 0.96 });
+        }
+      }
     }
 
     function rebuildCompanions(celestial: CelestialState) {
@@ -1489,10 +2769,19 @@ export function mountGardenScene(
       const girthScale = withered ? 0.82 : 0.08 + Math.pow(m, 1.95) * 0.92;
 
       heroShadow.clear();
-      const shadowW = withered ? 22 : 5 + Math.pow(m, 1.1) * 32;
-      heroShadow.ellipse(0, 2, shadowW, withered ? 5.2 : 2.2 + m * 3.4).fill({ color: p.meadowShadow, alpha: 0.45 });
+      const shadowW = withered ? 22 : 7 + Math.pow(m, 1.1) * 34;
+      const shadowH = withered ? 5.2 : 2.6 + m * 3.8;
+      heroShadow
+        .ellipse(0, 2.6, shadowW * 1.18, shadowH * 1.15)
+        .fill({ color: p.meadowShadow, alpha: 0.18 })
+        .ellipse(0, 2.2, shadowW * 0.84, shadowH * 0.82)
+        .fill({ color: p.meadowShadow, alpha: 0.28 })
+        .ellipse(0, 1.8, shadowW * 0.52, shadowH * 0.48)
+        .fill({ color: p.meadowShadow, alpha: 0.36 });
 
       trunkBaseG.clear();
+      wondersGroundG.clear();
+      wondersTrunkG.clear();
       boughsG.clear();
       twigsG.clear();
       tendrilsG.clear();
@@ -1501,6 +2790,9 @@ export function mountGardenScene(
       canopyFrontG.clear();
       canopySunG.clear();
       blossomsG.clear();
+      wondersCrownG.clear();
+      rootForegroundG.clear();
+      sparklesG.clear();
 
       const branchM = withered ? Math.max(0.75, m) : m;
       const trunkSegs = tree.branches.filter((seg) => seg.depth === 0);
@@ -1533,20 +2825,28 @@ export function mountGardenScene(
       const trunkCol = withered ? WITHERED_COLORS.trunk : tintTreeColor(tree.colors.bark[0], nightShade, mistShift);
       const shadowCol = withered ? WITHERED_COLORS.trunkShadow : tintTreeColor(tree.colors.bark[1], nightShade, mistShift);
       const hiCol = withered ? WITHERED_COLORS.trunkHighlight : tintTreeColor(tree.colors.bark[2], nightShade, mistShift);
+
+      currentCrownPivotX = pivotX;
+      currentCrownPivotY = pivotY;
+      currentBarkShadow = shadowCol;
+      currentBarkHi = hiCol;
+      currentTreeScale = treeScale;
+      currentNightFactor = 1 - celestial.daylight;
       const deepCol = tintTreeColor(tree.colors.foliage[0], nightShade, mistShift);
       const midCol = tintTreeColor(tree.colors.foliage[1], nightShade, mistShift);
       const lightCol = tintTreeColor(tree.colors.foliage[2], nightShade, mistShift);
       const sunCol = tintTreeColor(tree.colors.foliage[3], nightShade, mistShift);
       const blossomCol = tintTreeColor(tree.colors.adornmentPrimary, nightShade, mistShift);
 
-      // Stage 0: Planted seed/acorn nestled in soil mound (absorbs as roots form)
+      // Stage 0: Planted species seed nestled in soil mound (absorbs as roots form)
       if (!withered && m < 0.22) {
         const seedAlpha = 1 - clamp((m - 0.12) / 0.10, 0, 1);
-        trunkBaseG
-          .ellipse(0, 0.5, 4.4, 3.1)
-          .fill({ color: p.trunkHighlight, alpha: seedAlpha })
-          .ellipse(0, -1.6, 4.6, 1.8)
-          .fill({ color: p.trunkShadow, alpha: seedAlpha });
+        if (tree.rarity !== null) {
+          trunkBaseG
+            .circle(0, -1, 8.5)
+            .fill({ color: tree.rarity === "Mythic" ? 0xfde68a : 0xfbbf24, alpha: seedAlpha * 0.24 });
+        }
+        drawSeedVectorIcon(trunkBaseG, tree.species, 0, -1.2, 0.85, seedAlpha);
       }
 
       // Stage 0-1: Slender green sprout stem + twin cotyledon leaves
@@ -1565,20 +2865,63 @@ export function mountGardenScene(
         }
       }
 
-      // Root flare hugging soil mound (grows in only after trunk begins thickening m=0.26..0.66)
+      // Organic curving surface roots hugging the earth mound (eliminates straight cut-off bottom edge)
       const rootScale = withered ? 1 : clamp((m - 0.26) / 0.40, 0, 1);
       if (rootScale > 0.02) {
-        const rootSpan = trunkSegs.length >= 2 ? 1.28 : 1;
+        const rootSpan = trunkSegs.length >= 2 ? 1.24 : 1;
         const rootW = (tree.branches[0]?.w0 ?? 12) * 0.5 * girthScale * rootScale * rootSpan;
         const rootH = 12 * treeScale * rootScale;
+        const leftReach = rootW * tree.rootLeft * 1.16;
+        const rightReach = rootW * tree.rootRight * 1.16;
         trunkBaseG
-          .moveTo(-rootW * tree.rootLeft, 2.5)
-          .quadraticCurveTo(-rootW * 0.85, -rootH * 0.35, -rootW * 0.72, -rootH)
+          .moveTo(-leftReach, 3.6)
+          .quadraticCurveTo(-rootW * 0.92, -rootH * 0.28, -rootW * 0.72, -rootH)
           .lineTo(rootW * 0.72, -rootH)
-          .quadraticCurveTo(rootW * 0.85, -rootH * 0.35, rootW * tree.rootRight, 2.5)
-          .quadraticCurveTo(0, 4.8, -rootW * tree.rootLeft, 2.5)
+          .quadraticCurveTo(rootW * 0.92, -rootH * 0.28, rightReach, 3.6)
+          .quadraticCurveTo(rootW * 0.45, 5.2, 0, 4.4)
+          .quadraticCurveTo(-rootW * 0.45, 5.2, -leftReach, 3.6)
           .closePath()
           .fill(trunkCol);
+
+        // Tapered surface root toes curving into soil
+        const rootToes: [number, number, number][] = [
+          [-leftReach * 0.82, -1.6, -leftReach * 1.24],
+          [-rootW * 0.35, -0.5, -rootW * 0.85],
+          [rootW * 0.35, -0.5, rootW * 0.85],
+          [rightReach * 0.82, -1.6, rightReach * 1.24],
+        ];
+        for (const [sx, sy, ex] of rootToes) {
+          trunkBaseG
+            .moveTo(sx, sy)
+            .quadraticCurveTo((sx + ex) * 0.5, 2.2, ex, 4.2)
+            .stroke({ color: trunkCol, width: Math.max(1.4, 2.6 * rootScale * girthScale), cap: "round", alpha: 0.95 })
+            .moveTo(sx, sy - 0.5)
+            .quadraticCurveTo((sx + ex) * 0.5, 1.4, ex * 0.92, 3.3)
+            .stroke({ color: hiCol, width: Math.max(0.7, 1.0 * rootScale * girthScale), cap: "round", alpha: 0.45 });
+        }
+
+        // Foreground soil rim & moss pillows in front of root collar so tree grows out of the earth
+        const soilLip = tintTreeColor(p.mound, nightShade, mistShift);
+        const mossMid = tintTreeColor(p.grass, nightShade, mistShift);
+        const mossLight = tintTreeColor(p.foliageLight, nightShade, mistShift);
+        const stoneCol = tintTreeColor(p.pebble, nightShade, mistShift);
+        rootForegroundG
+          .ellipse(0, 4.2, Math.max(8, (leftReach + rightReach) * 0.46), 2.8)
+          .fill({ color: soilLip, alpha: 0.92 });
+        if (!withered) {
+          rootForegroundG
+            .ellipse(-rootW * 0.72, 2.8, Math.max(2.6, rootW * 0.42), 1.8)
+            .fill({ color: mossMid, alpha: 0.94 })
+            .ellipse(rootW * 0.68, 3.0, Math.max(2.4, rootW * 0.38), 1.7)
+            .fill({ color: mossLight, alpha: 0.92 })
+            .ellipse(0, 3.8, Math.max(2.8, rootW * 0.44), 1.6)
+            .fill({ color: mossMid, alpha: 0.90 });
+        }
+        rootForegroundG
+          .ellipse(-rootW * 0.42, 4.4, 2.1, 1.1)
+          .fill({ color: stoneCol, alpha: 0.88 })
+          .ellipse(rootW * 0.48, 4.2, 1.7, 0.95)
+          .fill({ color: stoneCol, alpha: 0.86 });
       }
 
       for (const seg of tree.branches) {
@@ -1641,7 +2984,8 @@ export function mountGardenScene(
         for (const root of tree.aerialRoots) {
           const rx = root.x * treeScale;
           const ry = root.y * treeScale;
-          const rLen = root.len * treeScale * rootDropScale;
+          const maxReach = Math.max(4, 1.2 - ry);
+          const rLen = Math.min(root.len * treeScale, maxReach) * rootDropScale;
           boughsG
             .moveTo(rx, ry)
             .quadraticCurveTo(rx + 1.5, ry + rLen * 0.55, rx, ry + rLen)
@@ -1775,6 +3119,48 @@ export function mountGardenScene(
       }
     }
 
+    function drawAnimatedWonders(timeSec: number, windVal: number, gustVal: number) {
+      wondersGroundG.clear();
+      wondersTrunkG.clear();
+      wondersCrownG.clear();
+      wonderActorsG.clear();
+      if (state.withered) return;
+      const m = visualM;
+      for (let i = 0; i < cachedTree.wonders.length; i++) {
+        const wonder = cachedTree.wonders[i];
+        if (m < wonder.appearM) continue;
+        const pop = clamp((m - wonder.appearM) / 0.16, 0.25, 1);
+        const scaledWonder: TreeWonder = {
+          ...wonder,
+          x: wonder.x * currentTreeScale,
+          y: wonder.y * currentTreeScale,
+          scale: wonder.scale * currentTreeScale,
+        };
+        const anchorG = wonder.attach === "ground"
+          ? wondersGroundG
+          : wonder.attach === "trunk"
+            ? wondersTrunkG
+            : wondersCrownG;
+        drawAnimatedTreeWonder(
+          anchorG,
+          wonderActorsG,
+          scaledWonder,
+          pop,
+          currentNightFactor,
+          currentBarkShadow,
+          currentBarkHi,
+          timeSec,
+          windVal,
+          gustVal,
+          (cachedTree.seed % 97) + i * 1.37,
+          currentCrownPivotX,
+          currentCrownPivotY,
+          treeBody.rotation,
+          crownRig.rotation,
+        );
+      }
+    }
+
     function drawParticlesStyle() {
       const p = palette;
       const col = state.withered ? WITHERED_COLORS.leaf : p.mote;
@@ -1823,19 +3209,33 @@ export function mountGardenScene(
       const minuteBucket = Math.round(sampledHour * 60);
       const moonBucket = Math.round(computeMoonPhase(new Date(), state.moonPhaseOverride).phase * 100);
       const biome = state.biome ?? "hills";
-      const stateKey = `${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${state.seed}|${state.species}|${state.variantIndex ?? "auto"}|${state.withered}|${state.running}|${state.hasSession}|${state.target}|${state.grown}|${state.grownSeeds.join(",")}|${(state.grownSpecies ?? []).join(",")}`;
+      const stateKey = `${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${state.seed}|${state.species}|${state.preferredSpecies ?? "auto"}|${state.variantIndex ?? "auto"}|${state.withered}|${state.running}|${state.hasSession}|${Boolean(state.zenMode)}|${Boolean(state.windActive)}|${state.target}|${state.grown}|${state.grownSeeds.join(",")}|${(state.grownSpecies ?? []).join(",")}`;
       if (stateKey !== lastDrawnStateKey) {
         palette = nextPalette;
+        if (lastWindActive !== Boolean(state.windActive)) {
+          const turnedOn = !lastWindActive && Boolean(state.windActive);
+          lastWindActive = Boolean(state.windActive);
+          if (turnedOn) gust = Math.max(gust, 0.85);
+        }
+        if (lastHasSession !== state.hasSession || lastZenMode !== Boolean(state.zenMode)) {
+          const enteredZen = !lastZenMode && Boolean(state.zenMode);
+          lastHasSession = state.hasSession;
+          lastZenMode = Boolean(state.zenMode);
+          if (enteredZen) gust = Math.max(gust, 0.75);
+          fitScene();
+        }
         const celestial = computeCelestial(sampledHour);
         drawSkyAndBackdrop(celestial);
         rebuildCompanions(celestial);
         drawGhostPreview();
         drawParticlesStyle();
+        drawSeedTray();
         lastDrawnStateKey = stateKey;
         lastDrawnM = -1;
       }
       if (Math.abs(visualM - lastDrawnM) > 0.004 || lastDrawnM < 0) {
         drawHeroTree(visualM);
+        drawAnimatedWonders(elapsed, currentWindVal, gust);
         lastDrawnM = visualM;
       }
     }
@@ -1853,7 +3253,7 @@ export function mountGardenScene(
         const origin = pendingRustle;
         pendingRustle = null;
         let spawned = 0;
-        for (let i = 4; i < leaves.length && spawned < 6; i++) {
+        for (let i = 8; i < leaves.length && spawned < 6; i++) {
           const leaf = leaves[i];
           if (!leaf.active) {
             leaf.active = true;
@@ -1876,16 +3276,19 @@ export function mountGardenScene(
       ghostLayer.alpha += (ghostTarget - ghostLayer.alpha) * Math.min(1, dt * 2.2);
       syncStaticAndState();
 
-      for (const c of clouds) {
-        c.x += c.speed * dt;
-        if (c.x > W + 45) c.x = -45;
-        c.g.x = c.x;
-      }
+      const windActive = Boolean(state.windActive);
+      const motionScale = reducedMotion.matches ? 0.85 : 1;
+
+      clouds.forEach((c, idx) => {
+        c.x += c.speed * (1.45 + (windActive ? 0.85 : 0)) * motionScale * dt;
+        if (c.x > W + 120) c.x = -120;
+        c.g.position.set(c.x, c.y + Math.sin(elapsed * 0.45 + idx * 1.9) * 1.6);
+      });
 
       // Gliding distant birds (transform-only wing flap)
       for (const b of birds) {
-        b.x += b.speed * dt;
-        if (b.x > W + 24) b.x = -24;
+        b.x += b.speed * (1.15 + (windActive ? 0.45 : 0)) * motionScale * dt;
+        if (b.x > W + 110) b.x = -110;
         const by = b.y + Math.sin(elapsed * 1.1 + b.phase) * 3;
         b.g.position.set(b.x, by);
         b.g.scale.y = Math.sin(elapsed * 5.2 + b.phase);
@@ -1902,25 +3305,76 @@ export function mountGardenScene(
       }
 
       // Connected hierarchical breeze sway: trunk -> boughs -> outer twigs -> leaves & blooms
-      const wind = Math.sin(elapsed * 1.35) * 0.018 + Math.sin(elapsed * 2.7) * 0.008 + Math.sin(elapsed * 11) * gust * 0.055;
-      const flutter = Math.sin(elapsed * 4.2) * 0.005 + Math.sin(elapsed * 13) * gust * 0.025;
-      treeBody.rotation = wind * 0.22;
-      crownRig.rotation = wind * 0.62;
-      twigsLayer.rotation = wind * 0.24 + flutter * 0.5;
-      tendrilsLayer.rotation = wind * 0.28 + flutter * 1.2;
-      canopyBack.rotation = -wind * 0.05 + flutter * 0.35;
-      canopyMid.rotation = wind * 0.06 + flutter * 0.55;
-      canopyFront.rotation = wind * 0.14 + flutter * 0.85;
-      canopySun.rotation = wind * 0.18 + flutter;
-      blossoms.rotation = wind * 0.20 + flutter * 1.1;
+      const windBoost = windActive ? 1.85 : state.zenMode ? 0.78 : 1.08;
+      const breezeWave = (0.82 + 0.48 * Math.sin(elapsed * 0.58)) * windBoost * motionScale;
+      const wind = (Math.sin(elapsed * 1.45) * 0.040 + Math.sin(elapsed * 2.8) * 0.015) * breezeWave + Math.sin(elapsed * 11) * gust * 0.06;
+      const flutter = Math.sin(elapsed * 4.4) * 0.012 * breezeWave + Math.sin(elapsed * 13) * gust * 0.03;
+      currentWindVal = wind;
+      treeBody.rotation = wind * 0.28;
+      crownRig.rotation = wind * 0.82;
+      twigsLayer.rotation = wind * 0.36 + flutter * 0.7;
+      tendrilsLayer.rotation = wind * 0.45 + flutter * 1.5;
+      canopyBack.rotation = -wind * 0.08 + flutter * 0.45;
+      canopyMid.rotation = wind * 0.12 + flutter * 0.75;
+      canopyFront.rotation = wind * 0.24 + flutter * 1.1;
+      canopySun.rotation = wind * 0.28 + flutter * 1.25;
+      blossoms.rotation = wind * 0.28 + flutter * 1.3;
 
-      farForestLayer.x = Math.sin(elapsed * 0.85) * 0.7;
+      drawAnimatedWonders(elapsed, wind, gust);
+
+      farForestLayer.x = Math.sin(elapsed * 0.85) * 0.7 * motionScale;
       for (const comp of companions) {
-        comp.root.rotation = Math.sin(elapsed * 1.15 + comp.swayOffset) * comp.swayAmp + Math.sin(elapsed * 9 + comp.swayOffset) * gust * 0.04;
+        comp.root.rotation = Math.sin(elapsed * 1.15 + comp.swayOffset) * comp.swayAmp * breezeWave + Math.sin(elapsed * 9 + comp.swayOffset) * gust * 0.04;
       }
-      grassGraphics.forEach((g, idx) => {
-        g.rotation = Math.sin(elapsed * 2.1 + idx * 0.8) * 0.06 + Math.sin(elapsed * 10 + idx) * gust * 0.14;
-      });
+
+      // GPU GLSL wind-wave grass shader animation across both meadow depths
+      const shaderStrength = (windActive ? 1.15 : state.zenMode ? 0.28 : 0.72) * (1 + gust * 0.6) * motionScale;
+      const daylightMix = computeCelestial(sampledHour).daylight;
+      const sheenRgb: readonly [number, number, number] = [
+        0.78 + daylightMix * 0.22,
+        0.92 + daylightMix * 0.04,
+        0.96 - daylightMix * 0.18,
+      ];
+      const invW = 1 / Math.max(app.screen.width, 1);
+      const invH = 1 / Math.max(app.screen.height, 1);
+      if (backGrassShader) backGrassShader.update(elapsed, shaderStrength * 0.75, sheenRgb, invW, invH);
+      if (frontGrassShader) frontGrassShader.update(elapsed + 0.35, shaderStrength, sheenRgb, invW, invH);
+      if (!backGrassShader) {
+        grassGraphics.forEach((g, idx) => {
+          g.rotation = Math.sin(elapsed * 2.2 + idx * 0.8) * 0.085 * breezeWave + Math.sin(elapsed * 10 + idx) * gust * 0.14;
+        });
+      }
+
+      // Flowing translucent breeze ribbons drifting smoothly across sky & canopy
+      windRibbonsG.clear();
+      if (!state.withered && (windActive || !state.zenMode)) {
+        const ribbonCol = palette.night ? 0xe2e8f0 : 0xfffdf8;
+        const ribbonCount = windActive ? 5 : 3;
+        const speedMul = windActive ? 1.18 : 0.75;
+        for (let i = 0; i < ribbonCount; i++) {
+          const cycle = ((elapsed * (0.16 + i * 0.025) * speedMul + i * 0.23) % 1);
+          const rx = -80 + cycle * (W + 160);
+          const baseY = 46 + i * 26 + Math.sin(elapsed * 0.95 + i * 1.5) * 6;
+          const len = 46 + (i % 3) * 14;
+          const fade = Math.sin(cycle * Math.PI);
+          const baseAlpha = fade * ((windActive ? 0.24 : 0.12) + 0.14 * Math.sin(elapsed * 0.6 + i) ** 2 + gust * 0.10) * motionScale;
+          if (baseAlpha <= 0.015) continue;
+          // Soft outer breeze halo + crisp inner wind strand
+          windRibbonsG
+            .moveTo(rx - len * 0.5, baseY + 3)
+            .quadraticCurveTo(rx, baseY - 7, rx + len * 0.5, baseY + 1)
+            .stroke({ color: ribbonCol, width: 2.8, cap: "round", alpha: Math.min(0.28, baseAlpha * 0.52) })
+            .moveTo(rx - len * 0.5, baseY + 3)
+            .quadraticCurveTo(rx, baseY - 7, rx + len * 0.5, baseY + 1)
+            .stroke({ color: ribbonCol, width: 1.4, cap: "round", alpha: Math.min(0.55, baseAlpha) });
+          if (i % 2 === 0) {
+            windRibbonsG
+              .moveTo(rx + len * 0.18, baseY - 2)
+              .quadraticCurveTo(rx + len * 0.48, baseY - 8, rx + len * 0.36, baseY - 12)
+              .stroke({ color: ribbonCol, width: 1.1, cap: "round", alpha: Math.min(0.42, baseAlpha * 0.85) });
+          }
+        }
+      }
 
       const activeBiome = state.biome ?? "hills";
       waterFxG.clear();
@@ -1958,22 +3412,26 @@ export function mountGardenScene(
         m.g.alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(elapsed * 2.2 + m.phase));
       }
 
+      const leafWindMul = state.windActive ? 1.85 : state.zenMode ? 0.55 : 1.0;
       leaves.forEach((l, idx) => {
+        if (idx >= 6 && idx < 8) {
+          l.active = Boolean(state.windActive);
+        }
         if (!l.active) {
           l.g.visible = false;
           return;
         }
         l.g.visible = true;
-        l.x += (l.vx + Math.sin(elapsed * 2.4 + l.spin) * 14) * dt;
+        l.x += (l.vx * leafWindMul + Math.sin(elapsed * 2.4 + l.spin) * 14) * dt;
         l.y += l.vy * dt;
         l.g.position.set(l.x, l.y);
         l.g.rotation = elapsed * 2.2 + l.spin;
 
-        if (idx < 4) {
-          l.g.alpha = state.withered ? 0.55 : 0.75;
-          if (l.y > 205 || l.x > W + 15) {
-            l.x = 110 + ((idx * 37 + Math.round(elapsed * 10)) % 120);
-            l.y = 65 + (idx % 3) * 15;
+        if (idx < 8) {
+          l.g.alpha = state.withered ? 0.55 : state.windActive ? 0.85 : 0.72;
+          if (l.y > 220 || l.x > W + 30) {
+            l.x = state.windActive ? -10 + ((idx * 37) % 140) : 70 + ((idx * 41 + Math.round(elapsed * 10)) % 180);
+            l.y = 48 + (idx % 4) * 18;
           }
         } else {
           l.life -= dt * 0.45;
@@ -1984,6 +3442,52 @@ export function mountGardenScene(
           }
         }
       });
+
+      if (seedBurst > 0) seedBurst = Math.max(0, seedBurst - dt * 1.8);
+      sparklesG.clear();
+      if (!state.withered && (cachedTree.rarity !== null || seedBurst > 0)) {
+        const tScale = 0.34 + Math.pow(clamp((visualM - 0.04) / 0.96, 0, 1), 0.72) * 0.68;
+        if (seedBurst > 0) {
+          const burstR = 8 + (1 - seedBurst) * 26;
+          sparklesG.circle(0, -3, burstR).stroke({
+            color: cachedTree.rarity ? 0xf59e0b : palette.foliageLight,
+            width: 1.5,
+            alpha: seedBurst * 0.72,
+          });
+        }
+        if (cachedTree.rarity !== null) {
+          const sparkleCount = cachedTree.rarity === "Mythic" ? 14 : cachedTree.rarity === "Epic" ? 10 : 6;
+          const sparkleColors = cachedTree.rarity === "Mythic"
+            ? [0xfef08a, 0xfda4af, 0xffffff, 0xa7f3d0]
+            : cachedTree.rarity === "Epic"
+              ? [0xe9d5ff, 0xfef08a, 0x67e8f9]
+              : [0xfef08a, 0xfffbeb, 0xfde68a];
+          for (let i = 0; i < sparkleCount; i++) {
+            const phase = i * 1.37 + cachedTree.seed * 0.01;
+            const pulse = Math.max(0, Math.sin(elapsed * (2.4 + (i % 3) * 0.7) + phase));
+            if (pulse < 0.08) continue;
+            let sx: number;
+            let sy: number;
+            if (visualM < 0.08) {
+              const ang = (i / sparkleCount) * Math.PI * 2 + elapsed * 0.6;
+              const rad = 10 + (i % 3) * 5;
+              sx = Math.cos(ang) * rad;
+              sy = -5 + Math.sin(ang) * rad * 0.65 - pulse * 5;
+            } else {
+              const wonderAnchor = cachedTree.wonders[i % Math.max(1, cachedTree.wonders.length)];
+              if (wonderAnchor && visualM >= wonderAnchor.appearM && i % 2 === 0) {
+                sx = wonderAnchor.x * tScale + Math.sin(elapsed * 1.4 + phase) * 8;
+                sy = wonderAnchor.y * tScale - 4 + Math.cos(elapsed * 1.7 + phase) * 6 - pulse * 3.5;
+              } else {
+                sx = Math.sin(phase * 1.7 + elapsed * 0.35) * 48 * tScale;
+                sy = (-26 - ((i * 17) % 72)) * tScale + Math.cos(elapsed * 1.2 + phase) * 5 - pulse * 3.5;
+              }
+            }
+            const col = sparkleColors[i % sparkleColors.length];
+            drawSparkleStar(sparklesG, sx, sy, (1.8 + (i % 3) * 0.6) * (0.65 + 0.55 * pulse), col, pulse * 0.92);
+          }
+        }
+      }
     }
 
     fitScene();
@@ -1991,34 +3495,25 @@ export function mountGardenScene(
     app.render();
 
     forceDraw = () => {
-      if (reducedMotion.matches) {
-        visualM = targetM;
-        ghostLayer.alpha = targetGhostAlpha(state);
-        syncStaticAndState();
-        app.render();
-      }
+      syncStaticAndState();
+      if (document.hidden) app.render();
     };
 
     const resizeObserver = new ResizeObserver(() => {
       fitScene();
-      if (reducedMotion.matches) app.render();
+      if (document.hidden) app.render();
     });
     resizeObserver.observe(host);
 
     const themeObserver = new MutationObserver(() => {
       lastDrawnStateKey = "";
       syncStaticAndState();
-      if (reducedMotion.matches) app.render();
+      if (document.hidden) app.render();
     });
     themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
 
     const onVisibility = () => {
       if (!document.hidden) sampledHour = currentHour(state);
-      if (reducedMotion.matches) {
-        syncStaticAndState();
-        app.render();
-        return;
-      }
       if (document.hidden) app.ticker.stop();
       else app.ticker.start();
     };
@@ -2027,14 +3522,18 @@ export function mountGardenScene(
     const tick = (ticker: { deltaMS: number }) => {
       stepAnimation(Math.min(ticker.deltaMS / 1000, 0.05));
     };
-    if (!reducedMotion.matches) app.ticker.add(tick);
+    app.ticker.add(tick);
+    if (!document.hidden && !app.ticker.started) app.ticker.start();
 
     cleanupFn = () => {
       forceDraw = null;
+      tapHandler = null;
+      hoverHandler = null;
+      closePopupHandler = null;
       resizeObserver.disconnect();
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
-      if (!reducedMotion.matches) app.ticker.remove(tick);
+      app.ticker.remove(tick);
       app.destroy({ removeView: true }, { children: true });
     };
   }

@@ -160,6 +160,8 @@
   .paper-lock-input-row:focus-within { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
   .paper-lock-input-row [type="submit"] { min-inline-size: 70px; min-block-size: 30px; min-height: 30px; padding: 4px 10px; border-radius: 15px; font-size: 11px; }
   .paper-recovery-button { min-block-size: 32px; padding-block: 4px; }
+  .paper-lock-skip { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border-divider); }
+  .paper-lock-skip .ui-button { width: 100%; min-block-size: 38px; }
   .paper-vault-links { gap: 8px; }
   .paper-vault-links .ui-button { min-block-size: 40px; }
   .paper-lock-card > .paper-note { min-height: 62px; text-align: start; line-height: 18px; }

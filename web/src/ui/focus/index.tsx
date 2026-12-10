@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
 import { getDevHourOverride, getDevMoonPhaseOverride, subscribeDevHour, subscribeDevMoon } from "../dev/dev-clock";
 import { Button, Card, TextField } from "../primitives";
@@ -10,8 +10,8 @@ import {
   growthStageLabel,
   TREE_SPECIES,
   type GardenBiome,
-  type TreeSpecies,
 } from "./garden-pcg";
+import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
@@ -44,6 +44,9 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   const [note, setNote] = useState("");
   const [biome, setBiome] = useState<GardenBiome>("hills");
   const [previewFresh, setPreviewFresh] = useState(false);
+  const [zenMode, setZenMode] = useState(false);
+  const [windEnabled, setWindEnabled] = useState(false);
+  const windAudioRef = useRef<GentleWindAudio | null>(null);
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
   const rollSeed = (fresh = false) => {
@@ -55,6 +58,38 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     try {
       window.localStorage.setItem("lifeos-garden-biome", next);
     } catch {}
+  };
+
+  useEffect(() => {
+    const wind = createGentleWindAudio();
+    windAudioRef.current = wind;
+    return () => {
+      wind.destroy();
+      windAudioRef.current = null;
+    };
+  }, []);
+
+  const enterZen = () => {
+    setZenMode(true);
+    setWindEnabled(true);
+    void windAudioRef.current?.start();
+  };
+
+  const exitZen = () => {
+    setZenMode(false);
+    setWindEnabled(false);
+    windAudioRef.current?.stop();
+  };
+
+  const toggleWind = async () => {
+    const audio = windAudioRef.current;
+    if (windEnabled) {
+      audio?.stop();
+      setWindEnabled(false);
+    } else {
+      setWindEnabled(true);
+      await audio?.start();
+    }
   };
 
   useEffect(() => {
@@ -145,7 +180,7 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
         </div>
       </header>
 
-      <Card className="focus-stage" aria-label="Paper garden" role="region">
+      <Card className="focus-stage" data-zen={zenMode || undefined} aria-label="Paper garden" role="region">
         <Suspense fallback={null}>
           <GardenStage
             progress={treeProgress}
@@ -154,35 +189,103 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             grownSpecies={grownSpecies}
             seed={shownTree.seed}
             species={shownTree.species}
+            preferredSpecies={preferredSpecies}
             variantIndex={shownTree.variantIndex}
             biome={biome}
             withered={withered}
             running={session?.status === "running"}
             hasSession={Boolean(session)}
+            zenMode={zenMode}
+            windActive={zenMode ? windEnabled : true}
             target={target}
             hourOverride={hourOverride}
             moonPhaseOverride={moonPhaseOverride}
+            onSelectSpecies={(choice) => { setPreviewFresh(true); selectSpecies(choice); }}
+            onRollSeed={() => rollSeed(true)}
+            onSelectBiome={chooseBiome}
+            onEnterZen={enterZen}
           />
         </Suspense>
-        <div className="focus-badges">
-          <div className="focus-badge-group">
-            <span>{grown > 0 ? `Living Garden \u00b7 ${grown} ${grown === 1 ? "tree" : "trees"}` : "Living Paper Garden"}</span>
-            {!session && (
-              <button type="button" className="focus-seed-btn" onClick={() => rollSeed(true)} title="Generate a new procedural tree">
-                &#8635; New Seed
+
+        {!zenMode ? (
+          <>
+            <div className="focus-badges">
+              <div className="focus-badge-group">
+                <span>{grown > 0 ? `Living Garden \u00b7 ${grown} ${grown === 1 ? "tree" : "trees"}` : "Living Paper Garden"}</span>
+              </div>
+              <span title="The tree withers after more than 25 seconds away.">Strict Lock</span>
+            </div>
+            <span className="focus-zen-hint">Tap garden &middot; Zen Mode</span>
+          </>
+        ) : (
+          <>
+            <div className="focus-zen-top">
+              <button type="button" className="focus-glass-btn" onClick={exitZen}>
+                Quit
               </button>
-            )}
+              <button
+                type="button"
+                className="focus-glass-btn"
+                aria-pressed={windEnabled}
+                onClick={() => { void toggleWind(); }}
+                aria-label="Toggle breeze"
+              >
+                &#8779; {windEnabled ? "Wind" : "Muted"}
+              </button>
+            </div>
+            <div className="focus-zen-hud">
+              <p className="focus-zen-clock" role="timer" aria-label={`${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds remaining`}>{clock}</p>
+              <progress className="focus-progress focus-zen-progress" aria-label="Focus progress" value={progress} max={1} />
+              {session?.status === "ready" ? (
+                <form className="focus-controls" onSubmit={(event) => {
+                  event.preventDefault();
+                  complete(note);
+                  if (!useFocusStore.getState().session) {
+                    setNote("");
+                    setPreviewFresh(false);
+                  }
+                }}>
+                  <TextField label="Write a one-line output note" value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
+                  <Button type="submit" disabled={!note.trim()}>Complete session</Button>
+                </form>
+              ) : (
+                <div className="focus-zen-actions">
+                  <Button disabled={!loaded} onClick={() => { const time = Date.now(); setPreviewFresh(false); setNow(time); toggle(time); }}>
+                    {session?.status === "running" ? "Pause" : session?.status === "paused" ? "Resume" : "Focus"}
+                  </Button>
+                </div>
+              )}
+            </div>
+          </>
+        )}
+
+        {!session && (
+          <div className="focus-sr" role="group" aria-label="Choose tree seed">
+            <button type="button" aria-pressed={preferredSpecies === "auto"} onClick={() => { setPreviewFresh(true); selectSpecies("auto"); }}>Random Seed</button>
+            {TREE_SPECIES.map((item) => (
+              <button key={item.id} type="button" aria-pressed={preferredSpecies === item.id} onClick={() => { setPreviewFresh(true); selectSpecies(item.id); }}>
+                {item.label} ({item.growthMinutes}m)
+              </button>
+            ))}
           </div>
-          <span title="The tree withers after more than 25 seconds away.">Strict Lock</span>
-        </div>
+        )}
+        {!zenMode && (
+          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+            {GARDEN_BIOMES.map((item) => (
+              <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card className="focus-timer">
         <p className="focus-mode">
           {withered ? `${speciesLabel} withered` : `${stageLabel} \u00b7 ${speciesLabel}`} &middot; {targets[target]}
-          {!withered && shownTreeData.mutation !== "none" && (
-            <span className="focus-mutation-pill" data-rarity={shownTreeData.mutationRarity ?? undefined}>
-              &#10022; {shownTreeData.mutationRarity} &middot; {shownTreeData.mutationLabel}
+          {!withered && shownTreeData.rarity && (
+            <span className="focus-mutation-pill" data-rarity={shownTreeData.rarity}>
+              &#10022; {shownTreeData.rarity} &middot; {shownTreeData.rarityLabel}
             </span>
           )}
         </p>
@@ -199,38 +302,38 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             </Button>
           ))}
         </div>
+        {!zenMode && (
+          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+            {GARDEN_BIOMES.map((item) => (
+              <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
 
       <div className="focus-targets" role="group" aria-label="Target stat">
         {(["INT", "PROF"] as const).map((value) => (
           <Button key={value} disabled={!loaded || !!session} aria-pressed={target === value} onClick={() => select({ target: value })}>
-            {value} &middot; {targets[value]}{target === value && " \u2713"}
+            <span>{value} &middot; {targets[value]}</span>
+            <span className="focus-target-mark">{target === value ? "Active \u2713" : "Select"}</span>
           </Button>
         ))}
       </div>
-
-      <div className="focus-biomes" role="group" aria-label="Garden biome">
-        {GARDEN_BIOMES.map((item) => (
-          <Button key={item.id} aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
-            {item.label}
-          </Button>
-        ))}
-      </div>
-
-      {!session && (
-        <div className="focus-species" role="group" aria-label="Tree skin">
-          <Button aria-pressed={preferredSpecies === "auto"} onClick={() => { setPreviewFresh(true); selectSpecies("auto"); }}>Random</Button>
-          {TREE_SPECIES.map((item) => (
-            <Button key={item.id} aria-pressed={preferredSpecies === item.id} onClick={() => { setPreviewFresh(true); selectSpecies(item.id); }}>
-              {item.short} &middot; {item.growthMinutes}m
-            </Button>
-          ))}
-        </div>
-      )}
 
       <Card className="focus-rewards">
         <p>Reward preview: 1-line output &middot; +{rewardXp} {target}-XP &middot; +{rewardMana} Mana</p>
         <p>CD7 Drop: 20% chance of a Mystery Seed</p>
+        {!zenMode && (
+          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+            {GARDEN_BIOMES.map((item) => (
+              <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
+                {item.label}
+              </button>
+            ))}
+          </div>
+        )}
       </Card>
 
       {buddies.length > 0 ? (

@@ -11,14 +11,21 @@ type Props = {
   grownSpecies?: readonly TreeSpecies[];
   seed: number;
   species: TreeSpecies | "auto";
+  preferredSpecies: TreeSpecies | "auto";
   variantIndex?: number;
   biome: GardenBiome;
   withered: boolean;
   running: boolean;
   hasSession: boolean;
+  zenMode: boolean;
+  windActive: boolean;
   target: "INT" | "PROF";
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
+  onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
+  onRollSeed?: () => void;
+  onSelectBiome?: (biome: GardenBiome) => void;
+  onEnterZen?: () => void;
 };
 
 function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "grown" | "withered">) {
@@ -44,18 +51,48 @@ function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | 
   );
 }
 
-export default function GardenStage({ progress, grown, grownSeeds, grownSpecies, seed, species, variantIndex, biome, withered, running, hasSession, target, hourOverride, moonPhaseOverride }: Props) {
+export default function GardenStage({
+  progress,
+  grown,
+  grownSeeds,
+  grownSpecies,
+  seed,
+  species,
+  preferredSpecies,
+  variantIndex,
+  biome,
+  withered,
+  running,
+  hasSession,
+  zenMode,
+  windActive,
+  target,
+  hourOverride,
+  moonPhaseOverride,
+  onSelectSpecies,
+  onRollSeed,
+  onSelectBiome,
+  onEnterZen,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, variantIndex, biome, withered, running, hasSession, target, hourOverride, moonPhaseOverride });
+  const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen });
+  callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen };
+  const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride });
   const [unavailable, setUnavailable] = useState(false);
+  const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { progress, grown, grownSeeds, grownSpecies, seed, species, variantIndex, biome, withered, running, hasSession, target, hourOverride, moonPhaseOverride };
+  latestRef.current = { progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride };
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const controller = mountGardenScene(host, latestRef.current, () => setUnavailable(true));
+    const controller = mountGardenScene(host, latestRef.current, {
+      onUnavailable: () => setUnavailable(true),
+      onSelectSpecies: (choice) => callbacksRef.current.onSelectSpecies?.(choice),
+      onRollSeed: () => callbacksRef.current.onRollSeed?.(),
+      onSelectBiome: (nextBiome) => callbacksRef.current.onSelectBiome?.(nextBiome),
+    });
     controllerRef.current = controller;
     return () => {
       controllerRef.current = null;
@@ -64,17 +101,54 @@ export default function GardenStage({ progress, grown, grownSeeds, grownSpecies,
   }, []);
 
   useEffect(() => {
-    controllerRef.current?.update({ progress, grown, grownSeeds, grownSpecies, seed, species, variantIndex, biome, withered, running, hasSession, target, hourOverride, moonPhaseOverride });
-  }, [progress, grown, grownSeeds, grownSpecies, seed, species, variantIndex, biome, withered, running, hasSession, target, hourOverride, moonPhaseOverride]);
+    controllerRef.current?.update({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride });
+  }, [progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride]);
+
+  useEffect(() => {
+    if (zenMode) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") controllerRef.current?.closePopup();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zenMode]);
 
   function handleTap(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
-    const normX = rect.width ? (event.clientX - rect.left) / rect.width : 0.5;
-    const normY = rect.height ? (event.clientY - rect.top) / rect.height : 0.42;
+    const localX = event.clientX - rect.left;
+    const localY = event.clientY - rect.top;
+    if (controllerRef.current?.tap(localX, localY)) return;
+    if (!zenMode) {
+      callbacksRef.current.onEnterZen?.();
+      return;
+    }
+    const normX = rect.width ? localX / rect.width : 0.5;
+    const normY = rect.height ? localY / rect.height : 0.42;
     controllerRef.current?.rustle(normX, normY);
+  }
+
+  function handleMove(event: MouseEvent<HTMLDivElement>) {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const hovering = controllerRef.current?.hover(event.clientX - rect.left, event.clientY - rect.top) ?? false;
+    if (hovering !== seedHover) setSeedHover(hovering);
+  }
+
+  function handleLeave() {
+    controllerRef.current?.hover(-1, -1);
+    if (seedHover) setSeedHover(false);
   }
 
   if (unavailable) return <FallbackGarden progress={progress} grown={grown} withered={withered} />;
 
-  return <div className="focus-art" ref={hostRef} onClick={handleTap} aria-hidden="true" />;
+  return (
+    <div
+      className="focus-art"
+      data-seed-hover={seedHover || undefined}
+      ref={hostRef}
+      onClick={handleTap}
+      onMouseMove={handleMove}
+      onMouseLeave={handleLeave}
+      aria-hidden="true"
+    />
+  );
 }

@@ -4,6 +4,7 @@ import {
   computeCelestial,
   computeMoonPhase,
   findSeedForMutation,
+  findSeedForWonder,
   GARDEN_BIOMES,
   generateForestSlots,
   generateMeadowLayout,
@@ -13,12 +14,14 @@ import {
   hashSeed,
   MAX_FOREST_TREES,
   rollTreeMutation,
+  rollTreeWonders,
   sampleFarHillY,
   sampleMeadowY,
   sampleMidHillY,
   SPECIES_VARIANTS,
   TREE_MUTATIONS,
   TREE_SPECIES,
+  TREE_WONDERS,
 } from "./garden-pcg";
 
 test("procedural tree generation is deterministic, bounded, and spans all species", () => {
@@ -287,6 +290,97 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
       }
       if (mut.id === "heart_arch") {
         expect(mTree.glowOrbs.length, `${mut.id}:${sp.id} heart orbs`).toBeGreaterThanOrEqual(4);
+      }
+    }
+  }
+});
+
+test("rare tree wonders spawn at low rate, span all kinds, and anchor cleanly", () => {
+  const seenWonders = new Set<string>();
+  let normalSamples = 0;
+  let normalWithWonder = 0;
+
+  for (let s = 1; s <= 500; s++) {
+    const mut = rollTreeMutation(s);
+    const rolled = rollTreeWonders(s, mut);
+    expect(rollTreeWonders(s, mut)).toEqual(rolled);
+    for (const kind of rolled) seenWonders.add(kind);
+    if (mut === "none") {
+      normalSamples++;
+      if (rolled.length > 0) normalWithWonder++;
+    }
+  }
+
+  const rareRate = normalWithWonder / normalSamples;
+  expect(rareRate).toBeGreaterThanOrEqual(0.05);
+  expect(rareRate).toBeLessThanOrEqual(0.24);
+  expect(seenWonders.size).toBe(TREE_WONDERS.length);
+
+  for (const w of TREE_WONDERS) {
+    const matchedSeed = findSeedForWonder(w.id, 1);
+    const tree = generateProceduralTree(matchedSeed);
+    expect(tree.wonders.some((item) => item.kind === w.id)).toBe(true);
+    expect(tree.rarity).not.toBeNull();
+    expect(tree.rarityLabel).toBeTruthy();
+    for (const item of tree.wonders) {
+      expect(Number.isFinite(item.x) && Number.isFinite(item.y) && item.scale > 0).toBe(true);
+    }
+  }
+
+  const epicTree = generateProceduralTree(findSeedForMutation("twisted_spiral", 1));
+  expect(epicTree.wonders.length).toBeGreaterThanOrEqual(1);
+  expect(epicTree.rarity === "Epic" || epicTree.rarity === "Mythic").toBe(true);
+
+  const mythicTree = generateProceduralTree(findSeedForMutation("ancient_banyan", 1));
+  expect(mythicTree.wonders.length).toBeGreaterThanOrEqual(3);
+  expect(mythicTree.rarity).toBe("Mythic");
+});
+
+test("all leaves and adornments stay attached near generated branches", () => {
+  const samplePoints = (branches: ReturnType<typeof generateProceduralTree>["branches"]) => {
+    const pts: { x: number; y: number }[] = [];
+    for (const seg of branches) {
+      for (const t of [0, 0.25, 0.5, 0.75, 1]) {
+        const inv = 1 - t;
+        pts.push({
+          x: inv * inv * seg.x0 + 2 * inv * t * seg.cx + t * t * seg.x1,
+          y: inv * inv * seg.y0 + 2 * inv * t * seg.cy + t * t * seg.y1,
+        });
+      }
+    }
+    return pts;
+  };
+  const nearestDist = (x: number, y: number, pts: { x: number; y: number }[]) => {
+    let best = Infinity;
+    for (const p of pts) {
+      const d = Math.hypot(x - p.x, y - p.y);
+      if (d < best) best = d;
+    }
+    return best;
+  };
+
+  for (const sp of TREE_SPECIES) {
+    for (const seed of [42, 101, 777, 888]) {
+      const tree = generateProceduralTree(seed, { species: sp.id });
+      const pts = samplePoints(tree.branches);
+      for (const leaf of tree.leaves) {
+        expect(nearestDist(leaf.x, leaf.y, pts), `${sp.id}#${seed} leaf`).toBeLessThanOrEqual(10.5);
+      }
+      for (const ad of tree.adornments) {
+        expect(nearestDist(ad.x, ad.y, pts), `${sp.id}#${seed} adornment`).toBeLessThanOrEqual(10.5);
+      }
+    }
+  }
+
+  for (const mut of TREE_MUTATIONS) {
+    for (const sp of TREE_SPECIES) {
+      const tree = generateProceduralTree(findSeedForMutation(mut.id, 1), { species: sp.id, mutation: mut.id });
+      const pts = samplePoints(tree.branches);
+      for (const leaf of tree.leaves) {
+        expect(nearestDist(leaf.x, leaf.y, pts), `${mut.id}:${sp.id} leaf`).toBeLessThanOrEqual(10.5);
+      }
+      for (const ad of tree.adornments) {
+        expect(nearestDist(ad.x, ad.y, pts), `${mut.id}:${sp.id} adornment`).toBeLessThanOrEqual(10.5);
       }
     }
   }

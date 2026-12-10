@@ -10,6 +10,8 @@ import (
 	"time"
 )
 
+const MaxStat = 6
+
 var axes = [...]string{"STR", "END", "DEX", "INT", "WIS", "PROF", "CHA", "SOUL"}
 
 type Stat struct {
@@ -126,7 +128,7 @@ func portfolio(masteries []float64) (int, error) {
 			breadth = min(800, breadth+3*v)
 		}
 	}
-	return min(100, (total+breadth+50)/100), nil
+	return min(MaxStat*10, (total+breadth+50)/100), nil
 }
 func (p *Profile) levels(at time.Time) {
 	sum, low := 0, 100
@@ -200,13 +202,14 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 				days[date] = d
 			}
 			s.XP += d.credit(f.StatKey, f, p.ComebackPact != nil && p.ComebackPact.Active)
+			cap := min(s.RankCeiling, MaxStat) * 10
 			v := tenths(s.Value)
-			for !s.RankLocked && v < s.RankCeiling*10 && s.XP >= threshold(v) {
+			for !s.RankLocked && v < cap && s.XP >= threshold(v) {
 				s.XP -= threshold(v)
 				v++
 			}
 			s.Value = float64(v) / 10
-			s.RankLocked = v >= s.RankCeiling*10
+			s.RankLocked = v >= cap
 			if s.RankLocked {
 				p.Mana += s.XP / 100
 				s.XP = 0
@@ -215,7 +218,7 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 			if i.SessionID == "" {
 				return Profile{}, errors.New("missing trial")
 			}
-			if f.Passed && s.RankLocked && s.RankCeiling < 10 {
+			if f.Passed && s.RankLocked && s.RankCeiling < MaxStat {
 				s.RankCeiling++
 				s.RankLocked = false
 			}
@@ -227,8 +230,9 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 			if err != nil {
 				return Profile{}, err
 			}
-			s.Value = float64(min(v, s.RankCeiling*10)) / 10
-			s.RankLocked = v >= s.RankCeiling*10
+			cap := min(s.RankCeiling, MaxStat) * 10
+			s.Value = float64(min(v, cap)) / 10
+			s.RankLocked = v >= cap
 		default:
 			return Profile{}, fmt.Errorf("unsupported intent %q", i.Kind)
 		}

@@ -1,25 +1,36 @@
 "use client";
 
-import Dexie, { type Table } from "dexie";
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { createVault, createVaultSession, type Biometric, type Scope, type VaultEnvelope, type VaultSetup } from "../../vault";
+import { createVault, createVaultSession, type Biometric, type Scope, type VaultSetup } from "../../vault";
 import { Button, ButtonLink, Card } from "../primitives";
+import {
+  commitSetupAndMigratePlain,
+  disableVaultStorage,
+  enableVaultStorage,
+  loadVaultAccountState,
+  readPlainDocument,
+  vaultDb,
+  writePlainDocument,
+  type VaultSession,
+} from "./storage";
 import "./screens.css";
 
 // ponytail: device-local encrypted documents; add authenticated sync with conflict handling.
-class VaultDB extends Dexie {
-  setups!: Table<VaultSetup, string>;
-  entries!: Table<VaultEnvelope, [string, Scope]>;
-  constructor() {
-    super("lifeos-vault");
-    this.version(1).stores({ setups: "", entries: "" });
-  }
-}
-const db = new VaultDB();
-type Session = ReturnType<typeof createVaultSession>;
-type Access = { accountId: string; session: Session | null; epoch: number; unlocked: boolean; lock: () => void;
+type Access = {
+  accountId: string;
+  session: VaultSession | null;
+  epoch: number;
+  unlocked: boolean;
+  disabled: boolean | undefined;
+  lock: () => void;
   open: (method: "password" | "biometric" | "recovery", secret?: string) => Promise<void>;
-  setup: VaultSetup | null | undefined; biometric?: Biometric; recoveryPhrase: string; confirmRecovery: () => Promise<void> };
+  disableVault: () => Promise<void>;
+  enableVault: () => Promise<void>;
+  setup: VaultSetup | null | undefined;
+  biometric?: Biometric;
+  recoveryPhrase: string;
+  confirmRecovery: () => Promise<void>;
+};
 const Vault = createContext<Access | null>(null);
 
 // Mount once above Friends and SOUL with the current signed-in account ID.
@@ -28,8 +39,9 @@ export function VaultProvider({ accountId, biometric, children }: { accountId: s
 }
 
 function VaultAccount({ accountId, biometric, children }: { accountId: string; biometric?: Biometric; children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
+  const [session, setSession] = useState<VaultSession | null>(null);
   const [setup, setSetup] = useState<VaultSetup | null>();
+  const [disabled, setDisabled] = useState<boolean>();
   const [epoch, setEpoch] = useState(0);
   const [unlocked, setUnlocked] = useState(false);
   const [recoveryPhrase, setRecovery] = useState("");
@@ -47,27 +59,53 @@ function VaultAccount({ accountId, biometric, children }: { accountId: string; b
       setEpoch(value => value + 1);
     });
     setSession(current);
-    if (accountId.trim()) void db.setups.get(accountId).then(value => {
-      if (alive) setSetup(value ?? null);
+    if (accountId.trim()) void loadVaultAccountState(accountId).then(state => {
+      if (!alive) return;
+      setSetup(state.setup);
+      setDisabled(state.disabled);
     }).catch(() => { if (alive) setSession(null); });
     return () => { alive = false; current.dispose(); };
   }, [accountId]);
 
   const access: Access = {
-    accountId, session, epoch, unlocked, setup, biometric, recoveryPhrase,
+    accountId, session, epoch, unlocked, disabled, setup, biometric, recoveryPhrase,
     lock: () => session?.lock(),
     async confirmRecovery() {
       const pending = pendingSetup.current;
       if (!pending || !session || session.locked) throw new Error("Vault locked");
-      try { await db.setups.add(pending, accountId); }
+      try { await commitSetupAndMigratePlain(accountId, pending, session); }
       catch (error) {
-        const existing = await db.setups.get(accountId);
+        const existing = await vaultDb.setups.get(accountId);
         if (existing) { session.lock(); setSetup(existing); }
         throw error;
       }
       pendingSetup.current = null;
       setSetup(pending);
+      setDisabled(false);
       setRecovery("");
+    },
+    async disableVault() {
+      if (!accountId.trim() || inFlight.current) throw new Error("Vault unavailable");
+      inFlight.current = true;
+      try {
+        await disableVaultStorage(accountId, session);
+        pendingSetup.current = null;
+        session?.lock();
+        setSetup(null);
+        setRecovery("");
+        setUnlocked(false);
+        setDisabled(true);
+        setEpoch(value => value + 1);
+      } finally { inFlight.current = false; }
+    },
+    async enableVault() {
+      if (!accountId.trim() || inFlight.current) throw new Error("Vault unavailable");
+      inFlight.current = true;
+      try {
+        await enableVaultStorage(accountId);
+        setDisabled(false);
+        setEpoch(value => value + 1);
+      } finally { inFlight.current = false; }
     },
     async open(method, secret = "") {
       if (!session || setup === undefined || inFlight.current) throw new Error("Vault unavailable");
@@ -97,7 +135,9 @@ export const useVault = () => useContext(Vault);
 
 export function VaultGate({ children }: { children: ReactNode }) {
   const vault = useVault();
-  return vault?.unlocked && !vault.recoveryPhrase ? <div key={vault.epoch}>{children}</div> : <VaultLockScreen />;
+  return vault && !vault.recoveryPhrase && (vault.disabled === true || vault.unlocked)
+    ? <div key={vault.epoch}>{children}</div>
+    : <VaultLockScreen />;
 }
 
 export function VaultLockScreen() {
@@ -107,7 +147,8 @@ export function VaultLockScreen() {
   const [error, setError] = useState("");
   const [recovery, setRecovery] = useState(false);
   const setup = vault?.setup;
-  const ready = !!vault?.session && setup !== undefined;
+  const disabled = vault?.disabled;
+  const ready = !!vault?.session && setup !== undefined && disabled !== undefined;
   async function unlock(method: Parameters<Access["open"]>[0], secret?: string) {
     if (!vault || busy) return;
     setBusy(true);
@@ -130,20 +171,45 @@ export function VaultLockScreen() {
     catch { setError("Could not finish creating the vault. Try again."); }
     finally { setBusy(false); }
   }
+  async function skipVault() {
+    if (!vault || busy || setup) return;
+    setBusy(true);
+    setError("");
+    try { await vault.disableVault(); }
+    catch { setError("Could not skip the vault. Try again."); }
+    finally { setBusy(false); }
+  }
+  async function turnOnVault() {
+    if (!vault || busy) return;
+    setBusy(true);
+    setError("");
+    try { await vault.enableVault(); }
+    catch { setError("Could not enable the vault. Try again."); }
+    finally { setBusy(false); }
+  }
   return <section className="paper-screen paper-lock" aria-label="Personal Vault">
     <Card className="paper-lock-card">
-      <p className="paper-badge indigo">Session-locked vault</p>
+      <p className="paper-badge indigo">{disabled ? "Vault off" : "Session-locked vault"}</p>
       <svg width="68" height="76" viewBox="0 0 68 76" aria-hidden="true" className="paper-lock-icon">
         <rect x="9" y="2" width="50" height="51" rx="22" fill="none" stroke="currentColor" strokeWidth="3" />
         <rect y="26" width="68" height="50" rx="10" fill="currentColor" />
         <circle cx="34" cy="51" r="6" fill="var(--bg-card)" />
       </svg>
       <h1>Personal Vault</h1>
-      <p className="paper-lock-description">Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List).</p>
+      <p className="paper-lock-description">
+        {disabled
+          ? "Personal Vault lock is turned off. Your CHA Relationship Diary and SOUL Chronicle open directly without a password."
+          : "Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List)."}
+      </p>
       {vault?.recoveryPhrase ? <div className="paper-form">
         <p>Save this recovery key somewhere safe. It will only be shown once.</p>
         <code className="paper-note">{vault.recoveryPhrase}</code>
         <Button disabled={busy} onClick={() => void confirmRecovery()}>I saved my recovery key</Button>
+      </div> : disabled ? <div className="paper-form paper-vault-links">
+        <ButtonLink href="#friends" className="paper-secondary">Open Friends Diary &rarr;</ButtonLink>
+        <ButtonLink href="#soul" className="paper-secondary">Open SOUL Chronicle &rarr;</ButtonLink>
+        <ButtonLink href="#settings" className="paper-secondary">Open Settings &rarr;</ButtonLink>
+        <Button disabled={busy} onClick={() => void turnOnVault()}>Enable Personal Vault</Button>
       </div> : vault?.unlocked ? <div className="paper-form paper-vault-links">
         <ButtonLink href="#soul" className="paper-secondary">Open SOUL Chronicle &rarr;</ButtonLink>
         <ButtonLink href="#friends" className="paper-secondary">Open Friends Diary &rarr;</ButtonLink>
@@ -168,11 +234,22 @@ export function VaultLockScreen() {
               {recovery ? "Use vault password" : "Use recovery key"}
             </Button>}
           </form>}
+        {ready && !setup && <div className="paper-lock-skip">
+          <Button className="paper-secondary" disabled={busy} onClick={() => void skipVault()}>
+            Skip Vault (Use without password)
+          </Button>
+          <p className="paper-meta">Store Friends &amp; SOUL locally without a password. You can turn Vault on anytime in Settings.</p>
+        </div>}
       </>}
       {error && <p role="alert">{error}</p>}
       <div className="paper-note paper-lock-secnote">
-        <p>&bull; WebAuthn + AES-256-GCM encryption</p>
-        <p>&bull; Key lives in RAM only &mdash; wiped on exit</p>
+        {disabled ? <>
+          <p>&bull; Stored locally on this device (unencrypted)</p>
+          <p>&bull; Enable Personal Vault anytime in Settings</p>
+        </> : <>
+          <p>&bull; WebAuthn + AES-256-GCM encryption</p>
+          <p>&bull; Key lives in RAM only &mdash; wiped on exit</p>
+        </>}
       </div>
     </Card>
     <ButtonLink href="#status" className="paper-secondary paper-lock-exit">Back to Status</ButtonLink>
@@ -184,6 +261,7 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
   const vault = useVault();
   const session = vault?.session;
   const accountId = vault?.accountId;
+  const disabled = vault?.disabled === true;
   const [data, setData] = useState<T>();
   const revision = useRef<{ iv?: string } | null>(null);
   const [error, setError] = useState("");
@@ -193,42 +271,60 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
   useEffect(() => {
     active.current = true;
     let cancelled = false;
-    if (!session || !accountId) return;
+    if (!accountId || (!disabled && !session)) return;
     void (async () => {
       try {
-        const entry = await db.entries.get([accountId, scope]);
-        const data = entry ? JSON.parse(await session.decrypt(scope, entry)) as T : initial;
+        if (disabled) {
+          const result = await readPlainDocument(accountId, scope, initial);
+          if (!cancelled) {
+            revision.current = { iv: result.rev };
+            setData(result.data);
+          }
+          return;
+        }
+        if (!session) return;
+        const entry = await vaultDb.entries.get([accountId, scope]);
+        const next = entry ? JSON.parse(await session.decrypt(scope, entry)) as T : initial;
         if (!cancelled && !session.locked) {
           revision.current = { iv: entry?.ivB64 };
-          setData(data);
+          setData(next);
         }
-      } catch { if (!cancelled) setError("Could not read the encrypted document."); }
+      } catch { if (!cancelled) setError(disabled ? "Could not read the local document." : "Could not read the encrypted document."); }
     })();
     return () => { active.current = false; cancelled = true; revision.current = null; };
-  }, [accountId, initial, scope, session]);
+  }, [accountId, disabled, initial, scope, session]);
 
-  async function save(data: T) {
+  async function save(nextData: T) {
     const record = revision.current;
-    if (!session || !accountId || !record || writing.current || !active.current || session.locked) return false;
+    if (!accountId || !record || writing.current || !active.current) return false;
+    if (!disabled && (!session || session.locked)) return false;
     writing.current = true;
     setSaving(true);
     setError("");
     const key: [string, Scope] = [accountId, scope];
     try {
-      const envelope = await session.encrypt(scope, JSON.stringify(data));
+      if (disabled) {
+        const nextRev = await writePlainDocument(accountId, scope, nextData, record.iv);
+        if (!active.current) return false;
+        revision.current = { iv: nextRev };
+        setData(nextData);
+        return true;
+      }
+      if (!session) return false;
+      const envelope = await session.encrypt(scope, JSON.stringify(nextData));
       if (!active.current || session.locked) return false;
-      await db.transaction("rw", db.entries, async () => {
-        if ((await db.entries.get(key))?.ivB64 !== record.iv) throw new Error("Conflict");
-        await db.entries.put(envelope, key);
+      await vaultDb.transaction("rw", vaultDb.entries, async () => {
+        if ((await vaultDb.entries.get(key))?.ivB64 !== record.iv) throw new Error("Conflict");
+        await vaultDb.entries.put(envelope, key);
       });
       if (!active.current || session.locked) return false;
       revision.current = { iv: envelope.ivB64 };
-      setData(data);
+      setData(nextData);
       return true;
     } catch (reason) {
-      if (active.current && !session.locked) setError(reason instanceof Error && reason.message === "Conflict"
+      if (active.current && (disabled || !session?.locked)) setError(reason instanceof Error && reason.message === "Conflict"
         ? "This document changed in another tab. Reopen this screen before saving again."
-        : "Could not save the encrypted document. Try again.");
+        : disabled ? "Could not save the local document. Try again." : "Could not save the encrypted document. Try again.");
       return false;
     } finally {
       writing.current = false;

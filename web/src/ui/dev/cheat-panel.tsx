@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useSyncExternalStore } from "react";
-import { initialState, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
+import { initialState, MAX_STAT, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import { focusRemaining, useFocusStore, type MatureTreeRecord } from "../../store/focus";
 import { useStore } from "../../store/store";
 import { computeMoonPhase, getSpeciesGrowthMinutes, getSpeciesVariants, TREE_SPECIES } from "../focus/garden-pcg";
@@ -90,10 +90,14 @@ function buildPreset(kind: "starter" | "lv3" | "comeback" | "lv5"): Profile {
     };
     return next;
   }
+  const breakout: Record<StatKey, number> = {
+    STR: 5.4, END: 5.2, DEX: 5.0, INT: 6.0, WIS: 5.3, PROF: 5.8, CHA: 5.1, SOUL: 5.5,
+  };
   for (const key of STAT_KEYS) {
-    next.stats[key].value = 5.6;
-    next.stats[key].rankCeiling = 6;
-    next.stats[key].rankLocked = false;
+    const val = breakout[key];
+    next.stats[key].value = val;
+    next.stats[key].rankCeiling = MAX_STAT;
+    next.stats[key].rankLocked = val >= MAX_STAT;
   }
   next.level = 5;
   next.peakLevel = 5;
@@ -125,11 +129,12 @@ export function CheatPanel() {
   }
 
   function updateStat(key: StatKey, rawValue: number) {
-    const value = Math.round(Math.max(0, Math.min(10, rawValue)) * 10) / 10;
+    const value = Math.round(Math.max(0, Math.min(MAX_STAT, rawValue)) * 10) / 10;
     const next = cloneProfile(profile);
     const stat = next.stats[key];
     stat.value = value;
-    stat.rankLocked = value >= stat.rankCeiling && stat.rankCeiling < 10;
+    if (value > stat.rankCeiling) stat.rankCeiling = Math.min(MAX_STAT, Math.ceil(value));
+    stat.rankLocked = value >= stat.rankCeiling && stat.rankCeiling < MAX_STAT;
     applyProfile(next);
   }
 
@@ -137,9 +142,10 @@ export function CheatPanel() {
     const next = cloneProfile(profile);
     for (const key of STAT_KEYS) {
       const stat = next.stats[key];
-      const v = Math.round(Math.max(0, Math.min(10, stat.value + delta)) * 10) / 10;
+      const v = Math.round(Math.max(0, Math.min(MAX_STAT, stat.value + delta)) * 10) / 10;
       stat.value = v;
-      stat.rankLocked = v >= stat.rankCeiling && stat.rankCeiling < 10;
+      if (v > stat.rankCeiling) stat.rankCeiling = Math.min(MAX_STAT, Math.ceil(v));
+      stat.rankLocked = v >= stat.rankCeiling && stat.rankCeiling < MAX_STAT;
     }
     applyProfile(next);
   }
@@ -272,7 +278,7 @@ export function CheatPanel() {
               </div>
 
               <div className="dev-group">
-                <p className="dev-label">8 Axes (0.0 &ndash; 10.0)</p>
+                <p className="dev-label">8 Axes (0.0 &ndash; 6.0)</p>
                 <div className="dev-sliders">
                   {STAT_KEYS.map((key) => (
                     <label key={key} className="dev-slider">
@@ -280,7 +286,7 @@ export function CheatPanel() {
                       <input
                         type="range"
                         min={0}
-                        max={10}
+                        max={MAX_STAT}
                         step={0.1}
                         value={profile.stats[key].value}
                         onChange={(e) => updateStat(key, e.target.valueAsNumber)}

@@ -19,6 +19,7 @@ Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`War
 
 ### 2.1 Session Lifecycle Rules
 - **Unlock once per active session:** Unlocking opens both `CHA` Diary and `SOUL` Chronicle seamlessly until locked.
+- **First-Visit Lock & Optional Opt-Out:** Both `Friends` (`CHA`) and `SOUL` gate behind the `Personal Vault` screen by default. Users who prefer no password can choose **Skip Vault** on first setup (or toggle **Personal Vault** on/off anytime in **Settings**). When disabled, `CHA` and `SOUL` documents are stored unencrypted in local IndexedDB (`plain`) without requiring a session unlock; toggling Vault back on encrypts existing local documents with `AES-256-GCM` into `entries`, and disabling an already-configured Vault requires unlocking first to decrypt existing documents back to `plain`.
 - **Mandatory Re-Auth on Exit:**
   - Leaving/closing the app (`pagehide`, `beforeunload`), switching tab/backgrounding (`visibilitychange` after short configurable grace `0s–30s`), idle timeout (`5 min`), or clicking **Lock Vault** immediately **zeroes and drops the `CryptoKey` from memory** and clears decrypted `CHA`/`SOUL` slices from Zustand.
   - Next visit requires unlocking again.

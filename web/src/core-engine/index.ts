@@ -1,4 +1,5 @@
 export const STAT_KEYS = ['STR', 'END', 'DEX', 'INT', 'WIS', 'PROF', 'CHA', 'SOUL'] as const;
+export const MAX_STAT = 6;
 export type StatKey = typeof STAT_KEYS[number];
 export interface StatEntry {
   value: number; xp: number; rankCeiling: number; rankLocked: boolean;
@@ -36,7 +37,7 @@ export function computeProf(masteries: readonly number[]) {
   if (masteries.some(m => !Number.isFinite(m) || m < 0 || m > 10)) throw new RangeError('Invalid mastery');
   const [a=0,b=0,c=0,...rest] = masteries.map(tenths).sort((x,y) => y-x);
   const breadth = Math.min(800, rest.reduce((s,m) => s+3*m, 0));
-  return Math.min(10, Math.round((1000 + 55*a + 25*b + 12*c + breadth)/100)/10);
+  return Math.min(MAX_STAT, Math.round((1000 + 55*a + 25*b + 12*c + breadth)/100)/10);
 }
 export function deriveCombatStats(s: Stats) {
   return { hp: tenths(s.END.value), physAtk: s.STR.value, magicAtk: s.INT.value, critPct: s.PROF.value,
@@ -56,10 +57,11 @@ export function applyAction<P extends Profile>(state: EngineState<P>, action: Ac
   const stat = profile.stats[key] = { ...profile.stats[key] };
   let days = state.days;
   if (action.kind === 'passedTrial') {
-    if (stat.rankLocked && stat.rankCeiling < 10) { stat.rankCeiling++; stat.rankLocked = false; }
+    if (stat.rankLocked && stat.rankCeiling < MAX_STAT) { stat.rankCeiling++; stat.rankLocked = false; }
   } else if (action.kind === 'practice') {
-    stat.value = Math.min(stat.rankCeiling, computeProf(action.masteries));
-    stat.rankLocked = stat.value === stat.rankCeiling;
+    const cap = Math.min(stat.rankCeiling, MAX_STAT);
+    stat.value = Math.min(cap, computeProf(action.masteries));
+    stat.rankLocked = stat.value === cap;
   } else {
     if (!Number.isSafeInteger(action.xp) || action.xp < 0) throw new RangeError('Invalid XP');
     const day = days.get(dayKey) ?? { credited: 0, raw: {}, micro: {} } as Day;
@@ -73,10 +75,11 @@ export function applyAction<P extends Profile>(state: EngineState<P>, action: Ac
     days = new Map(days).set(dayKey, { credited: day.credited+credit, raw: { ...day.raw, [key]: end },
       micro: { ...day.micro, [key]: slots + Number(!!action.micro && slots < 3) } });
     stat.xp += credit;
+    const capTenths = Math.min(stat.rankCeiling, MAX_STAT) * 10;
     let t = tenths(stat.value);
-    while (t < stat.rankCeiling*10 && stat.xp >= threshold(t)) { stat.xp -= threshold(t); t++; }
+    while (t < capTenths && stat.xp >= threshold(t)) { stat.xp -= threshold(t); t++; }
     stat.value = t/10;
-    stat.rankLocked = t === stat.rankCeiling*10;
+    stat.rankLocked = t >= capTenths;
     if (stat.rankLocked) { profile.mana += Math.floor(stat.xp/100); stat.xp = 0; }
   }
   stat.lastActiveAt = Date.parse(action.occurredAt) >= Date.parse(stat.lastActiveAt) ? action.occurredAt : stat.lastActiveAt;

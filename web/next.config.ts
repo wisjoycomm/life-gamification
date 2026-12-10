@@ -9,7 +9,7 @@ const withSerwist = withSerwistInit({
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
-  allowedDevOrigins: ["192.168.1.26"],
+  allowedDevOrigins: ["192.168.1.26", "192.168.100.10"],
   devIndicators: false,
 };
 

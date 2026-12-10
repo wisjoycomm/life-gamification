@@ -22,7 +22,6 @@ import { starterProfile } from "../status/status-data";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { primaryViews, resolveView, secondaryViews, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
-import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
 import "../status/status.css";
 import "../rankup/rankup.css";
@@ -71,12 +70,13 @@ function Shell() {
   const profile = engine?.profile ?? starterProfile;
   const local = engine ? "Local ready" : unavailable ? "Local unavailable" : "Loading local";
   const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
-  const vaultOpen = vault?.unlocked && !vault.recoveryPhrase;
+  const vaultDisabled = vault?.disabled === true;
+  const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const screens = {
-    status: <><Status profile={profile} local={local} tempo={tempo} vaultOpen={Boolean(vaultOpen)} />
-      <WorkspacePreview /></>,
+    status: <Status profile={profile} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
     focus: <FocusGarden />,
+    hub: <GameHub />,
     friends: <FriendsScreen />,
     vault: <VaultLockScreen />,
     soul: <SoulScreen />,
@@ -84,10 +84,9 @@ function Shell() {
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
     settings: <SettingsScreen />,
-  } satisfies Record<Exclude<View, "hub">, ReactNode>;
+  } satisfies Record<View, ReactNode>;
   const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
   if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
-  if (view === "hub") return <><GameHub />{devPanel}</>;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <aside className="shell-sidebar">
@@ -95,7 +94,7 @@ function Shell() {
         <nav className="shell-nav" aria-label="Main">
           {sidebarViews.map(([key, label], index) => (
             <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} data-parent-view={key === "status" && (view === "soul" || view === "prof" || view === "reports" || view === "settings") || undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
-              <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && <small className="desktop-only"> &middot; Vault</small>}
+              <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; Vault</small>}
             </a>
           ))}
         </nav>
@@ -103,7 +102,7 @@ function Shell() {
           <p className="paper-kicker">Tempo &amp; Vault</p>
           <p className="paper-pill">{tempo} &middot; Cheat Day {plan && cheatDayStatus(plan, new Date()) === "active" ? "On" : "Off"}</p>
           <p className="status-local" role="status">&#9679; {local}</p>
-          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultOpen ? "Unlocked" : "Locked"}</a>
+          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultDisabled ? "Off" : vaultOpen ? "Unlocked" : "Locked"}</a>
         </Card>
       </aside>
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>

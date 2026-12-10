@@ -1,4 +1,5 @@
 import { ButtonLink, Card } from "../primitives";
+import { useVault } from "../vault";
 
 const quests = [
   ["50m Deep Work: Core Engine (Must-Do)", "+150 INT-XP \u00b7 +35 Mana \u00b7 Promise kept", "+150 XP", "sage"],
@@ -9,6 +10,10 @@ const quests = [
 
 // ponytail: D1 example panels until Plan, Focus and Friends supply live widgets.
 export function WorkspacePreview() {
+  const vault = useVault();
+  const vaultDisabled = vault?.disabled === true;
+  const vaultOpen = Boolean(vault?.unlocked && !vault.recoveryPhrase);
+  const vaultLabel = vaultDisabled ? "VAULT OFF (Local)" : vaultOpen ? "VAULT OPEN (Session)" : "VAULT LOCKED (Session)";
   return (
     <aside className="workspace-preview desktop-only" aria-label="Workspace preview">
       <Card className="workspace-plan">
@@ -38,9 +43,11 @@ export function WorkspacePreview() {
           <ul className="workspace-party">
             <li><strong>Minh &middot; Co-op Garden (42:10)</strong><p>Target: INT &middot; Lv.3</p></li>
             <li><strong>Linh &middot; Skill Lab (18:45)</strong><p>Target: PROF &middot; Lv.3</p></li>
-            <li className="paper-indigo"><strong>VAULT LOCKED (Session)</strong><p>CHA Diary &amp; SOUL Chronicle</p></li>
+            <li className="paper-indigo"><strong>{vaultLabel}</strong><p>CHA Diary &amp; SOUL Chronicle</p></li>
           </ul>
-          <ButtonLink href="#vault" className="paper-button">Open Personal Vault</ButtonLink>
+          <ButtonLink href={vaultDisabled ? "#friends" : "#vault"} className="paper-button">
+            {vaultDisabled ? "Open Friends Diary" : "Open Personal Vault"}
+          </ButtonLink>
         </Card>
       </div>
     </aside>

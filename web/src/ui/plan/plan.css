@@ -154,3 +154,6 @@
 @media (max-width: 360px) {
   .weekly-plan { padding-inline: 12px; }
 }
+@media (min-width: 760px) {
+  .weekly-plan { max-inline-size: 560px; padding-inline: 0; }
+}

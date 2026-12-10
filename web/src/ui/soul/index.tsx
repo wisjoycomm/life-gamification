@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useStore } from "../../store/store";
-import { Button, Card, StatValue, TextField } from "../primitives";
+import { Button, ButtonLink, Card, StatValue, TextField } from "../primitives";
 import { VaultGate, useVault, useVaultDocument } from "../vault";
 
 type Completion = { clientEventId: string; occurredAt: string };
@@ -52,7 +52,9 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
   }
 
   return <section className="paper-screen paper-soul" aria-label="SOUL Chronicle">
-    <header className="paper-header"><h1>SOUL</h1><Button className="indigo" onClick={vault?.lock}>Lock Vault</Button></header>
+    <header className="paper-header"><h1>SOUL</h1>{vault?.disabled
+      ? <ButtonLink href="#settings" className="paper-secondary">Vault Off</ButtonLink>
+      : <Button className="indigo" onClick={vault?.lock}>Lock Vault</Button>}</header>
     {(error || message) && <p role="alert">{error || message}</p>}
     {!data ? !error && <p role="status">Opening chronicle...</p> : <>
       <Card className="paper-identity">
