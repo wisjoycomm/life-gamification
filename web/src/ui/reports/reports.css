@@ -2,7 +2,7 @@
   box-sizing: border-box;
   display: grid;
   gap: 16px;
-  width: min(100%, 390px);
+  width: min(100%, 430px);
   margin-inline: auto;
   padding: 0 20px 16px;
   background: var(--bg-paper);

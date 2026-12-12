@@ -1,5 +1,5 @@
 .settings-screen {
-  max-width: 560px;
+  max-width: 430px;
   margin-inline: auto;
 }
 
@@ -247,4 +247,10 @@
 
 .settings-section-title {
   margin-top: 2px;
+}
+
+@media (min-width: 760px) {
+  .settings-screen {
+    max-width: 560px;
+  }
 }

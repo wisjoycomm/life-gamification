@@ -8,6 +8,8 @@ import (
 	"github.com/google/uuid"
 	"io"
 	"life-gamification/server/internal/auth"
+	"life-gamification/server/internal/health"
+	"life-gamification/server/internal/realtime"
 	"life-gamification/server/internal/store"
 	"mime"
 	"net"
@@ -21,18 +23,48 @@ type server struct {
 	s      *store.Store
 	limits windows
 	rp     *wa.WebAuthn
+	hub    *realtime.Hub
+	strava *health.Strava
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
-var bad = errors.New("invalid request")
-var unauthorized = errors.New("unauthorized")
+// Option configures optional dependencies on the API server.
+type Option func(*server)
 
-func New(s *store.Store, origin string) (http.Handler, error) {
+// WithStrava enables the server-side Strava OAuth & sync endpoints.
+func WithStrava(cfg health.Strava) Option {
+	return func(a *server) {
+		if cfg.ClientID != "" && cfg.ClientSecret != "" && cfg.RedirectURL != "" && len(cfg.StateKey) > 0 {
+			copyCfg := cfg
+			a.strava = &copyCfg
+		}
+	}
+}
+
+var (
+	bad          = errors.New("invalid request")
+	unauthorized = errors.New("unauthorized")
+	unavailable  = errors.New("service unavailable")
+)
+
+func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	rp, e := relyingParty(origin)
 	if e != nil {
 		return nil, e
 	}
-	a := &server{s, windows{hits: map[string][]time.Time{}}, rp}
+	a := &server{
+		s:      s,
+		limits: windows{hits: map[string][]time.Time{}},
+		rp:     rp,
+		hub: &realtime.Hub{
+			Auth: func(r *http.Request) (string, error) { return auth.User(s, r) },
+		},
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(a)
+		}
+	}
 	m := http.NewServeMux()
 	m.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		if s.Ping(r.Context()) != nil {
@@ -55,10 +87,28 @@ func New(s *store.Store, origin string) (http.Handler, error) {
 		"POST /api/v1/focus/{op}":                 a.session,
 		"POST /api/v1/hub/runs/{op}":              a.session,
 		"GET /api/v1/reports":                     a.report,
+		"GET /api/v1/health/signals":              a.healthSignals,
+		"POST /api/v1/health/manual":              a.healthManual,
+		"POST /api/v1/health/webhook/secret":      a.healthWebhookSecret,
+		"GET /api/v1/health/strava/connect":       a.stravaConnect,
+		"GET /api/v1/health/strava/callback":      a.stravaCallback,
+		"POST /api/v1/health/strava/sync":         a.stravaSync,
 	} {
 		group := strings.Split(route, "/")[3]
 		m.HandleFunc(route, a.route(group, 60, h))
 	}
+	// WebSocket upgrades require raw http.ResponseWriter (http.Hijacker), mounted directly on m.
+	m.HandleFunc("GET /ws/v1/party", func(w http.ResponseWriter, r *http.Request) {
+		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
+		if !a.limits.allow("ws:"+ip, 30, time.Now()) {
+			w.Header().Set("Retry-After", "60")
+			http.Error(w, "rate limited", http.StatusTooManyRequests)
+			return
+		}
+		a.hub.ServeHTTP(w, r)
+	})
+	m.HandleFunc("POST /api/v1/health/webhook", a.healthWebhook)
+	m.HandleFunc("POST /api/v1/health/webhook/{userId}", a.healthWebhook)
 	return http.NewCrossOriginProtection().Handler(m), nil
 }
 func (a *server) route(group string, n int, h handler) http.HandlerFunc {
@@ -89,7 +139,7 @@ func (a *server) route(group string, n int, h handler) http.HandlerFunc {
 		if err != nil {
 			status := 500
 			switch {
-			case errors.Is(err, bad):
+			case errors.Is(err, bad), errors.Is(err, health.ErrInvalid):
 				status = 400
 			case errors.Is(err, unauthorized):
 				status = 401
@@ -97,6 +147,8 @@ func (a *server) route(group string, n int, h handler) http.HandlerFunc {
 				status = 404
 			case errors.Is(err, store.ErrConflict), errors.Is(err, store.ErrDuplicate):
 				status = 409
+			case errors.Is(err, unavailable):
+				status = 503
 			}
 			http.Error(w, http.StatusText(status), status)
 		}

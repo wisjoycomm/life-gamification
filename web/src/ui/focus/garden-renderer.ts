@@ -78,6 +78,7 @@ export type GardenSceneCallbacks = {
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
   onRollSeed?: () => void;
   onSelectBiome?: (biome: GardenBiome) => void;
+  onPopupChange?: (open: boolean) => void;
 };
 
 type Palette = {
@@ -1675,6 +1676,11 @@ export function mountGardenScene(
     let viewW = initW;
     let viewH = initH;
     let activePopup: "none" | "seed" | "biome" = "none";
+    function setPopup(next: "none" | "seed" | "biome") {
+      if (activePopup === next) return;
+      activePopup = next;
+      callbacks.onPopupChange?.(activePopup !== "none");
+    }
     let hoveredTarget: TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "reroll" | "close" | null = null;
     let triggerSeedRect: HitRect | null = null;
     let triggerBiomeRect: HitRect | null = null;
@@ -1725,8 +1731,8 @@ export function mountGardenScene(
     }
 
     function drawSeedTray() {
-      if (state.zenMode) activePopup = "none";
-      if (state.hasSession && activePopup === "seed") activePopup = "none";
+      if (state.zenMode) setPopup("none");
+      if (state.hasSession && activePopup === "seed") setPopup("none");
       seedTrayLayer.visible = !state.zenMode;
       if (state.zenMode) {
         triggerSeedRect = null;
@@ -2046,13 +2052,13 @@ export function mountGardenScene(
       if (state.zenMode) return false;
       if (activePopup === "none") {
         if (!state.hasSession && pointInRect(localX, localY, triggerSeedRect)) {
-          activePopup = "seed";
+          setPopup("seed");
           drawSeedTray();
           if (reducedMotion.matches) app.render();
           return true;
         }
         if (pointInRect(localX, localY, triggerBiomeRect)) {
-          activePopup = "biome";
+          setPopup("biome");
           drawSeedTray();
           if (reducedMotion.matches) app.render();
           return true;
@@ -2061,7 +2067,7 @@ export function mountGardenScene(
       }
 
       if (pointInRect(localX, localY, closeRect) || !pointInRect(localX, localY, popupRect)) {
-        activePopup = "none";
+        setPopup("none");
         drawSeedTray();
         if (reducedMotion.matches) app.render();
         return true;
@@ -2071,7 +2077,7 @@ export function mountGardenScene(
         const hitBiome = biomeRects.find((rect) => pointInRect(localX, localY, rect));
         if (hitBiome) {
           callbacks.onSelectBiome?.(hitBiome.id);
-          activePopup = "none";
+          setPopup("none");
           drawSeedTray();
           forceDraw?.();
           return true;
@@ -2095,7 +2101,7 @@ export function mountGardenScene(
         } else {
           callbacks.onSelectSpecies?.(hit.id);
         }
-        activePopup = "none";
+        setPopup("none");
         drawSeedTray();
         forceDraw?.();
         return true;
@@ -2116,7 +2122,7 @@ export function mountGardenScene(
 
     closePopupHandler = () => {
       if (activePopup === "none") return false;
-      activePopup = "none";
+      setPopup("none");
       drawSeedTray();
       if (reducedMotion.matches) app.render();
       return true;
@@ -4571,9 +4577,15 @@ export function mountGardenScene(
       if (document.hidden) app.render();
     };
 
+    let resizeRaf = 0;
     const resizeObserver = new ResizeObserver(() => {
-      fitScene();
-      if (document.hidden) app.render();
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        if (disposed) return;
+        fitScene();
+        if (document.hidden) app.render();
+      });
     });
     resizeObserver.observe(host);
 
@@ -4602,6 +4614,7 @@ export function mountGardenScene(
       tapHandler = null;
       hoverHandler = null;
       closePopupHandler = null;
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       resizeObserver.disconnect();
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);

@@ -74,7 +74,7 @@ export function Status({ profile, local, tempo = "Normal", vaultOpen, vaultDisab
       <Card className="status-vault mobile-only">
         <div><h2>SOUL Chronicle &amp; PROF Portfolio</h2><p>{vaultDisabled ? "Vault Off \u00b7 Local Storage \u00b7 Tap to open" : "Personal Vault Protected \u00b7 Tap to open"}</p></div>
         <div className="status-vault-actions">
-          <ButtonLink href={vaultOpen ? "#soul" : "#vault"} aria-label={vaultOpen ? "Open SOUL Chronicle" : "Open Personal Vault for SOUL Chronicle"} className="paper-button">SOUL</ButtonLink>
+          <ButtonLink href="#soul" aria-label="Open SOUL Chronicle" className="paper-button">SOUL</ButtonLink>
           <ButtonLink href="#prof" aria-label="Open PROF Portfolio" className="paper-button">PROF</ButtonLink>
         </div>
       </Card>

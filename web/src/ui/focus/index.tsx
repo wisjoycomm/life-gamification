@@ -54,6 +54,7 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   const [biome, setBiome] = useState<GardenBiome>("hills");
   const [previewFresh, setPreviewFresh] = useState(false);
   const [zenMode, setZenMode] = useState(false);
+  const [gardenPopupOpen, setGardenPopupOpen] = useState(false);
   const [windEnabled, setWindEnabled] = useState(false);
   const [shakeNonce, setShakeNonce] = useState(0);
   const windAudioRef = useRef<GentleWindAudio | null>(null);
@@ -86,6 +87,7 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   }, []);
 
   const enterZen = () => {
+    setGardenPopupOpen(false);
     setZenMode(true);
     setWindEnabled(true);
     void windAudioRef.current?.start();
@@ -223,19 +225,22 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             onRollSeed={() => rollSeed(true)}
             onSelectBiome={chooseBiome}
             onEnterZen={enterZen}
+            onPopupChange={setGardenPopupOpen}
           />
         </Suspense>
 
         {!zenMode ? (
-          <>
-            <div className="focus-badges">
-              <div className="focus-badge-group">
-                <span>{grown > 0 ? `Living Garden \u00b7 ${grown} ${grown === 1 ? "tree" : "trees"}` : "Living Paper Garden"}</span>
+          !gardenPopupOpen && (
+            <>
+              <div className="focus-badges">
+                <div className="focus-badge-group">
+                  <span>{grown > 0 ? `Living Garden \u00b7 ${grown} ${grown === 1 ? "tree" : "trees"}` : "Living Paper Garden"}</span>
+                </div>
+                <span title="The tree withers after more than 25 seconds away.">Strict Lock</span>
               </div>
-              <span title="The tree withers after more than 25 seconds away.">Strict Lock</span>
-            </div>
-            <span className="focus-zen-hint">Tap garden &middot; Zen Mode</span>
-          </>
+              <span className="focus-zen-hint">Tap garden &middot; Zen Mode</span>
+            </>
+          )
         ) : (
           <>
             <div className="focus-zen-top">

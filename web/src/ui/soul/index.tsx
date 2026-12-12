@@ -12,11 +12,19 @@ const blank: Chronicle = { identity: "", avatar: "", principles: [], goals: [], 
 type Props = { onBucketCrossed?: (completion: Completion) => Promise<{ rankPassed: boolean }> };
 
 export function SoulScreen(props: Props) {
-  return <VaultGate><ChronicleScreen {...props} /></VaultGate>;
+  const vault = useVault();
+  const disabled = vault?.disabled === true;
+  const open = Boolean(vault && !vault.recoveryPhrase && (disabled || vault.unlocked));
+  return <section className="paper-screen paper-soul" aria-label="SOUL Chronicle">
+    <header className="paper-header"><h1>SOUL</h1>{disabled
+      ? <ButtonLink href="#settings" className="paper-secondary">Vault Off</ButtonLink>
+      : open ? <Button className="indigo" onClick={vault?.lock}>Lock Vault</Button>
+        : <span className="paper-badge indigo">Vault Locked</span>}</header>
+    <VaultGate embedded><ChronicleScreen {...props} /></VaultGate>
+  </section>;
 }
 
 function ChronicleScreen({ onBucketCrossed }: Props) {
-  const vault = useVault();
   const soul = useStore(state => state.engine?.profile.stats.SOUL);
   const { data, error, save, saving } = useVaultDocument("soul_chronicle", blank);
   const [panel, setPanel] = useState("");
@@ -51,10 +59,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
     finally { setProving(false); }
   }
 
-  return <section className="paper-screen paper-soul" aria-label="SOUL Chronicle">
-    <header className="paper-header"><h1>SOUL</h1>{vault?.disabled
-      ? <ButtonLink href="#settings" className="paper-secondary">Vault Off</ButtonLink>
-      : <Button className="indigo" onClick={vault?.lock}>Lock Vault</Button>}</header>
+  return <>
     {(error || message) && <p role="alert">{error || message}</p>}
     {!data ? !error && <p role="status">Opening chronicle...</p> : <>
       <Card className="paper-identity">
@@ -142,5 +147,5 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
         })}><TextField label="Dream" name="title" maxLength={160} required /><Button type="submit" disabled={disabled}>Save Dream</Button></form>}
       </Card>
     </>}
-  </section>;
+  </>;
 }

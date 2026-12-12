@@ -32,7 +32,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()
@@ -144,6 +144,66 @@ func exercise(t *testing.T, s *Store) {
 	}
 	if err := s.PutDoc(ctx, "users; --", "u1", "k", nil); err == nil {
 		t.Fatal("unknown table accepted")
+	}
+
+	// health signals & credentials
+	must(s.CreateUser(ctx, User{ID: "u2", Email: "b@example.com", PasswordHash: "h", CreatedAt: now}))
+	ins, err := s.SaveHealthSignal(ctx, HealthSignal{
+		ID: "hs1", UserID: "u1", Source: "manual", Steps: 5000, RecordedAt: now.Add(-time.Hour), CreatedAt: now,
+	})
+	must(err)
+	if !ins {
+		t.Fatal("expected first manual insert")
+	}
+	ins, err = s.SaveHealthSignal(ctx, HealthSignal{
+		ID: "hs2", UserID: "u1", Source: "manual", Steps: 6000, RecordedAt: now, CreatedAt: now,
+	})
+	must(err)
+	if !ins {
+		t.Fatal("expected second manual insert with empty dedupeKey")
+	}
+	ins, err = s.SaveHealthSignal(ctx, HealthSignal{
+		ID: "hs3", UserID: "u1", Source: "strava", DistanceMeters: 5000, ActiveMinutes: 30, WorkoutType: "Run",
+		RecordedAt: now.Add(-30 * time.Minute), CreatedAt: now, DedupeKey: "strava:1",
+	})
+	must(err)
+	if !ins {
+		t.Fatal("expected strava insert")
+	}
+	ins, err = s.SaveHealthSignal(ctx, HealthSignal{
+		ID: "hs4", UserID: "u1", Source: "strava", DistanceMeters: 5000, ActiveMinutes: 30, WorkoutType: "Run",
+		RecordedAt: now.Add(-30 * time.Minute), CreatedAt: now, DedupeKey: "strava:1",
+	})
+	must(err)
+	if ins {
+		t.Fatal("expected duplicate strava signal to be ignored")
+	}
+	ins, err = s.SaveHealthSignal(ctx, HealthSignal{
+		ID: "hs5", UserID: "u2", Source: "manual", Steps: 100, RecordedAt: now.Add(time.Hour), CreatedAt: now,
+	})
+	must(err)
+	if !ins {
+		t.Fatal("expected u2 insert")
+	}
+	sigs, err := s.ListHealthSignals(ctx, "u1", 2)
+	must(err)
+	if len(sigs) != 2 || sigs[0].ID != "hs2" || sigs[1].ID != "hs3" || sigs[1].DedupeKey != "strava:1" {
+		t.Fatalf("list signals: %+v", sigs)
+	}
+
+	must(s.PutHealthCredential(ctx, "u1", "ios-shortcut", json.RawMessage(`{"secret":"abc"}`), now))
+	must(s.PutHealthCredential(ctx, "u1", "ios-shortcut", json.RawMessage(`{"secret":"xyz"}`), now.Add(time.Minute)))
+	cred, err := s.GetHealthCredential(ctx, "u1", "ios-shortcut")
+	must(err)
+	if !jsonEq(cred, `{"secret":"xyz"}`) {
+		t.Fatalf("cred %s", cred)
+	}
+	if err := s.PutHealthCredential(ctx, "u1", "bad-provider", json.RawMessage(`{}`), now); err == nil {
+		t.Fatal("invalid provider accepted")
+	}
+	must(s.DeleteHealthCredential(ctx, "u1", "ios-shortcut"))
+	if _, err := s.GetHealthCredential(ctx, "u1", "ios-shortcut"); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("deleted cred: %v", err)
 	}
 }
 

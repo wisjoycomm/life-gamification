@@ -7,7 +7,7 @@
    - Every mutation endpoint validates an **action intent** (`clientEventId`, `actionType`, `questId`/`sessionId`, `occurredAt`), replays it through `server/internal/engine`, enforces idempotency (`UNIQUE(user_id, client_event_id)`), and writes atomically.
 2. **Authentication & Transport:**
    - Session tokens live exclusively in **`HttpOnly`, `Secure`, `SameSite=Lax`** cookies. **Never** store auth JWTs or session tokens in `localStorage`, `sessionStorage`, or `IndexedDB`.
-   - Strict **Content Security Policy (CSP)** headers in `web/src/middleware.ts` (`default-src 'self'`, strict `frame-src` / `sandbox` policy for external Game Hub iframes, `object-src 'none'`).
+   - Strict **Content Security Policy (CSP)** headers in `web/src/proxy.ts` (Next.js 16 proxy entry, using `web/src/csp.ts`: `default-src 'self'`, strict `frame-src` / `sandbox` policy for external Game Hub iframes, `object-src 'none'`).
    - Per-user sliding-window **Rate Limiting** on Auth, Actions, Vault, Health webhooks, and Game Hub endpoints.
    - Strict **`https://`-only URL validation** on all Friends profile links (`fb.com`, `instagram.com`, etc.) and `PROF` portfolio links — reject `javascript:`, `data:`, `vbscript:`. Render all user text safely without `dangerouslySetInnerHTML`.
 
@@ -34,7 +34,8 @@ Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`War
      - On devices without `prf`, biometric verification gates a server-assisted wrapped key share (`HttpOnly` authenticated endpoint returning only the wrapped blob after WebAuthn assertion verification) — never storing raw keys in `localStorage`/`IndexedDB`.
 3. **Recovery Key:** Generated once at Vault creation (`256-bit` Base32 phrase) wrapping a backup copy of the DEK so users can recover if they forget their Vault password.
 4. **Zero-Knowledge Storage:**
-   - Both Dexie IndexedDB and Go Server store **only `VaultEnvelope` ciphertext** (`ciphertextB64`, `ivB64`, `version`).
+   - When Personal Vault is enabled (default), both Dexie IndexedDB (`lifeos-vault` v2 `entries` table in `web/src/ui/vault/storage.ts`) and Go Server store **only `VaultEnvelope` ciphertext** (`ciphertextB64`, `ivB64`, `version`).
+   - If the user opts out via **Skip Vault** or **Settings**, local-only plaintext lives in Dexie's `plain` table and is never sent in plaintext to the server.
    - Server **never** receives friend names, social URLs, sentiment tags, Way of Life text, or Bucket List text.
 
 ### 2.3 Preserving Server Authority Without Breaking Privacy

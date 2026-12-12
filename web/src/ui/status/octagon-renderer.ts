@@ -829,9 +829,15 @@ export function mountOctagonScene(
       }
     };
 
+    let resizeRaf = 0;
     const resizeObserver = new ResizeObserver(() => {
-      fitScene();
-      if (reducedMotion.matches) app.render();
+      if (resizeRaf) return;
+      resizeRaf = window.requestAnimationFrame(() => {
+        resizeRaf = 0;
+        if (disposed) return;
+        fitScene();
+        if (reducedMotion.matches) app.render();
+      });
     });
     resizeObserver.observe(host);
 
@@ -869,6 +875,7 @@ export function mountOctagonScene(
     cleanupFn = () => {
       forceDraw = null;
       enqueuePulse = null;
+      if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       resizeObserver.disconnect();
       themeObserver.disconnect();
       window.removeEventListener(OCTAGON_SKIN_EVENT, onSkinChange);

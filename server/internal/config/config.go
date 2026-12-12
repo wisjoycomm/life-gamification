@@ -9,13 +9,22 @@ type Config struct {
 	Addr string
 	// DBPath is the SQLite file path. Self-host default is the mounted volume.
 	DBPath string
+	// Optional Strava OAuth credentials (server-only).
+	StravaClientID     string
+	StravaClientSecret string
+	StravaRedirectURL  string
+	StravaStateKey     string
 }
 
-// Load reads LIFEOS_ADDR and LIFEOS_DB_PATH, falling back to defaults when unset.
+// Load reads server settings from environment variables, falling back to defaults when unset.
 func Load() Config {
 	return Config{
-		Addr:   getenv("LIFEOS_ADDR", ":8080"),
-		DBPath: getenv("LIFEOS_DB_PATH", "/data/lifeos.db"),
+		Addr:               getenv("LIFEOS_ADDR", ":8080"),
+		DBPath:             getenv("LIFEOS_DB_PATH", "/data/lifeos.db"),
+		StravaClientID:     os.Getenv("STRAVA_CLIENT_ID"),
+		StravaClientSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
+		StravaRedirectURL:  os.Getenv("STRAVA_REDIRECT_URL"),
+		StravaStateKey:     os.Getenv("STRAVA_STATE_KEY"),
 	}
 }
 

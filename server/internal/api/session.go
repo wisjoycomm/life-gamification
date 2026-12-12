@@ -9,9 +9,12 @@ import (
 	"life-gamification/server/internal/engine"
 	"life-gamification/server/internal/store"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
+
+var partyIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
 func (a *server) session(w http.ResponseWriter, r *http.Request, id string) error {
 	ctx := r.Context()
@@ -79,11 +82,11 @@ func (a *server) session(w http.ResponseWriter, r *http.Request, id string) erro
 		result = obj{"playerLevel": p.Level, "stats": stats, "combatStats": p.CombatStats(), "mana": p.Mana, "shards": p.Shards, "themeId": "warm-paper", "runToken": runToken(p.Run, id)}
 	case hub && op == "complete":
 		var in struct {
-			RunToken, GameID, Outcome          string
+			RunToken, GameID, Outcome, PartyID string
 			Score, DurationMs, BossDamageDealt int
 			StatChecksPassed                   []string
 		}
-		if e = read(r, &in); e != nil || in.GameID != "ink-dungeon" || (in.Outcome != "win" && in.Outcome != "loss" && in.Outcome != "abort") || in.DurationMs < 0 || in.Score < 0 || in.BossDamageDealt < 0 {
+		if e = read(r, &in); e != nil || in.GameID != "ink-dungeon" || (in.Outcome != "win" && in.Outcome != "loss" && in.Outcome != "abort") || in.DurationMs < 0 || in.Score < 0 || in.BossDamageDealt < 0 || (in.PartyID != "" && !partyIDPattern.MatchString(in.PartyID)) {
 			return bad
 		}
 		if p.Run == nil || !hmac.Equal([]byte(in.RunToken), []byte(runToken(p.Run, id))) {
@@ -100,6 +103,16 @@ func (a *server) session(w http.ResponseWriter, r *http.Request, id string) erro
 			}
 		}
 		p.Run = nil
+		p.History[day] = tot
+		if e = a.save(ctx, &p, nil, rev, now); e != nil {
+			return e
+		}
+		if in.Outcome != "abort" && in.PartyID != "" && in.BossDamageDealt > 0 && a.hub != nil {
+			a.hub.Damage(in.PartyID, min(in.BossDamageDealt, 250))
+		}
+		result["revision"] = p.Revision
+		reply(w, result)
+		return nil
 	default:
 		return store.ErrNotFound
 	}

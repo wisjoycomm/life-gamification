@@ -128,29 +128,30 @@
   .paper-soul .paper-principles { display: grid; gap: 12px; }
   .paper-soul .paper-secondary { min-block-size: 28px; min-height: 28px; padding-block: 4px; justify-self: start; }
   .paper-soul > .paper-flow:last-child > .paper-secondary { width: 100%; min-block-size: 34px; min-height: 34px; }
-  .paper-lock { min-height: 100dvh; background: var(--bg-overlay); justify-items: center; padding: clamp(20px, calc((100svh - 564px) / 2), 140px) 20px 20px; }
+  .paper-lock { max-width: 430px; margin-inline: auto; padding: 16px 20px 24px; justify-items: center; background: transparent; }
+  .paper-lock-inline { display: grid; justify-items: center; padding-block: 4px 8px; }
   .paper-screen .paper-lock-card {
     display: grid;
     justify-items: stretch;
-    gap: 12px;
+    gap: 10px;
     justify-self: center;
     width: 100%;
-    max-width: 350px;
-    min-height: 540px;
+    max-width: 390px;
     align-content: start;
-    padding: 32px 26px 26px;
+    padding: 22px 18px 18px;
     border: 1.5px solid var(--ink-primary);
     border-radius: 22px;
     outline: 1px solid var(--border-hairline);
-    outline-offset: -11px;
+    outline-offset: -10px;
     text-align: center;
   }
+  .paper-lock-inline .paper-lock-card { max-width: 100%; }
   .paper-lock-card .paper-badge, .paper-lock-icon { justify-self: center; }
-  .paper-lock-icon { margin-top: 11px; margin-bottom: 6px; }
+  .paper-lock-icon { width: 48px; height: 54px; margin-top: 4px; margin-bottom: 2px; }
   .paper-lock-card .paper-badge { min-width: 160px; min-height: 24px; }
   .paper-lock-description { font-size: 12px; color: var(--ink-secondary); }
-  .paper-lock-card h1 { font: 700 26px/36px var(--font-display); }
-  .paper-lock-card .paper-biometric { min-block-size: 52px; min-height: 52px; margin-top: 20px; font-size: 13px; }
+  .paper-lock-card :is(h1, h2) { font: 700 22px/28px var(--font-display); }
+  .paper-lock-card .paper-biometric { min-block-size: 46px; min-height: 46px; margin-top: 8px; font-size: 13px; }
   .paper-lock-card .paper-form { text-align: start; }
   .paper-lock-card .paper-lock-password { gap: 8px; }
   .paper-lock-password label { justify-self: center; color: var(--ink-muted); text-transform: uppercase; font: 700 10px/14px var(--font-metrics); }

@@ -399,3 +399,93 @@ func (s *Store) DeleteDoc(ctx context.Context, table, userID, key string) error 
 	_, err = s.DB.ExecContext(ctx, s.q(`DELETE FROM `+table+` WHERE user_id = ? AND `+col+` = ?`), userID, key)
 	return err
 }
+
+// ---- health signals & credentials ----
+
+// HealthSignal is a persisted health telemetry row for one user.
+type HealthSignal struct {
+	ID             string
+	UserID         string
+	Source         string
+	Steps          int
+	DistanceMeters float64
+	ActiveMinutes  int
+	SleepMinutes   int
+	WorkoutType    string
+	RecordedAt     time.Time
+	CreatedAt      time.Time
+	DedupeKey      string // empty stores SQL NULL (no dedupe); non-empty deduplicates per user
+}
+
+// SaveHealthSignal inserts h unless (UserID, DedupeKey) already exists.
+// Returns inserted == false, nil when deduplicated.
+func (s *Store) SaveHealthSignal(ctx context.Context, h HealthSignal) (bool, error) {
+	var dk sql.NullString
+	if h.DedupeKey != "" {
+		dk = sql.NullString{String: h.DedupeKey, Valid: true}
+	}
+	res, err := s.DB.ExecContext(ctx, s.q(`INSERT INTO health_signals
+		(id, user_id, source, steps, distance_meters, active_minutes, sleep_minutes, workout_type, recorded_at, created_at, dedupe_key)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (user_id, dedupe_key) DO NOTHING`),
+		h.ID, h.UserID, h.Source, h.Steps, h.DistanceMeters, h.ActiveMinutes, h.SleepMinutes,
+		h.WorkoutType, h.RecordedAt.UTC().UnixMilli(), h.CreatedAt.UTC().UnixMilli(), dk)
+	if err != nil {
+		return false, wrap(err)
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
+}
+
+// ListHealthSignals returns up to limit signals for userID, newest recordedAt first.
+func (s *Store) ListHealthSignals(ctx context.Context, userID string, limit int) ([]HealthSignal, error) {
+	if limit <= 0 {
+		limit = 50
+	} else if limit > 200 {
+		limit = 200
+	}
+	rows, err := s.DB.QueryContext(ctx, s.q(`SELECT id, source, steps, distance_meters, active_minutes, sleep_minutes, workout_type, recorded_at, created_at, dedupe_key
+		FROM health_signals WHERE user_id = ? ORDER BY recorded_at DESC, created_at DESC LIMIT ?`), userID, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []HealthSignal
+	for rows.Next() {
+		var h HealthSignal
+		h.UserID = userID
+		var recMs, creMs int64
+		var dk sql.NullString
+		if err := rows.Scan(&h.ID, &h.Source, &h.Steps, &h.DistanceMeters, &h.ActiveMinutes, &h.SleepMinutes, &h.WorkoutType, &recMs, &creMs, &dk); err != nil {
+			return nil, err
+		}
+		h.RecordedAt = time.UnixMilli(recMs).UTC()
+		h.CreatedAt = time.UnixMilli(creMs).UTC()
+		if dk.Valid {
+			h.DedupeKey = dk.String
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// PutHealthCredential inserts or replaces server-only health credentials for (userID, provider).
+func (s *Store) PutHealthCredential(ctx context.Context, userID, provider string, data json.RawMessage, now time.Time) error {
+	_, err := s.DB.ExecContext(ctx, s.q(`INSERT INTO health_credentials (user_id, provider, data, updated_at) VALUES (?, ?, ?, ?)
+		ON CONFLICT (user_id, provider) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at`),
+		userID, provider, string(data), now.UTC().UnixMilli())
+	return wrap(err)
+}
+
+// GetHealthCredential returns ErrNotFound when no credential exists for (userID, provider).
+func (s *Store) GetHealthCredential(ctx context.Context, userID, provider string) (json.RawMessage, error) {
+	var data string
+	err := s.DB.QueryRowContext(ctx, s.q(`SELECT data FROM health_credentials WHERE user_id = ? AND provider = ?`), userID, provider).Scan(&data)
+	return json.RawMessage(data), wrap(err)
+}
+
+// DeleteHealthCredential removes (userID, provider). Missing rows are not an error.
+func (s *Store) DeleteHealthCredential(ctx context.Context, userID, provider string) error {
+	_, err := s.DB.ExecContext(ctx, s.q(`DELETE FROM health_credentials WHERE user_id = ? AND provider = ?`), userID, provider)
+	return err
+}

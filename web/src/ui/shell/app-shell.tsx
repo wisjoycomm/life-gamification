@@ -20,7 +20,7 @@ import { SoulScreen } from "../soul";
 import { Status } from "../status/status";
 import { starterProfile } from "../status/status-data";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
-import { primaryViews, resolveView, secondaryViews, sidebarViews, viewHref, type View } from "./navigation";
+import { primaryViews, resolveView, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import "./shell.css";
 import "../status/status.css";
@@ -50,6 +50,7 @@ function Shell() {
   const loadPlan = usePlanStore((store) => store.load);
   const vault = useVault();
   const [unavailable, setUnavailable] = useState(false);
+  const [moreOpen, setMoreOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(view);
   useEffect(() => {
@@ -60,18 +61,35 @@ function Shell() {
   }, [load]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
   useEffect(() => {
+    setMoreOpen(false);
     if (previous.current !== view) {
       previous.current = view;
       main.current?.focus();
       window.scrollTo(0, 0);
     }
   }, [view]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMoreOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [moreOpen]);
 
   const profile = engine?.profile ?? starterProfile;
   const local = engine ? "Local ready" : unavailable ? "Local unavailable" : "Loading local";
   const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
+  const vaultLabel = vaultDisabled ? "Off" : vaultOpen ? "Unlocked" : "Locked";
+  const isMoreView = view === "hub" || view === "friends" || view === "prof" || view === "settings";
+  const moreItems: readonly { key: View; title: string; subtitle: string }[] = [
+    { key: "hub", title: "Hub", subtitle: "Game Hub & Raid" },
+    { key: "friends", title: "Friends", subtitle: vaultDisabled ? "Co-op & Diary" : "Co-op \u00b7 Vault" },
+    { key: "prof", title: "PROF", subtitle: "Skill Portfolio" },
+    { key: "settings", title: "Settings", subtitle: "Skins & Vault" },
+  ];
   const screens = {
     status: <Status profile={profile} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
@@ -93,22 +111,51 @@ function Shell() {
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">Paper Journal &middot; 8 Stats</span></header>
         <nav className="shell-nav" aria-label="Main">
           {sidebarViews.map(([key, label], index) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} data-parent-view={key === "status" && (view === "soul" || view === "prof" || view === "reports" || view === "settings") || undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
               <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; Vault</small>}
             </a>
           ))}
+          <button
+            type="button"
+            className="shell-more-btn mobile-only"
+            aria-expanded={moreOpen}
+            aria-controls="mobile-more-sheet"
+            data-active={isMoreView || moreOpen || undefined}
+            onClick={() => setMoreOpen((open) => !open)}
+          >
+            <span aria-hidden="true" className="shell-more-dots" />More
+          </button>
         </nav>
         <Card className="shell-footer">
           <p className="paper-kicker">Tempo &amp; Vault</p>
           <p className="paper-pill">{tempo} &middot; Cheat Day {plan && cheatDayStatus(plan, new Date()) === "active" ? "On" : "Off"}</p>
           <p className="status-local" role="status">&#9679; {local}</p>
-          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultDisabled ? "Off" : vaultOpen ? "Unlocked" : "Locked"}</a>
+          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultLabel}</a>
         </Card>
       </aside>
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
         {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing the sample profile.</p>}
         {screens[view]}
       </main>
+      {moreOpen && (
+        <>
+          <div className="shell-sheet-backdrop mobile-only" onClick={() => setMoreOpen(false)} aria-hidden="true" />
+          <div id="mobile-more-sheet" className="shell-sheet mobile-only" role="dialog" aria-label="More screens">
+            <div className="shell-sheet-head">
+              <span className="paper-kicker">All Screens</span>
+              <button type="button" className="shell-sheet-close" aria-label="Close menu" onClick={() => setMoreOpen(false)}>&times;</button>
+            </div>
+            <div className="shell-sheet-grid">
+              {moreItems.map(({ key, title, subtitle }) => (
+                <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} onClick={() => setMoreOpen(false)}>
+                  <strong>{title}</strong>
+                  <span>{subtitle}</span>
+                </a>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
       {devPanel}
     </div>
   );

@@ -1,4 +1,4 @@
-.rankup-screen { max-width: 390px; margin-inline: auto; padding: 24px 20px 26px; display: grid; gap: 24px; background: var(--bg-overlay); }
+.rankup-screen { max-width: 430px; margin-inline: auto; padding: 24px 20px 26px; display: grid; gap: 24px; background: var(--bg-overlay); }
 .rankup-ready { padding: 10px 12px; border: 1px solid var(--accent-indigo-border); border-radius: 12px; background: var(--accent-indigo-bg); color: var(--accent-indigo); font-size: 12px; }
 .app-shell .rankup-cert, .app-shell .rankup-demotion { border-radius: 20px; }
 .rankup-cert { position: relative; display: grid; justify-items: center; text-align: center; gap: 8px; min-height: 466px; padding: 23px 23px 35px; border: 1.5px solid var(--ink-primary); }

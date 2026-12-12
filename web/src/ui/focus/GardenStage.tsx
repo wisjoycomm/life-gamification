@@ -29,6 +29,7 @@ type Props = {
   onRollSeed?: () => void;
   onSelectBiome?: (biome: GardenBiome) => void;
   onEnterZen?: () => void;
+  onPopupChange?: (open: boolean) => void;
 };
 
 function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "grown" | "withered">) {
@@ -79,11 +80,12 @@ export default function GardenStage({
   onRollSeed,
   onSelectBiome,
   onEnterZen,
+  onPopupChange,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen });
-  callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen };
+  const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange });
+  callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange };
   const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
@@ -98,6 +100,7 @@ export default function GardenStage({
       onSelectSpecies: (choice) => callbacksRef.current.onSelectSpecies?.(choice),
       onRollSeed: () => callbacksRef.current.onRollSeed?.(),
       onSelectBiome: (nextBiome) => callbacksRef.current.onSelectBiome?.(nextBiome),
+      onPopupChange: (open) => callbacksRef.current.onPopupChange?.(open),
     });
     controllerRef.current = controller;
     return () => {

@@ -10,7 +10,7 @@ export const STAT_KEYS = [
 ] as const;
 
 export type StatKey = (typeof STAT_KEYS)[number];
-export type StatBlock8 = Record<StatKey, number>; // 1.0 .. 10.0 (0.1 step)
+export type StatBlock8 = Record<StatKey, number>; // 1.0 .. 6.0 (0.1 step; hard cap MAX_STAT = 6)
 
 export interface StatEntry {
   value: number;         // e.g. 2.5 (tenths precision)
@@ -23,7 +23,7 @@ export interface StatEntry {
 
 export type TempoMode = 'normal' | 'sprint' | 'recovery';
 export type DifficultyMode = 'casual' | 'hardcore';
-export type ThemeId = 'warm-paper' | 'minimal-white' | 'tarot-arcana' | 'solo-dark';
+export type ThemeId = 'warm-paper' | 'minimal-white' | 'sakura-parchment' | 'forest-moss' | 'tarot-arcana' | 'solo-dark';
 
 export interface ComebackPact {
   active: boolean;
@@ -152,7 +152,9 @@ export interface GameRunResult {
 | `POST /api/v1/vault/webauthn/...` | Platform biometric challenge & assertion | Unlocks biometric wrapped DEK |
 | `GET / POST /api/v1/skills` | Manage unlimited `PROF` portfolio skills | Validates `https://` artifact URLs |
 | `POST /api/v1/hub/runs/start` · `complete` | Issue & verify Game Hub `runToken` | Deducts Mana & awards Shards/Seeds/Boss DMG |
-| `POST /api/v1/health/webhook/:userToken` | Receive iOS Shortcut / Health telemetry | HMAC/token verified |
+| `GET /api/v1/health/signals` · `POST /api/v1/health/manual` | List & manually submit `HealthSignal` rows | Auth required; server forces `source: "manual"` |
+| `POST /api/v1/health/webhook/secret` · `POST /api/v1/health/webhook/{userId}` | Issue per-user HMAC secret & ingest iOS Shortcut telemetry | HMAC-SHA256 verified (`X-Signature`, `X-User-ID` or `{userId}`) |
+| `GET /api/v1/health/strava/connect` · `callback` · `POST /api/v1/health/strava/sync` | Server-side Strava OAuth & deduplicated activity sync | Auth required; OAuth tokens stay server-only |
 | `GET /api/v1/reports?period=weekly\|monthly\|yearly` | Aggregated Chronicle data (no Vault data) | Auth required |
 | `GET /ws/v1/party` | WebSocket: Live Focus Garden, Cheer, Boss Raid | Authenticated cookie upgrade |
 

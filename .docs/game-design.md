@@ -44,7 +44,7 @@ One-tap ticks never grant instant unbounded stat jumps. Every action awards **in
 
 To advance to **Level `L`** ($L \ge 2$), the user must satisfy **both** gates:
 1. **Total Sum Gate:** $\sum_{i=1}^{8} \text{Stat}_i \ge 18.0 + (L - 2) \times 8.0$
-   - `Lv.2 >= 18.0`, `Lv.3 >= 26.0`, `Lv.4 >= 34.0`, `Lv.5 >= 42.0`...
+   - `Lv.2 >= 18.0`, `Lv.3 >= 26.0`, `Lv.4 >= 34.0`, `Lv.5 >= 42.0` *(max reachable level with hard cap `6.0` per stat)*
 2. **Minimum Floor Gate:** $\min(\text{8 Primary Stats}) \ge L$
    - `Lv.2` requires every stat `>= 2.0`; `Lv.3` requires every stat `>= 3.0`.
 

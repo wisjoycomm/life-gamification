@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"life-gamification/server/internal/api"
+	"life-gamification/server/internal/health"
 	"life-gamification/server/internal/store"
 	"log"
 	"net/http"
@@ -22,7 +23,16 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	h, err := api.New(s, *origin)
+	var opts []api.Option
+	if cfg.StravaClientID != "" && cfg.StravaClientSecret != "" && cfg.StravaRedirectURL != "" && cfg.StravaStateKey != "" {
+		opts = append(opts, api.WithStrava(health.Strava{
+			ClientID:     cfg.StravaClientID,
+			ClientSecret: cfg.StravaClientSecret,
+			RedirectURL:  cfg.StravaRedirectURL,
+			StateKey:     []byte(cfg.StravaStateKey),
+		}))
+	}
+	h, err := api.New(s, *origin, opts...)
 	if err != nil {
 		log.Fatal(err)
 	}

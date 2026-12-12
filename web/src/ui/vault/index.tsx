@@ -133,14 +133,14 @@ function VaultAccount({ accountId, biometric, children }: { accountId: string; b
 
 export const useVault = () => useContext(Vault);
 
-export function VaultGate({ children }: { children: ReactNode }) {
+export function VaultGate({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
   const vault = useVault();
   return vault && !vault.recoveryPhrase && (vault.disabled === true || vault.unlocked)
     ? <div key={vault.epoch}>{children}</div>
-    : <VaultLockScreen />;
+    : <VaultLockScreen embedded={embedded} />;
 }
 
-export function VaultLockScreen() {
+export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {}) {
   const vault = useVault();
   const passwordId = useId();
   const [busy, setBusy] = useState(false);
@@ -187,7 +187,7 @@ export function VaultLockScreen() {
     catch { setError("Could not enable the vault. Try again."); }
     finally { setBusy(false); }
   }
-  return <section className="paper-screen paper-lock" aria-label="Personal Vault">
+  const card = (
     <Card className="paper-lock-card">
       <p className="paper-badge indigo">{disabled ? "Vault off" : "Session-locked vault"}</p>
       <svg width="68" height="76" viewBox="0 0 68 76" aria-hidden="true" className="paper-lock-icon">
@@ -195,7 +195,7 @@ export function VaultLockScreen() {
         <rect y="26" width="68" height="50" rx="10" fill="currentColor" />
         <circle cx="34" cy="51" r="6" fill="var(--bg-card)" />
       </svg>
-      <h1>Personal Vault</h1>
+      {embedded ? <h2>Personal Vault</h2> : <h1>Personal Vault</h1>}
       <p className="paper-lock-description">
         {disabled
           ? "Personal Vault lock is turned off. Your CHA Relationship Diary and SOUL Chronicle open directly without a password."
@@ -252,8 +252,9 @@ export function VaultLockScreen() {
         </>}
       </div>
     </Card>
-    <ButtonLink href="#status" className="paper-secondary paper-lock-exit">Back to Status</ButtonLink>
-  </section>;
+  );
+  if (embedded) return <div className="paper-lock-inline" aria-label="Personal Vault">{card}</div>;
+  return <section className="paper-screen paper-lock" aria-label="Personal Vault">{card}</section>;
 }
 
 // Use only inside VaultGate: lock unmounts the document, including unsaved form inputs.
