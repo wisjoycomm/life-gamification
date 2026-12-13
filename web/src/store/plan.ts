@@ -1,11 +1,30 @@
 import { create } from "zustand";
-import type { MaintenancePlan } from "../core-engine";
-import { db } from "./store";
+import type { MaintenancePlan, StatKey } from "../core-engine";
+import type { DailyQuest } from "../core-engine/quest-generator";
+import {
+  calculateActionXp,
+  evaluateRubricAnswer,
+  type ProofType,
+  type RubricResult,
+} from "../core-engine/scoring";
+import { db, useStore } from "./store";
 
 export const questIds = ["focus", "run", "friend", "vow"] as const;
 type QuestId = (typeof questIds)[number];
 type Tempo = MaintenancePlan["tempoMode"];
 type QuestProgress = { doneOn?: string; scheduledFor?: string };
+
+export interface DailyQuestCompletion {
+  questId: string;
+  statKey: StatKey;
+  slot: DailyQuest["slot"];
+  proofType: ProofType;
+  xpAwarded: number;
+  durationMinutes?: number;
+  rubricScore?: number;
+  note?: string;
+  completedAt: string;
+}
 
 export interface Plan {
   id: "main";
@@ -14,6 +33,9 @@ export interface Plan {
   sampleWeek: string;
   quests: Record<QuestId, QuestProgress>;
   logs: { day: string; text: string }[];
+  dailyCompletions?: Record<string, DailyQuestCompletion[]>;
+  mysteryRevealedDay?: string;
+  rerollNonce?: number;
 }
 
 export function localDay(date: Date, offset = 0) {
@@ -44,13 +66,33 @@ export function weeklyQuota(plan: Plan, now: Date) {
     const day = plan.quests[id].doneOn;
     return day && day >= start && day <= end ? 1 : 0;
   };
+  let extraPhys = 0;
+  let extraFocusMin = 0;
+  let extraFriends = 0;
+  if (plan.dailyCompletions) {
+    for (const [day, list] of Object.entries(plan.dailyCompletions)) {
+      if (day < start || day > end) continue;
+      for (const item of list) {
+        if (item.statKey === "STR" || item.statKey === "END" || item.statKey === "DEX") extraPhys += 1;
+        else if (item.statKey === "INT" || item.statKey === "PROF") extraFocusMin += item.durationMinutes ?? 25;
+        else if (item.statKey === "CHA") extraFriends += 1;
+      }
+    }
+  }
   const sample = plan.sampleWeek === start;
   return {
-    physicalSessions: { done: sample ? 2 : 0, target: 3 },
-    focusMinutes: { done: (sample ? 340 : 0) + done("focus") * 50, target: 480 },
-    friendTouchpoints: { done: (sample ? 2 : 0) + done("friend"), target: 3 },
+    physicalSessions: { done: (sample ? 2 : 0) + extraPhys, target: 3 },
+    focusMinutes: { done: (sample ? 340 : 0) + done("focus") * 50 + extraFocusMin, target: 480 },
+    friendTouchpoints: { done: (sample ? 2 : 0) + done("friend") + extraFriends, target: 3 },
     restDays: { done: sample ? 1 : 0, target: 2 },
   };
+}
+
+export interface CompleteDailyResult {
+  ok: boolean;
+  xpAwarded: number;
+  rubric?: RubricResult;
+  reason?: string;
 }
 
 interface PlanStore {
@@ -63,6 +105,13 @@ interface PlanStore {
   complete: (id: QuestId, now?: Date) => void;
   reschedule: (now?: Date) => void;
   log: (text: string, now?: Date) => boolean;
+  completeDailyQuest: (
+    quest: DailyQuest,
+    input?: { proofType?: ProofType; answerText?: string },
+    now?: Date,
+  ) => Promise<CompleteDailyResult>;
+  revealMysteryCard: (now?: Date) => void;
+  rerollDailyDeck: () => void;
 }
 
 let loading: Promise<void> | undefined;
@@ -117,6 +166,85 @@ export const usePlanStore = create<PlanStore>((set, get) => {
       return note.length > 0 && note.length <= 200 && update((plan) => ({
         ...plan, logs: [...plan.logs, { day: localDay(now), text: note }],
       }));
+    },
+    revealMysteryCard: (now = new Date()) => update((plan) => {
+      const day = localDay(now);
+      return plan.mysteryRevealedDay === day ? plan : { ...plan, mysteryRevealedDay: day };
+    }),
+    rerollDailyDeck: () => update((plan) => ({
+      ...plan,
+      rerollNonce: (plan.rerollNonce ?? 0) + 1,
+    })),
+    async completeDailyQuest(quest, input = {}, now = new Date()) {
+      const plan = get().plan;
+      if (!plan) return { ok: false, xpAwarded: 0, reason: "Chưa tải được kế hoạch." };
+      const day = localDay(now);
+      const existing = plan.dailyCompletions?.[day] ?? [];
+      if (existing.some((item) => item.questId === quest.id)) {
+        return { ok: false, xpAwarded: 0, reason: "Task này đã hoàn thành hôm nay." };
+      }
+
+      const proofType = input.proofType ?? quest.proofType;
+      const answerText = input.answerText?.trim() ?? "";
+      let rubric: RubricResult | undefined;
+      let quality = 1;
+
+      if (quest.promptQuestion && proofType !== "self_check") {
+        rubric = evaluateRubricAnswer(answerText);
+        if (!rubric.passed) {
+          return { ok: false, xpAwarded: 0, rubric, reason: rubric.feedback };
+        }
+        quality = rubric.quality;
+      }
+
+      const engine = useStore.getState().engine;
+      const statValue = engine?.profile.stats[quest.statKey].value ?? 1;
+      const xpRes = calculateActionXp({
+        tier: quest.tier,
+        proofType,
+        statValue,
+        quality,
+      });
+
+      const entry: DailyQuestCompletion = {
+        questId: quest.id,
+        statKey: quest.statKey,
+        slot: quest.slot,
+        proofType,
+        xpAwarded: xpRes.rawXp,
+        durationMinutes: quest.durationMinutes,
+        rubricScore: rubric?.score,
+        note: answerText || undefined,
+        completedAt: now.toISOString(),
+      };
+
+      update((cur) => {
+        const list = cur.dailyCompletions?.[day] ?? [];
+        return {
+          ...cur,
+          dailyCompletions: {
+            ...(cur.dailyCompletions ?? {}),
+            [day]: [...list, entry],
+          },
+        };
+      });
+
+      if (engine && xpRes.rawXp > 0) {
+        try {
+          await useStore.getState().dispatch({
+            clientEventId: crypto.randomUUID(),
+            occurredAt: now.toISOString(),
+            kind: "award",
+            statKey: quest.statKey,
+            xp: xpRes.rawXp,
+            micro: xpRes.micro,
+          });
+        } catch {
+          // Keep local plan completion even if store dispatch fails in isolated state
+        }
+      }
+
+      return { ok: true, xpAwarded: xpRes.rawXp, rubric };
     },
   };
 });

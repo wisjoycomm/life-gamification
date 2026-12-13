@@ -140,6 +140,43 @@
 .plan-reschedule { margin-top: -2px; }
 .plan-reschedule > span { padding: 0; background: transparent; border: 0; color: var(--ink-secondary); }
 
+.plan-score-card { display: grid; gap: 8px; padding: 11px 13px; margin-block-end: 12px; border-radius: 14px; }
+.plan-score-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-score-num { font: 700 20px/24px var(--font-metrics); color: var(--ink-primary); }
+.plan-grade-pill { padding: 4px 10px; border-radius: 999px; font: 700 11px/14px var(--font-metrics); border: 1px solid var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.plan-grade-pill[data-grade="C"], .plan-grade-pill[data-grade="D"] { border-color: var(--accent-ochre-border); background: var(--accent-ochre-bg); color: var(--accent-ochre); }
+.plan-score-card .ui-stat { font: 600 10px/14px var(--font-metrics); color: var(--ink-secondary); }
+
+.plan-filter-bar { display: grid; gap: 6px; margin-block: 4px 10px; }
+.plan-filter-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
+.plan-filter-chips::-webkit-scrollbar { display: none; }
+.plan-chip { flex: 0 0 auto; min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-well); color: var(--ink-secondary); font: 600 10.5px/1 var(--font-metrics); cursor: pointer; }
+.plan-chip[aria-pressed="true"] { border-color: var(--ink-primary); background: var(--ink-primary); color: var(--bg-paper); }
+.plan-chip[data-done="true"]:not([aria-pressed="true"]) { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.plan-reroll { justify-self: end; border: 0; background: transparent; color: var(--ink-secondary); font: 600 11px/1.2 var(--font-metrics); cursor: pointer; padding: 2px 4px; }
+
+.plan-quest-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-bottom: 4px; }
+.plan-axis-pill { padding: 2px 7px; font: 700 9.5px/12px var(--font-metrics); border-radius: 999px; background: var(--bg-well); border: 1px solid var(--border-hairline); color: var(--ink-primary); }
+.plan-reason-pill, .plan-proof-pill { font: 600 9.5px/12px var(--font-metrics); color: var(--ink-secondary); }
+.plan-psych-pill { padding: 1px 6px; border-radius: 999px; background: var(--accent-indigo-bg); color: var(--accent-indigo); font: 600 9px/12px var(--font-metrics); }
+.plan-quest[data-slot="must_do"][data-done="false"] .plan-reason-pill { color: var(--accent-ochre); font-weight: 700; }
+.plan-quest-links { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
+.plan-inline-action, .plan-deep-link { border: 0; background: transparent; padding: 0; font: 600 11px/16px var(--font-body); color: var(--accent-indigo); cursor: pointer; text-decoration: none; }
+.plan-done-note { color: var(--accent-sage); font-weight: 600; }
+
+.plan-complete-box { display: grid; gap: 8px; margin-top: 10px; padding: 10px; border-radius: 12px; border: 1px solid var(--border-hairline); background: var(--bg-well); }
+.plan-proof-select, .plan-rubric-field { display: grid; gap: 4px; font: 600 10.5px/14px var(--font-body); color: var(--ink-secondary); }
+.plan-rubric-input { resize: vertical; min-height: 66px; font-size: 12px; line-height: 1.4; }
+.plan-rubric-live { margin: 0; font: 500 10.5px/15px var(--font-body); color: var(--accent-ochre); }
+.plan-rubric-live.pass { color: var(--accent-sage); }
+.plan-quest-error { margin: 0; color: var(--accent-brick); font: 600 11px/15px var(--font-body); }
+.plan-complete-actions { display: flex; justify-content: flex-end; }
+
+.plan-mystery { margin-block-end: 14px; padding: 0; border-radius: 14px; overflow: hidden; border-style: dashed; }
+.plan-mystery-sealed { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; background: color-mix(in srgb, var(--accent-indigo-bg) 45%, var(--bg-card)); }
+.plan-mystery-sealed strong { display: block; margin-top: 2px; font: 700 12.5px/17px var(--font-body); }
+.plan-mystery-open { margin: 0; padding: 0; list-style: none; }
+
 .plan-log { padding: 2px 12px 2px 15px; border: 1px solid var(--border-hairline); border-radius: 14px; min-height: 52px; background: var(--bg-card); }
 .plan-log .ui-field { flex: 1; min-width: 0; }
 .plan-log .ui-input { width: 100%; padding-inline: 0; border: 0; font-size: 13px; }

@@ -1,0 +1,96 @@
+import { expect, test } from "vitest";
+import { starterProfile } from "../ui/status/status-data";
+import {
+  calculateActionXp,
+  computeDailyScore,
+  evaluateQuizAttempt,
+  evaluateRubricAnswer,
+} from "./scoring";
+
+test("calculateActionXp rewards stronger proofs over self-check and scales by band & quality", () => {
+  const selfTick = calculateActionXp({ tier: "standard", proofType: "self_check", statValue: 2.0 });
+  const timer = calculateActionXp({ tier: "standard", proofType: "timer_output", statValue: 2.0 });
+  const rubric = calculateActionXp({ tier: "standard", proofType: "quiz_rubric", statValue: 2.0 });
+  const health = calculateActionXp({ tier: "standard", proofType: "health_sync", statValue: 2.0 });
+  const artifact = calculateActionXp({ tier: "standard", proofType: "artifact", statValue: 2.0 });
+  const friend = calculateActionXp({ tier: "standard", proofType: "friend_witness", statValue: 2.0 });
+
+  expect(selfTick.micro).toBe(true);
+  expect(timer.micro).toBe(false);
+  expect(selfTick.rawXp).toBeLessThan(timer.rawXp);
+  expect(timer.rawXp).toBeLessThan(rubric.rawXp);
+  expect(rubric.rawXp).toBeLessThan(health.rawXp);
+  expect(health.rawXp).toBeLessThan(artifact.rawXp);
+  expect(artifact.rawXp).toBeLessThan(friend.rawXp);
+
+  const rejected = calculateActionXp({ tier: "deep", proofType: "quiz_rubric", statValue: 2.5, quality: 0.15 });
+  expect(rejected.rawXp).toBe(0);
+
+  const highStreak = calculateActionXp({ tier: "deep", proofType: "timer_output", statValue: 5.2, streakDays: 10 });
+  expect(highStreak.rawXp).toBeGreaterThan(150);
+});
+
+test("evaluateRubricAnswer rejects short/spam entries and passes specific Vietnamese reflection with next step", () => {
+  const spam = evaluateRubricAnswer("ok ok ok ok ok");
+  expect(spam.passed).toBe(false);
+  expect(spam.score).toBeLessThan(30);
+
+  const tiny = evaluateRubricAnswer("xong roi");
+  expect(tiny.passed).toBe(false);
+
+  const thoughtful = evaluateRubricAnswer(
+    "Hôm nay tập trung đọc 30 trang tài liệu kiến trúc vì muốn giải quyết nút thắt sync; ngày mai sẽ viết test xác minh luôn.",
+  );
+  expect(thoughtful.passed).toBe(true);
+  expect(thoughtful.score).toBe(100);
+  expect(thoughtful.criteria).toEqual({ specificity: 40, insight: 30, nextStep: 30 });
+});
+
+test("evaluateQuizAttempt enforces 75% pass bar across MCQ and rubric questions", () => {
+  const questions = [
+    { id: "q1", kind: "mcq" as const, optionScores: [1, 0, 0.5] },
+    { id: "q2", kind: "rubric" as const },
+  ];
+
+  const pass = evaluateQuizAttempt(questions, [
+    { questionId: "q1", kind: "mcq", selectedIndex: 0 },
+    {
+      questionId: "q2",
+      kind: "rubric",
+      text: "Đã chạy 5km ở nhịp đều vì tuần qua ngủ đủ hơn, tuần này sẽ giữ đều 3 buổi chạy nhẹ.",
+    },
+  ]);
+  expect(pass.passed).toBe(true);
+  expect(pass.pct).toBe(100);
+
+  const fail = evaluateQuizAttempt(questions, [
+    { questionId: "q1", kind: "mcq", selectedIndex: 1 },
+    { questionId: "q2", kind: "rubric", text: "done" },
+  ]);
+  expect(fail.passed).toBe(false);
+  expect(fail.pct).toBeLessThan(75);
+});
+
+test("computeDailyScore combines must-do, quota, balance, and vows into S..D grade", () => {
+  const s = computeDailyScore({
+    mustDoDone: 3,
+    mustDoTotal: 3,
+    quotaRatio: 1,
+    stats: starterProfile.stats,
+    vowsKept: 1,
+    vowsTotal: 1,
+  });
+  expect(s.score).toBeGreaterThanOrEqual(85);
+  expect(["S", "A"]).toContain(s.grade);
+
+  const low = computeDailyScore({
+    mustDoDone: 0,
+    mustDoTotal: 3,
+    quotaRatio: 0.1,
+    stats: starterProfile.stats,
+    vowsKept: 0,
+    vowsTotal: 1,
+  });
+  expect(low.score).toBeLessThan(35);
+  expect(low.grade).toBe("D");
+});

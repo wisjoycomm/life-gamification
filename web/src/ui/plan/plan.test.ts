@@ -1,6 +1,8 @@
 import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
+import { generateDailyDeck } from "../../core-engine/quest-generator";
 import { cheatDayStatus, usePlanStore, weeklyQuota } from "../../store/plan";
+import { starterProfile } from "../status/status-data";
 
 it("updates before IndexedDB resolves, keeps health read-only, and reloads week-scoped progress", async () => {
   const sunday = new Date(2026, 0, 4, 12);
@@ -34,4 +36,37 @@ it("updates before IndexedDB resolves, keeps health read-only, and reloads week-
   await state().load(tuesday);
   expect(state().plan?.tempo).toBe("sprint");
   expect(state().plan?.logs).toEqual([{ day: "2026-01-05", text: "A short walk" }]);
+
+  const quota = weeklyQuota(state().plan!, tuesday);
+  const deck = generateDailyDeck({
+    profile: starterProfile,
+    dayKey: "2026-01-06",
+    tempo: "normal",
+    quotas: {
+      physicalSessions: quota.physicalSessions,
+      focusMinutes: quota.focusMinutes,
+      friendTouchpoints: quota.friendTouchpoints,
+    },
+  });
+  const rubricQuest = deck.allQuests.find((q) => Boolean(q.promptQuestion)) ?? deck.allQuests[0];
+  if (rubricQuest.promptQuestion) {
+    const failed = await state().completeDailyQuest(rubricQuest, { proofType: "quiz_rubric", answerText: "ngắn" }, tuesday);
+    expect(failed.ok).toBe(false);
+  }
+  const ok = await state().completeDailyQuest(
+    rubricQuest,
+    {
+      proofType: rubricQuest.promptQuestion ? "quiz_rubric" : "timer_output",
+      answerText: "Hôm nay tập trung làm bài vì muốn cải thiện rõ ràng, ngày mai sẽ giữ nhịp đều.",
+    },
+    tuesday,
+  );
+  expect(ok.ok).toBe(true);
+  expect(ok.xpAwarded).toBeGreaterThan(0);
+
+  state().revealMysteryCard(tuesday);
+  expect(state().plan?.mysteryRevealedDay).toBe("2026-01-06");
+  const prevNonce = state().plan?.rerollNonce ?? 0;
+  state().rerollDailyDeck();
+  expect(state().plan?.rerollNonce).toBe(prevNonce + 1);
 });

@@ -26,3 +26,29 @@
   .rankup-screen { min-height: 100dvh; align-content: start; }
 }
 @media (min-width: 760px) { .rankup-screen { max-width: 560px; margin-top: 0; border-radius: 24px; } }
+
+.rankup-trial { display: grid; gap: 14px; padding: 18px; border-radius: 20px; }
+.rankup-trial-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.rankup-trial-head h2 { margin-top: 2px; font-size: 17px; line-height: 22px; }
+.rankup-axis-pick { display: flex; flex-wrap: wrap; gap: 6px; }
+.rankup-axis-btn { min-height: 32px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--border-hairline); background: var(--bg-well); color: var(--ink-secondary); font: 700 11px/1 var(--font-metrics); cursor: pointer; }
+.rankup-axis-btn[data-locked="true"] { border-color: var(--accent-indigo-border); color: var(--accent-indigo); }
+.rankup-axis-btn[aria-pressed="true"] { background: var(--ink-primary); border-color: var(--ink-primary); color: var(--bg-paper); }
+
+.rankup-quiz-body { display: grid; gap: 12px; }
+.rankup-quiz-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.rankup-question { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-paper); }
+.rankup-question legend { font: 600 12.5px/18px var(--font-body); padding-inline: 2px; color: var(--ink-primary); }
+.rankup-options { display: grid; gap: 6px; }
+.rankup-option { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--border-hairline); background: var(--bg-card); font: 500 12px/17px var(--font-body); cursor: pointer; }
+.rankup-option input { margin-top: 3px; flex-shrink: 0; }
+.rankup-hint { margin: 0; font: 500 11px/15px var(--font-body); color: var(--ink-secondary); }
+.rankup-textarea { width: 100%; resize: vertical; min-height: 70px; font-size: 12.5px; line-height: 1.45; }
+.rankup-q-feedback { margin: 0; font: 600 11px/15px var(--font-body); }
+.rankup-q-feedback.pass { color: var(--accent-sage); }
+.rankup-q-feedback.fail { color: var(--accent-brick); }
+.rankup-quiz-actions { display: flex; justify-content: flex-end; }
+.rankup-result { padding: 10px 12px; border-radius: 12px; font: 600 12px/18px var(--font-body); border: 1px solid var(--border-hairline); }
+.rankup-result.pass { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.rankup-result.fail { border-color: var(--accent-brick-border); background: var(--accent-brick-bg); color: var(--accent-brick); }
+.rankup-result p { margin: 4px 0 0; font-weight: 500; }

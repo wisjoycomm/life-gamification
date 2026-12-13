@@ -98,3 +98,35 @@ Stats can go **both up and down** so the character always reflects current life 
 - **Random Discovery (`15–25%`):** Completed Focus trees and Health syncs can drop rare Garden decorations or Camp relics.
 - **Chronicle Reports (`Weekly`, `Monthly`, `Yearly`):** Auto-generated Paper summaries highlighting trees grown, `km` moved, top `PROF` skill, crossed-off `SOUL` dreams, and `Peak Level`.
 - **Shareable Paper Card:** Client-rendered SVG/PNG export of the Character or Period Report. **Never reads or exposes Personal Vault (`CHA` / `SOUL`) data.**
+
+---
+
+## 8. Proof-Weighted Scoring, Daily Quest Generator & Hybrid Trials
+
+- **Proof-Weighted XP Formula (`scoring.ts`):**
+  - `rawXp = round(BaseXP(tier) * ProofMultiplier * BandMultiplier * StreakFactor * QualityFactor)`
+  - Tiers: `micro = 30`, `standard = 90`, `deep = 150`, `milestone = 240`.
+  - Proof multipliers: `self_check = 0.65×`, `timer_output = 1.0×`, `quiz_rubric = 1.05×`, `health_sync = 1.15×`, `artifact = 1.2×`, `friend_witness = 1.25×`.
+- **Rubric Evaluation & Anti-Spam:** Open reflections require minimum length, lexical variety, and are scored out of `100` across Specificity (`40`), Insight (`30`), and Next Step (`30`) with passing threshold `>= 60` (`>= 75%` for Rank-Up Trials).
+- **Daily Execution Score (`0–100`):** Weighted `40%` Must-Do completion + `30%` Weekly Quota progress + `20%` 8-Stat Balance + `10%` Vow integrity (`S >= 90`, `A >= 78`, `B >= 65`, `C >= 50`, `D < 50`).
+- **8-Axis Daily Quest Generator (`quest-generator.ts`):** Ranks all 8 axes daily by bottleneck gap from mean, lowest-stat floor, rust/warning state, rank ceiling lock, weekly quota deficits, and Tempo mode (`Normal` / `Sprint` / `Recovery`), producing 3 Must-Do tasks, all 8 category quests, and 1 CD7 Mystery Card.
+- **Hybrid Trial Engine (`question-engine.ts`):** Deterministic offline bank across all 8 axes (2 MCQs + 1 Rubric prompt per Rank-Up Trial, plus 8-axis Calibration Quiz) with optional AI provider fallback.
+
+---
+
+## 9. Psychology & Game-Studies Foundations
+
+- **Self-Determination Theory (Deci & Ryan):**
+  - *Autonomy*: `Tempo` switching, optional `Cheat Day`, user-selected `ACT` core values, and choice of daily quests/proofs.
+  - *Competence*: Stat-band calibrated difficulty, `Rank-Up Breakthrough` trials at integer ceilings, and `Flow` channel pacing (`Csikszentmihalyi`).
+  - *Relatedness*: Co-op Focus Presence, Boss Raids, and private `CHA` relationship ledger.
+- **Overjustification Effect Guard (`Deci et al.`):**
+  - `SOUL` Check-ins grant XP at most once per calendar day (`micro: false`) and reject shallow spam via 3-criteria Rubric feedback so intrinsic reflection is not corrupted into empty XP grinding.
+- **Fogg Behavior Model (`B = MAP`):**
+  - Low-friction triggers: `<5m` tiny first steps in `BUCKET_STARTER_PACK` and scaled `12–15m` onboarding tasks at low stat bands.
+- **WOOP & Implementation Intentions (`Oettingen & Gollwitzer`):**
+  - `Life Goals` combine Desired Outcome, Inner Obstacle contrast, and concrete `If [trigger] -> Then [tiny action]` scripts.
+- **ACT Values & Schwartz Value Theory (`Hayes / Schwartz`):**
+  - `VALUE_CARDS` (`12` domains) + Socratic prompts convert blank-page paralysis into personal principles before writing action steps.
+- **Octalysis CD7 + Compassionate Loss Aversion:**
+  - Sealed daily Mystery Card (`CD7` curiosity/variable reward) and `Comeback Pact` (`1.5x` recovery after demotion) sustain retention without punishing burnout.
