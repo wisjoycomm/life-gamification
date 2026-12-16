@@ -2,7 +2,7 @@
 .hub-content { min-width: 0; max-width: 430px; margin-inline: auto; padding: 0 20px 20px; }
 .hub-content h1 { font-size: 21px; line-height: 28px; }
 .hub-mobile-header { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border-divider); }
-.hub-desktop { display: none; }
+.hub-portfolio, .hub-desktop { display: none; }
 .hub-pill { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-hairline); border-radius: 999px; padding: 4px 10px; background: var(--bg-well); color: var(--ink-secondary); font: 700 9px/11px var(--font-metrics); }
 .hub-pill.indigo { background: var(--accent-indigo-bg); border-color: var(--accent-indigo-border); color: var(--accent-indigo); }
 .hub-pill.sage { background: var(--accent-sage-bg); border-color: var(--accent-sage-border); color: var(--accent-sage); }
@@ -47,31 +47,57 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 
 /* The sidebar and central grid fit before the optional D2 portfolio does. */
 @media (min-width: 760px) {
-  .hub-content { max-width: 560px; margin-inline: auto; padding: 0; }
+  .hub-content { max-width: 796px; margin-inline: auto; padding: 0; }
   .hub-notice { margin-top: 8px; line-height: 16px; }
   .hub-mobile, .hub-mobile-header, .hub-sdk { display: none; }
   .hub-desktop { display: inline; }
   .hub-raid { min-height: 330px; padding: 19px 23px; border-radius: 18px; }
   .raid-tag { min-height: 24px; }
   .raid-mana, .raid-crit { position: absolute; display: inline-flex; min-height: 26px; background: #faf8f4; color: #3730a3; font-size: 11px; }
-  .raid-mana { top: 17px; right: 23px; min-width: 135px; }
+  .raid-mana { top: 17px; right: 23px; min-width: 135px; min-height: 28px; }
   .hub-raid h2 { margin-top: 12px; font-size: 22px; line-height: 30px; }
   .hub-raid progress { height: 10px; margin-top: 8px; }
   .raid-meta { padding: 0; font-size: 11px; line-height: 15px; }
   .raid-art { top: 134px; right: auto; left: 50%; width: 140px; transform: translateX(-50%); }
   .raid-slash { display: initial; }
-  .raid-crit { top: 142px; left: calc(50% + 68px); color: #b91c1c; }
+  .raid-crit { min-width: 112px; top: 141px; left: calc(50% + 68px); color: #b91c1c; }
   .hub-raid .ui-button { position: absolute; left: 23px; bottom: 19px; min-width: 186px; min-height: 38px; font-size: 12px; }
-  .hub-games { margin-top: 20px; padding: 17px 19px 21px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
+  .hub-games { min-height: 336px; margin-top: 20px; padding: 17px 19px 21px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
   .hub-kicker { font-size: 11px; line-height: 15px; }
-  .hub-grid { gap: 12px; margin-top: 16px; }
-  .hub-game { min-height: auto; padding: 15px 17px; background: var(--bg-paper); }
+  .hub-grid { gap: 16px; margin-top: 17px; }
+  .hub-game { min-height: 124px; padding: 13px 15px; gap: 5px; background: var(--bg-paper); }
   .hub-custom-game { background: var(--bg-well); }
-  .hub-game strong { margin-top: 7px; font-size: 15px; line-height: 21px; }
+  .hub-game strong { margin-top: 5px; font-size: 15px; line-height: 21px; }
   .hub-game-description { font-size: 12px; line-height: 17px; }
-  .hub-steam { min-height: auto; padding: 16px 19px; }
-  .hub-steam h3 { margin-top: 10px; font-size: 15px; line-height: 21px; }
+  .hub-steam { min-height: 138px; padding: 15px 19px; }
+  .hub-steam h3 { margin-top: 13px; font-size: 15px; line-height: 21px; }
   .hub-steam p { margin-top: 6px; }
   .hub-steam .ui-button { margin-top: 12px; min-height: 36px; padding: 6px 16px; font-size: 12px; }
   .dungeon { margin-top: 0; }
+}
+
+@media (min-width: 960px) {
+  .raid-tag { min-width: 274px; }
+  .raid-mana { min-width: 162px; }
+  .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hub-game .hub-pill { min-width: 108px; min-height: 22px; }
+  .hub-steam { padding-right: 200px; }
+  .hub-steam .ui-button { position: absolute; top: 49px; right: 23px; margin: 0; width: 160px; padding-inline: 6px; font-size: 11px; }
+}
+
+@media (min-width: 1240px) {
+  .hub-view { display: grid; grid-template-columns: minmax(0, 796fr) minmax(310px, 344fr); gap: 24px; }
+  .hub-content { width: 100%; max-width: none; }
+  .hub-games:has(.hub-notice:not(:empty)) { padding-bottom: 10px; }
+  .hub-games .hub-notice:not(:empty), .hub-notice:not(:empty) + .hub-grid { margin-top: 4px; }
+  .hub-portfolio { align-self: start; display: grid; align-content: start; gap: 10px; min-height: 844px; padding: 19px; border-radius: 16px; }
+  .hub-portfolio header { display: flex; align-items: start; justify-content: space-between; gap: 4px; }
+  .hub-portfolio h2 { font-size: 19px; line-height: 26px; }
+  .hub-skills { display: grid; align-content: start; min-height: 188px; margin-top: 2px; gap: 10px; color: var(--ink-secondary); font-size: 12px; }
+  .hub-skill { color: var(--ink-primary); overflow-wrap: anywhere; min-height: 56px; padding: 9px 11px; border-radius: 10px; background: var(--bg-paper); font-size: 12px; }
+  .hub-skill p { margin-top: 3px; color: var(--accent-indigo); font: 500 10px/14px var(--font-metrics); }
+  .hub-paper-title { margin-top: 8px; padding-top: 16px; font-size: 18px; line-height: 25px; border-top: 1px solid var(--border-divider); }
+  .hub-paper { min-height: 444px; font-size: 12px; }
+  .hub-paper svg.chronicle-card { width: 100%; height: auto; max-height: 444px; }
+  .hub-portfolio .ui-button { margin-top: 8px; border-radius: 999px; font-size: 12px; }
 }
