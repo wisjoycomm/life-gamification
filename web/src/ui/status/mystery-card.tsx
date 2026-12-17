@@ -31,7 +31,7 @@ export function MysteryCard() {
     <Card className="status-mystery">
       <div aria-live="polite">
         <p className="paper-kicker paper-pill paper-ochre">CD7 &middot; Daily Mystery Card</p>
-        <h2>{daily?.revealed ? quest?.[0] : "Sealed Envelope \u00b7 Reveal Wildcard"}</h2>
+        <h2>{daily?.revealed ? quest?.[0] : <>Sealed<span className="mobile-only"> Envelope &middot; Reveal Wildcard</span></>}</h2>
         <p className={daily?.revealed ? "" : "desktop-only"}>
           {daily?.revealed ? `Quest reward: ${quest?.[1]}` : "Reveal today's wildcard quest for a Mystery Seed or Hub Ticket."}
         </p>

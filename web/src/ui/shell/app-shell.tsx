@@ -22,6 +22,7 @@ import { starterProfile } from "../status/status-data";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { primaryViews, resolveView, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
+import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
 import "../status/status.css";
 import "../rankup/rankup.css";
@@ -110,8 +111,8 @@ function Shell() {
       <aside className="shell-sidebar">
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">Paper Journal &middot; 8 Stats</span></header>
         <nav className="shell-nav" aria-label="Main">
-          {sidebarViews.map(([key, label], index) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={index >= primaryViews.length ? "desktop-only" : undefined}>
+          {sidebarViews.map(([key, label]) => (
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
               <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; Vault</small>}
             </a>
           ))}
@@ -136,6 +137,7 @@ function Shell() {
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
         {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing the sample profile.</p>}
         {screens[view]}
+        {view === "status" && <WorkspacePreview />}
       </main>
       {moreOpen && (
         <>

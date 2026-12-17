@@ -6,7 +6,9 @@ import { STAT_KEYS, type Profile } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
 import { useStore } from "../../store/store";
-import { Button, Card, StatValue } from "../primitives";
+import { buildChronicle } from "../reports/chronicle";
+import { PaperCard } from "../reports/paper-card";
+import { Button, ButtonLink, Card, StatValue } from "../primitives";
 import { starterProfile } from "../status/status-data";
 import "./hub.css";
 
@@ -111,6 +113,7 @@ export default function GameHub() {
   }
 
   const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? starterProfile, { shards: 0, themeId: defaultTheme, runToken: "" });
+  const monthly = engine && buildChronicle(engine, "Monthly", new Date());
   const combat = displaySnapshot.combatStats;
   const mana = `${displaySnapshot.mana} Mana`;
   const stats = `HP ${combat.hp} · ATK ${combat.physAtk} · CRIT ${combat.critPct}%`;
@@ -157,5 +160,16 @@ export default function GameHub() {
         </Card>
       </>}
     </div>
+    <Card className="hub-portfolio">
+      <header><h2><a href="#prof">PROF Skill Portfolio</a></h2><span className="hub-pill indigo">PROF &middot; {displaySnapshot.stats.PROF}</span></header>
+      <div className="hub-skills">
+        {player?.skills.length ? player.skills.toSorted((a, b) => b.mastery - a.mastery).slice(0, 3).map((skill, index) => (
+          <Card className="hub-skill" key={index}><strong>{skill.name}</strong><p>Mastery &middot; {skill.mastery}</p></Card>
+        )) : <p>{loading ? "Loading skills..." : player ? "No skills logged yet." : "Portfolio unavailable."}</p>}
+      </div>
+      <h2 className="hub-paper-title">Monthly Paper Card</h2>
+      <div className="hub-paper">{monthly ? <PaperCard report={monthly} cardRef={null} /> : "Monthly activity unavailable."}</div>
+      <ButtonLink href="#reports">Export PNG in Reports</ButtonLink>
+    </Card>
   </div>;
 }
