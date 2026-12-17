@@ -1,30 +1,32 @@
 # Colors by usage count
-- #1C1917: 195
-- #E5DFD3: 139
-- #8C857B: 114
-- #FFFFFF: 77
-- #2D6A4F: 72
-- #FAF8F4: 71
-- #57534E: 68
-- #F3EFE7: 47
-- #B45309: 36
-- #3730A3: 35
-- #EDE8DD: 27
-- #E9F5EE: 19
-- #D9D9D9: 17
-- #B7DEC9: 17
-- #C7CCF5: 17
-- #EEF0FF: 16
-- #FEF5E7: 15
-- #F3D19C: 14
-- #D6CFC2: 13
-- #FFFDF7: 4
+- #1C1917: 237
+- #E5DFD3: 198
+- #8C857B: 131
+- #FFFFFF: 108
+- #57534E: 104
+- #2D6A4F: 82
+- #F3EFE7: 77
+- #FAF8F4: 74
+- #B45309: 42
+- #3730A3: 40
+- #D9D9D9: 25
+- #EDE8DD: 24
+- #C7CCF5: 18
+- #F3D19C: 17
+- #E9F5EE: 17
+- #EEF0FF: 17
+- #FEF5E7: 16
+- #B7DEC9: 16
+- #D6CFC2: 15
+- #785541: 9
+- #457D60: 9
+- #88B568: 9
+- #65884A: 7
+- #FFDF93: 6
 - #B91C1C: 4
-- #EFEAE0: 3
-- #CFC7B8: 2
-- #2D6A4F/0.14901961: 2
-- #F6FBF8: 2
-- #E4DEC9: 2
+- #CFC7B8: 3
+- #2D6A4F/0.14901961: 3
+- #FFFDF7: 3
 - #78716C: 2
 - #23272A: 2
 - #303438: 2
@@ -35,61 +37,93 @@
 - #D6D3D1: 2
 - #3F3F46: 2
 - #E8E3D9: 2
+- #EFEAE0: 2
 - #F2B8B5: 2
-- #D5CDBA: 1
+- #0284C7: 2
+- #0F172A: 2
+- #C45B6E: 2
+- #2C1D1F: 2
+- #6EE7B7: 2
+- #EDF5EF: 2
+- #D4AF37: 2
+- #F9EFDF: 2
+- #22D3EE: 2
+- #EEF5FF: 2
+- #D5E8E5: 1
+- #FFF6CF: 1
+- #B1CCC1: 1
+- #8BB29E: 1
+- #ACC886: 1
+- #79985F: 1
+- #88AB66: 1
 - #84A98C: 1
 - #A3B18A: 1
+- #E5EAC5: 1
 - #52B788: 1
+- #F9D781: 1
+- #A0C562: 1
+- #40784B: 1
+- #79AB56: 1
+- #D0D978: 1
 - #FDECEC: 1
+- #F1F5F9: 1
+- #FDF7F5: 1
+- #F7EBE7: 1
+- #0F1A16: 1
+- #172721: 1
+- #130E1C: 1
+- #21172F: 1
+- #0B101B: 1
+- #121C2D: 1
+- #1C1917/0.3: 1
+- #F6FBF8: 1
+- #E4DEC9: 1
 - #F59E0B: 1
 
 # Type styles by usage count
-- Inter Medium 11/14: 32
-- Inter Semi Bold 11/13: 29
-- Liberation Mono Bold 10/14: 27
+- Liberation Mono Semi Bold 11/13: 49
+- Inter Medium 11/14: 41
+- Inter Bold 13/18: 33
+- Liberation Mono Bold 10/14: 31
+- Inter Semi Bold 11/13: 27
+- Liberation Mono Bold 11/15: 26
+- Liberation Mono Bold 10/13: 24
 - Inter Medium 13/18: 21
-- Inter Bold 13/18: 21
-- Liberation Mono Medium 10/14: 21
+- Inter Semi Bold 10/12: 20
 - Liberation Mono Bold 9/11: 20
-- Inter Medium 11/15: 19
-- Inter Semi Bold 10/12: 17
-- Liberation Mono Bold 10/13: 16
+- Inter Medium 11/15: 18
+- Liberation Mono Medium 10/14: 17
 - Inter Medium 11/16: 16
 - Inter Bold 15/21: 15
-- Inter Bold 14/19: 13
-- Liberation Mono Bold 11/15: 11
-- Inter Bold 15/20: 10
-- Inter Bold 12/17: 10
+- Inter Bold 15/20: 12
+- Inter Bold 14/19: 11
 - Inter Medium 12/17: 10
+- Inter Bold 11/14: 9
+- Playfair Display Bold 21/28: 9
+- Liberation Mono Bold 9/12: 9
+- Inter Bold 12/17: 9
 - Liberation Mono Bold 11/13: 8
-- Inter Bold 11/14: 8
-- Liberation Mono Bold 10/12: 8
+- Inter Semi Bold 12/17: 8
+- Liberation Mono Bold 12/17: 8
 - Playfair Display Bold 22/30: 8
-- Inter Semi Bold 11/15: 7
-- Playfair Display Bold 21/28: 7
 - Inter Semi Bold 13/18: 7
 - Inter Semi Bold 10/14: 7
 - Liberation Mono Medium 9/12: 7
-- Inter Semi Bold 12/17: 6
+- Inter Semi Bold 11/15: 6
 - Liberation Mono Bold 13/18: 6
 - Inter Bold 11/13: 5
+- Liberation Mono Bold 10/12: 5
 - Inter Semi Bold 12/14: 5
 - Liberation Mono Medium 11/15: 5
-- Liberation Mono Bold 12/17: 4
-- Liberation Mono Bold 9/12: 4
+- Playfair Display Bold 20/28: 4
 - Inter Bold 12/14: 4
 - Liberation Mono Bold 16/22: 4
-- Playfair Display Bold 20/28: 3
-- Inter Semi Bold 14/19: 3
+- Playfair Display Bold 17/23: 3
 - Inter Bold 16/22: 3
-- Playfair Display Bold 17/23: 2
 - Inter Bold 11/15: 2
-- Inter Bold 10/12: 2
-- Liberation Mono Semi Bold 11/13: 2
 - Playfair Display Bold 18/25: 2
 - Inter Medium 12/18: 2
 - Inter Medium 11/18: 2
-- Liberation Mono Bold 12/22: 2
 - Playfair Display Bold 24/33: 2
 - Inter Bold 18/25: 2
 - Liberation Mono Semi Bold 11/15: 2
@@ -98,12 +132,14 @@
 - Playfair Display Bold 22/28: 1
 - Liberation Mono Bold 50/56: 1
 - Liberation Mono Semi Bold 10/14: 1
+- Inter Bold 10/12: 1
 - Playfair Display Bold 26/36: 1
 - Liberation Mono Medium 14/19: 1
 - Liberation Mono Bold 14/19: 1
 - Playfair Display Bold 28/39: 1
 - Playfair Display Bold 21/29: 1
 - Liberation Mono Bold 12/14: 1
+- Inter Semi Bold 14/19: 1
 - Liberation Mono Bold 36/42: 1
 - Playfair Display Bold 19/26: 1
 - Inter Semi Bold 13/24: 1
