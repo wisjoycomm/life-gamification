@@ -3,64 +3,69 @@
 Visual Source of Truth: [`design/lifeos-rpg-screens.figcraft`](../design/lifeos-rpg-screens.figcraft)
 
 ## 1. Default Theme: Simple Warm Paper & Ink (`warm-paper`)
-Designed for daily habit tracking without neon eye fatigue. All colors live as CSS custom properties on `<html data-theme="...">` so switching themes takes `0ms` with zero React re-renders.
+Designed for daily habit tracking without neon eye fatigue. All colors live as CSS custom properties on `<html data-theme="...">` ([`web/src/config/themes/themes.css`](../web/src/config/themes/themes.css#L15-L143)) and the theme setter updates that attribute directly ([`web/src/config/themes/index.ts`](../web/src/config/themes/index.ts#L71-L102)).
 
 | Token | Hex | Usage |
 |---|---|---|
 | `--bg-paper` | `#FAF8F4` | App screen background |
 | `--bg-card` | `#FFFFFF` | Primary surface cards (`1px solid #E5DFD3`) |
 | `--bg-well` | `#F3EFE7` | Desktop sidebar, inset wells, inactive pills |
-| `--border-hairline` | `#E5DFD3` | Card borders; `#EDE8DD` for list row dividers |
+| `--bg-garden` | `#EFEAE0` | Focus Garden stage base surface |
+| `--bg-overlay` | `#E8E3D9` | Elevated popups & overlay surfaces |
+| `--border-hairline` | `#E5DFD3` | Card borders (`--border-divider: #EDE8DD` for list row dividers) |
 | `--ink-primary` | `#1C1917` | Headings, body, primary solid buttons |
 | `--ink-secondary` | `#57534E` | Metadata & descriptions |
 | `--ink-muted` | `#8C857B` | Section kickers & inactive nav labels |
-| `--accent-sage` | `#2D6A4F` | Positive progress, Buffs, Total Sum Gate (`#E9F5EE` bg / `#B7DEC9` border) |
+| `--accent-sage` | `#2D6A4F` | Positive progress, Buffs, Total Sum Gate (`#E9F5EE` bg / `#B7DEC9` border; `--accent-brand: #2D6A4F`) |
 | `--accent-ochre` | `#B45309` | Bottleneck stat, Cooling contact, Daily Mystery Card (`#FEF5E7` bg / `#F3D19C` border) |
 | `--accent-brick` | `#B91C1C` | Hardcore mode, Boss HP, True Demotion (`#FDECEC` bg / `#F2B8B5` border) |
 | `--accent-indigo` | `#3730A3` | Mana, Game Hub, Rank-Up Test ready, Personal Vault (`#EEF0FF` bg / `#C7CCF5` border) |
 
 ### Typography
-- **Display Headings:** `Playfair Display` (`700`) — screen titles (`Focus Garden`, `Weekly Plan`, `Level 3 Reached`).
-- **UI Body & Controls:** `Inter` (`400 / 500 / 600 / 700`).
-- **Metrics, Timers & Tags:** `Liberation Mono` / `ui-monospace` (`tabular-nums`).
+Self-hosted `@font-face` WOFF2 bundles in [`web/src/config/themes/themes.css`](../web/src/config/themes/themes.css#L1-L13):
+- **Display Headings:** `Playfair Display` (`700`, `Georgia, serif` fallback) — screen titles (`Focus Garden`, `Weekly Plan`, `Level 3 Reached`).
+- **UI Body & Controls:** `Inter` (`400–700`, `system-ui, sans-serif` fallback).
+- **Metrics, Timers & Tags:** `Liberation Mono` / `"Courier New"` / `ui-monospace` (`tabular-nums`).
 
 ### Optional Switchable Skins
-1. `warm-paper` *(Default)*
-2. `minimal-white` (`#FFFFFF` canvas, `#0F172A` ink, `#0284C7` accent)
-3. `sakura-parchment` (`#FDF7F5` blossom paper, `#2C1D1F` ink, `#C45B6E` rose accent)
-4. `forest-moss` (`#0F1A16` botanical dusk, `#EDF5EF` ink, `#6EE7B7` emerald accent)
-5. `tarot-arcana` (`#130E1C` plum parchment, `#D4AF37` antique gold)
-6. `solo-dark` (`#0B101B` dark slate, `#22D3EE` cyan HUD)
+Catalogued in [`web/src/config/themes/index.ts`](../web/src/config/themes/index.ts#L22-L65) and mirrored to Focus Garden palettes in [`web/src/ui/focus/garden-renderer.ts`](../web/src/ui/focus/garden-renderer.ts#L120):
+1. `warm-paper` — *Warm Paper* *(Default light)*
+2. `minimal-white` — *Minimal White* (`#FFFFFF` canvas, `#0F172A` ink, `#0284C7` accent)
+3. `sakura-parchment` — *Sakura Parchment* (`#FDF7F5` blossom cream, `#2C1D1F` ink, `#C45B6E` rose accent)
+4. `forest-moss` — *Forest Moss* (`#0F1A16` botanical dusk, `#EDF5EF` ink, `#6EE7B7` emerald accent)
+5. `tarot-arcana` — *Tarot Arcana* (`#130E1C` plum parchment, `#F9EFDF` ink, `#D4AF37` antique gold)
+6. `solo-dark` — *Solo Dark* (`#0B101B` slate HUD, `#EEF5FF` ink, `#22D3EE` cyan accent)
 
 ### Customizable Octagon Radar Skins
-Configured in [`web/src/config/octagon-skins.ts`](../web/src/config/octagon-skins.ts) with 5 skins (`tier-rpg` default RPG Tiers `0.0–6.0`, `paper-ink`, `astral-gold`, `cyber-neon`, `sakura-bloom`) plus independent presets for Radar (`octagon / circle / arcane / minimal`), Line (`sharp / smooth / double / glow`), and Node (`orb / diamond / star / ring`) styles.
+Configured in [`web/src/config/octagon-skins.ts`](../web/src/config/octagon-skins.ts#L1-L313) with 5 skins (`tier-rpg` *RPG Tiers* `0.0–6.0` `VALUE_TIERS` grading, `paper-ink` *Paper & Ink*, `astral-gold` *Celestial Gold*, `cyber-neon` *Arcane Neon*, `sakura-bloom` *Sakura Watercolor*) plus independent presets for Radar (`octagon / circle / arcane / minimal`), Line (`sharp / smooth / double / glow`), and Node (`orb / diamond / star / ring`) styles, rendered with PixiJS ripple/mote FX ([`web/src/ui/status/octagon-renderer.ts`](../web/src/ui/status/octagon-renderer.ts#L52-L75)) and an interactive axis inspector ([`web/src/ui/status/OctagonStage.tsx`](../web/src/ui/status/OctagonStage.tsx#L260-L302)).
 
 ---
 
 ## 2. Mobile PWA (`390×844`) & Desktop (`1440×900`) Screens
 
 ### 5 Mobile Bottom Bar Tabs (`Status · Plan · Focus · SOUL · More`)
-1. **`S1 · Status`:** Hero header (`Level`, `Peak Level`, `Tempo`, `Health Sync` indicator, `Reports` link), **PixiJS 8-Axis Octagon Stage (with SVG fallback)** framing `-1.0` to `5.0` with `5.1–6.0` genius breakout piercing past the outer ring, interactive axis details, and customizable Octagon skins (highlights minimum bottleneck in Ochre & Rank-Up ready stat in Indigo), **Anti-Imbalance Level Gates** (`Sum >= 18+(L-2)*8` & `Min >= L`), **CD7 Daily Mystery Card** envelope, Buffs strip, quick link to Vault-protected `SOUL` & `PROF`.
-2. **`S2 · Plan`:** **Tempo Mode** (`Normal / Sprint / Recovery`), **Cheat Day** trigger, **Weekly Quota** summary (`STR 2/3 · Focus 6.5/8h · Friends 2/3`), **Rank-Up Test** callout banner, crisp paper checklist with hairline dividers (`Must-Do` vows, `Health Sync` auto-verified items, `Reschedule` option), Quick Log bar.
-3. **`S3 · Focus`:** **PixiJS Painterly 2.5D Living Focus Garden** (5 tree species, 5 biomes, solar/lunar sky lighting, rare mutations & animated tree wonders, shake/rustle physics, Zen mode + procedural wind audio, HiDPI canvas with SVG fallback, `Strict Lock` badge, live Co-op buddy pills), `tabular-nums` timer (`25m / 50m / 90m`), Target stat (`INT` / `PROF`), 1-line output prompt & `CD7` Mystery Seed drop preview.
-4. **`S7 · SOUL Chronicle`:** Vault-protected Identity/Avatar card, **Way of Life** (3–5 principles), **Life Goals** progress bars, and **Bucket List** (crossing off a dream logs a Memory Entry and passes `SOUL` Rank-Up). When locked, the Personal Vault card renders inline inside the tab body so bottom navigation remains accessible.
-5. **`More` Drawer:** Bottom-sheet menu on the 5th bottom-bar slot giving direct access from any mobile tab to **`Hub`**, **`Friends`**, **`PROF`**, and **`Settings`**.
+Implemented in [`web/src/ui/shell/app-shell.tsx`](../web/src/ui/shell/app-shell.tsx#L87-L160) & [`web/src/ui/shell/navigation.ts`](../web/src/ui/shell/navigation.ts#L1-L19):
+1. **`S1 · Status`** ([`status.tsx`](../web/src/ui/status/status.tsx#L35-L83), [`OctagonStage.tsx`](../web/src/ui/status/OctagonStage.tsx#L107-L305)): Hero header (`Level`, `Peak Level`, `Tempo`, local status pill `● Local ready`, `Reports` link on mobile), **PixiJS 8-Axis Octagon Stage (with SVG fallback)** framing `-1.0` to `5.0` with `5.1–6.0` genius breakout piercing past the outer ring, interactive axis click/keyboard inspector, and customizable Octagon skins (highlights minimum bottleneck in Ochre & Rank-Up ready stat in Indigo), **Anti-Imbalance Level Gates** (`Sum >= 18+(L-2)*8` & `Min >= L`), **CD7 Daily Mystery Card** (`localStorage` reveal in [`mystery-card.tsx`](../web/src/ui/status/mystery-card.tsx#L13-L47)), Buffs strip, quick link to `SOUL` & `PROF`.
+2. **`S2 · Plan`** ([`plan/index.tsx`](../web/src/ui/plan/index.tsx#L39-L472)): **Tempo Mode** (`Normal / Sprint / Recovery`), **Cheat Day** trigger, **Daily Execution Score (`0–100`, `Rank S/A/B/C/D`)**, **Weekly Quota** summary (`STR · Focus · Friends · Rest`), **Rank-Up Test** callout banner, **8-Axis Daily Quest Deck** (`Priority` / `All 8` / per-axis filter chips, `Reroll`, Proof-Type selector `0.65×–1.2×` + live Rubric scoring, deep links), sealed/open **CD7 Mystery Card** quest (local XP, no seed or ticket), and **Quick Log** form *(per-row `Reschedule` UI button not yet surfaced)*.
+3. **`S3 · Focus`** ([`focus/index.tsx`](../web/src/ui/focus/index.tsx#L33-L400), [`garden-pcg.ts`](../web/src/ui/focus/garden-pcg.ts#L1-L2076)): **PixiJS Painterly 2.5D Living Focus Garden** (5 species × 26 color variants, 6 rare mutations @ `18%`, 6 animated tree wonders @ `12%`, 36-tree persistent forest, 5 biomes `Hills / Lake / Zen / Cliff / Beach`, GLSL solar/lunar sky + synodic moon phase + swaying grass + tree rim-lighting, shake/rustle leaf physics, Zen mode + Web Audio pink-noise wind, HiDPI canvas with SVG fallback, `Strict Lock` `25s` away -> a local wither record, not a WIS deduction, live Co-op buddy pills awaiting WS wiring), `tabular-nums` timer (`25m / 50m / 90m`), Target stat (`INT` / `PROF`), 1-line output prompt & `CD7` Mystery Seed preview label (`20%`). [Local completion](../web/src/store/focus.ts#L242-L274) grows a tree without calling the server timer or granting XP or seeds.
+4. **`S7 · SOUL Chronicle`** ([`soul/index.tsx`](../web/src/ui/soul/index.tsx#L43-L717), [`soul-guide.ts`](../web/src/core-engine/soul-guide.ts#L12-L291)): Optionally vault-protected Identity/Avatar badge *(initials only)*, **ACT & Schwartz Values Compass** (`12` value cards + Socratic prompts), **Way of Life** (`3–5` principles), **WOOP Life Goals** (`Outcome`, `Obstacle`, `If-Then` + 4 templates) with progress bars, **Bucket List** (`12`-item `<5m` Fogg starter pack + Memory Entry + unconnected `onBucketCrossed` hook), and **SDT Weekly Alignment Check-in** (one XP award per UTC day). When locked, the Personal Vault card renders inline inside the tab body so bottom navigation remains accessible.
+5. **`More` Drawer** ([`app-shell.tsx`](../web/src/ui/shell/app-shell.tsx#L87-L160)): Bottom-sheet menu on the 5th bottom-bar slot giving direct access from any mobile tab to **`Hub`**, **`Friends`**, **`PROF`**, and **`Settings`**.
 
 ### Secondary Screens & Overlays
-- **`S4 · Hub`:** **Roblox-style Game Hub** showing injected SDK stats (`HP`, `ATK`, `CRIT`, `ULT`), Featured **Weekly Co-op Boss Raid** (`#23272A` calm storybook banner), 2×2 **Mini-Games Grid** (`Ink Dungeon`, `Camp Garden`, `Logic Trial`, `+ Your Custom Game`), and Phase 2 **Steam Bridge** card.
-- **`S5 · Friends`:** Public **Co-op Social** header (no password needed to see live focusing friends) + **Personal Vault Status Banner** (`Unlocked for Session · Lock Now`) + encrypted **CHA Relationship Diary** (add any `https://` profile link, closeness slider, sentiment tag, interaction log, cooling reminder). When locked, the Personal Vault card renders inline inside the tab body.
-- **`S6 · Personal Vault Lock`:** Double-bordered paper card (rendered inline inside `SOUL` / `Friends` bodies or via `#vault`, keeping bottom navigation visible) with biometric **Unlock with Face ID / Fingerprint** CTA + Password fallback + auto-lock notice + optional **Skip Vault** opt-out on first setup.
-- **`S8 · PROF Skill Portfolio`:** Shape badge (`T-Shaped` / `Specialist` / `Polymath`), unlimited skills list with individual mastery, `Rusty` indicators, artifact/certificate links, and Scenario Test trigger.
-- **`S9 · Chronicle Reports & Shareable Card`:** `Weekly / Monthly / Yearly` tabs + framed **Paper Card** preview (`Private Vault data strictly excluded`) + PNG export & invite link copy.
-- **`S10 · Rank-Up & Demotion Comeback`:** Wax-seal Level-Up certificate + `True Demotion -> Comeback Pact (1.5x XP)` recovery view.
-- **`D1` & `D2` Desktop Shells:** Persistent left sidebar (`220px`) on `#F3EFE7` well showing all 9 views, Tempo/Vault status, and multi-column workspace layouts.
-- **`Settings`:** 4 tabbed groups (`Themes` for 6 app skins, `Octagon` for 5 skins + radar/line/node customization & `0.0–6.0` tier legend, `Vault` for enabling/disabling Personal Vault with local encrypt/decrypt migration, and `Dev` for the local development sandbox toggle).
+- **`S4 · Hub`** ([`hub/index.tsx`](../web/src/ui/hub/index.tsx#L43-L175)): **Roblox-style Game Hub** showing injected SDK stats (`HP`, `ATK`, `CRIT`; `SOUL ULT —`), Featured **Weekly Co-op Boss Raid** (`Chronos Wyrm`, `20 Mana` button currently disabled preview), 2×2 **Mini-Games Grid** (**playable `Ink Dungeon`** @ `1 Mana` entry -> 8-room `d20` PixiJS crawl; `Camp Garden`, `Logic Trial`, `+ Your Game` static preview cards), Phase 2 **Steam Bridge** card (disabled preview), plus desktop right-column `PROF` top-3 + `Monthly Paper Card`.
+- **`S5 · Friends`** ([`friends/index.tsx`](../web/src/ui/friends/index.tsx#L16-L124)): Public **Co-op Social** header (defaults to `"No friends focusing"` until WS party transport is wired) + **Personal Vault Status Banner** (`VAULT OPEN` / `VAULT OFF`) + optionally encrypted **CHA Relationship Diary** (`https://` profile link, closeness `1–5` slider, `Warmth / Respect / Friction` sentiment, interaction history, `>=14d` cooling reminder).
+- **`S6 · Personal Vault Lock`** ([`vault/index.tsx`](../web/src/ui/vault/index.tsx#L143-L258)): Double-bordered paper card (rendered inline inside `SOUL` / `Friends` or via `#vault`) with biometric **Unlock with Face ID / Fingerprint**, Password + Recovery Key flow, auto-lock notice, and **Skip Vault** opt-out on first setup.
+- **`S8 · PROF Skill Portfolio`** ([`prof/index.tsx`](../web/src/ui/prof/index.tsx#L24-L136)): Shape badge (`T-Shaped` / `Specialist` / `Polymath`), unlimited skills list via `/api/v1/skills` (`GET`/`POST`), `Rusty` (`>=7d`) indicators, artifact/certificate links, and Scenario Test / Proof buttons *(callbacks not yet passed by `AppShell`)*.
+- **`S9 · Chronicle Reports & Shareable Card`** ([`reports/index.tsx`](../web/src/ui/reports/index.tsx#L12-L73), [`paper-card.tsx`](../web/src/ui/reports/paper-card.tsx#L11-L82)): `Weekly / Monthly / Yearly` tabs + framed SVG **Paper Card** (`CHA`, `SOUL`, `Level`, `Peak Level` strictly excluded) + 3× PNG export & invite link copy *(highlight feeds & invite URL await `AppShell` props)*.
+- **`S10 · Rank-Up & Demotion Comeback`** ([`rankup/rankup.tsx`](../web/src/ui/rankup/rankup.tsx#L18-L318)): Interactive **Trials & Assessment Engine** (8-axis selector, 3-question `2 MCQ + 1 Rubric` Breakthrough Trial, and **8-Axis Calibration Quiz**), wax-seal Level-Up certificate, and `True Demotion -> Comeback Pact (1.5x XP)` recovery view. Unlocks are local: the [action API](../server/internal/api/player.go#L131-L135) accepts only `quest_complete`.
+- **`D1` & `D2` Desktop Shells** ([`app-shell.tsx`](../web/src/ui/shell/app-shell.tsx#L110-L141), [`workspace-preview.tsx`](../web/src/ui/shell/workspace-preview.tsx#L12-L55), [`shell.css`](../web/src/ui/shell/shell.css#L43-L100)): Persistent left sidebar (`220px`) on `#F3EFE7` well showing all 9 views, Tempo/Vault status, and D1 `WorkspacePreview` static Plan/Focus/Friends widgets beside `Status` at `>=1180px`.
+- **`Settings`** ([`settings/index.tsx`](../web/src/ui/settings/index.tsx#L49-L396)): 4 tabbed groups (`Themes` for 6 app skins, `Octagon` for 5 skins + radar/line/node customization & `0.0–6.0` tier legend, `Vault` for enabling/disabling Personal Vault with local encrypt/decrypt migration, and dev-only `Dev` tab toggling [`CheatPanel`](../web/src/ui/dev/cheat-panel.tsx#L123-L511) and linking to `#dev-trees` [`TreeCatalog`](../web/src/ui/dev/tree-catalog.tsx#L440-L701)).
 
 ---
 
 ## 3. Performance & Accessibility Rules
-- Animate only `transform` and `opacity` (zero layout-thrashing animations).
-- Native `<button>` / `<a>` controls, explicit form `<label>`s, `aria-live="polite"` on optimistic stat updates, and `44×44px` minimum tap targets on mobile.
+- Animate only `transform` and `opacity` on DOM transitions; PixiJS Layer 1 FX ([`web/src/pixi-engine/fx-overlay/index.ts`](../web/src/pixi-engine/fx-overlay/index.ts#L63-L81)) auto-sleeps its ticker when idle and respects `prefers-reduced-motion`.
+- Native `<button>` / `<a>` controls, explicit form `<label>`s (`TextField`), `aria-live="polite"` on `StatValue` ([`web/src/ui/primitives/index.tsx`](../web/src/ui/primitives/index.tsx#L34-L36)), and `44×44px` minimum tap targets ([`web/src/ui/primitives/primitives.css`](../web/src/ui/primitives/primitives.css#L2-L9)).
 
 ---
 
