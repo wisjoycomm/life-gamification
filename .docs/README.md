@@ -9,31 +9,33 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 
 | Document | Contents | Primary Audience |
 |---|---|---|
-| [`game-design.md`](./game-design.md) | 8 Primary Stats, Stat-XP & Progressive Overload, Daily Caps, Anti-Imbalance, Rank Ceiling & Rank-Up Tests, True Demotion + Comeback Pact, Weekly Quota, Tempo Modes, Cheat/Rest Day, Octalysis CD7 Mystery Card, Reports | Core Engine (`TS` & `Go`), UI (`Plan`, `Status`, `Reports`, `RankUp`) |
+| [`game-design.md`](./game-design.md) | 8 Primary Stats, Stat-XP & Progressive Overload, Daily Caps, Anti-Imbalance, Rank Ceiling & Rank-Up Tests, True Demotion + Comeback Pact, Weekly Quota, Tempo Modes, Cheat/Rest Day, Octalysis CD7 Mystery Card, Reports, **`DONE`/`PARTIAL`/`MISSING` Audit vs Code**, & **Off-Plan Features** (Quests, Skins, Living Focus Garden PCG) | Core Engine (`TS` & `Go`), UI (`Plan`, `Status`, `Focus`, `Reports`, `RankUp`, `SOUL`) |
 | [`architecture.md`](./architecture.md) | Monorepo layout (`web/`, `server/`, `spec/`), `<50ms` Local-First optimistic UI + Go reconciliation, Dual-Engine parity vectors, PixiJS v8 Dual-Layer FX & Living Focus Garden, Roblox-style Game Hub SDK, Health & Steam bridges | Full-stack workers, PixiJS, Store, Game Hub |
 | [`security-and-vault.md`](./security-and-vault.md) | Server Authority rules, `HttpOnly` Cookie auth, Rate Limiting, CSP, URL sanitization, Session-locked Personal Vault (`WebAuthn` + `AES-256-GCM` RAM-only key) for `CHA` Friends Diary & `SOUL` Chronicle | Auth, Go API, Personal Vault, Friends, SOUL, Reports |
 | [`data-contracts.md`](./data-contracts.md) | Shared TypeScript interfaces, Go structs, API endpoints (`/api/v1/...`), WebSocket events, Golden Vector JSON schema | Backend Go, TS Engine, Store, Hub SDK |
-| [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, 5 optional skins (6 total), 5 customizable Octagon radar skins, typography, component specs for `S1–S10` and `D1–D2`, 60fps & accessibility rules | UI / PixiJS / Theme workers |
+| [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, 6 switchable app skins, 5 customizable Octagon radar skins & geometry presets, typography, synced component specs for `S1–S10`, `D1–D2`, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
+| [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S1–S10` and `D1–D2` | UI / CSS workers |
 | [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules | Backend, Store/Migrations, DevOps, Maintainers |
 
 ## Target Monorepo Layout
 
 ```text
 life-gamification/
-├── .docs/                        # Product, architecture, security & API specs
+├── .docs/                        # Product, architecture, security, audit & layout specs
+│   └── design-layout/            # Generated FigCraft frame trees (S1–S10, D1–D2)
 ├── design/                       # FigCraft UI design screens
 ├── spec/                         # Shared golden test vectors (TS & Go engine parity)
 ├── web/                          # Next.js App Router Client Shell PWA (TypeScript + PixiJS v8)
 │   └── src/
-│       ├── core-engine/          # Pure TS RPG math (zero DOM/React/Node imports)
+│       ├── core-engine/          # Pure TS RPG math, scoring, quest-generator, question-engine, soul-guide
 │       ├── vault/                # WebAuthn + AES-256-GCM Personal Vault (RAM-only key)
-│       ├── store/                # Zustand + Dexie IndexedDB + syncOutbox worker
+│       ├── store/                # Zustand + Dexie IndexedDB + syncOutbox, focus & plan stores
 │       ├── pixi-engine/          # Event Bus + Layer 1 Auto-Sleep FX Overlay
 │       ├── game-hub/             # Roblox-style Game Hub SDK & sandboxed iframe bridge
 │       ├── games/                # Native PixiJS game cartridges (e.g., ink-dungeon)
 │       ├── config/themes/        # 6 CSS-variable app skins (Warm Paper default)
 │       ├── config/octagon-skins.ts # 5 Octagon radar skins & radar/line/node presets
-│       └── ui/                   # AppShell & screens (S1–S10, D1–D2)
+│       └── ui/                   # AppShell, S1–S10, D1–D2, Focus Garden PCG/shaders & Dev sandbox
 ├── server/                       # Go 1.27 API + WebSocket Realtime + Dual DB (SQLite/Postgres)
 │   ├── cmd/server/
 │   ├── internal/
