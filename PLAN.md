@@ -1,3 +1,2 @@
 | ID | Task | Pri | SP | Status | Agent | Depends | Scope | Verify | Notes | Session |
 |---|---|---|---|---|---|---|---|---|---|---|
-| T-30 | Update figcraft file to shipped UI (6 skins, 2.5D Focus Garden, generated quests, Settings) and regen layout docs | P1 | 5 | DONE | codex:cx/gpt-6.3-astra | T-29 | `design/lifeos-rpg-screens.figcraft`, `.docs/design-layout/` | `unzip -o -q design/lifeos-rpg-screens.figcraft -d .tmp/fig && node .tools/extract-figcraft-layout/extract.js .tmp/fig/document.json .docs/design-layout` | Updated screens and regenerated layouts (a5e2e2c). Tests pass. Visual review pending. | wisjoycomm/t-30 |
