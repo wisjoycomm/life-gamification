@@ -30,7 +30,7 @@ life-gamification/
 │   └── src/
 │       ├── core-engine/          # Pure TS RPG math, scoring, quest-generator, question-engine, soul-guide
 │       ├── vault/                # WebAuthn + AES-256-GCM Personal Vault (RAM-only key)
-│       ├── store/                # Zustand + Dexie IndexedDB + syncOutbox, sign-in & sync, backup, focus & plan stores
+│       ├── store/                # Zustand + Dexie IndexedDB + syncOutbox, sign-in & sync, backup, focus, plan, party & reminder stores
 │       ├── pixi-engine/          # Event Bus + Layer 1 Auto-Sleep FX Overlay
 │       ├── game-hub/             # Roblox-style Game Hub SDK & sandboxed iframe bridge
 │       ├── games/                # Native PixiJS game cartridges (e.g., ink-dungeon)
@@ -47,7 +47,8 @@ life-gamification/
 │   │   ├── auth/                 # HttpOnly cookie sessions & rate limiter
 │   │   ├── api/                  # REST handlers (/api/v1/...)
 │   │   ├── health/               # HealthSignal ingestion (Strava, iOS Shortcut webhook)
-│   │   └── realtime/             # WebSocket hub (Co-op Focus, Cheer, Boss Raid)
+│   │   ├── push/                 # Web Push messages for the daily reminder
+│   │   └── realtime/             # WebSocket hub of the co-op party (who is focusing, cheers)
 │   └── migrations/
 ├── docker-compose.yml            # 1-command Self-Host stack (`web` + `server`)
 ├── README.md · LICENSE           # Start here · AGPLv3

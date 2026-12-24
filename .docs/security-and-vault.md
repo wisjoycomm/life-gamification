@@ -5,14 +5,19 @@
    - Client-side `core-engine` exists strictly for `0ms` optimistic UX.
    - Go backend **never trusts** client-submitted `stats`, `statXp`, `level`, `mana`, or `shards`.
    - `POST /api/v1/actions` validates each **action intent** (`clientEventId`, `kind`, `questId`/`sessionId`, `occurredAt`), works out the XP in `server/internal/engine`, enforces idempotency (`PRIMARY KEY (user_id, client_event_id)`), and writes the whole batch atomically.
-   - **What it cannot know:** quests, Focus minutes, proofs and quiz scores are what the player reports. The server only bounds what a report is worth: a quest pays once, the SOUL check-in once per UTC day, the daily XP caps hold across devices, and one UTC day takes at most 100 quests and 1,440 Focus minutes.
+   - **What it cannot know:** quests, Focus minutes, proofs, quiz scores and the time of an action are what the player reports. The server only bounds what a report is worth: a quest pays once, the SOUL check-in once per UTC day, the daily XP caps hold across devices, one UTC day takes at most 100 quests, 1,440 Focus minutes and 100 other actions, and a time in the future counts as now.
 2. **Authentication & Transport:**
    - Session tokens live exclusively in **`HttpOnly`, `Secure`, `SameSite=Lax`** cookies. **Never** store auth JWTs or session tokens in `localStorage`, `sessionStorage`, or `IndexedDB`.
    - A session lasts 7 days and is not extended. There is no password reset yet.
    - Strict **Content Security Policy (CSP)** headers in `web/src/proxy.ts` (Next.js 16 proxy entry, using `web/src/csp.ts`: `default-src 'self'`, strict `frame-src` / `sandbox` policy for external Game Hub iframes, `object-src 'none'`).
    - Sliding one-minute **Rate Limits**: sign-in, registration and sign-out 10 per address, plus 10 sign-ins or registrations per email; every other API group 60 per user; the health webhook 60 per user ID it names; WebSocket upgrades 30 per address. The address is read from `X-Forwarded-For` only when the request comes from a proxy named in `LIFEOS_TRUSTED_PROXIES` ([setup](./self-host-and-monetization.md#4-run-web-and-server-yourself)).
    - The service worker never stores a reply from `/api/` (`web/src/app/sw.ts`).
+   - **WebSocket upgrades** need the session cookie and an `Origin` that matches the page's own host, so another site cannot open one with the player's cookie (`browserHost` in `server/internal/realtime/hub.go`). The session is checked again every 30 seconds.
    - Strict **`https://`-only URL validation** on all Friends profile links (`fb.com`, `instagram.com`, etc.) and `PROF` portfolio links — reject `javascript:`, `data:`, `vbscript:`. Render all user text safely without `dangerouslySetInnerHTML`.
+3. **What Others Can See:**
+   - **Co-op party:** Anyone with the invite link can join. Members see each other's chosen name, who is online, the start and the stat (`INT` or `PROF`) of a running Focus session, and who finished one today. Account IDs and email addresses are never sent. The code in the link is random (at least 128 bits) and stays the same; a new link needs a new party.
+   - **Daily reminder:** The push service of the browser (Google, Mozilla, Apple or Microsoft) learns the address of the app and when a reminder comes. The message itself is empty, and the device writes the text. The server sends only to these known services, so a saved address cannot make it call another host.
+   - The database holds the party names, the push address, time and time zone of each device, and the key that signs reminders. So does every copy of it.
 
 ---
 

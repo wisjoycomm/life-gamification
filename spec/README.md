@@ -1,6 +1,6 @@
 # Core engine parity vectors
 
-Two files hold the TypeScript and Go engines to the same rules: `core-engine-vectors.json` (what XP does to a character) and `intent-vectors.json` (what one intent is worth, [below](#intent-rewards)).
+Three files hold the TypeScript and Go engines to the same rules: `core-engine-vectors.json` (what XP does to a character), `intent-vectors.json` (what one intent is worth, [below](#intent-rewards)) and `day-vectors.json` (what idle days cost, [below](#idle-days)).
 
 `core-engine-vectors.json` is the shared input and expected output for the TypeScript and Go engines. Run every row independently. Never generate expected values from either engine.
 
@@ -27,8 +27,8 @@ The XP tiers, promotion gates, rank locks, portfolio weights, maintenance window
 Each row of `intent-vectors.json` tests `toAction` (`web/src/core-engine/intents.ts`) and `Resolve` (`server/internal/engine/rewards.go`). As above, never generate expected values from either engine.
 
 1. Build a profile whose eight stats all have `value`, a rank ceiling one above its whole part, and `rankLocked` set to `locked` (false when missing).
-2. Fill in any `clientEventId` and `occurredAt`; they do not change the result.
-3. Compare with `expected`: `{ statKey, xp, micro }` for a reward (before the daily caps), `{ statKey, passed }` for a passed trial, `{ rejected }` for an intent that earns nothing.
+2. Fill in any `clientEventId`, and `2026-12-24T12:00:00Z` as `occurredAt`. That is the day in the quest IDs, and a Mystery Card gives its item only on its own day.
+3. Compare with `expected`: `{ statKey, xp, micro }` for a reward (before the daily caps), `{ statKey, passed }` for a passed trial, `{ rejected }` for an intent that earns nothing. A reward can also have `minutes` (deep work for the Focus quota) and `item` (what a Mystery Card holds).
 
 `xp = base * proof * band * (0.6 + 0.4 * score / 100)`, rounded to a whole number, halves up. Compute it in whole numbers, because floating point rounds some halves down.
 
@@ -38,6 +38,15 @@ Each row of `intent-vectors.json` tests `toAction` (`web/src/core-engine/intents
 - Score: 100 when the quest asks for no answer or is ticked by hand (`self_check`).
 
 Every quest code and every Mystery Card index needs a row with a reward. Both test suites fail when one is missing.
+
+## Idle days
+
+Each case of `day-vectors.json` tests `settle` (`web/src/core-engine/index.ts`) and `Settle` (`server/internal/engine/engine.go`), together with the intents that give no XP. As above, never generate expected values from either engine.
+
+1. Build a profile from the `start` of the file, where `each` describes all eight stats. The case can change it with a `start` of its own: other fields, `each`, single `stats`, and `days` (day counters by UTC day). The peak level is the level.
+2. Replay `intents` in array order. Close the days that ended before each one first. An intent with `refused` must be turned down for that reason and change nothing.
+3. Close the days that ended before `until`, if the case has one.
+4. Compare with `expected`. What it does not name is as at the start, `comebackPact` is null and `restDays` (the days marked as Rest Days) is empty.
 
 ## Fixture smoke check
 

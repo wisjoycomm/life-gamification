@@ -52,7 +52,7 @@ docker compose up -d --build
 
 Then open <http://localhost:3000>. To update, run `git pull` and the same command again. The data stays in the Docker volume `lifeos-data`.
 
-The browser only talks to the web server, which passes `/api/v1/*` on to the Go server (`web/src/proxy.ts`). Accounts are optional: without `LIFEOS_API_URL` the production app works on each device alone.
+The browser only talks to the web server, which passes `/api/v1/*` and `/ws/v1/*` on to the Go server (`web/src/proxy.ts`). Accounts are optional: without `LIFEOS_API_URL` the production app works on each device alone.
 
 | Variable | Set it for | Meaning |
 |---|---|---|
@@ -68,7 +68,10 @@ Browsers allow signing in, installing and offline use only at an `https://` addr
 caddy reverse-proxy --from life.example.com --to localhost:3000
 ```
 
-With another proxy, make sure that it sets or appends `X-Forwarded-For`. The web server passes on the header it gets and adds one only when it is missing. If a player's own header comes through, that player gets past the limit of 10 sign-ins a minute per address. The limit per email still holds.
+With another proxy, make sure that it keeps the `Host` header, passes WebSocket connections on (the co-op party needs both), and sets or appends `X-Forwarded-For`. The web server passes on the header it gets and adds one only when it is missing. If a player's own header comes through, that player gets past the limit of 10 sign-ins a minute per address. The limit per email still holds.
+
+### Reminders
+There is nothing to set up: the server makes its own key and keeps it in the database. It must be allowed to reach the push services of the browsers over HTTPS: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`. As the contact for these services it names the address of the app, never an email address.
 
 ### Back up
 Back up the server database. Devices send what the player did, not totals, and forget it once the server has it, so they cannot refill an empty database. Stop the server first: while it runs, the latest changes are in a second file, `lifeos.db-wal`.

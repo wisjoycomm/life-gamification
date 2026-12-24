@@ -19,8 +19,10 @@ For phones and other computers you need an `https://` address, because browsers 
 ## What is in it
 
 - **Plan:** quests for each day. Prove them with a timer or a short written answer, or just tick them off for less XP.
-- **Focus Garden:** a focus timer that grows trees.
+- **Focus Garden:** a focus timer that grows trees. With an account, up to eight friends can focus together, see each other and cheer.
 - **Rank-Up:** a stat stops at a ceiling until you pass a short test.
+- **Rust:** from level 3 on, a stat you leave alone for a week or two goes down a little each day. Rest Days, weekly goals and a slower tempo protect it, and after losing a level you earn 1.5 times the XP for three days.
+- **Daily reminder:** one notification on days when you have done nothing yet, or a calendar file if you have no account.
 - **SOUL and Friends:** a journal and a diary about people, encrypted on your device with your own password.
 - **Reports and Game Hub:** weekly to yearly summaries, and Ink Dungeon, a mini-game that uses your real stats. Ink Dungeon needs an account.
 
@@ -53,7 +55,7 @@ cd server && gofmt -l . && go vet ./... && go test ./...
 | Folder | Holds |
 |---|---|
 | `web/` | The app: Next.js, TypeScript, PixiJS |
-| `server/` | Accounts and sync: Go, SQLite |
+| `server/` | Accounts, sync, co-op party and reminders: Go, SQLite |
 | `spec/` | Test cases that both rule engines must pass |
 | `.docs/` | Design, architecture, security. Start at [`.docs/README.md`](.docs/README.md) |
 | `design/` | Screen designs |
