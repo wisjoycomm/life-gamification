@@ -1,11 +1,22 @@
+# The whole app: run `docker compose up -d --build`, then open http://localhost:3000
 services:
+  web:
+    build: ./web
+    ports:
+      # This computer only. Other devices need HTTPS: .docs/self-host-and-monetization.md, section 4.
+      - "127.0.0.1:${LIFEOS_PORT:-3000}:3000"
+    environment:
+      LIFEOS_API_URL: http://server:8080
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
   server:
     build: ./server
-    ports:
-      - "8080:8080"
     environment:
-      # Address of the web app or proxy in front of this server. Empty: everyone behind it shares one sign-in limit.
-      LIFEOS_TRUSTED_PROXIES: ${LIFEOS_TRUSTED_PROXIES:-}
+      # Docker's own address ranges. No port is published here, so only `web` can reach this server.
+      LIFEOS_TRUSTED_PROXIES: ${LIFEOS_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
     volumes:
       - lifeos-data:/data
     restart: unless-stopped

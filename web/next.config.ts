@@ -14,6 +14,8 @@ const withSerwist = withSerwistInit({
 });
 
 const nextConfig: NextConfig = {
+  // Only for the Docker image: a server that carries its own packages. `next start` does not support it.
+  output: process.env.NEXT_STANDALONE ? "standalone" : undefined,
   reactStrictMode: true,
   allowedDevOrigins: ["192.168.1.26", "192.168.100.10"],
   devIndicators: false,

@@ -10,7 +10,7 @@
    - Session tokens live exclusively in **`HttpOnly`, `Secure`, `SameSite=Lax`** cookies. **Never** store auth JWTs or session tokens in `localStorage`, `sessionStorage`, or `IndexedDB`.
    - A session lasts 7 days and is not extended. There is no password reset yet.
    - Strict **Content Security Policy (CSP)** headers in `web/src/proxy.ts` (Next.js 16 proxy entry, using `web/src/csp.ts`: `default-src 'self'`, strict `frame-src` / `sandbox` policy for external Game Hub iframes, `object-src 'none'`).
-   - Sliding one-minute **Rate Limits**: sign-in, registration and sign-out 10 per address, plus 10 sign-ins or registrations per email; every other API group 60 per user; the health webhook 60 per user ID it names; WebSocket upgrades 30 per address. The address is read from `X-Forwarded-For` only when the request comes from a proxy named in `LIFEOS_TRUSTED_PROXIES` ([setup](./self-host-and-monetization.md#4-connect-web-and-server)).
+   - Sliding one-minute **Rate Limits**: sign-in, registration and sign-out 10 per address, plus 10 sign-ins or registrations per email; every other API group 60 per user; the health webhook 60 per user ID it names; WebSocket upgrades 30 per address. The address is read from `X-Forwarded-For` only when the request comes from a proxy named in `LIFEOS_TRUSTED_PROXIES` ([setup](./self-host-and-monetization.md#4-run-web-and-server-yourself)).
    - The service worker never stores a reply from `/api/` (`web/src/app/sw.ts`).
    - Strict **`https://`-only URL validation** on all Friends profile links (`fb.com`, `instagram.com`, etc.) and `PROF` portfolio links — reject `javascript:`, `data:`, `vbscript:`. Render all user text safely without `dangerouslySetInnerHTML`.
 

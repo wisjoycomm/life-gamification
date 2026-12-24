@@ -15,12 +15,13 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 | [`data-contracts.md`](./data-contracts.md) | Shared TypeScript interfaces, Go structs, API endpoints (`/api/v1/...`), WebSocket events, Golden Vector JSON schemas | Backend Go, TS Engine, Store, Hub SDK |
 | [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, 6 switchable app skins, 5 customizable Octagon radar skins & geometry presets, typography, synced component specs for `S1–S10`, `D1–D2`, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
 | [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S1–S10` and `D1–D2` | UI / CSS workers |
-| [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules, how to connect `web` and `server` (variables, HTTPS, proxies, backup) | Backend, Store/Migrations, DevOps, Maintainers |
+| [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules, how to run `web` and `server` yourself (Docker, variables, HTTPS, backup) | Backend, Store/Migrations, DevOps, Maintainers |
 
 ## Target Monorepo Layout
 
 ```text
 life-gamification/
+├── .github/workflows/ci.yml      # Checks on every push: types, tests, Docker start
 ├── .docs/                        # Product, architecture, security, audit & layout specs
 │   └── design-layout/            # Generated FigCraft frame trees (S1–S10, D1–D2)
 ├── design/                       # FigCraft UI design screens
@@ -47,6 +48,7 @@ life-gamification/
 │   │   ├── health/               # HealthSignal ingestion (Strava, iOS Shortcut webhook)
 │   │   └── realtime/             # WebSocket hub (Co-op Focus, Cheer, Boss Raid)
 │   └── migrations/
-├── docker-compose.yml            # 1-command Self-Host stack
+├── docker-compose.yml            # 1-command Self-Host stack (`web` + `server`)
+├── README.md · LICENSE           # Start here · AGPLv3
 └── .env.example                  # Variable names only (no secrets)
 ```

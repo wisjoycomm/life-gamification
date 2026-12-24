@@ -24,7 +24,7 @@
 ## 3. Two-Tier Business & Open-Core Model
 
 ### Option 1: Open-Source Self-Host (Community + Donate)
-- **Recommended License:** **AGPLv3** *(or Apache-2.0 core + commercial cloud extras)* — **AGPLv3 is strongly recommended** so third parties cannot take your codebase, host a competing paid SaaS, and close the source, while personal self-hosters enjoy 100% freedom.
+- **License:** **AGPLv3** ([`LICENSE`](../LICENSE)), so third parties cannot take your codebase, host a competing paid SaaS, and close the source, while personal self-hosters enjoy 100% freedom.
 - **Included Free Forever:**
   - Complete Core App (8 Stats, Weekly Plan, Focus Garden, Personal Vault, Reports, Paper Card).
   - Single-command Docker Self-Host (`web` + `server` + `SQLite`).
@@ -44,18 +44,48 @@ Users pay a monthly/yearly subscription **not to fight the open-source license, 
 
 ---
 
-## 4. Connect `web` and `server`
+## 4. Run `web` and `server` yourself
+
+```bash
+docker compose up -d --build
+```
+
+Then open <http://localhost:3000>. To update, run `git pull` and the same command again. The data stays in the Docker volume `lifeos-data`.
 
 The browser only talks to the web server, which passes `/api/v1/*` on to the Go server (`web/src/proxy.ts`). Accounts are optional: without `LIFEOS_API_URL` the production app works on each device alone.
 
 | Variable | Set it for | Meaning |
 |---|---|---|
-| `LIFEOS_API_URL` | `web` | Address of the Go server as the web server reaches it, for example `http://127.0.0.1:8080`. It is read when a request arrives, so a change needs a restart but no new build. `next dev` uses this address by default; `next start` has no default. |
-| `LIFEOS_TRUSTED_PROXIES` | `server` | Addresses or CIDR ranges, separated by commas, whose `X-Forwarded-For` header is believed. Name the web server here, as the Go server sees it. Default: none. |
+| `LIFEOS_PORT` | `docker compose` | Port on this computer. Default: `3000`. |
+| `LIFEOS_API_URL` | `web` | Address of the Go server as the web server reaches it. It is read when a request arrives, so a change needs a restart but no new build. `next dev` uses `http://127.0.0.1:8080` by default; `next start` has no default. |
+| `LIFEOS_TRUSTED_PROXIES` | `server` | Addresses or CIDR ranges, separated by commas, whose `X-Forwarded-For` header is believed. Name the web server here, as the Go server sees it. Default: none; `docker-compose.yml` names Docker's own address ranges. |
 | `LIFEOS_ADDR` · `LIFEOS_DB_PATH` | `server` | Listen address (`:8080`) and database file (`/data/lifeos.db`). |
 
-1. **Use HTTPS.** The session cookie is `Secure`, so signing in works only at an `https://` address or on `localhost`. Put an HTTPS proxy in front of the web server.
-2. **Fill in `LIFEOS_TRUSTED_PROXIES`.** Without it all players share one limit of 10 sign-ins a minute.
-3. **Let the HTTPS proxy set or append `X-Forwarded-For`.** The web server passes on the header it gets and adds one only when it is missing. With no proxy in front, a player can write any address there and get past the limit per address. The limit per email still holds.
-4. **Keep the Go port private.** Only the web server needs it, but `docker-compose.yml` publishes `8080` on every network interface.
-5. **Back up the server database.** Devices send what the player did, not totals, and forget it once the server has it. They cannot refill an empty database.
+### Use it from other devices
+Browsers allow signing in, installing and offline use only at an `https://` address or on `localhost`. So `docker-compose.yml` opens its port for this computer only, and other devices come in through an HTTPS proxy. With [Caddy](https://caddyserver.com/docs/quick-starts/https) on the same computer and a domain that points to it:
+
+```bash
+caddy reverse-proxy --from life.example.com --to localhost:3000
+```
+
+With another proxy, make sure that it sets or appends `X-Forwarded-For`. The web server passes on the header it gets and adds one only when it is missing. If a player's own header comes through, that player gets past the limit of 10 sign-ins a minute per address. The limit per email still holds.
+
+### Back up
+Back up the server database. Devices send what the player did, not totals, and forget it once the server has it, so they cannot refill an empty database. Stop the server first: while it runs, the latest changes are in a second file, `lifeos.db-wal`.
+
+```bash
+docker compose stop server
+docker compose cp server:/data/lifeos.db ./lifeos-backup.db
+docker compose up -d
+```
+
+To restore, also on a new computer:
+
+```bash
+docker compose stop server
+docker compose run --rm -T --entrypoint sh server -c 'cat > /data/lifeos.db' < lifeos-backup.db
+docker compose up -d
+```
+
+### Without Docker
+Set `LIFEOS_API_URL` and `LIFEOS_TRUSTED_PROXIES` yourself. Without the second one all players share one limit of 10 sign-ins a minute. Keep the Go port private: only the web server needs it.
