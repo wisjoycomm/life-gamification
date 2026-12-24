@@ -130,17 +130,14 @@ func portfolio(masteries []float64) (int, error) {
 	}
 	return min(MaxStat*10, (total+breadth+50)/100), nil
 }
-func (p *Profile) levels(at time.Time) {
+
+// levels only promotes. Demotion happens in maintain, as in the TypeScript engine.
+func (p *Profile) levels() {
 	sum, low := 0, 100
 	for _, k := range axes {
 		v := tenths(p.Stats[k].Value)
 		sum += v
 		low = min(low, v)
-	}
-	if p.Level > 2 && low < p.Level*10 {
-		previous := p.Level
-		p.Level = max(2, low/10)
-		p.ComebackPact = &Pact{true, previous, 1.5, at.Add(72 * time.Hour)}
 	}
 	for next := p.Level + 1; low >= next*10 && sum >= 180+(next-2)*80; next++ {
 		p.Level = next
@@ -236,10 +233,12 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 		default:
 			return Profile{}, fmt.Errorf("unsupported intent %q", i.Kind)
 		}
-		s.LastActiveAt = i.OccurredAt
+		if i.OccurredAt.After(s.LastActiveAt) {
+			s.LastActiveAt = i.OccurredAt
+		}
 		s.RustState = "active"
 		p.Stats[f.StatKey] = s
-		p.levels(i.OccurredAt)
+		p.levels()
 		p.Revision++
 		p.UpdatedAt = i.OccurredAt
 	}
@@ -249,34 +248,57 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 	}
 	return p, nil
 }
+
+// maintain applies one decay tick. Keep it in step with applyDecay in web/src/core-engine.
 func (p *Profile) maintain(plan WeeklyPlan, at time.Time) {
-	if p.Level <= 2 || plan.TempoMode == "recovery" {
+	if p.Level <= 2 {
 		return
 	}
-	q := plan.Quotas["physicalSessions"]
-	if q.Done >= q.Target {
-		return
-	}
-	// ponytail: only the physical maintenance window has an exact decay tick in the shared spec.
-	for _, k := range []string{"STR", "END", "DEX"} {
+	crossedRank, eligible, low := false, true, 100
+	for _, k := range axes {
 		s := p.Stats[k]
-		age := at.Sub(s.LastActiveAt)
-		if age < 5*24*time.Hour {
-			continue
-		}
-		s.RustState = "warning"
-		if age >= 6*24*time.Hour {
-			s.RustState = "rusty"
-			if s.XP > 0 {
-				s.XP--
-			} else {
-				s.Value = float64(max(10, tenths(s.Value)-1)) / 10
-				s.RankLocked = s.Value >= float64(s.RankCeiling)
+		old := tenths(s.Value)
+		quota, due := "", 14
+		switch k {
+		case "STR", "END", "DEX":
+			quota, due = "physicalSessions", 6
+			if plan.TempoMode == "sprint" {
+				due = 7
 			}
+		case "INT", "WIS", "PROF":
+			quota, due = "focusMinutes", 7
+		case "CHA":
+			quota = "friendTouchpoints"
 		}
-		p.Stats[k] = s
+		q, hasQuota := plan.Quotas[quota]
+		paused := plan.TempoMode == "recovery" && k != "END" && k != "CHA" && k != "SOUL"
+		days := int(at.Sub(s.LastActiveAt) / (24 * time.Hour))
+		if !(hasQuota && q.Done >= q.Target) && !paused && days >= due-1 {
+			s.RustState = "warning"
+			if days >= due {
+				s.RustState = "rusty"
+				if s.XP > 0 {
+					s.XP = 0
+				} else {
+					s.Value = float64(max(10, old-1)) / 10
+				}
+				s.RankLocked = tenths(s.Value) == s.RankCeiling*10
+			}
+			p.Stats[k] = s
+		}
+		value, rankFloor := tenths(s.Value), (s.RankCeiling-1)*10
+		crossedRank = crossedRank || (old >= rankFloor && value < rankFloor)
+		eligible = eligible && rankFloor-value <= 10
+		low = min(low, value)
 	}
-	p.levels(at)
+	level := max(2, min(p.Level, low/10))
+	if crossedRank || level < p.Level {
+		p.ComebackPact = nil
+		if eligible {
+			p.ComebackPact = &Pact{true, p.Level, 1.5, at.Add(72 * time.Hour)}
+		}
+		p.Level = level
+	}
 }
 func (p Profile) CombatStats() map[string]float64 {
 	return map[string]float64{"hp": float64(tenths(p.Stats["END"].Value)), "physAtk": p.Stats["STR"].Value, "magicAtk": p.Stats["INT"].Value, "critPct": p.Stats["PROF"].Value, "evasionPct": p.Stats["DEX"].Value, "resist": p.Stats["WIS"].Value, "auraPct": p.Stats["CHA"].Value}
