@@ -7,7 +7,6 @@ const swScope = self as unknown as SerwistGlobalConfig & {
   __SW_MANIFEST: (PrecacheEntry | string)[] | undefined;
 };
 
-// ponytail: default runtime cache only. Add an offline fallback page when the app shell has one.
 const serwist = new Serwist({
   precacheEntries: swScope.__SW_MANIFEST,
   skipWaiting: true,
@@ -18,6 +17,9 @@ const serwist = new Serwist({
     { matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/api/"), handler: new NetworkOnly() },
     ...defaultCache,
   ],
+  // Pages come from the network first. Without one, any page opens the app, which is all on the start page. It has
+  // its own address here: stored as "/", the copy would also answer online and keep showing the previous version.
+  fallbacks: { entries: [{ url: "/?offline", matcher: ({ request }) => request.destination === "document" }] },
 });
 
 serwist.addEventListeners();

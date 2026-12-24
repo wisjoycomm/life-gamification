@@ -21,6 +21,9 @@ Designed for daily habit tracking without neon eye fatigue. All colors live as C
 | `--accent-brick` | `#B91C1C` | Hardcore mode, Boss HP, True Demotion (`#FDECEC` bg / `#F2B8B5` border) |
 | `--accent-indigo` | `#3730A3` | Mana, Game Hub, Rank-Up Test ready, Personal Vault (`#EEF0FF` bg / `#C7CCF5` border) |
 
+### App Icon
+`web/src/app/icon.svg`: the octagon radar in Warm Paper colors. `web/src/app/apple-icon.png`, `web/src/app/favicon.ico` and `web/public/icons/` are drawn from it, so draw them again when it changes. The maskable one is the same picture without round corners, and the octagon stays inside the circle Android may cut.
+
 ### Typography
 Self-hosted `@font-face` WOFF2 bundles in [`web/src/config/themes/themes.css`](../web/src/config/themes/themes.css#L1-L13):
 - **Display Headings:** `Playfair Display` (`700`, `Georgia, serif` fallback) — screen titles (`Focus Garden`, `Weekly Plan`, `Level 3 Reached`).

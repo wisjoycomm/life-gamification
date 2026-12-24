@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import withSerwistInit from "@serwist/next";
 import type { NextConfig } from "next";
 
@@ -8,6 +9,8 @@ const withSerwist = withSerwistInit({
   // The default reloads the page when the connection returns, which throws away text the player is typing.
   // The app syncs by itself then (src/store/syncWorker.ts).
   reloadOnOnline: false,
+  // The page to open without a connection (src/app/sw.ts). A new ID in every build, because it names that build's files.
+  additionalPrecacheEntries: [{ url: "/?offline", revision: randomUUID() }],
 });
 
 const nextConfig: NextConfig = {
