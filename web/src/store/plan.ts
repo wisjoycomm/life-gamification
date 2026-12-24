@@ -262,10 +262,10 @@ export const usePlanStore = create<PlanStore>((set, get) => {
           await useStore.getState().dispatch({
             clientEventId: crypto.randomUUID(),
             occurredAt: now.toISOString(),
-            kind: "award",
-            statKey: quest.statKey,
-            xp: xpRes.rawXp,
-            micro: xpRes.micro,
+            kind: "quest_complete",
+            questId: quest.id,
+            proofType,
+            ...(rubric && { score: rubric.score }),
           });
         } catch {
           // Keep local plan completion even if store dispatch fails in isolated state

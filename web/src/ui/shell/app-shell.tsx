@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { readSavedTheme, setTheme } from "../../config/themes";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
+import { startSyncWorker, syncLabel, useSync } from "../../store/syncWorker";
 import { CheatPanel } from "../dev/cheat-panel";
 import { TreeCatalog } from "../dev/tree-catalog";
 import { FocusGarden } from "../focus";
@@ -38,7 +39,7 @@ function subscribe(callback: () => void) {
 
 export function AppShell() {
   usePaperFx();
-  // ponytail: One device-local profile; use the authenticated account ID when the shell supports account switching.
+  // ponytail: one vault per device, whoever is signed in; use the account ID here when vaults sync.
   return <VaultProvider accountId={LOCAL_ACCOUNT}><Shell /></VaultProvider>;
 }
 
@@ -48,7 +49,11 @@ function Shell() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const view = resolveView(hash);
   const engine = useStore((store) => store.engine);
+  const ready = engine !== null;
   const fresh = useStore((store) => store.fresh);
+  const waiting = useStore((store) => store.pending.length);
+  const syncState = useSync((state) => syncLabel(state, waiting));
+  const syncStopped = useSync(({ link, problem }) => link !== null && (!link.signedIn || problem !== null));
   const load = useStore((store) => store.load);
   const plan = usePlanStore((store) => store.plan);
   const loadPlan = usePlanStore((store) => store.load);
@@ -64,6 +69,7 @@ function Shell() {
     return () => { mounted = false; };
   }, [load]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
+  useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
   useEffect(() => {
     setMoreOpen(false);
     if (previous.current !== view) {
@@ -82,7 +88,11 @@ function Shell() {
   }, [moreOpen]);
 
   const profile = engine?.profile ?? blankProfile;
-  const local = engine ? "Local ready" : unavailable ? "Local unavailable" : "Loading local";
+  const local = (
+    <a href="/#account" data-stopped={syncStopped || undefined}>
+      &#9679; {engine ? syncState : unavailable ? "Local unavailable" : "Loading local"}
+    </a>
+  );
   const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
@@ -92,7 +102,7 @@ function Shell() {
     { key: "hub", title: "Hub", subtitle: "Game Hub & Raid" },
     { key: "friends", title: "Friends", subtitle: vaultDisabled ? "Co-op & Diary" : "Co-op \u00b7 Vault" },
     { key: "prof", title: "PROF", subtitle: "Skill Portfolio" },
-    { key: "settings", title: "Settings", subtitle: "Skins & Vault" },
+    { key: "settings", title: "Settings", subtitle: "Skins, Vault, Account" },
   ];
   const screens = {
     status: <Status profile={profile} name={plan?.playerName} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
@@ -105,7 +115,7 @@ function Shell() {
     prof: <PortfolioScreen />,
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
-    settings: <SettingsScreen />,
+    settings: <SettingsScreen key={hash} start={hash === "account" ? "account" : "themes"} />,
   } satisfies Record<View, ReactNode>;
   const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
   if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
@@ -134,7 +144,7 @@ function Shell() {
         <Card className="shell-footer">
           <p className="paper-kicker">Tempo &amp; Vault</p>
           <p className="paper-pill">{tempo} &middot; Cheat Day {plan && cheatDayStatus(plan, new Date()) === "active" ? "On" : "Off"}</p>
-          <p className="status-local" role="status">&#9679; {local}</p>
+          <p className="status-local" role="status">{local}</p>
           <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultLabel}</a>
         </Card>
       </aside>

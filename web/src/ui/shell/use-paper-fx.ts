@@ -16,8 +16,10 @@ export function usePaperFx() {
       if (previous.session?.status === "ready" && !next.session && next.history.length === previous.history.length + 1 &&
           next.history.at(-1)?.status === "grown") gameEvents.emit("questCompleted");
     });
-    const offEngine = useStore.subscribe(({ engine }, { engine: previous }) => {
+    const offEngine = useStore.subscribe(({ engine, pending }, { engine: previous, pending: waited }) => {
       if (!engine || !previous) return;
+      // The server's answer replaces the state without a new action. That is not something the player just did.
+      if (pending !== waited && pending.length <= waited.length) return;
       if (engine.profile.level > previous.profile.level) gameEvents.emit("levelUp", { level: engine.profile.level });
       if (engine.days === previous.days) return;
       let xp = 0;

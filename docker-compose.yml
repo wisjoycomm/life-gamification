@@ -3,6 +3,9 @@ services:
     build: ./server
     ports:
       - "8080:8080"
+    environment:
+      # Address of the web app or proxy in front of this server. Empty: everyone behind it shares one sign-in limit.
+      LIFEOS_TRUSTED_PROXIES: ${LIFEOS_TRUSTED_PROXIES:-}
     volumes:
       - lifeos-data:/data
     restart: unless-stopped

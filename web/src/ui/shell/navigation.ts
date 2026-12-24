@@ -14,6 +14,8 @@ export function viewHref(view: View) {
   return `/#${view}`;
 }
 
+/** `#account` opens Settings on its Account tab. */
 export function resolveView(hash: string) {
+  if (hash === "account") return "settings";
   return hash === "vault" || hash === "rankup" ? hash : sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
 }

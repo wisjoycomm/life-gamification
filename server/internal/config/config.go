@@ -9,6 +9,9 @@ type Config struct {
 	Addr string
 	// DBPath is the SQLite file path. Self-host default is the mounted volume.
 	DBPath string
+	// TrustedProxies lists the reverse proxies whose X-Forwarded-For header is believed, as
+	// comma-separated addresses or CIDR ranges. Empty trusts none.
+	TrustedProxies string
 	// Optional Strava OAuth credentials (server-only).
 	StravaClientID     string
 	StravaClientSecret string
@@ -21,6 +24,7 @@ func Load() Config {
 	return Config{
 		Addr:               getenv("LIFEOS_ADDR", ":8080"),
 		DBPath:             getenv("LIFEOS_DB_PATH", "/data/lifeos.db"),
+		TrustedProxies:     os.Getenv("LIFEOS_TRUSTED_PROXIES"),
 		StravaClientID:     os.Getenv("STRAVA_CLIENT_ID"),
 		StravaClientSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
 		StravaRedirectURL:  os.Getenv("STRAVA_REDIRECT_URL"),

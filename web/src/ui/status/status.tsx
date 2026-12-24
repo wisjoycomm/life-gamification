@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { MAX_STAT, type Profile } from "../../core-engine";
 import { ButtonLink, Card, StatValue } from "../primitives";
 import { MysteryCard } from "./mystery-card";
@@ -32,7 +33,7 @@ function Gate({ label, value, target, floor = false }: { label: string; value: n
   );
 }
 
-export function Status({ profile, name = "Player", local, tempo = "Normal", vaultOpen, vaultDisabled }: { profile: Profile; name?: string; local: string; tempo?: string; vaultOpen?: boolean; vaultDisabled?: boolean }) {
+export function Status({ profile, name = "Player", local, tempo = "Normal", vaultOpen, vaultDisabled }: { profile: Profile; name?: string; local: ReactNode; tempo?: string; vaultOpen?: boolean; vaultDisabled?: boolean }) {
   const stats = summarizeStats(profile);
   const { lowest, ready, sum, nextLevel, targetSum } = stats;
   const maxLevel = targetSum > stats.axes.length * MAX_STAT;
@@ -47,7 +48,7 @@ export function Status({ profile, name = "Player", local, tempo = "Normal", vaul
         <div className="status-hero-meta">
           <ButtonLink href="#reports" className="paper-button mobile-only">Reports</ButtonLink>
           <span className="paper-pill desktop-only">LV. {levelNumber(profile.level)}</span>
-          <span className="status-local" role="status">&#9679; {local}</span>
+          <span className="status-local" role="status">{local}</span>
         </div>
       </Card>
       <Radar {...stats} />

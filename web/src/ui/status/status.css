@@ -8,6 +8,8 @@
 .status-hero-meta .paper-button::after, .status-mystery .mystery-open::after, .status-vault .paper-button::after { position: absolute; inset: -8px -4px; content: ""; }
 .status-hero-meta { gap: 6px; }
 .status-local { color: var(--accent-sage); font: 700 10px/14px var(--font-metrics); }
+.status-local a[data-stopped] { color: var(--accent-ochre); }
+.status-local a:hover { text-decoration: underline; }
 .status-radar { min-height: 256px; padding: 10px 5px 5px; }
 .status-radar header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 10px; }
 .status-radar .ui-stat { color: var(--accent-indigo); font-size: 10px; font-weight: 700; }

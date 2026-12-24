@@ -59,6 +59,8 @@ type Intent struct {
 	QuestID         string    `json:"questId"`
 	SessionID       string    `json:"sessionId"`
 	SkillID         string    `json:"skillId"`
+	ProofType       string    `json:"proofType"`
+	Score           int       `json:"score"`
 	DurationMinutes int       `json:"durationMinutes"`
 	OccurredAt      time.Time `json:"occurredAt"`
 }
@@ -71,9 +73,12 @@ type Facts struct {
 	Micro, Passed bool
 	Masteries     []float64
 }
-type day struct {
-	raw, micro map[string]int
-	credited   int
+
+// Day counts what one UTC day already paid out, in the same shape as Day in web/src/core-engine/index.ts.
+type Day struct {
+	Credited int            `json:"credited"`
+	Raw      map[string]int `json:"raw"`
+	Micro    map[string]int `json:"micro"`
 }
 
 func threshold(v int) int {
@@ -91,21 +96,21 @@ func threshold(v int) int {
 }
 func tenths(v float64) int { return int(math.Round(v * 10)) }
 
-func (d *day) credit(key string, f Facts, recovering bool) int {
-	if f.Micro && d.micro[key] >= 3 {
+func (d *Day) credit(key string, f Facts, recovering bool) int {
+	if f.Micro && d.Micro[key] >= 3 {
 		return 0
 	}
-	raw := d.raw[key]
+	raw := d.Raw[key]
 	end := min(600, raw+min(600, f.XP))
-	d.raw[key] = end
+	d.Raw[key] = end
 	credit := min(400, end) - min(400, raw) + (max(400, end)-max(400, raw))/2
 	if recovering {
 		credit = credit * 3 / 2
 	}
-	credit = min(credit, 1800-d.credited)
-	d.credited += credit
+	credit = min(credit, 1800-d.Credited)
+	d.Credited += credit
 	if f.Micro && credit > 0 {
-		d.micro[key]++
+		d.Micro[key]++
 	}
 	return credit
 }
@@ -152,10 +157,12 @@ func (p *Profile) expire(at time.Time) {
 	}
 }
 
-// Replay starts with empty UTC daily counters. Supply the entire event sequence
-// since the snapshot (including the start of the first day for cap accounting).
-// A nonzero evaluateAt requests one maintenance tick after the last intent.
-func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (Facts, error), evaluateAt time.Time) (Profile, error) {
+// Apply credits one resolved intent. It adds to the UTC-day counters in days, so keep them between calls:
+// they enforce the daily caps. On an error nothing has changed.
+func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) {
+	if i.ClientEventID == "" || i.OccurredAt.IsZero() {
+		return Profile{}, errors.New("missing event identity or timestamp")
+	}
 	if len(p.Stats) != len(axes) {
 		return Profile{}, errors.New("expected eight stats")
 	}
@@ -164,85 +171,90 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 			return Profile{}, fmt.Errorf("missing stat %s", k)
 		}
 	}
+	s, ok := p.Stats[f.StatKey]
+	if !ok || (i.StatKey != "" && i.StatKey != f.StatKey) {
+		return Profile{}, errors.New("invalid reward axis")
+	}
 	p.Stats = maps.Clone(p.Stats)
-	days := map[string]*day{}
+	p.expire(i.OccurredAt)
+	switch i.Kind {
+	case "quest_complete", "focus_complete", "soul_step_meta":
+		if f.XP <= 0 {
+			return Profile{}, errors.New("invalid reward")
+		}
+		date := i.OccurredAt.UTC().Format(time.DateOnly)
+		d := days[date]
+		if d == nil {
+			d = &Day{Raw: map[string]int{}, Micro: map[string]int{}}
+			days[date] = d
+		}
+		s.XP += d.credit(f.StatKey, f, p.ComebackPact != nil && p.ComebackPact.Active)
+		cap := min(s.RankCeiling, MaxStat) * 10
+		v := tenths(s.Value)
+		for !s.RankLocked && v < cap && s.XP >= threshold(v) {
+			s.XP -= threshold(v)
+			v++
+		}
+		s.Value = float64(v) / 10
+		s.RankLocked = v >= cap
+		if s.RankLocked {
+			p.Mana += s.XP / 100
+			s.XP = 0
+		}
+	case "rank_up_attempt":
+		if i.SessionID == "" {
+			return Profile{}, errors.New("missing trial")
+		}
+		if f.Passed && s.RankLocked && s.RankCeiling < MaxStat {
+			s.RankCeiling++
+			s.RankLocked = false
+		}
+	case "prof_practice":
+		if i.SkillID == "" || f.StatKey != "PROF" || len(f.Masteries) == 0 {
+			return Profile{}, errors.New("invalid practice")
+		}
+		v, err := portfolio(f.Masteries)
+		if err != nil {
+			return Profile{}, err
+		}
+		cap := min(s.RankCeiling, MaxStat) * 10
+		s.Value = float64(min(v, cap)) / 10
+		s.RankLocked = v >= cap
+	default:
+		return Profile{}, fmt.Errorf("unsupported intent %q", i.Kind)
+	}
+	if i.OccurredAt.After(s.LastActiveAt) {
+		s.LastActiveAt = i.OccurredAt
+	}
+	s.RustState = "active"
+	p.Stats[f.StatKey] = s
+	p.levels()
+	p.Revision++
+	p.UpdatedAt = i.OccurredAt
+	return p, nil
+}
+
+// Replay starts with empty UTC daily counters. Supply the entire event sequence
+// since the snapshot (including the start of the first day for cap accounting).
+// A nonzero evaluateAt requests one maintenance tick after the last intent.
+func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (Facts, error), evaluateAt time.Time) (Profile, error) {
+	days := map[string]*Day{}
 	seen := map[string]bool{}
 	for _, i := range intents {
-		if i.ClientEventID == "" || i.OccurredAt.IsZero() {
-			return Profile{}, errors.New("missing event identity or timestamp")
-		}
 		if seen[i.ClientEventID] {
 			continue
 		}
 		seen[i.ClientEventID] = true
-		if resolve == nil {
-			return Profile{}, errors.New("missing server facts resolver")
-		}
 		f, err := resolve(i)
 		if err != nil {
 			return Profile{}, err
 		}
-		s, ok := p.Stats[f.StatKey]
-		if !ok || (i.StatKey != "" && i.StatKey != f.StatKey) {
-			return Profile{}, errors.New("invalid reward axis")
+		if p, err = Apply(p, days, i, f); err != nil {
+			return Profile{}, err
 		}
-		p.expire(i.OccurredAt)
-		switch i.Kind {
-		case "quest_complete":
-			if i.QuestID == "" || f.XP <= 0 {
-				return Profile{}, errors.New("invalid quest reward")
-			}
-			date := i.OccurredAt.UTC().Format(time.DateOnly)
-			d := days[date]
-			if d == nil {
-				d = &day{raw: map[string]int{}, micro: map[string]int{}}
-				days[date] = d
-			}
-			s.XP += d.credit(f.StatKey, f, p.ComebackPact != nil && p.ComebackPact.Active)
-			cap := min(s.RankCeiling, MaxStat) * 10
-			v := tenths(s.Value)
-			for !s.RankLocked && v < cap && s.XP >= threshold(v) {
-				s.XP -= threshold(v)
-				v++
-			}
-			s.Value = float64(v) / 10
-			s.RankLocked = v >= cap
-			if s.RankLocked {
-				p.Mana += s.XP / 100
-				s.XP = 0
-			}
-		case "rank_up_attempt":
-			if i.SessionID == "" {
-				return Profile{}, errors.New("missing trial")
-			}
-			if f.Passed && s.RankLocked && s.RankCeiling < MaxStat {
-				s.RankCeiling++
-				s.RankLocked = false
-			}
-		case "prof_practice":
-			if i.SkillID == "" || f.StatKey != "PROF" || len(f.Masteries) == 0 {
-				return Profile{}, errors.New("invalid practice")
-			}
-			v, err := portfolio(f.Masteries)
-			if err != nil {
-				return Profile{}, err
-			}
-			cap := min(s.RankCeiling, MaxStat) * 10
-			s.Value = float64(min(v, cap)) / 10
-			s.RankLocked = v >= cap
-		default:
-			return Profile{}, fmt.Errorf("unsupported intent %q", i.Kind)
-		}
-		if i.OccurredAt.After(s.LastActiveAt) {
-			s.LastActiveAt = i.OccurredAt
-		}
-		s.RustState = "active"
-		p.Stats[f.StatKey] = s
-		p.levels()
-		p.Revision++
-		p.UpdatedAt = i.OccurredAt
 	}
 	if !evaluateAt.IsZero() {
+		p.Stats = maps.Clone(p.Stats)
 		p.expire(evaluateAt)
 		p.maintain(plan, evaluateAt)
 	}

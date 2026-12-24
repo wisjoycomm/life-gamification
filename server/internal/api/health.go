@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strconv"
 	"time"
@@ -93,7 +92,7 @@ func (a *server) healthWebhook(w http.ResponseWriter, r *http.Request) {
 
 	rateKey := hdrUser
 	if rateKey == "" {
-		rateKey, _, _ = net.SplitHostPort(r.RemoteAddr)
+		rateKey = a.clientIP(r)
 	}
 	if !a.limits.allow("health-webhook:"+rateKey, 60, time.Now()) {
 		w.Header().Set("Retry-After", "60")

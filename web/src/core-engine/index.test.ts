@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import vectors from '../../../spec/core-engine-vectors.json';
-import { applyAction, applyDecay, deriveCombatStats, initialState, reconcile, STAT_KEYS } from './index';
+import { applyAction, applyDecay, deriveCombatStats, initialState, STAT_KEYS } from './index';
 import type { Action, MaintenancePlan, Profile, StatKey } from './index';
 
 const catalog = new Map([25, 100, 125, 200, 399, 400].map(xp => [`test-${xp}`, xp]));
@@ -32,11 +32,9 @@ for (const vector of vectors) {
   });
 }
 
-test('reconcile skips acknowledged events and starts a new UTC budget at midnight', () => {
-  const snapshot = initialState(vectors[0].initialProfile as Profile);
-  const award: Action = { kind: 'award', statKey: 'STR', xp: 400, occurredAt: '2026-12-03T23:59:59Z', clientEventId: '1' };
-  const confirmed = applyAction(snapshot, award);
-  const replay = reconcile(confirmed, [award, { ...award, occurredAt: '2026-12-03T19:00:00-05:00', clientEventId: '2' }]);
-  expect(replay.profile.stats.STR.value).toBe(1.8);
-  expect(confirmed.profile.stats.STR.value).toBe(1.4);
+test('an award that pays nothing does not use up a micro slot', () => {
+  const tick = (id: string): Action => ({ kind: 'award', statKey: 'STR', xp: 20, micro: true, occurredAt: '2026-12-03T12:00:00Z', clientEventId: id });
+  const spent = initialState(vectors[0].initialProfile as Profile);
+  spent.days.set('2026-12-03', { credited: 1800, raw: {}, micro: {} });
+  expect(applyAction(spent, tick('1')).days.get('2026-12-03')?.micro.STR).toBe(0);
 });

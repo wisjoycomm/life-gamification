@@ -24,6 +24,8 @@ export function initialState<P extends Profile>(profile: P) {
   return { profile, days: new Map<string, Day>(), seen: new Set<string>(), maintenanceDay: '' };
 }
 export type EngineState<P extends Profile = Profile> = ReturnType<typeof initialState<P>>;
+/** All XP ever counted, after the daily limits. */
+export const creditedXp = ({ days }: Pick<EngineState, 'days'>) => [...days.values()].reduce((sum, day) => sum + day.credited, 0);
 // Resolved by the trusted quest catalog, trial verifier or portfolio store, never client metadata.
 export type Action = { clientEventId: string; occurredAt: string } & (
   | { kind: 'award'; statKey: StatKey; xp: number; micro?: boolean }
@@ -82,7 +84,7 @@ export function applyAction<P extends Profile>(state: EngineState<P>, action: Ac
     const base = full + Math.floor((end-raw-full)/2);
     const credit = Math.min(1800-day.credited, Math.floor(base*(profile.comebackPact?.active ? 1.5 : 1)));
     days = new Map(days).set(dayKey, { credited: day.credited+credit, raw: { ...day.raw, [key]: end },
-      micro: { ...day.micro, [key]: slots + Number(!!action.micro && slots < 3) } });
+      micro: { ...day.micro, [key]: slots + Number(!!action.micro && credit > 0) } });
     stat.xp += credit;
     const capTenths = Math.min(stat.rankCeiling, MAX_STAT) * 10;
     let t = tenths(stat.value);
@@ -134,8 +136,4 @@ export function applyDecay<P extends Profile>(state: EngineState<P>, plan: Maint
     profile.level = level;
   }
   return next;
-}
-// Start from the authoritative snapshot (including counters), then replay unacknowledged actions.
-export function reconcile<P extends Profile>(snapshot: EngineState<P>, pending: readonly Action[]) {
-  return pending.reduce(applyAction<P>, snapshot);
 }

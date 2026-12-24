@@ -10,9 +10,9 @@
 ## 2. Dual-Engine Parity (`TypeScript` + `Go 1.27`)
 
 To achieve `0ms` client feel **and** strict Server Authority without running Node on the backend:
-1. **`web/src/core-engine/` (Pure TypeScript):** Zero DOM, React, or Node imports. Executes optimistic predictions in the browser (`applyAction`, `computeLevel`, `applyDecay`, `deriveCombatStats`, `reconcile`).
-2. **`server/internal/engine/` (Pure Go 1.27):** Authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `sessionId`, `tier`, `occurredAt`) — never from client-submitted stat totals.
-3. **Golden Parity Vectors (`spec/core-engine-vectors.json`):** Shared JSON fixture suite testing XP rounding, Progressive Overload, Daily Caps, Anti-Imbalance gates, Rank-Up locks, True Demotion, Comeback Pact, `PROF` Depth+Breadth weighting, and `CombatStats`. Both `vitest` and `go test` must pass 100% of identical vectors.
+1. **`web/src/core-engine/` (Pure TypeScript):** Zero DOM, React, or Node imports. Executes optimistic predictions in the browser (`toAction`, `applyAction`, `computeLevel`, `applyDecay`, `deriveCombatStats`, `replay`).
+2. **`server/internal/engine/` (Pure Go 1.27):** Authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `proofType`, `score`, `durationMinutes`, `occurredAt`) — never from client-submitted XP or stat totals.
+3. **Golden Parity Vectors (`spec/core-engine-vectors.json`):** Shared JSON fixture suite testing XP rounding, Progressive Overload, Daily Caps, Anti-Imbalance gates, Rank-Up locks, True Demotion, Comeback Pact, `PROF` Depth+Breadth weighting, and `CombatStats`. Both `vitest` and `go test` must pass 100% of identical vectors. **`spec/intent-vectors.json`** does the same for the step before: how much XP each quest, Focus session and check-in is worth.
 
 ---
 
@@ -22,16 +22,29 @@ To achieve `0ms` client feel **and** strict Server Authority without running Nod
 User Taps Action
   ├──► [1] web/src/core-engine (0ms) ──► Zustand Memory Store ──► UI updates (<16ms)
   ├──► [2] pixi-engine EventBus ──────► Layer 1 FX Overlay wakes, animates, auto-sleeps
-  ├──► [3] Dexie IndexedDB ───────────► Persists snapshot + pending item in syncOutbox
-  └──► [4] Background syncWorker ─────► POST /api/v1/actions (idempotent clientEventId)
+  ├──► [3] Dexie IndexedDB ───────────► Persists snapshot + pending intent in syncOutbox
+  └──► [4] syncWorker (if signed in) ─► POST /api/v1/actions (batches of 64, idempotent clientEventId)
                                               │
                                               ▼
                                      Go Authoritative Engine
-                                      ├── confirmed  ──► mark synced
-                                      └── reconciled ──► rebase unconfirmed outbox onto server snapshot
+                                      ├── confirmed ──► leaves the outbox
+                                      └── rejected  ──► leaves the outbox, listed with its reason in Settings → Account
+                                              │
+                                              ▼
+                       new local state = server state + intents still in the outbox (`replay`)
 ```
 
-**Status:** step 4 is not connected yet. `startSyncWorker` is never started, there is no sign-in screen, and `/api/v1/actions` rejects the action format the client queues. Until then all data is local; `web/src/store/backup.ts` exports and restores it.
+**An account is optional.** Without one, steps 1–3 run and nothing is ever sent. The outbox then keeps every intent, so an account made later can take over the character.
+
+**When it syncs** (`web/src/store/syncWorker.ts`): at start, after each action, when the tab is shown again and when the connection returns. A failed attempt changes nothing: the intents stay in the outbox, the next attempt follows after 2, 4, 8... seconds (at most a minute), and the label in the shell shows `Offline`, `Signed out` or `Sync problem` with the number waiting.
+
+**Signing in** (`web/src/store/account.ts`): the device connects at once when nothing would be lost. When both sides have progress, the player chooses: combine both (the account plus this device's unsent intents), use the account's character, or cancel. A character that belongs to another account can only be replaced.
+
+**What an account holds:** stats, XP, level, Mana, the `PROF` portfolio and Hub runs. The weekly plan, focus garden, journal, vault and player name stay on the device. `web/src/store/backup.ts` saves and restores those; restoring a backup disconnects the account.
+
+**Limits to know:**
+- The server counts intents, never totals. A character whose intents were already sent to one account cannot be moved to a new account or a new server.
+- Two devices can deal the same quest. The first to sync is paid; the other shows it under "Not accepted by the server".
 
 ---
 

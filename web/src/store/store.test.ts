@@ -1,59 +1,79 @@
 import "fake-indexeddb/auto";
-import { beforeEach, expect, it, vi } from "vitest";
-import { STAT_KEYS, type Profile } from "../core-engine";
-import { db, useStore } from "./store";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { initialState, newProfile } from "../core-engine";
+import { applyIntent, type Intent } from "../core-engine/intents";
 import { toRow } from "./db";
-import { flushOutbox } from "./syncWorker";
+import { db, useStore } from "./store";
 
-const stat = { value: 1, xp: 0, rankCeiling: 3, rankLocked: false, lastActiveAt: "2026-01-01T00:00:00Z", rustState: "active" as const };
-const profile = (): Profile => ({
-  stats: Object.fromEntries(STAT_KEYS.map(k => [k, { ...stat }])) as Profile["stats"],
-  level: 1, peakLevel: 1, mana: 0, comebackPact: null,
-});
-const act = (id: string) => ({ clientEventId: id, occurredAt: "2026-01-02T00:00:00Z", kind: "award" as const, statKey: "STR" as const, xp: 50 });
+const at = "2026-01-02T00:00:00.000Z";
+/** 100 XP for INT, which is one step of 0.1 below 2.0. */
+const focus = (clientEventId: string): Intent => ({ clientEventId, occurredAt: at, kind: "focus_complete", statKey: "INT", durationMinutes: 25 });
+const int = () => useStore.getState().engine!.profile.stats.INT.value;
+const queued = async () => (await db.syncOutbox.orderBy("seq").toArray()).map((row) => row.clientEventId);
+const reload = () => useStore.getState().load(newProfile(at));
 
 beforeEach(async () => {
-  await db.snapshot.clear(); await db.syncOutbox.clear();
-  await useStore.getState().load(profile());
+  await Promise.all(db.tables.map((table) => table.clear()));
+  await reload();
+  await useStore.getState().setEngine(initialState(newProfile(at)));
+});
+afterEach(() => { vi.restoreAllMocks(); });
+
+it("saves an action and its result, and ignores a repeated one", async () => {
+  await useStore.getState().dispatch(focus("a"));
+  await useStore.getState().dispatch(focus("a"));
+  expect(int()).toBe(1.1);
+  expect(await queued()).toEqual(["a"]);
+  await reload();
+  expect(int()).toBe(1.1);
+  expect(useStore.getState()).toMatchObject({ fresh: false, pending: [focus("a")] });
 });
 
-it("dispatch updates memory, persists snapshot and outbox, dedupes", async () => {
-  await useStore.getState().dispatch(act("a"));
-  await useStore.getState().dispatch(act("a"));
-  expect(useStore.getState().engine!.profile.stats.STR.xp).toBe(50);
-  expect(await db.syncOutbox.count()).toBe(1);
-  await useStore.getState().load(profile()); // reload from IDB
-  expect(useStore.getState().engine!.profile.stats.STR.xp).toBe(50);
+it("does not queue an action that earns nothing", async () => {
+  await useStore.getState().dispatch({ clientEventId: "a", occurredAt: at, kind: "rank_up_attempt", statKey: "STR", sessionId: "t", score: 100 });
+  expect(await queued()).toEqual([]);
 });
 
-it("flush confirmed clears outbox and sends cookie auth only", async () => {
-  await useStore.getState().dispatch(act("a"));
-  const f = vi.fn(async () => new Response(JSON.stringify({ status: "confirmed" })));
-  await flushOutbox(f as unknown as typeof fetch);
-  expect(await db.syncOutbox.count()).toBe(0);
-  expect((f.mock.calls[0] as unknown[])[1]).toMatchObject({ credentials: "include" });
+it("writes an action that failed to save together with the next one", async () => {
+  vi.spyOn(db.snapshot, "put").mockRejectedValueOnce(new Error("disk full"));
+  await expect(useStore.getState().dispatch(focus("a"))).rejects.toThrow("disk full");
+  expect(int()).toBe(1.1);
+  expect(await queued()).toEqual([]);
+  await useStore.getState().dispatch(focus("b"));
+  expect(await queued()).toEqual(["a", "b"]);
 });
 
-it("flush reconciled rebases pending actions on server snapshot", async () => {
-  await useStore.getState().dispatch(act("a"));
-  await useStore.getState().dispatch(act("b"));
-  const server = toRow({ ...useStore.getState().engine!, seen: new Set(["a"]) });
-  server.profile = profile(); server.days = [];
-  const f = vi.fn().mockResolvedValueOnce(new Response(JSON.stringify({ status: "reconciled", snapshot: server })))
-    .mockResolvedValue(new Response("x", { status: 500 }));
-  await flushOutbox(f as unknown as typeof fetch);
-  expect(await db.syncOutbox.count()).toBe(1);
-  expect(useStore.getState().engine!.profile.stats.STR.xp).toBe(50); // only b replayed
+it("adds an action another tab saved when that tab's result was overwritten", async () => {
+  await useStore.getState().dispatch(focus("a"));
+  await db.syncOutbox.add({ clientEventId: "other-tab", intent: focus("other-tab") });
+  await reload();
+  expect(int()).toBe(1.2);
 });
 
-it("network failure keeps item queued", async () => {
-  await useStore.getState().dispatch(act("a"));
-  await flushOutbox((async () => { throw new Error("offline"); }) as typeof fetch);
-  expect(await db.syncOutbox.count()).toBe(1);
+it("keeps waiting actions on top of the server's state and removes only the answered ones", async () => {
+  await useStore.getState().dispatch(focus("a"));
+  await useStore.getState().dispatch(focus("b"));
+  await db.syncOutbox.add({ clientEventId: "other-tab", intent: focus("other-tab") });
+  const [first] = useStore.getState().pending;
+  const base = applyIntent(applyIntent(initialState(newProfile(at)), focus("other-device")), focus("a"));
+  await useStore.getState().rebase(base, new Set([first]));
+  expect(int()).toBe(1.3);
+  expect(await queued()).toEqual(["b", "other-tab"]);
+  expect((await db.snapshot.get("main"))!.profile.stats.INT.value).toBe(1.3);
+  expect(base.profile.stats.INT.value).toBe(1.2);
 });
 
-it("IDB holds no token-like data", async () => {
-  await useStore.getState().dispatch(act("a"));
-  const dump = JSON.stringify([await db.snapshot.toArray(), await db.syncOutbox.toArray()]);
-  expect(dump).not.toMatch(/token|authorization|bearer|jwt/i);
+it("holds no token-like data on disk", async () => {
+  await useStore.getState().dispatch(focus("a"));
+  await db.sync.put({ id: "main", account: { id: "u", email: "a@example.com" }, signedIn: true, rejected: [] });
+  const dump = JSON.stringify(await Promise.all(db.tables.map((table) => table.toArray())));
+  expect(dump).toContain("a@example.com");
+  expect(dump).not.toMatch(/token|authorization|bearer|jwt|password|cookie/i);
+});
+
+it("round-trips the state through its saved row", async () => {
+  await useStore.getState().dispatch(focus("a"));
+  const { engine } = useStore.getState();
+  await reload();
+  expect(toRow(useStore.getState().engine!)).toEqual(toRow(engine!));
 });

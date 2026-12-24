@@ -1,5 +1,7 @@
 # Core engine parity vectors
 
+Two files hold the TypeScript and Go engines to the same rules: `core-engine-vectors.json` (what XP does to a character) and `intent-vectors.json` (what one intent is worth, [below](#intent-rewards)).
+
 `core-engine-vectors.json` is the shared input and expected output for the TypeScript and Go engines. Run every row independently. Never generate expected values from either engine.
 
 ## Replay
@@ -19,6 +21,23 @@ The XP tiers, promotion gates, rank locks, portfolio weights, maintenance window
 - Decay windows: Physical 6 days (7 in Sprint), Mental and Craft 7, Social and Identity 14. A met weekly quota protects its axes; Recovery pauses Physical and Mental/Craft except END. No comeback pact when any axis is more than 1.0 below its rank floor.
 - Sort masteries descending, apply the breadth cap before adding the first three weights, then round the final PROF value to the nearest tenth (ties up). For example a single 9 gives 5.95, rounded to 6.0. The portfolio cases start with the relevant ceilings already cleared.
 - Combat baseline: `hp = 10 * END`; `physAtk = STR`, `magicAtk = INT`, `critPct = PROF`, `evasionPct = DEX`, `resist = WIS`, `auraPct = CHA`. Percent fields are percentage points. SOUL's ultimate gauge is not a field in the combat contract.
+
+## Intent rewards
+
+Each row of `intent-vectors.json` tests `toAction` (`web/src/core-engine/intents.ts`) and `Resolve` (`server/internal/engine/rewards.go`). As above, never generate expected values from either engine.
+
+1. Build a profile whose eight stats all have `value`, a rank ceiling one above its whole part, and `rankLocked` set to `locked` (false when missing).
+2. Fill in any `clientEventId` and `occurredAt`; they do not change the result.
+3. Compare with `expected`: `{ statKey, xp, micro }` for a reward (before the daily caps), `{ statKey, passed }` for a passed trial, `{ rejected }` for an intent that earns nothing.
+
+`xp = base * proof * band * (0.6 + 0.4 * score / 100)`, rounded to a whole number, halves up. Compute it in whole numbers, because floating point rounds some halves down.
+
+- Base: micro 30, standard 90, deep 150, milestone 240.
+- Proof: `self_check` 0.65, `timer_output` 1.00, `quiz_rubric` 1.05, `health_sync` 1.15, `artifact` 1.20, `friend_witness` 1.25.
+- Band, by the stat before the intent: 1.00 below 2.0, 1.05 below 3.0, 1.10 below 5.0, then 1.15.
+- Score: 100 when the quest asks for no answer or is ticked by hand (`self_check`).
+
+Every quest code and every Mystery Card index needs a row with a reward. Both test suites fail when one is missing.
 
 ## Fixture smoke check
 

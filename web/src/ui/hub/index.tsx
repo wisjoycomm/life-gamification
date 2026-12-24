@@ -6,6 +6,7 @@ import { STAT_KEYS, type Profile } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
 import { useStore } from "../../store/store";
+import { sync, useSync } from "../../store/syncWorker";
 import { buildChronicle } from "../reports/chronicle";
 import { PaperCard } from "../reports/paper-card";
 import { Button, ButtonLink, Card, StatValue } from "../primitives";
@@ -42,6 +43,7 @@ const cards = [
 
 export default function GameHub() {
   const engine = useStore((state) => state.engine);
+  const signedIn = useSync((state) => state.link?.signedIn === true);
   const [player, setPlayer] = useState<Player>();
   const [run, setRun] = useState<Run>();
   const [pending, setPending] = useState<GameRunResult>();
@@ -54,13 +56,14 @@ export default function GameHub() {
   const restoreFocus = useRef(false);
 
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
     const { signal } = controller;
     void loadPlayer(signal).then(setPlayer).catch(() => {
-      if (!signal.aborted) setMessage("Live stats unavailable. Sign in or check your connection to play Ink Dungeon.");
+      if (!signal.aborted) setMessage("Live stats unavailable. Check your connection to play Ink Dungeon.");
     }).finally(() => { if (!signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, []);
+    return () => { controller.abort(); setPlayer(undefined); setLoading(true); setMessage(""); };
+  }, [signedIn]);
 
   useEffect(() => {
     if (!run && restoreFocus.current) {
@@ -82,6 +85,7 @@ export default function GameHub() {
         themeId: document.documentElement.dataset.theme ?? defaultTheme };
       setPlayer({ ...player, snapshot: { ...snapshot, runToken: "" } });
       setRun({ Cartridge, snapshot, startedAt });
+      void sync(true); // The server took the Mana.
     } catch {
       setMessage("Could not start Ink Dungeon. The server may be offline or another run is active.");
       void loadPlayer().then(setPlayer).catch(() => {});
@@ -104,6 +108,7 @@ export default function GameHub() {
       setRun(undefined);
       setMessage(result.outcome === "abort" ? "Ink Dungeon run abandoned." : "Ink Dungeon result recorded.");
       void loadPlayer().then(setPlayer).catch(() => {});
+      void sync(true);
     } catch {
       setMessage("The server did not confirm this run. Retry sending the same result.");
     } finally {
@@ -117,7 +122,7 @@ export default function GameHub() {
   const combat = displaySnapshot.combatStats;
   const mana = `${displaySnapshot.mana} Mana`;
   const stats = `HP ${combat.hp} · ATK ${combat.physAtk} · CRIT ${combat.critPct}%`;
-  const noticeText = message || (loading ? "Loading SDK stats…" : busy ? "Contacting the game server…" : !run && player && player.snapshot.mana < entryMana ? "Not enough Mana to start Ink Dungeon." : "");
+  const noticeText = !signedIn ? <>Ink Dungeon runs on the server. <a href="/#account">Sign in</a> to play.</> : message || (loading ? "Loading SDK stats…" : busy ? "Contacting the game server…" : !run && player && player.snapshot.mana < entryMana ? "Not enough Mana to start Ink Dungeon." : "");
   const noticeBlock = <>
     <p className="hub-notice" role="status">{noticeText}</p>
     {pending && !busy && <Button onClick={() => settle(pending)}>Retry sending result</Button>}
@@ -165,7 +170,7 @@ export default function GameHub() {
       <div className="hub-skills">
         {player?.skills.length ? player.skills.toSorted((a, b) => b.mastery - a.mastery).slice(0, 3).map((skill, index) => (
           <Card className="hub-skill" key={index}><strong>{skill.name}</strong><p>Mastery &middot; {skill.mastery}</p></Card>
-        )) : <p>{loading ? "Loading skills..." : player ? "No skills logged yet." : "Portfolio unavailable."}</p>}
+        )) : <p>{!signedIn ? "Sign in to see your skills." : loading ? "Loading skills..." : player ? "No skills logged yet." : "Portfolio unavailable."}</p>}
       </div>
       <h2 className="hub-paper-title">Monthly Paper Card</h2>
       <div className="hub-paper">{monthly ? <PaperCard report={monthly} cardRef={null} /> : "Monthly activity unavailable."}</div>

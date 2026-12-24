@@ -30,20 +30,20 @@ Claimed gains (article's own benchmarks, not ours): 81% less CPU for a `route.go
 ## What this repo has (checked)
 
 - `web/` is a client-side app shell: Next 16.5 (`web/package.json`), Zustand, Dexie, PixiJS, Serwist PWA.
-- `web/src/` has **no `route.ts`** and no Server Actions. The only server-side code is `web/src/proxy.ts`, which sets one CSP header.
-- `web/` calls the backend with same-origin `fetch("/api/v1/...")` (`web/src/store/syncWorker.ts:18`, `web/src/game-hub/index.ts:99`, `web/src/vault/biometric.ts:8`).
-- `server/` is already Go 1.27 (`server/go.mod`): `net/http` mux with auth, actions, hub, health webhook, WebSocket party hub (`server/internal/api/api.go:69-111`), SQLite/Postgres store, authoritative engine. Ships as a static binary in Docker (`server/Dockerfile`, `docker-compose.yml`).
+- `web/src/` has **no `route.ts`** and no Server Actions. The only server-side code is `web/src/proxy.ts`, which sets one CSP header and passes `/api/v1/*` on to `server/`.
+- `web/` calls the backend with same-origin `fetch("/api/v1/...")` (`web/src/store/syncWorker.ts:47`, `web/src/game-hub/index.ts:99`, `web/src/vault/biometric.ts:8`).
+- `server/` is already Go 1.27 (`server/go.mod`): `net/http` mux with auth, actions, hub, health webhook, WebSocket party hub (`server/internal/api/api.go:70-111`), SQLite/Postgres store, authoritative engine. Ships as a static binary in Docker (`server/Dockerfile`, `docker-compose.yml`).
 - `web` build uses **Webpack**: `"build": "next build --webpack"` (`web/package.json`). Likely because `@serwist/next` hooks into Webpack (not checked in Serwist docs).
-- How `/api/*` reaches `server/` in dev/prod: no `rewrites` in `web/next.config.ts`; not found in repo, not checked further.
+- How `/api/v1/*` reaches `server/`: `web/src/proxy.ts` passes it on to `LIFEOS_API_URL` (added after this check, 2026-12-24). `/ws/*` is not passed on.
 
 ## Gains for us
 
 | Option | Gain |
 |---|---|
 | Move `server/` handlers into `web/app/**/route.go` | ~None. They are already Go. We'd only change where the binary is built. |
-| Port `web/src/proxy.ts` to `proxy.go` | Tiny. It sets one header; per-request cost is negligible. |
+| Port `web/src/proxy.ts` to `proxy.go` | Small. It sets one header and passes API requests on. The cost per request is not measured. |
 | Use `--experimental-new-server` | Negative today: no Go routes to fast-path, and every page gets an extra hop. |
-| One deploy unit (web + API in one `next start`) | The only real gain. One port, no reverse proxy, same-origin for free. |
+| One deploy unit (web + API in one `next start`) | One process less to run. One port and same-origin already work through `web/src/proxy.ts`. |
 
 ## Cost and risks
 
@@ -69,4 +69,4 @@ Do these only after `route.go` is stable and WebSocket support is confirmed.
 
 ## Cheaper alternative now
 
-Keep `web/` (Next/Node) and `server/` (Go) separate. If one deploy unit is wanted, add a `rewrites()` for `/api/:path*` and `/ws/:path*` to the Go server in `web/next.config.ts`, or put both behind one reverse proxy. No experimental features needed.
+Keep `web/` (Next/Node) and `server/` (Go) separate. `web/src/proxy.ts` already gives the browser one address for `/api/v1/*`. For `/ws/*`, put both behind one reverse proxy. No experimental features needed.

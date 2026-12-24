@@ -54,7 +54,8 @@ export function DataPanel({ readableNotes }: { readableNotes: boolean }) {
       <Card className="paper-flow">
         <h2 className="paper-kicker">Backup</h2>
         <p className="paper-meta">
-          Your data lives only in this browser. Clearing site data deletes it, so download a backup from time to time.
+          Plan, garden, journal, vault and player name live only in this browser. So does your character, unless you are signed in.
+          Clearing site data deletes them, so download a backup from time to time.
         </p>
         <p className={readableNotes ? "paper-ochre" : "paper-meta"}>
           {readableNotes

@@ -1,7 +1,7 @@
 import Dexie, { type Table } from "dexie";
 import type { Scope, VaultEnvelope, VaultSetup, createVaultSession } from "../../vault";
 
-/** One device-local account until the app supports sign-in. */
+/** The vault belongs to this device. It does not follow the signed-in account. */
 export const LOCAL_ACCOUNT = "local";
 export const vaultScopes: readonly Scope[] = ["cha_contacts", "soul_chronicle"];
 

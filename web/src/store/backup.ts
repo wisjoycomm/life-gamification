@@ -1,10 +1,12 @@
 import { OCTAGON_CONFIG_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY } from "../config/octagon-skins";
 import { THEME_STORAGE_KEY } from "../config/themes";
 import { MAX_STAT, STAT_KEYS } from "../core-engine";
+import { focusXp, type Intent } from "../core-engine/intents";
+import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { TREE_SPECIES } from "../ui/focus/garden-pcg";
 import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
 import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
-import type { OutboxRow, SnapshotRow } from "./db";
+import { upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
 import { questIds, type Plan } from "./plan";
 import { db } from "./store";
 
@@ -75,7 +77,7 @@ const optional = (v: unknown, check: (v: unknown) => boolean) => v === undefined
 const listOf = (v: unknown, check: (v: unknown) => boolean) => Array.isArray(v) && v.every(check);
 const mapOf = (v: unknown, check: (v: unknown) => boolean) => isObject(v) && Object.values(v).every(check);
 
-function isSnapshot(v: unknown) {
+export function isSnapshot(v: unknown): v is SnapshotRow {
   if (!isObject(v) || v.id !== "main" || !isText(v.maintenanceDay) || !listOf(v.seen, isText)) return false;
   const { profile, days } = v;
   if (!isObject(profile) || !isObject(profile.stats)) return false;
@@ -93,7 +95,7 @@ function isSnapshot(v: unknown) {
       && isCount(row[1].credited) && mapOf(row[1].raw, isCount) && mapOf(row[1].micro, isCount));
 }
 
-function isPlan(v: unknown) {
+function isPlan(v: unknown): v is Plan {
   if (!isObject(v) || v.id !== "main" || !["normal", "sprint", "recovery"].includes(v.tempo as string)) return false;
   const { quests } = v;
   return isObject(quests)
@@ -108,6 +110,20 @@ function isPlan(v: unknown) {
     && optional(v.dailyCompletions, (days) => mapOf(days, (list) => listOf(list, (item) => isObject(item)
       && isText(item.questId) && isStat(item.statKey) && isNumber(item.xpAwarded) && isText(item.completedAt)
       && optional(item.durationMinutes, isNumber) && optional(item.rubricScore, isNumber))));
+}
+
+const eventId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const intentKeys = ["clientEventId", "occurredAt", "kind", "statKey", "questId", "sessionId", "proofType", "score", "durationMinutes"];
+
+/** The server refuses a whole batch when one intent has the wrong shape, which would block sync for good. */
+function isIntent(v: unknown) {
+  return isObject(v) && isText(v.clientEventId) && eventId.test(v.clientEventId)
+    && isDate(v.occurredAt) && new Date(v.occurredAt as string).toISOString() === v.occurredAt
+    && ["quest_complete", "focus_complete", "soul_step_meta", "rank_up_attempt"].includes(v.kind as string)
+    && optional(v.statKey, isStat) && optional(v.questId, isText) && optional(v.sessionId, isText) && optional(v.score, isCount)
+    && optional(v.proofType, (proof) => isText(proof) && Object.hasOwn(PROOF_MULTIPLIER, proof))
+    && optional(v.durationMinutes, (minutes) => isCount(minutes) && Object.hasOwn(focusXp, minutes))
+    && Object.keys(v).every((key) => intentKeys.includes(key));
 }
 
 const isWrapped = (v: unknown): v is Record<string, unknown> => isObject(v) && isText(v.ivB64) && isText(v.ciphertextB64);
@@ -149,17 +165,20 @@ export function parseBackup(text: string): Backup {
   const v: unknown = JSON.parse(text);
   if (!isObject(v) || v.app !== "lifeos-rpg" || v.version !== 1 || !isDate(v.exportedAt)
     || !(v.snapshot === null || isSnapshot(v.snapshot)) || !(v.plan === null || isPlan(v.plan))
-    || !listOf(v.outbox, (row) => isObject(row) && isText(row.clientEventId) && isObject(row.action))
+    || !listOf(v.outbox, (row) => isObject(row) && isText(row.clientEventId)
+      && (isObject(row.action) || isIntent(row.intent) && (row.intent as Intent).clientEventId === row.clientEventId))
     || !isVault(v.vault) || !mapOf(v.local, isText)
     || !optional((v.local as Record<string, unknown>)[FOCUS_KEY], isFocusText)) {
     throw new Error("Not a LifeOS backup");
   }
-  return v as unknown as Backup;
+  const backup = v as unknown as Backup;
+  return { ...backup, outbox: upgradeOutbox(backup.outbox, backup.plan).filter(({ intent }) => isIntent(intent)) };
 }
 
 async function writeBackup(backup: Backup, local: LocalStore) {
-  await db.transaction("rw", db.snapshot, db.syncOutbox, db.plan, async () => {
-    await Promise.all([db.snapshot.clear(), db.syncOutbox.clear(), db.plan.clear()]);
+  await db.transaction("rw", db.snapshot, db.syncOutbox, db.plan, db.sync, async () => {
+    // The restored character may differ from the account's, so signing in again has to compare them.
+    await Promise.all([db.snapshot.clear(), db.syncOutbox.clear(), db.plan.clear(), db.sync.clear()]);
     if (backup.snapshot) await db.snapshot.put(backup.snapshot);
     if (backup.plan) await db.plan.put(backup.plan);
     await db.syncOutbox.bulkAdd(backup.outbox);
@@ -182,10 +201,12 @@ async function writeBackup(backup: Backup, local: LocalStore) {
 /** Replaces all data on this device. On failure the previous data is put back. Reload the page afterwards. */
 export async function restoreBackup(backup: Backup, local: LocalStore = localStorage): Promise<void> {
   const previous = await createBackup(local);
+  const link = await db.sync.get("main");
   try {
     await writeBackup(backup, local);
   } catch (error) {
     await writeBackup(previous, local);
+    if (link) await db.sync.put(link);
     throw error;
   }
 }

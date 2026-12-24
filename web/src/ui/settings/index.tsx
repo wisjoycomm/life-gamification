@@ -17,6 +17,7 @@ import { applyTheme, defaultTheme, getActiveTheme, themeCatalog } from "../../co
 import { isCheatEnabled, setCheatEnabled } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
+import { AccountPanel } from "./account-panel";
 import { DataPanel } from "./data-panel";
 import "./settings.css";
 
@@ -47,30 +48,31 @@ function subscribeOctagonSkin(callback: () => void) {
   };
 }
 
-type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "dev";
+type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "account" | "dev";
 
 const groupLabels: Record<SettingsGroup, string> = {
   themes: "Themes",
   octagon: "Octagon",
   vault: "Vault",
   data: "Data",
+  account: "Account",
   dev: "Dev",
 };
 
-export function SettingsScreen() {
+export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) {
   const active = useSyncExternalStore(subscribeTheme, getActiveTheme, () => defaultTheme);
   const octagonConfig = useSyncExternalStore(subscribeOctagonSkin, readSavedOctagonConfig, () => defaultOctagonConfig);
   const activeOctagon = octagonConfig.skin;
   const cheatOn = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
   const vault = useVault();
-  const [group, setGroup] = useState<SettingsGroup>("themes");
+  const [group, setGroup] = useState(start);
   const [vaultBusy, setVaultBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [vaultError, setVaultError] = useState("");
   const isDarkTheme = themeCatalog.find((skin) => skin.id === active)?.mode === "dark";
   const groups: readonly SettingsGroup[] = process.env.NODE_ENV === "development"
-    ? ["themes", "octagon", "vault", "data", "dev"]
-    : ["themes", "octagon", "vault", "data"];
+    ? ["themes", "octagon", "vault", "data", "account", "dev"]
+    : ["themes", "octagon", "vault", "data", "account"];
 
   async function handleEnableVault() {
     if (!vault || vaultBusy) return;
@@ -118,7 +120,7 @@ export function SettingsScreen() {
       <header className="paper-header">
         <div>
           <h1>Settings</h1>
-          <p className="paper-meta">Themes, Octagon skins, Vault &amp; backup</p>
+          <p className="paper-meta">Skins, Vault, backup &amp; account</p>
         </div>
         <ButtonLink href="#status" className="paper-secondary">Back</ButtonLink>
       </header>
@@ -379,6 +381,8 @@ export function SettingsScreen() {
         )}
 
         {group === "data" && <DataPanel readableNotes={!vault?.setup} />}
+
+        {group === "account" && <AccountPanel />}
 
         {group === "dev" && process.env.NODE_ENV === "development" && (
           <Card className="paper-flow settings-links">

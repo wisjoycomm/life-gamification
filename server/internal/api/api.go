@@ -12,19 +12,20 @@ import (
 	"life-gamification/server/internal/realtime"
 	"life-gamification/server/internal/store"
 	"mime"
-	"net"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"strings"
 	"time"
 )
 
 type server struct {
-	s      *store.Store
-	limits windows
-	rp     *wa.WebAuthn
-	hub    *realtime.Hub
-	strava *health.Strava
+	s       *store.Store
+	limits  windows
+	proxies []netip.Prefix
+	rp      *wa.WebAuthn
+	hub     *realtime.Hub
+	strava  *health.Strava
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
@@ -99,8 +100,7 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	}
 	// WebSocket upgrades require raw http.ResponseWriter (http.Hijacker), mounted directly on m.
 	m.HandleFunc("GET /ws/v1/party", func(w http.ResponseWriter, r *http.Request) {
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if !a.limits.allow("ws:"+ip, 30, time.Now()) {
+		if !a.limits.allow("ws:"+a.clientIP(r), 30, time.Now()) {
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "rate limited", http.StatusTooManyRequests)
 			return
@@ -125,7 +125,7 @@ func (a *server) route(group string, n int, h handler) http.HandlerFunc {
 		}
 		key := id
 		if key == "" {
-			key, _, _ = net.SplitHostPort(r.RemoteAddr)
+			key = a.clientIP(r)
 		}
 		if err == nil && !a.limits.allow(group+":"+key, n, time.Now()) {
 			w.Header().Set("Retry-After", "60")

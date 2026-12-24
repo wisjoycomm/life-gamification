@@ -26,6 +26,10 @@ export const PROOF_MULTIPLIER: Record<ProofType, number> = {
   friend_witness: 1.25,
 };
 
+/** Lowest passing scores out of 100: a written answer, and a Rank-Up trial. */
+export const ANSWER_PASS = 60;
+export const TRIAL_PASS = 75;
+
 export function statBandMultiplier(statValue: number): number {
   if (statValue < 2) return 1.0;
   if (statValue < 3) return 1.05;
@@ -66,7 +70,11 @@ export function calculateActionXp(input: ActionXpInput): ActionXpResult {
   const effectiveMultiplier = Number(
     (proofMultiplier * bandMultiplier * streakFactor * qualityFactor).toFixed(4),
   );
-  const rawXp = Math.round(baseXp * proofMultiplier * bandMultiplier * streakFactor * qualityFactor);
+  // Whole numbers only, so a half rounds up here and in Go alike (questXP in server/internal/engine/rewards.go).
+  const percent = (factor: number) => Math.round(factor * 100);
+  const rawXp = q < 0.5 ? 0 : Math.round(
+    (baseXp * percent(proofMultiplier) * percent(bandMultiplier) * percent(streakFactor) * (600 + 4 * percent(Math.min(1, q)))) / 1e9,
+  );
 
   return {
     rawXp,
@@ -161,7 +169,7 @@ export function evaluateRubricAnswer(text: string): RubricResult {
   const nextStep = hasNextCue || uniqueWords.size >= 20 ? 30 : uniqueWords.size >= 10 ? 12 : 0;
 
   const score = Math.min(100, specificity + insight + nextStep);
-  const passed = score >= 60;
+  const passed = score >= ANSWER_PASS;
   const missing: string[] = [];
   if (specificity < 40) missing.push("nêu chi tiết cụ thể hơn");
   if (insight < 30) missing.push("thêm nguyên nhân / điều nhận ra");
@@ -254,7 +262,7 @@ export function evaluateQuizAttempt(
     totalScore,
     maxScore,
     pct,
-    passed: pct >= 75,
+    passed: pct >= TRIAL_PASS,
     quality: Number((pct / 100).toFixed(2)),
     perQuestion,
   };

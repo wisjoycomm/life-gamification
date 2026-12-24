@@ -4,10 +4,9 @@
 }
 
 .settings-tabs {
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
   padding: 4px;
   border: 1px solid var(--border-hairline);
   border-radius: 14px;
@@ -15,8 +14,10 @@
 }
 
 .settings-tab {
+  flex: 1 1 0;
+  min-width: max-content;
   min-height: 36px;
-  padding: 6px 8px;
+  padding: 6px;
   border: 1px solid transparent;
   border-radius: 10px;
   background: transparent;
@@ -243,6 +244,23 @@
   gap: 8px;
   padding-top: 8px;
   border-top: 1px solid var(--border-divider);
+}
+
+.account-compare {
+  width: 100%;
+  border-collapse: collapse;
+  font: 500 12px/18px var(--font-body);
+}
+
+.account-compare :is(th, td) {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border-divider);
+  text-align: end;
+}
+
+.account-compare tbody th {
+  font-weight: 500;
+  text-align: start;
 }
 
 .settings-section-title {

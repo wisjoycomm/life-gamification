@@ -230,10 +230,8 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
           await dispatch({
             clientEventId: crypto.randomUUID(),
             occurredAt: new Date().toISOString(),
-            kind: "award",
-            statKey: "SOUL",
-            xp: xpToGrant,
-            micro: false,
+            kind: "soul_step_meta",
+            score: evalRes.rubric.score,
           });
         } catch {
           // keep saved record even if dispatch fails in isolated view

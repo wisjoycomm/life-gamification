@@ -76,8 +76,10 @@ export function RankUp({ profile }: { profile: Profile }) {
         await dispatch({
           clientEventId: crypto.randomUUID(),
           occurredAt: new Date().toISOString(),
-          kind: "passedTrial",
+          kind: "rank_up_attempt",
           statKey: trial.statKey,
+          sessionId: trial.id,
+          score: res.pct,
         });
         setUnlockNotice(`Đã mở khóa trần ${trial.statKey}! Ceiling tăng lên ${(trial.targetCeiling + 1).toFixed(1)}.`);
       } catch {

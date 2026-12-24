@@ -63,6 +63,7 @@
   .paper-list.ui-card { padding: 0; overflow: hidden; }
   .paper-list > p, .paper-item { padding: 16px; }
   .paper-list > p { text-align: center; color: var(--ink-secondary); }
+  .paper-list > p a { text-decoration: underline; }
   .paper-list.paper-locked-diary { display: grid; justify-items: center; gap: 10px; padding: 24px 16px; text-align: center; }
   .paper-locked-diary > p { padding-block: 0; }
   .paper-locked-diary .ui-button { min-block-size: 32px; min-height: 32px; padding-block: 4px; }

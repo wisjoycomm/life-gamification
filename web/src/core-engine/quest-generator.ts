@@ -59,7 +59,8 @@ interface QuestTemplate {
   targetHash?: string;
 }
 
-const QUEST_CATALOG: Record<StatKey, readonly QuestTemplate[]> = {
+/** A new quest also needs a row in server/internal/engine/rewards.go and spec/intent-vectors.json. */
+export const QUEST_CATALOG: Record<StatKey, readonly QuestTemplate[]> = {
   STR: [
     {
       code: "str-start",
@@ -254,7 +255,7 @@ const QUEST_CATALOG: Record<StatKey, readonly QuestTemplate[]> = {
   ],
 };
 
-const MYSTERY_CARD_CATALOG: readonly { statKey: StatKey; title: string; subtitle: string; tier: QuestTier; promptQuestion?: string; targetHash?: string }[] = [
+export const MYSTERY_CARD_CATALOG: readonly { statKey: StatKey; title: string; subtitle: string; tier: QuestTier; promptQuestion?: string; targetHash?: string }[] = [
   {
     statKey: "CHA",
     title: "Lá thư bất ngờ: Gửi lời cảm ơn tới 1 người",
@@ -384,6 +385,16 @@ const PSYCH_TAG_BY_AXIS: Record<StatKey, string> = {
   CHA: "SDT · Relatedness",
   SOUL: "ACT · Value Action",
 };
+
+/** Looks up a quest by the ID that generateDailyDeck gave it. */
+export function findQuest(id: string): { statKey: StatKey; title: string; tier: QuestTier; promptQuestion?: string } | undefined {
+  const [, mystery, stat, code] = /^\d{4}-\d\d-\d\d:(mystery:)?([A-Z]+):([a-z0-9-]+):\d+$/.exec(id) ?? [];
+  const statKey = STAT_KEYS.find((key) => key === stat);
+  if (!statKey) return undefined;
+  if (mystery) return MYSTERY_CARD_CATALOG.find((card, index) => card.statKey === statKey && String(index) === code);
+  const quest = QUEST_CATALOG[statKey].find((template) => template.code === code);
+  return quest && { statKey, ...quest };
+}
 
 /** Deterministically builds today's 8-axis Daily Quest Deck + 1 CD7 Mystery Card. */
 export function generateDailyDeck(input: DailyDeckInput): DailyDeck {

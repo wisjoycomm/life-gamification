@@ -23,7 +23,11 @@ func main() {
 		log.Fatal(err)
 	}
 	defer s.Close()
-	var opts []api.Option
+	proxies, err := api.ParseProxies(cfg.TrustedProxies)
+	if err != nil {
+		log.Fatalf("LIFEOS_TRUSTED_PROXIES: %v", err)
+	}
+	opts := []api.Option{api.WithTrustedProxies(proxies)}
 	if cfg.StravaClientID != "" && cfg.StravaClientSecret != "" && cfg.StravaRedirectURL != "" && cfg.StravaStateKey != "" {
 		opts = append(opts, api.WithStrava(health.Strava{
 			ClientID:     cfg.StravaClientID,

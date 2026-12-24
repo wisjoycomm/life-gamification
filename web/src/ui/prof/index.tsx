@@ -3,6 +3,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { computeProf } from "../../core-engine";
 import { useStore } from "../../store/store";
+import { useSync } from "../../store/syncWorker";
 import { Button, ButtonLink, Card, StatValue, TextField } from "../primitives";
 import { httpsLink, inactiveDays } from "../vault/links";
 import "../vault/screens.css";
@@ -26,12 +27,14 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
   onAddProof?: (proof: { skillId: string; kind: "artifact" | "certificate"; href: string }) => Promise<void>;
 }) {
   const prof = useStore(state => state.engine?.profile.stats.PROF);
+  const signedIn = useSync(state => state.link?.signedIn === true);
   const [skills, setSkills] = useState<Skill[]>();
   const [panel, setPanel] = useState<"skill" | "proof" | null>(null);
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
   const [loadAttempt, reload] = useState(0);
   useEffect(() => {
+    if (!signedIn) return;
     const controller = new AbortController();
     void (async () => {
       try {
@@ -43,7 +46,7 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
       } catch { if (!controller.signal.aborted) setError("Could not load the portfolio."); }
     })();
     return () => controller.abort();
-  }, [loadAttempt]);
+  }, [loadAttempt, signedIn]);
 
   const sorted = (skills ?? []).toSorted((a, b) => b.mastery - a.mastery);
   const masteries = sorted.map(skill => skill.mastery);
@@ -100,8 +103,9 @@ export function PortfolioScreen({ onScenarioTest, onPractice, onAddProof }: {
     <div className="paper-flow paper-prof-skills">
       <h2 className="paper-kicker">Skills ({skills ? `${skills.length} tracked · ` : ""}no limit)</h2>
       <Card className="paper-list">
+        {!signedIn && <p>Skills are kept on the server. <a href="/#account">Sign in</a> to use the portfolio.</p>}
         {error && <p role="alert">{error}</p>}
-        {!skills && (error ? <Button onClick={() => { setError(""); reload(attempt => attempt + 1); }}>Try Again</Button> : <p role="status">Loading skills...</p>)}
+        {signedIn && !skills && (error ? <Button onClick={() => { setError(""); reload(attempt => attempt + 1); }}>Try Again</Button> : <p role="status">Loading skills...</p>)}
         {skills && sorted.length === 0 && <p>No skills yet. Add your first skill to start.</p>}
         {sorted.map((skill, i) => {
           const days = inactiveDays(skill.lastPracticedAt);

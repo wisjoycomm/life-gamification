@@ -1,7 +1,8 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { focusDurations, focusNoteLimit, focusRemaining, focusXp, useFocusStore, type FocusTarget } from "../../store/focus";
+import { focusXp } from "../../core-engine/intents";
+import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
 import {
   getDevHourOverride,
   getDevLoopSpeed,

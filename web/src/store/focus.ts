@@ -1,14 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
+import { creditedXp } from "../core-engine";
+import { focusXp } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import { usePlanStore } from "./plan";
 import { useStore } from "./store";
 
 export const focusDurations = [25, 50, 90] as const;
-type Duration = (typeof focusDurations)[number];
+type Duration = keyof typeof focusXp;
 export type FocusTarget = "INT" | "PROF";
-/** Stat-XP for one finished session. Daily caps in the engine still apply. */
-export const focusXp = { 25: 100, 50: 200, 90: 360 } as const satisfies Record<Duration, number>;
 export const strictLimitMs = 25_000;
 export const focusNoteLimit = 240;
 
@@ -75,23 +75,17 @@ export function focusRemaining({ session, duration }: Pick<FocusData, "session" 
   return session ? 0 : duration * 60_000;
 }
 
-const creditedXp = () => {
-  let total = 0;
-  for (const day of useStore.getState().engine?.days.values() ?? []) total += day.credited;
-  return total;
-};
-
 function rewardSession(target: FocusTarget, duration: Duration, now: number): Reward | undefined {
   usePlanStore.getState().logFocus(duration, new Date(now));
   const { engine, dispatch } = useStore.getState();
   if (!engine) return undefined;
-  const before = creditedXp();
   // dispatch updates memory before its first await. A failed disk write is retried by the next dispatch, which saves the full state.
   void dispatch({
     clientEventId: crypto.randomUUID(), occurredAt: new Date(now).toISOString(),
-    kind: "award", statKey: target, xp: focusXp[duration],
+    kind: "focus_complete", statKey: target, durationMinutes: duration,
   }).catch(() => {});
-  return { xp: creditedXp() - before, locked: useStore.getState().engine?.profile.stats[target].rankLocked ?? false };
+  const after = useStore.getState().engine ?? engine;
+  return { xp: creditedXp(after) - creditedXp(engine), locked: after.profile.stats[target].rankLocked };
 }
 
 function settle(state: FocusData, outcome: Outcome) {
@@ -153,7 +147,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
   };
 }
 
-// ponytail: XP is awarded by the local engine only; route it through the server Focus timer when sync is wired.
+// ponytail: the server trusts the reported session up to its daily limits; the server Focus timer needs a connection from start to end.
 export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   duration: 50,
   target: "INT",
