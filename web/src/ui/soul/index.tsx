@@ -135,7 +135,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
   }
 
   const activeValues = pickedValues ?? data?.values ?? [];
-  const compassOpen = panel === "compass" || (Boolean(data) && data!.principles.length === 0 && activeValues.length === 0 && panel === "");
+  const compassOpen = panel === "compass" || (panel === "" && data?.principles.length === 0 && !data.values?.length);
 
   function toggleValueCard(id: string) {
     if (!data) return;
