@@ -1,48 +1,78 @@
-import { ButtonLink, Card } from "../primitives";
+import { useEffect, useState } from "react";
+import type { Profile } from "../../core-engine";
+import { useFocusStore } from "../../store/focus";
+import { cheatDayStatus, localDay, planDeck, usePlanStore, weeklyQuota } from "../../store/plan";
+import { Button, ButtonLink, Card } from "../primitives";
+import { decimal, summarizeStats } from "../status/status-data";
 import { useVault } from "../vault";
 
-const quests = [
-  ["50m Deep Work: Core Engine (Must-Do)", "+150 INT-XP \u00b7 +35 Mana \u00b7 Promise kept", "+150 XP", "sage"],
-  ["5km Morning Run (Strava Health Sync)", "Verified Telemetry \u00b7 +200 END-XP \u00b7 Auto-logged", "Synced \u2713", "sage"],
-  ["Message Tuan (CHA Cooling 16d)", "Bottleneck CHA \u00b7 +80 CHA-XP \u00b7 Vault Locked", "+80 XP", "ochre"],
-  ["INT 3.0 \u2192 4.0 Rank-Up Test", "Proof: Summary / Project / Logic Trial", "Rank-Up", "indigo"],
-];
+const tempos = { normal: "Normal", sprint: "Sprint", recovery: "Recovery" } as const;
+const sessionLabels = { running: "Running", paused: "Paused", ready: "Ready" } as const;
 
-// ponytail: D1 example panels until Plan, Focus and Friends supply live widgets.
-export function WorkspacePreview() {
+/** Desktop side panel: today's top quests, the focus tree and social status, read from the local stores. */
+export function WorkspacePreview({ profile }: { profile: Profile }) {
   const vault = useVault();
+  const plan = usePlanStore((state) => state.plan);
+  const planError = usePlanStore((state) => state.error);
+  const loadPlan = usePlanStore((state) => state.load);
+  const { session, duration, activeTree, forest } = useFocusStore();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    void useFocusStore.persist?.rehydrate();
+    const refresh = () => setNow(new Date());
+    window.addEventListener("focus", refresh);
+    return () => window.removeEventListener("focus", refresh);
+  }, []);
+
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const vaultLabel = vaultDisabled ? "VAULT OFF (Local)" : vaultOpen ? "VAULT OPEN (Session)" : "VAULT LOCKED (Session)";
+  const ready = summarizeStats(profile).ready[0];
+  const quota = plan && weeklyQuota(plan, now);
+  const quests = plan ? planDeck(plan, profile, now).allQuests.slice(0, ready ? 3 : 4) : [];
+  const done = new Map(plan?.dailyCompletions?.[localDay(now)]?.map((item) => [item.questId, item.xpAwarded]));
   return (
     <aside className="workspace-preview desktop-only" aria-label="Workspace preview">
       <Card className="workspace-plan">
         <header><div><h2>Flexible Weekly Plan</h2></div>
-          <span className="paper-pill paper-ochre">Cheat Day (0/1)</span>
+          <span className="paper-pill paper-ochre">Cheat Day ({plan && cheatDayStatus(plan, now) !== "available" ? 1 : 0}/1)</span>
           <ButtonLink href="#plan">View Plan</ButtonLink>
         </header>
-        <p className="workspace-quota">WEEKLY QUOTA: STR 2/3 &middot; Focus 6.5/8h &middot; Friends 2/3 &middot; Tempo: Normal</p>
-        <ul>{quests.map(([title, text, badge, tone], index) => (
-          <li className={`workspace-quest paper-${tone}`} key={title}>
-            <span className="workspace-dot" aria-hidden="true">{index === 0 && "\u2713"}</span>
-            <div><h3>{title}</h3><p>{text}</p></div>
-            {index === 3 ? <a href="#rankup" className="paper-pill paper-indigo">{badge}</a> : <span className="paper-pill">{badge}</span>}
-          </li>
-        ))}</ul>
-        <p className="workspace-log">Quick log and reschedule coming with Plan.</p>
+        {plan && quota ? <>
+          <p className="workspace-quota">
+            WEEKLY QUOTA: STR {quota.physicalSessions.done}/{quota.physicalSessions.target} &middot; Focus {Number((quota.focusMinutes.done / 60).toFixed(1))}/{quota.focusMinutes.target / 60}h &middot; Friends {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target} &middot; Tempo: {tempos[plan.tempo]}
+          </p>
+          <ul>
+            {quests.map((quest) => (
+              <li className="workspace-quest paper-sage" data-done={done.has(quest.id) || undefined} key={quest.id}>
+                <span className="workspace-dot" aria-hidden="true">{done.has(quest.id) && "\u2713"}</span>
+                <div><h3>{quest.title}</h3><p>{quest.statKey} &middot; {quest.reasonTag}</p></div>
+                <span className="paper-pill">{done.has(quest.id) ? `Done +${done.get(quest.id)} XP` : `+${quest.expectedXp} XP`}</span>
+              </li>
+            ))}
+            {ready && (
+              <li className="workspace-quest paper-indigo">
+                <span className="workspace-dot" aria-hidden="true" />
+                <div><h3>{ready.key} {decimal(ready.value)} Rank-Up Test</h3><p>Pass it to raise the ceiling</p></div>
+                <a href="#rankup" className="paper-pill paper-indigo">Rank-Up</a>
+              </li>
+            )}
+          </ul>
+        </> : planError === "load"
+          ? <p className="workspace-quota" role="alert">Weekly plan could not load. <Button onClick={() => void loadPlan()}>Retry</Button></p>
+          : <p className="workspace-quota" role="status">Loading weekly plan...</p>}
       </Card>
       <div className="workspace-widgets">
         <Card className="workspace-widget">
           <h2 className="paper-kicker">Focus Garden</h2>
-          <div className="workspace-stage"><span aria-hidden="true" /><p>Strict Lock ON &middot; Co-op 2</p></div>
-          <p className="workspace-clock">49:58</p>
-          <ButtonLink href="#focus">Open Focus</ButtonLink>
+          <div className="workspace-stage"><span aria-hidden="true" /><p>{forest.length} grown {forest.length === 1 ? "tree" : "trees"} &middot; Now {Math.round(activeTree.grownMinutes)}/{activeTree.targetMinutes}m</p></div>
+          <p className="workspace-clock">{session ? sessionLabels[session.status] : `${duration}:00`}</p>
+          <ButtonLink href="#focus">{session ? "Return to Focus" : "Open Focus"}</ButtonLink>
         </Card>
         <Card className="workspace-widget">
           <h2 className="paper-kicker">Friends &amp; Vault</h2>
           <ul className="workspace-party">
-            <li><strong>Minh &middot; Co-op Garden (42:10)</strong><p>Target: INT &middot; Lv.3</p></li>
-            <li><strong>Linh &middot; Skill Lab (18:45)</strong><p>Target: PROF &middot; Lv.3</p></li>
+            <li><strong>Co-op Garden</strong><p>No friends focusing</p></li>
             <li className="paper-indigo"><strong>{vaultLabel}</strong><p>CHA Diary &amp; SOUL Chronicle</p></li>
           </ul>
           <ButtonLink href={vaultDisabled ? "#friends" : "#vault"} className="paper-button">

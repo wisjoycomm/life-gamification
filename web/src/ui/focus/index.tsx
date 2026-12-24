@@ -1,7 +1,7 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
+import { focusDurations, focusNoteLimit, focusRemaining, focusXp, useFocusStore, type FocusTarget } from "../../store/focus";
 import {
   getDevHourOverride,
   getDevLoopSpeed,
@@ -24,8 +24,7 @@ import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
-const targets = { INT: "Deep Work", PROF: "Unity/C#" } as const;
-const rewardPreview = { 25: [100, 20], 50: [200, 40], 90: [360, 70] } as const;
+const targets = { INT: "Deep Work", PROF: "Skill Practice" } as const;
 
 export type FocusBuddy = { id: string; name: string; minutes: number; target?: FocusTarget };
 
@@ -161,6 +160,9 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   }, [loaded, session, observe]);
 
   const outcome = history.at(-1);
+  const reward = outcome?.status === "grown" ? outcome.reward : undefined;
+  const rewardNote = outcome?.status !== "grown" || !reward ? ""
+    : `${reward.xp > 0 ? ` +${reward.xp} ${outcome.target}-XP.` : " Daily XP limit reached."}${reward.locked ? ` ${outcome.target} is at its ceiling: pass the Rank-Up Test to raise it.` : ""}`;
   const withered = !session && outcome?.status === "withered" && !previewFresh;
   const grownDone = Boolean(justMatured && !session && !previewFresh);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
@@ -177,7 +179,6 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   const progress = 1 - remaining / (duration * 60_000);
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-  const [rewardXp, rewardMana] = rewardPreview[duration];
   const sessionElapsedMinutes = session ? (duration * 60_000 - remaining) / 60_000 : 0;
   const liveTreeMinutes = grownDone
     ? shownTree.targetMinutes
@@ -347,8 +348,8 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
       </div>
 
       <Card className="focus-rewards">
-        <p>Reward preview: 1-line output &middot; +{rewardXp} {target}-XP &middot; +{rewardMana} Mana</p>
-        <p>CD7 Drop: 20% chance of a Mystery Seed</p>
+        <p>Reward: 1-line output &middot; +{focusXp[duration]} {target}-XP</p>
+        <p>Full XP up to 400 per stat each day, then half up to 600</p>
         {!zenMode && (
           <div className="focus-sr" role="group" aria-label="Choose garden biome">
             {GARDEN_BIOMES.map((item) => (
@@ -394,7 +395,7 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
       {session ? <Button className="focus-abandon" onClick={() => { setPreviewFresh(false); abandon(Date.now()); setNote(""); }}>
         Leave / Give up &rarr; Tree withers &amp; -0.1 WIS
       </Button> : <p className="focus-abandon-hint">Leave / Give up &rarr; Tree withers &amp; -0.1 WIS</p>}
-      <p className="focus-feedback" role="status">{withered ? "Tree withered. -0.1 WIS recorded locally." : session?.status === "ready" ? "Time is up. Add an output note to finish." : grownDone && justMatured ? `${speciesLabel} reached 100% (${justMatured.targetMinutes}m) and joined your forest!` : !session && outcome?.status === "grown" ? `+${duration}m added to ${speciesLabel} (${Math.round(activeTree.grownMinutes)}/${activeTree.targetMinutes}m).` : ""}</p>
+      <p className="focus-feedback" role="status">{withered ? "Tree withered. -0.1 WIS recorded locally." : session?.status === "ready" ? "Time is up. Add an output note to finish." : grownDone && justMatured ? `${speciesLabel} reached 100% (${justMatured.targetMinutes}m) and joined your forest!${rewardNote}` : !session && outcome?.status === "grown" ? `+${outcome.minutes ?? duration}m added to ${speciesLabel} (${Math.round(activeTree.grownMinutes)}/${activeTree.targetMinutes}m).${rewardNote}` : ""}</p>
     </section>
   );
 }

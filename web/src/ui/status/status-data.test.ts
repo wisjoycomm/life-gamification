@@ -1,9 +1,9 @@
 import { expect, it } from "vitest";
 import { MAX_STAT, STAT_KEYS, type Profile } from "../../core-engine";
-import { axisNeighbors, RADAR_ORDER, radarRadius, starterProfile, STAT_DETAILS, statXpThreshold, summarizeStats } from "./status-data";
+import { axisNeighbors, RADAR_ORDER, radarRadius, sampleProfile, STAT_DETAILS, statXpThreshold, summarizeStats } from "./status-data";
 
 it("keeps engine axis order, tenths, bottleneck and the next anti-imbalance gate", () => {
-  const { axes, lowest, sum, ready, nextLevel, targetSum } = summarizeStats(starterProfile);
+  const { axes, lowest, sum, ready, nextLevel, targetSum } = summarizeStats(sampleProfile);
   expect(axes.map(({ key }) => key)).toEqual(["STR", "END", "DEX", "INT", "WIS", "PROF", "CHA", "SOUL"]);
   expect(lowest.key).toBe("CHA");
   expect(sum).toBe(20);
@@ -25,9 +25,9 @@ it("maps radar radius from -1.0 center to 5.0 outer ring with breakout up to 6.0
 
 it("does not mark stats at max ceiling 6 as rank-up ready", () => {
   const maxed: Profile = {
-    ...starterProfile,
+    ...sampleProfile,
     stats: Object.fromEntries(
-      STAT_KEYS.map((key) => [key, { ...starterProfile.stats[key], value: 6, rankCeiling: MAX_STAT, rankLocked: true }]),
+      STAT_KEYS.map((key) => [key, { ...sampleProfile.stats[key], value: 6, rankCeiling: MAX_STAT, rankLocked: true }]),
     ) as Profile["stats"],
   };
   expect(summarizeStats(maxed).ready).toEqual([]);

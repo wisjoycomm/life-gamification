@@ -17,6 +17,7 @@ import { applyTheme, defaultTheme, getActiveTheme, themeCatalog } from "../../co
 import { isCheatEnabled, setCheatEnabled } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
+import { DataPanel } from "./data-panel";
 import "./settings.css";
 
 function subscribeTheme(callback: () => void) {
@@ -46,12 +47,13 @@ function subscribeOctagonSkin(callback: () => void) {
   };
 }
 
-type SettingsGroup = "themes" | "octagon" | "vault" | "dev";
+type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "dev";
 
 const groupLabels: Record<SettingsGroup, string> = {
   themes: "Themes",
   octagon: "Octagon",
   vault: "Vault",
+  data: "Data",
   dev: "Dev",
 };
 
@@ -67,8 +69,8 @@ export function SettingsScreen() {
   const [vaultError, setVaultError] = useState("");
   const isDarkTheme = themeCatalog.find((skin) => skin.id === active)?.mode === "dark";
   const groups: readonly SettingsGroup[] = process.env.NODE_ENV === "development"
-    ? ["themes", "octagon", "vault", "dev"]
-    : ["themes", "octagon", "vault"];
+    ? ["themes", "octagon", "vault", "data", "dev"]
+    : ["themes", "octagon", "vault", "data"];
 
   async function handleEnableVault() {
     if (!vault || vaultBusy) return;
@@ -116,7 +118,7 @@ export function SettingsScreen() {
       <header className="paper-header">
         <div>
           <h1>Settings</h1>
-          <p className="paper-meta">Themes, Octagon skins, Vault &amp; local tools</p>
+          <p className="paper-meta">Themes, Octagon skins, Vault &amp; backup</p>
         </div>
         <ButtonLink href="#status" className="paper-secondary">Back</ButtonLink>
       </header>
@@ -375,6 +377,8 @@ export function SettingsScreen() {
             {vaultError && <p role="alert">{vaultError}</p>}
           </Card>
         )}
+
+        {group === "data" && <DataPanel readableNotes={!vault?.setup} />}
 
         {group === "dev" && process.env.NODE_ENV === "development" && (
           <Card className="paper-flow settings-links">

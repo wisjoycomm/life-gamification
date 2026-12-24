@@ -37,6 +37,8 @@
 .paper-brick { --tone: var(--accent-brick); --pill-bg: var(--accent-brick-bg); --pill-border: var(--accent-brick-border); }
 .app-shell .paper-button { background: var(--bg-well); color: var(--ink-primary); border-color: var(--border-hairline); border-radius: 999px; font-size: 11px; }
 .shell-warning { color: var(--accent-brick); margin-bottom: 12px; font-size: 13px; }
+.onboarding { box-sizing: border-box; width: min(100%, 640px); min-height: 100dvh; margin-inline: auto; padding-block: 28px; }
+.onboarding h1 { font: 700 28px/36px var(--font-display); outline: none; }
 .shell-placeholder { display: grid; justify-items: start; gap: 12px; }
 .shell-placeholder h1 { font-size: 24px; }
 
@@ -75,14 +77,12 @@
   .workspace-plan h2 { font-size: 20px; }
   .workspace-quota { margin: 0 19px; padding: 6px 0 10px; border-bottom: 1px solid var(--border-divider); color: var(--ink-secondary); font: 600 11px/15px var(--font-metrics); }
   .workspace-quest { min-height: 92px; display: grid; grid-template-columns: 22px 1fr auto; gap: 12px; align-items: center; padding: 10px 19px 16px; border-bottom: 1px solid var(--border-divider); }
-  .workspace-quest:first-child, .workspace-quest:nth-child(3) { background: color-mix(in srgb, var(--pill-bg) 35%, var(--bg-card)); }
+  .workspace-quest[data-done] { background: color-mix(in srgb, var(--pill-bg) 35%, var(--bg-card)); }
   .workspace-dot { display: grid; place-items: center; width: 22px; height: 22px; color: var(--bg-card); background: var(--pill-bg); border: 1px solid var(--tone); border-radius: 50%; font-size: 12px; }
-  .workspace-quest:first-child .workspace-dot { background: var(--tone); }
+  .workspace-quest[data-done] .workspace-dot { background: var(--tone); }
   .workspace-quest h3 { font: 700 14px/19px var(--font-body); }
   .workspace-quest p { margin-top: 7px; color: var(--tone); font: 500 11px/15px var(--font-metrics); }
   .workspace-quest .paper-pill { min-width: 84px; min-height: 28px; font-size: 11px; }
-  .workspace-quest:nth-child(2) .paper-pill { background: var(--bg-well); border-color: var(--border-hairline); color: var(--ink-primary); }
-  .workspace-log { margin: auto 19px 13px; min-height: 42px; padding: 10px 14px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-paper); color: var(--ink-secondary); font-size: 13px; }
   .workspace-widgets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
   .workspace-widget { padding: 15px 15px 19px; min-height: 308px; display: flex; flex-direction: column; gap: 12px; }
   .workspace-widget h2 { font-size: 11px; line-height: 16px; }

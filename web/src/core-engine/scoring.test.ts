@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { starterProfile } from "../ui/status/status-data";
+import { sampleProfile } from "../ui/status/status-data";
 import {
   calculateActionXp,
   computeDailyScore,
@@ -76,7 +76,7 @@ test("computeDailyScore combines must-do, quota, balance, and vows into S..D gra
     mustDoDone: 3,
     mustDoTotal: 3,
     quotaRatio: 1,
-    stats: starterProfile.stats,
+    stats: sampleProfile.stats,
     vowsKept: 1,
     vowsTotal: 1,
   });
@@ -87,7 +87,7 @@ test("computeDailyScore combines must-do, quota, balance, and vows into S..D gra
     mustDoDone: 0,
     mustDoTotal: 3,
     quotaRatio: 0.1,
-    stats: starterProfile.stats,
+    stats: sampleProfile.stats,
     vowsKept: 0,
     vowsTotal: 1,
   });

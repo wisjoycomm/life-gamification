@@ -1,10 +1,10 @@
 import { expect, test } from "vitest";
-import { starterProfile } from "../ui/status/status-data";
+import { sampleProfile } from "../ui/status/status-data";
 import { STAT_KEYS, type Profile } from "./index";
 import { generateDailyDeck, rankStatPriorities } from "./quest-generator";
 
 function cloneProfile(): Profile {
-  return structuredClone(starterProfile);
+  return structuredClone(sampleProfile);
 }
 
 const zeroQuotas = {

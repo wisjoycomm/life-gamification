@@ -9,6 +9,7 @@ import { CheatPanel } from "../dev/cheat-panel";
 import { TreeCatalog } from "../dev/tree-catalog";
 import { FocusGarden } from "../focus";
 import { FriendsScreen } from "../friends";
+import { Onboarding } from "../onboarding";
 import dynamic from "next/dynamic";
 import { WeeklyPlan } from "../plan";
 import { Card } from "../primitives";
@@ -18,8 +19,9 @@ import { ChronicleReportsScreen } from "../reports";
 import { SettingsScreen } from "../settings";
 import { SoulScreen } from "../soul";
 import { Status } from "../status/status";
-import { starterProfile } from "../status/status-data";
+import { blankProfile } from "../status/status-data";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
+import { LOCAL_ACCOUNT } from "../vault/storage";
 import { primaryViews, resolveView, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
@@ -37,7 +39,7 @@ function subscribe(callback: () => void) {
 export function AppShell() {
   usePaperFx();
   // ponytail: One device-local profile; use the authenticated account ID when the shell supports account switching.
-  return <VaultProvider accountId="local"><Shell /></VaultProvider>;
+  return <VaultProvider accountId={LOCAL_ACCOUNT}><Shell /></VaultProvider>;
 }
 
 const openRankUp = () => { window.location.hash = "rankup"; };
@@ -46,6 +48,7 @@ function Shell() {
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const view = resolveView(hash);
   const engine = useStore((store) => store.engine);
+  const fresh = useStore((store) => store.fresh);
   const load = useStore((store) => store.load);
   const plan = usePlanStore((store) => store.plan);
   const loadPlan = usePlanStore((store) => store.load);
@@ -57,7 +60,7 @@ function Shell() {
   useEffect(() => {
     setTheme(readSavedTheme());
     let mounted = true;
-    if (!useStore.getState().engine) void load(starterProfile).catch(() => { if (mounted) setUnavailable(true); });
+    if (!useStore.getState().engine) void load(blankProfile).catch(() => { if (mounted) setUnavailable(true); });
     return () => { mounted = false; };
   }, [load]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
@@ -78,7 +81,7 @@ function Shell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [moreOpen]);
 
-  const profile = engine?.profile ?? starterProfile;
+  const profile = engine?.profile ?? blankProfile;
   const local = engine ? "Local ready" : unavailable ? "Local unavailable" : "Loading local";
   const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
   const vaultDisabled = vault?.disabled === true;
@@ -92,7 +95,7 @@ function Shell() {
     { key: "settings", title: "Settings", subtitle: "Skins & Vault" },
   ];
   const screens = {
-    status: <Status profile={profile} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
+    status: <Status profile={profile} name={plan?.playerName} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
     focus: <FocusGarden />,
     hub: <GameHub />,
@@ -106,6 +109,7 @@ function Shell() {
   } satisfies Record<View, ReactNode>;
   const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
   if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
+  if (fresh) return <Onboarding />;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <aside className="shell-sidebar">
@@ -135,9 +139,9 @@ function Shell() {
         </Card>
       </aside>
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
-        {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing the sample profile.</p>}
+        {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing an empty profile; progress may not be saved.</p>}
         {screens[view]}
-        {view === "status" && <WorkspacePreview />}
+        {view === "status" && <WorkspacePreview profile={profile} />}
       </main>
       {moreOpen && (
         <>

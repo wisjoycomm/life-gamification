@@ -1,0 +1,191 @@
+import { OCTAGON_CONFIG_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY } from "../config/octagon-skins";
+import { THEME_STORAGE_KEY } from "../config/themes";
+import { MAX_STAT, STAT_KEYS } from "../core-engine";
+import { TREE_SPECIES } from "../ui/focus/garden-pcg";
+import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
+import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
+import type { OutboxRow, SnapshotRow } from "./db";
+import { questIds, type Plan } from "./plan";
+import { db } from "./store";
+
+const FOCUS_KEY = "lifeos-focus";
+/** Only these browser settings travel with a backup. Dev switches and the AI endpoint stay on the device. */
+const LOCAL_KEYS = [
+  FOCUS_KEY, THEME_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY, OCTAGON_CONFIG_STORAGE_KEY,
+  "lifeos-garden-biome", "lifeos:mystery-reveal",
+];
+export const backupMaxBytes = 50 * 1024 * 1024;
+
+export interface Backup {
+  app: "lifeos-rpg";
+  version: 1;
+  exportedAt: string;
+  snapshot: SnapshotRow | null;
+  outbox: OutboxRow[];
+  plan: Plan | null;
+  vault: {
+    /** Password- and recovery-wrapped keys. Useless without the password or recovery phrase. */
+    setup: VaultSetup | null;
+    disabled: boolean;
+    entries: VaultEnvelope[];
+    /** Readable text. Present only when the player turned the vault off. */
+    plain: (PlainVaultEntry & { scope: Scope })[];
+  };
+  local: Record<string, string>;
+}
+type LocalStore = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export async function createBackup(local: LocalStore = localStorage, now = new Date()): Promise<Backup> {
+  const life = await db.transaction("r", db.snapshot, db.syncOutbox, db.plan, async () => ({
+    snapshot: await db.snapshot.get("main") ?? null,
+    outbox: await db.syncOutbox.orderBy("seq").toArray(),
+    plan: await db.plan.get("main") ?? null,
+  }));
+  const vault = await vaultDb.transaction("r", vaultDb.setups, vaultDb.entries, vaultDb.plain, vaultDb.prefs, async () => {
+    const entries: VaultEnvelope[] = [];
+    const plain: Backup["vault"]["plain"] = [];
+    for (const scope of vaultScopes) {
+      const entry = await vaultDb.entries.get([LOCAL_ACCOUNT, scope]);
+      if (entry) entries.push(entry);
+      const text = await vaultDb.plain.get([LOCAL_ACCOUNT, scope]);
+      if (text) plain.push({ ...text, scope });
+    }
+    return {
+      setup: await vaultDb.setups.get(LOCAL_ACCOUNT) ?? null,
+      disabled: (await vaultDb.prefs.get(LOCAL_ACCOUNT))?.disabled === true,
+      entries, plain,
+    };
+  });
+  const settings: Record<string, string> = {};
+  for (const key of LOCAL_KEYS) {
+    const value = local.getItem(key);
+    if (value !== null) settings[key] = value;
+  }
+  return { app: "lifeos-rpg", version: 1, exportedAt: now.toISOString(), ...life, vault, local: settings };
+}
+
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isText = (v: unknown): v is string => typeof v === "string";
+const isNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+const isDate = (v: unknown) => isText(v) && Number.isFinite(Date.parse(v));
+const isDay = (v: unknown) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const isStat = (v: unknown) => STAT_KEYS.some((key) => key === v);
+const optional = (v: unknown, check: (v: unknown) => boolean) => v === undefined || check(v);
+const listOf = (v: unknown, check: (v: unknown) => boolean) => Array.isArray(v) && v.every(check);
+const mapOf = (v: unknown, check: (v: unknown) => boolean) => isObject(v) && Object.values(v).every(check);
+
+function isSnapshot(v: unknown) {
+  if (!isObject(v) || v.id !== "main" || !isText(v.maintenanceDay) || !listOf(v.seen, isText)) return false;
+  const { profile, days } = v;
+  if (!isObject(profile) || !isObject(profile.stats)) return false;
+  const { stats, comebackPact: pact } = profile;
+  return [profile.level, profile.peakLevel, profile.mana].every(isCount)
+    && (pact === null || isObject(pact) && typeof pact.active === "boolean" && isCount(pact.targetLevel)
+      && isNumber(pact.multiplier) && isDate(pact.expiresAt))
+    && STAT_KEYS.every((key) => {
+      const stat = stats[key];
+      return isObject(stat) && isNumber(stat.value) && stat.value >= -1 && stat.value <= MAX_STAT && isCount(stat.xp)
+        && isCount(stat.rankCeiling) && stat.rankCeiling <= MAX_STAT && typeof stat.rankLocked === "boolean"
+        && isDate(stat.lastActiveAt) && ["active", "warning", "rusty"].includes(stat.rustState as string);
+    })
+    && listOf(days, (row) => Array.isArray(row) && row.length === 2 && isDay(row[0]) && isObject(row[1])
+      && isCount(row[1].credited) && mapOf(row[1].raw, isCount) && mapOf(row[1].micro, isCount));
+}
+
+function isPlan(v: unknown) {
+  if (!isObject(v) || v.id !== "main" || !["normal", "sprint", "recovery"].includes(v.tempo as string)) return false;
+  const { quests } = v;
+  return isObject(quests)
+    && questIds.every((id) => {
+      const quest = quests[id];
+      return isObject(quest) && optional(quest.doneOn, isDay) && optional(quest.scheduledFor, isDay);
+    })
+    && listOf(v.logs, (log) => isObject(log) && isText(log.day) && isText(log.text))
+    && optional(v.cheatDay, isDay) && optional(v.mysteryRevealedDay, isDay) && optional(v.rerollNonce, isCount)
+    && optional(v.focusMinutes, (minutes) => mapOf(minutes, isCount))
+    && optional(v.playerName, isText) && optional(v.focusAxes, (axes) => listOf(axes, isStat))
+    && optional(v.dailyCompletions, (days) => mapOf(days, (list) => listOf(list, (item) => isObject(item)
+      && isText(item.questId) && isStat(item.statKey) && isNumber(item.xpAwarded) && isText(item.completedAt)
+      && optional(item.durationMinutes, isNumber) && optional(item.rubricScore, isNumber))));
+}
+
+const isWrapped = (v: unknown): v is Record<string, unknown> => isObject(v) && isText(v.ivB64) && isText(v.ciphertextB64);
+const isScope = (v: unknown) => vaultScopes.some((scope) => scope === v);
+
+function isVault(v: unknown) {
+  if (!isObject(v) || typeof v.disabled !== "boolean") return false;
+  const { setup } = v;
+  return (setup === null || isObject(setup) && setup.version === 1 && isText(setup.saltB64)
+      && isWrapped(setup.password) && isWrapped(setup.recovery))
+    && listOf(v.entries, (e) => isWrapped(e) && e.version === 1 && isScope(e.scope) && isText(e.updatedAt))
+    && listOf(v.plain, (e) => isObject(e) && isScope(e.scope) && isObject(e.data) && isText(e.rev));
+}
+
+function isTree(v: unknown) {
+  return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
+    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes);
+}
+
+/** The Focus store loads this text without checks, so a bad value would break the Focus screen on every visit. */
+function isFocusText(text: unknown) {
+  if (!isText(text)) return false;
+  try {
+    const saved: unknown = JSON.parse(text);
+    if (!isObject(saved) || !isObject(saved.state)) return false;
+    const { duration, target, session, history, forest, activeTree, justMatured } = saved.state;
+    return [25, 50, 90].includes(duration as number) && (target === "INT" || target === "PROF")
+      && (session === null || isObject(session) && (session.status === "ready"
+        || session.status === "running" && isNumber(session.endsAt)
+        || session.status === "paused" && isNumber(session.remaining)))
+      && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
+      && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree)
+      && optional(justMatured, (tree) => tree === null || isTree(tree));
+  } catch { return false; }
+}
+
+/** Checks the whole file before anything is written. Throws when it is not a usable backup. */
+export function parseBackup(text: string): Backup {
+  const v: unknown = JSON.parse(text);
+  if (!isObject(v) || v.app !== "lifeos-rpg" || v.version !== 1 || !isDate(v.exportedAt)
+    || !(v.snapshot === null || isSnapshot(v.snapshot)) || !(v.plan === null || isPlan(v.plan))
+    || !listOf(v.outbox, (row) => isObject(row) && isText(row.clientEventId) && isObject(row.action))
+    || !isVault(v.vault) || !mapOf(v.local, isText)
+    || !optional((v.local as Record<string, unknown>)[FOCUS_KEY], isFocusText)) {
+    throw new Error("Not a LifeOS backup");
+  }
+  return v as unknown as Backup;
+}
+
+async function writeBackup(backup: Backup, local: LocalStore) {
+  await db.transaction("rw", db.snapshot, db.syncOutbox, db.plan, async () => {
+    await Promise.all([db.snapshot.clear(), db.syncOutbox.clear(), db.plan.clear()]);
+    if (backup.snapshot) await db.snapshot.put(backup.snapshot);
+    if (backup.plan) await db.plan.put(backup.plan);
+    await db.syncOutbox.bulkAdd(backup.outbox);
+  });
+  const { setup, disabled, entries, plain } = backup.vault;
+  await vaultDb.transaction("rw", vaultDb.setups, vaultDb.entries, vaultDb.plain, vaultDb.prefs, async () => {
+    await Promise.all([vaultDb.setups.clear(), vaultDb.entries.clear(), vaultDb.plain.clear(), vaultDb.prefs.clear()]);
+    if (setup) await vaultDb.setups.put(setup, LOCAL_ACCOUNT);
+    for (const entry of entries) await vaultDb.entries.put(entry, [LOCAL_ACCOUNT, entry.scope]);
+    for (const { scope, data, rev } of plain) await vaultDb.plain.put({ data, rev }, [LOCAL_ACCOUNT, scope]);
+    await vaultDb.prefs.put({ disabled }, LOCAL_ACCOUNT);
+  });
+  for (const key of LOCAL_KEYS) {
+    const value = backup.local[key];
+    if (value === undefined) local.removeItem(key);
+    else local.setItem(key, value);
+  }
+}
+
+/** Replaces all data on this device. On failure the previous data is put back. Reload the page afterwards. */
+export async function restoreBackup(backup: Backup, local: LocalStore = localStorage): Promise<void> {
+  const previous = await createBackup(local);
+  try {
+    await writeBackup(backup, local);
+  } catch (error) {
+    await writeBackup(previous, local);
+    throw error;
+  }
+}

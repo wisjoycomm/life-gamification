@@ -10,6 +10,15 @@ export interface Profile {
   stats: Stats; level: number; peakLevel: number; mana: number;
   comebackPact: { active: boolean; targetLevel: number; multiplier: number; expiresAt: string } | null;
 }
+/** A new Lv.1 character. Keep the numbers equal to the server's first profile (server/internal/api/player.go, load). */
+export function newProfile(at: string): Profile {
+  return {
+    stats: Object.fromEntries(STAT_KEYS.map(key => [key, {
+      value: 1, xp: 0, rankCeiling: 2, rankLocked: false, lastActiveAt: at, rustState: 'active',
+    }])) as Stats,
+    level: 1, peakLevel: 1, mana: 3, comebackPact: null,
+  };
+}
 interface Day { credited: number; raw: Partial<Record<StatKey, number>>; micro: Partial<Record<StatKey, number>> }
 export function initialState<P extends Profile>(profile: P) {
   return { profile, days: new Map<string, Day>(), seen: new Set<string>(), maintenanceDay: '' };

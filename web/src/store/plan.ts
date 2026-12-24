@@ -1,6 +1,6 @@
 import { create } from "zustand";
-import type { MaintenancePlan, StatKey } from "../core-engine";
-import type { DailyQuest } from "../core-engine/quest-generator";
+import type { MaintenancePlan, Profile, StatKey } from "../core-engine";
+import { generateDailyDeck, type DailyQuest } from "../core-engine/quest-generator";
 import {
   calculateActionXp,
   evaluateRubricAnswer,
@@ -30,13 +30,19 @@ export interface Plan {
   id: "main";
   tempo: Tempo;
   cheatDay?: string;
-  sampleWeek: string;
   quests: Record<QuestId, QuestProgress>;
   logs: { day: string; text: string }[];
   dailyCompletions?: Record<string, DailyQuestCompletion[]>;
   mysteryRevealedDay?: string;
   rerollNonce?: number;
+  /** Minutes from finished Focus Garden sessions, by local day. */
+  focusMinutes?: Record<string, number>;
+  playerName?: string;
+  /** Axes picked by the onboarding quiz. */
+  focusAxes?: StatKey[];
 }
+
+export const playerNameLimit = 40;
 
 export function localDay(date: Date, offset = 0) {
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
@@ -47,12 +53,8 @@ function week(date: Date) {
   return localDay(date, -((date.getDay() + 6) % 7));
 }
 
-// ponytail: the S2 sample supplies the first checklist. Replace its sample progress with catalog and verified activity data when available.
-function samplePlan(now: Date): Plan {
-  return {
-    id: "main", tempo: "normal", sampleWeek: week(now),
-    quests: { focus: { doneOn: localDay(now) }, run: { doneOn: localDay(now) }, friend: {}, vow: {} }, logs: [],
-  };
+function emptyPlan(): Plan {
+  return { id: "main", tempo: "normal", quests: { focus: {}, run: {}, friend: {}, vow: {} }, logs: [] };
 }
 
 export function cheatDayStatus(plan: Plan, now: Date) {
@@ -79,13 +81,28 @@ export function weeklyQuota(plan: Plan, now: Date) {
       }
     }
   }
-  const sample = plan.sampleWeek === start;
+  for (const [day, minutes] of Object.entries(plan.focusMinutes ?? {})) {
+    if (day >= start && day <= end) extraFocusMin += minutes;
+  }
   return {
-    physicalSessions: { done: (sample ? 2 : 0) + extraPhys, target: 3 },
-    focusMinutes: { done: (sample ? 340 : 0) + done("focus") * 50 + extraFocusMin, target: 480 },
-    friendTouchpoints: { done: (sample ? 2 : 0) + done("friend") + extraFriends, target: 3 },
-    restDays: { done: sample ? 1 : 0, target: 2 },
+    physicalSessions: { done: extraPhys, target: 3 },
+    focusMinutes: { done: done("focus") * 50 + extraFocusMin, target: 480 },
+    friendTouchpoints: { done: done("friend") + extraFriends, target: 3 },
+    restDays: { done: 0, target: 2 },
   };
+}
+
+/** Today's quests for this plan. Plan and the desktop preview must show the same deck. */
+export function planDeck(plan: Plan, profile: Profile, now: Date) {
+  const { physicalSessions, focusMinutes, friendTouchpoints } = weeklyQuota(plan, now);
+  return generateDailyDeck({
+    profile,
+    dayKey: localDay(now),
+    tempo: plan.tempo,
+    quotas: { physicalSessions, focusMinutes, friendTouchpoints },
+    focusAxes: plan.focusAxes,
+    salt: plan.rerollNonce ?? 0,
+  });
 }
 
 export interface CompleteDailyResult {
@@ -112,6 +129,8 @@ interface PlanStore {
   ) => Promise<CompleteDailyResult>;
   revealMysteryCard: (now?: Date) => void;
   rerollDailyDeck: () => void;
+  logFocus: (minutes: number, now?: Date) => void;
+  setPlayer: (player: { name?: string; focusAxes?: StatKey[] }) => void;
 }
 
 let loading: Promise<void> | undefined;
@@ -132,7 +151,7 @@ export const usePlanStore = create<PlanStore>((set, get) => {
     async load(now = new Date()) {
       if (get().plan) return;
       loading ??= db.plan.get("main")
-        .then((plan) => set({ plan: plan ?? samplePlan(now), error: null }))
+        .then((plan) => set({ plan: plan ?? emptyPlan(), error: null }))
         .catch(() => set({ error: "load" }))
         .finally(() => { loading = undefined; });
       await loading;
@@ -171,6 +190,15 @@ export const usePlanStore = create<PlanStore>((set, get) => {
       const day = localDay(now);
       return plan.mysteryRevealedDay === day ? plan : { ...plan, mysteryRevealedDay: day };
     }),
+    logFocus: (minutes, now = new Date()) => update((plan) => {
+      const day = localDay(now);
+      return { ...plan, focusMinutes: { ...plan.focusMinutes, [day]: (plan.focusMinutes?.[day] ?? 0) + minutes } };
+    }),
+    setPlayer: ({ name, focusAxes }) => update((plan) => ({
+      ...plan,
+      ...(name !== undefined && { playerName: name.trim().slice(0, playerNameLimit) || undefined }),
+      ...(focusAxes && { focusAxes }),
+    })),
     rerollDailyDeck: () => update((plan) => ({
       ...plan,
       rerollNonce: (plan.rerollNonce ?? 0) + 1,

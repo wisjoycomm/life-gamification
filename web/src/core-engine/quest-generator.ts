@@ -27,6 +27,8 @@ export interface StatPriority {
 }
 
 export interface DailyDeckInput {
+  /** Axes the player should work on first. */
+  focusAxes?: readonly StatKey[];
   profile: Profile;
   dayKey: string;
   tempo: TempoMode;
@@ -298,6 +300,7 @@ export function rankStatPriorities(
   profile: Profile,
   tempo: TempoMode,
   quotas: MaintenancePlan["quotas"],
+  focusAxes: readonly StatKey[] = [],
 ): StatPriority[] {
   const vals = STAT_KEYS.map((k) => profile.stats[k].value);
   const mean = vals.reduce((a, b) => a + b, 0) / vals.length;
@@ -312,6 +315,11 @@ export function rankStatPriorities(
     let score = (mean - entry.value) * 2.4;
     const reasons: string[] = [];
 
+    // Axes picked by the onboarding quiz. The weight lifts SOUL (no weekly quota) above unpicked axes at equal stats.
+    if (focusAxes.includes(statKey)) {
+      score += 1.6;
+      reasons.push("Trọng tâm");
+    }
     if (entry.value <= minVal + 0.05) {
       score += 2.0;
       reasons.push("Đáy Level");
@@ -380,7 +388,7 @@ const PSYCH_TAG_BY_AXIS: Record<StatKey, string> = {
 /** Deterministically builds today's 8-axis Daily Quest Deck + 1 CD7 Mystery Card. */
 export function generateDailyDeck(input: DailyDeckInput): DailyDeck {
   const { profile, dayKey, tempo, quotas, salt = 0 } = input;
-  const priorities = rankStatPriorities(profile, tempo, quotas);
+  const priorities = rankStatPriorities(profile, tempo, quotas, input.focusAxes);
 
   const allQuests: DailyQuest[] = priorities.map((prio, rankIdx) => {
     const statValue = profile.stats[prio.statKey].value;

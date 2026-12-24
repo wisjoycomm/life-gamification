@@ -1,10 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { getSpeciesGrowthMinutes, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
+import { usePlanStore } from "./plan";
+import { useStore } from "./store";
 
 export const focusDurations = [25, 50, 90] as const;
 type Duration = (typeof focusDurations)[number];
 export type FocusTarget = "INT" | "PROF";
+/** Stat-XP for one finished session. Daily caps in the engine still apply. */
+export const focusXp = { 25: 100, 50: 200, 90: 360 } as const satisfies Record<Duration, number>;
 export const strictLimitMs = 25_000;
 export const focusNoteLimit = 240;
 
@@ -26,7 +30,10 @@ export type MatureTreeRecord = {
 };
 
 type Session = { status: "running"; endsAt: number } | { status: "paused"; remaining: number } | { status: "ready" };
-type Outcome = { status: "grown"; target: FocusTarget; note: string } | { status: "withered"; wisDelta: -0.1 };
+/** XP that counted after daily caps. `locked`: the stat is at its ceiling, so XP turns into Mana. */
+type Reward = { xp: number; locked: boolean };
+/** Sessions saved before rewards existed have no minutes or reward. */
+type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered"; wisDelta: -0.1 };
 type FocusData = {
   duration: Duration;
   target: FocusTarget;
@@ -48,7 +55,7 @@ interface FocusStore extends FocusData {
   toggle: (now: number) => void;
   observe: (now: number, away: boolean) => void;
   abandon: (now: number) => void;
-  complete: (note: string) => void;
+  complete: (note: string, now?: number) => void;
 }
 
 function createActiveTree(species?: TreeSpecies, seed?: number): ActiveTree {
@@ -66,6 +73,25 @@ export function focusRemaining({ session, duration }: Pick<FocusData, "session" 
   if (session?.status === "running") return Math.max(0, session.endsAt - now);
   if (session?.status === "paused") return session.remaining;
   return session ? 0 : duration * 60_000;
+}
+
+const creditedXp = () => {
+  let total = 0;
+  for (const day of useStore.getState().engine?.days.values() ?? []) total += day.credited;
+  return total;
+};
+
+function rewardSession(target: FocusTarget, duration: Duration, now: number): Reward | undefined {
+  usePlanStore.getState().logFocus(duration, new Date(now));
+  const { engine, dispatch } = useStore.getState();
+  if (!engine) return undefined;
+  const before = creditedXp();
+  // dispatch updates memory before its first await. A failed disk write is retried by the next dispatch, which saves the full state.
+  void dispatch({
+    clientEventId: crypto.randomUUID(), occurredAt: new Date(now).toISOString(),
+    kind: "award", statKey: target, xp: focusXp[duration],
+  }).catch(() => {});
+  return { xp: creditedXp() - before, locked: useStore.getState().engine?.profile.stats[target].rankLocked ?? false };
 }
 
 function settle(state: FocusData, outcome: Outcome) {
@@ -127,7 +153,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
   };
 }
 
-// ponytail: outcomes are local records; apply stat changes only through server-authoritative Focus intents.
+// ponytail: XP is awarded by the local engine only; route it through the server Focus timer when sync is wired.
 export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   duration: 50,
   target: "INT",
@@ -237,12 +263,16 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     if (state.session) set(settle(state, { status: "withered", wisDelta: -0.1 }));
     else if (state !== get()) set(state);
   },
-  complete: (input) => {
+  complete: (input, now = Date.now()) => {
     const state = get();
     const note = input.trim();
     if (state.session?.status !== "ready" || !note || note.length > focusNoteLimit || /[\r\n\u2028\u2029]/.test(note)) {
       return;
     }
+    const outcome: Outcome = {
+      status: "grown", target: state.target, note, minutes: state.duration,
+      reward: rewardSession(state.target, state.duration, now),
+    };
     const nextMinutes = state.activeTree.grownMinutes + state.duration;
     if (nextMinutes >= state.activeTree.targetMinutes) {
       const matured: MatureTreeRecord = {
@@ -251,13 +281,13 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
         variantIndex: state.activeTree.variantIndex,
         grownMinutes: state.activeTree.targetMinutes,
         targetMinutes: state.activeTree.targetMinutes,
-        completedAt: Date.now(),
+        completedAt: now,
       };
       const nextSpecies = state.preferredSpecies === "auto"
         ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id
         : state.preferredSpecies;
       set({
-        ...settle(state, { status: "grown", target: state.target, note }),
+        ...settle(state, outcome),
         forest: [...state.forest, matured],
         justMatured: matured,
         activeTree: createActiveTree(nextSpecies),
@@ -265,7 +295,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
       return;
     }
     set({
-      ...settle(state, { status: "grown", target: state.target, note }),
+      ...settle(state, outcome),
       justMatured: null,
       activeTree: { ...state.activeTree, grownMinutes: nextMinutes },
     });

@@ -11,7 +11,7 @@
 
 To achieve `0ms` client feel **and** strict Server Authority without running Node on the backend:
 1. **`web/src/core-engine/` (Pure TypeScript):** Zero DOM, React, or Node imports. Executes optimistic predictions in the browser (`applyAction`, `computeLevel`, `applyDecay`, `deriveCombatStats`, `reconcile`).
-2. **`server/internal/engine/` (Pure Go 1.27):** Exact authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `sessionId`, `tier`, `occurredAt`) — never from client-submitted stat totals.
+2. **`server/internal/engine/` (Pure Go 1.27):** Authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `sessionId`, `tier`, `occurredAt`) — never from client-submitted stat totals.
 3. **Golden Parity Vectors (`spec/core-engine-vectors.json`):** Shared JSON fixture suite testing XP rounding, Progressive Overload, Daily Caps, Anti-Imbalance gates, Rank-Up locks, True Demotion, Comeback Pact, `PROF` Depth+Breadth weighting, and `CombatStats`. Both `vitest` and `go test` must pass 100% of identical vectors.
 
 ---
@@ -30,6 +30,8 @@ User Taps Action
                                       ├── confirmed  ──► mark synced
                                       └── reconciled ──► rebase unconfirmed outbox onto server snapshot
 ```
+
+**Status:** step 4 is not connected yet. `startSyncWorker` is never started, there is no sign-in screen, and `/api/v1/actions` rejects the action format the client queues. Until then all data is local; `web/src/store/backup.ts` exports and restores it.
 
 ---
 
@@ -62,6 +64,6 @@ Loaded via `dynamic import()` only when opening `Status`, `Focus`, or `Hub`:
 All external integrations normalize into server-side signals so **zero OAuth client secrets or tokens ever reach the browser**:
 - **Health Ingestion (`server/internal/health/`):**
   - Unified `HealthSignal` (`steps`, `distanceMeters`, `activeMinutes`, `sleepMinutes`, `workoutType`, `recordedAt`, `source`).
-  - Phase 1/1.5: **Strava OAuth**, **Fitbit OAuth**, and **Signed User Webhook for iOS Apple Health Shortcuts** (allows iPhone PWA users to auto-sync Steps/Sleep/Workouts daily without a native App Store build).
+  - Phase 1/1.5: **Strava OAuth**, **Fitbit OAuth** *(not built)*, and **Signed User Webhook for iOS Apple Health Shortcuts** (allows iPhone PWA users to auto-sync Steps/Sleep/Workouts daily without a native App Store build).
   - Phase 2+: Native Capacitor bridge (`HealthKit` / `Google Health Connect`) posting to the exact same endpoint.
 - **Steam Bridge (`Phase 2`):** Server-side **Steam OpenID 2.0 + Steam Web API** (`STEAM_WEB_API_KEY` server-only) displaying achievements in Hub and feeding weekly playtime into `WIS` discipline budgets.

@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, it } from "vitest";
 import { generateDailyDeck } from "../../core-engine/quest-generator";
 import { cheatDayStatus, usePlanStore, weeklyQuota } from "../../store/plan";
-import { starterProfile } from "../status/status-data";
+import { sampleProfile } from "../status/status-data";
 
 it("updates before IndexedDB resolves, keeps health read-only, and reloads week-scoped progress", async () => {
   const sunday = new Date(2026, 0, 4, 12);
@@ -11,7 +11,12 @@ it("updates before IndexedDB resolves, keeps health read-only, and reloads week-
   const state = usePlanStore.getState;
   await state().load(sunday);
   const initial = state().plan!;
-  expect(weeklyQuota(initial, sunday).focusMinutes).toEqual({ done: 390, target: 480 });
+  // A new plan starts empty: no sample progress.
+  expect(Object.values(weeklyQuota(initial, sunday)).map(({ done }) => done)).toEqual([0, 0, 0, 0]);
+  state().logFocus(50, sunday);
+  state().logFocus(25, sunday);
+  expect(weeklyQuota(state().plan!, sunday).focusMinutes).toEqual({ done: 75, target: 480 });
+  expect(weeklyQuota(state().plan!, monday).focusMinutes.done).toBe(0);
   state().setTempo("sprint");
   expect(state().plan?.tempo).toBe("sprint");
   state().useCheatDay(sunday);
@@ -39,7 +44,7 @@ it("updates before IndexedDB resolves, keeps health read-only, and reloads week-
 
   const quota = weeklyQuota(state().plan!, tuesday);
   const deck = generateDailyDeck({
-    profile: starterProfile,
+    profile: sampleProfile,
     dayKey: "2026-01-06",
     tempo: "normal",
     quotas: {

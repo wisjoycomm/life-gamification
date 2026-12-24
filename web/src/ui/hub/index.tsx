@@ -9,7 +9,7 @@ import { useStore } from "../../store/store";
 import { buildChronicle } from "../reports/chronicle";
 import { PaperCard } from "../reports/paper-card";
 import { Button, ButtonLink, Card, StatValue } from "../primitives";
-import { starterProfile } from "../status/status-data";
+import { blankProfile } from "../status/status-data";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
@@ -112,7 +112,7 @@ export default function GameHub() {
     }
   }
 
-  const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? starterProfile, { shards: 0, themeId: defaultTheme, runToken: "" });
+  const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? blankProfile, { shards: 0, themeId: defaultTheme, runToken: "" });
   const monthly = engine && buildChronicle(engine, "Monthly", new Date());
   const combat = displaySnapshot.combatStats;
   const mana = `${displaySnapshot.mana} Mana`;

@@ -6,17 +6,20 @@ export const db = new LifeDB();
 
 interface Store {
   engine: EngineState | null;
+  /** True when this device has no saved character yet: the shell shows onboarding. */
+  fresh: boolean;
   load: (fallback: Profile) => Promise<void>;
   dispatch: (action: Action) => Promise<void>;
-  /** Replace local state with a server snapshot (used by the sync worker). */
+  /** Replace and save the local state (used by the sync worker and onboarding). */
   setEngine: (engine: EngineState) => Promise<void>;
 }
 
 export const useStore = create<Store>((set, get) => ({
   engine: null,
+  fresh: false,
   async load(fallback) {
     const row = await db.snapshot.get("main");
-    set({ engine: row ? fromRow(row) : initialState(fallback) });
+    set({ engine: row ? fromRow(row) : initialState(fallback), fresh: !row });
   },
   async dispatch(action) {
     const cur = get().engine;
@@ -30,7 +33,7 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
   async setEngine(engine) {
-    set({ engine });
+    set({ engine, fresh: false });
     await db.snapshot.put(toRow(engine));
   },
 }));

@@ -13,7 +13,7 @@ import {
   TREE_WONDERS,
   type TreeWonderKind,
 } from "../focus/garden-pcg";
-import { starterProfile } from "../status/status-data";
+import { sampleProfile } from "../status/status-data";
 import {
   getDevHourOverride,
   getDevLoopSpeed,
@@ -73,8 +73,8 @@ function cloneProfile(base: Profile): Profile {
 }
 
 function buildPreset(kind: "starter" | "lv3" | "comeback" | "lv5"): Profile {
-  if (kind === "starter") return cloneProfile(starterProfile);
-  const next = cloneProfile(starterProfile);
+  if (kind === "starter") return cloneProfile(sampleProfile);
+  const next = cloneProfile(sampleProfile);
   if (kind === "lv3") {
     for (const key of STAT_KEYS) {
       next.stats[key].value = key === "INT" ? 3.5 : 3.3;
@@ -136,7 +136,7 @@ export function CheatPanel() {
 
   if (!enabled) return null;
 
-  const currentEngine = engine ?? initialState(starterProfile);
+  const currentEngine = engine ?? initialState(sampleProfile);
   const profile = currentEngine.profile;
 
   function applyProfile(nextProfile: Profile) {

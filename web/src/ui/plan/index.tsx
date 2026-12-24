@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { STAT_KEYS, type StatKey } from "../../core-engine";
-import { generateDailyDeck, type DailyQuest } from "../../core-engine/quest-generator";
+import type { DailyQuest } from "../../core-engine/quest-generator";
 import {
   calculateActionXp,
   computeDailyScore,
@@ -10,10 +10,10 @@ import {
   PROOF_MULTIPLIER,
   type ProofType,
 } from "../../core-engine/scoring";
-import { cheatDayStatus, localDay, usePlanStore, weeklyQuota, type DailyQuestCompletion } from "../../store/plan";
+import { cheatDayStatus, localDay, planDeck, usePlanStore, weeklyQuota, type DailyQuestCompletion } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { Button, Card, StatValue, TextField } from "../primitives";
-import { decimal, starterProfile, summarizeStats } from "../status/status-data";
+import { blankProfile, decimal, summarizeStats } from "../status/status-data";
 import "./plan.css";
 
 const tempos = { normal: "Normal", sprint: "Sprint", recovery: "Recovery" } as const;
@@ -49,7 +49,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     revealMysteryCard,
     rerollDailyDeck,
   } = usePlanStore();
-  const profile = useStore((state) => state.engine?.profile) ?? starterProfile;
+  const profile = useStore((state) => state.engine?.profile) ?? blankProfile;
   const { ready } = summarizeStats(profile);
   const [notice, setNotice] = useState("");
   const [filter, setFilter] = useState<AxisFilter>("priority");
@@ -69,20 +69,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
 
   const dayKey = localDay(now);
   const quota = useMemo(() => (plan ? weeklyQuota(plan, now) : null), [plan, now]);
-  const deck = useMemo(() => {
-    if (!plan || !quota) return null;
-    return generateDailyDeck({
-      profile,
-      dayKey,
-      tempo: plan.tempo,
-      quotas: {
-        physicalSessions: quota.physicalSessions,
-        focusMinutes: quota.focusMinutes,
-        friendTouchpoints: quota.friendTouchpoints,
-      },
-      salt: plan.rerollNonce ?? 0,
-    });
-  }, [plan, quota, profile, dayKey]);
+  const deck = useMemo(() => (plan ? planDeck(plan, profile, now) : null), [plan, profile, now]);
 
   if (!plan || !quota || !deck) {
     return (

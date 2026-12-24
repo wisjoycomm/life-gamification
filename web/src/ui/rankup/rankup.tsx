@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import {
-  evaluateCalibrationQuiz,
   generateCalibrationQuiz,
   generateRankUpTrial,
   type CalibrationQuiz,
@@ -13,17 +12,14 @@ import {
 import { evaluateQuizAttempt, type AssessmentAnswer, type QuizAttemptResult } from "../../core-engine/scoring";
 import { useStore } from "../../store/store";
 import { Button, ButtonLink, Card } from "../primitives";
+import { CalibrationForm } from "./calibration";
 import { decimal, levelNumber, summarizeStats } from "../status/status-data";
 
 export function RankUp({ profile }: { profile: Profile }) {
   const { lowest, sum, ready } = summarizeStats(profile);
   const pact = profile.comebackPact;
   const recovery = pact?.active && Date.parse(pact.expiresAt) > Date.now() ? pact : null;
-  const earned = !recovery && profile.level >= 3 && lowest.value >= profile.level && sum >= 18 + (profile.level - 2) * 8;
-  const achieved = earned ? profile.level : 3;
-  const target = recovery?.targetLevel ?? 3;
-  const previous = recovery ? profile.level : 2;
-  const multiplier = recovery?.multiplier ?? 1.5;
+  const earned = !recovery && profile.level >= 2 && lowest.value >= profile.level && sum >= 18 + (profile.level - 2) * 8;
 
   const dispatch = useStore((s) => s.dispatch);
   const hasEngine = useStore((s) => Boolean(s.engine));
@@ -92,16 +88,6 @@ export function RankUp({ profile }: { profile: Profile }) {
     } else {
       setUnlockNotice("");
     }
-  }
-
-  function submitCalibration() {
-    if (!calibration) return;
-    const answers: AssessmentAnswer[] = calibration.questions.map((q) => ({
-      questionId: q.id,
-      kind: "mcq",
-      selectedIndex: mcqAnswers[q.id] ?? -1,
-    }));
-    setCalibrationResult(evaluateCalibrationQuiz(calibration, answers));
   }
 
   return (
@@ -202,36 +188,8 @@ export function RankUp({ profile }: { profile: Profile }) {
         )}
 
         {calibration && (
-          <div className="rankup-quiz-body">
-            <div className="rankup-quiz-meta">
-              <strong>{calibration.title}</strong>
-              <span className="paper-pill paper-sage">8 câu &middot; 8 trục</span>
-            </div>
-            {calibration.questions.map((q, idx) => (
-              <fieldset className="rankup-question" key={q.id}>
-                <legend>
-                  [{q.statKey}] Câu {idx + 1}: {q.prompt}
-                </legend>
-                <div className="rankup-options">
-                  {q.options?.map((opt, optIdx) => (
-                    <label className="rankup-option" key={optIdx}>
-                      <input
-                        type="radio"
-                        name={q.id}
-                        checked={mcqAnswers[q.id] === optIdx}
-                        onChange={() => setMcqAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
-                      />
-                      <span>{opt.label}</span>
-                    </label>
-                  ))}
-                </div>
-              </fieldset>
-            ))}
-            <div className="rankup-quiz-actions">
-              <Button type="button" onClick={submitCalibration}>
-                Xem đánh giá 8 trục
-              </Button>
-            </div>
+          <div>
+            <CalibrationForm key={calibration.id} quiz={calibration} onResult={setCalibrationResult} />
             {calibrationResult && (
               <div className="rankup-result pass" role="status">
                 <strong>Tổng điểm sẵn sàng: {calibrationResult.overallPct}%</strong>
@@ -242,75 +200,43 @@ export function RankUp({ profile }: { profile: Profile }) {
         )}
       </Card>
 
-      {(!recovery || recovery.targetLevel <= profile.level) && (
+      {earned && (
         <Card className="rankup-cert">
-          <p className="paper-kicker paper-pill paper-sage">{earned ? "Rank-Up & Level Up" : "Rank-Up Example"}</p>
+          <p className="paper-kicker paper-pill paper-sage">Rank-Up &amp; Level Up</p>
           <div className="rankup-seal" aria-hidden="true">
-            {levelNumber(achieved)}
+            {levelNumber(profile.level)}
           </div>
-          <h1>Level {achieved} Reached</h1>
+          <h1>Level {profile.level} Reached</h1>
           <p className="rankup-sub">
-            LV. {levelNumber(achieved - 1)} &rarr; LV. {levelNumber(achieved)}
-            {!earned && " \u00b7 INT Ceiling \u2192 4.0"}
+            LV. {levelNumber(profile.level - 1)} &rarr; LV. {levelNumber(profile.level)}
           </p>
           <ul className="rankup-checks">
-            <li>&#10003; {earned ? "Anti-imbalance gates met" : "Rank-Up Test: INT 3.0 Passed"}</li>
-            <li>
-              &#10003; 8-Stat Sum: {earned ? `${decimal(sum)} / ${decimal(18 + (achieved - 2) * 8)}` : "26.4 / 26.0"}
-            </li>
-            <li>
-              &#10003; Min Floor: {decimal(earned ? lowest.value : 3)} / {decimal(achieved)}
-            </li>
+            <li>&#10003; Anti-imbalance gates met</li>
+            <li>&#10003; 8-Stat Sum: {decimal(sum)} / {decimal(18 + (profile.level - 2) * 8)}</li>
+            <li>&#10003; Min Floor: {decimal(lowest.value)} / {decimal(profile.level)}</li>
           </ul>
-          <p className="rankup-note">Lv.3+ Active: Weekly Quota enabled &middot; True Demotion ON</p>
-          <ButtonLink href="#status" className="rankup-claim">
-            {earned ? "Claim & Continue" : "Back to Status"}
-          </ButtonLink>
+          {profile.level >= 3 && <p className="rankup-note">Lv.3+ Active: Weekly Quota enabled &middot; True Demotion ON</p>}
+          <ButtonLink href="#status" className="rankup-claim">Claim &amp; Continue</ButtonLink>
         </Card>
       )}
-      {!earned && (
+      {recovery && (
         <Card className="rankup-demotion">
-          <p className="paper-kicker paper-pill paper-brick">
-            {recovery ? "True Demotion + Comeback Pact" : "Demotion + Comeback Example"}
-          </p>
+          <p className="paper-kicker paper-pill paper-brick">True Demotion + Comeback Pact</p>
           <h2>
-            {target > previous ? (
-              <>
-                Demoted: Lv. {levelNumber(target)} &rarr; Lv. {levelNumber(previous)}
-              </>
-            ) : (
-              "Comeback Pact"
-            )}
+            {recovery.targetLevel > profile.level
+              ? <>Demoted: Lv. {levelNumber(recovery.targetLevel)} &rarr; Lv. {levelNumber(profile.level)}</>
+              : "Comeback Pact"}
           </h2>
-          <p>
-            {recovery
-              ? `Lowest stat: ${lowest.key} at ${decimal(lowest.value)}. Recovery XP applies while the pact is active.`
-              : "STR dropped to 2.7 (below Lv.3 floor 3.0) after missing weekly quota."}
-          </p>
+          <p>Lowest stat: {lowest.key} at {decimal(lowest.value)}. Recovery XP applies while the pact is active.</p>
           <div className="rankup-pact paper-ochre">
-            <p className="paper-kicker">
-              {recovery ? "Comeback Pact Active" : "Comeback Pact Preview"} (Octalysis CD8&rarr;CD2)
-            </p>
+            <p className="paper-kicker">Comeback Pact Active (Octalysis CD8&rarr;CD2)</p>
             <ul>
-              <li>
-                Muscle Memory: {multiplier}x Recovery XP{" "}
-                {recovery ? `until ${new Date(recovery.expiresAt).toLocaleString()}` : "for 3 days"}
-              </li>
-              <li>
-                {recovery
-                  ? `Reclaim Lv.${target} by meeting both level gates`
-                  : "Reclaim Lv.3 automatically at STR \u2265 3.0"}
-              </li>
+              <li>Muscle Memory: {recovery.multiplier}x Recovery XP until {new Date(recovery.expiresAt).toLocaleString()}</li>
+              <li>Reclaim Lv.{recovery.targetLevel} by meeting both level gates</li>
             </ul>
           </div>
-          <ButtonLink href={recovery ? "#focus" : "#status"} className="rankup-recovery">
-            {recovery ? `Start Recovery Session (${multiplier}x XP)` : "Return to Status"}
-          </ButtonLink>
-          {recovery && (
-            <ButtonLink href="#status" className="rankup-back">
-              Back to Status
-            </ButtonLink>
-          )}
+          <ButtonLink href="#focus" className="rankup-recovery">Start Recovery Session ({recovery.multiplier}x XP)</ButtonLink>
+          <ButtonLink href="#status" className="rankup-back">Back to Status</ButtonLink>
         </Card>
       )}
     </div>
