@@ -1,6 +1,7 @@
 import { settle, STAT_KEYS, type EngineState, type Profile } from "../core-engine";
 import { replay } from "../core-engine/intents";
 import type { SyncRow } from "./db";
+import { removeReminder } from "./reminder";
 import { db, useStore } from "./store";
 import { api, ApiError, readState, reloadOtherTabs, sync, updateLink, useSync, type ServerState } from "./syncWorker";
 
@@ -93,5 +94,6 @@ export async function signOut(): Promise<boolean> {
     return false;
   }
   await updateLink({ signedIn: false });
+  await removeReminder().catch(() => {}); // An ended session keeps it: whoever stays away for long needs it most.
   return true;
 }

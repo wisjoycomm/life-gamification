@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { weekQuotas, type EngineState, type Item, type StatKey } from "../core-engine";
+import { localDay, weekQuotas, type EngineState, type Item, type StatKey } from "../core-engine";
 import { generateDailyDeck, type DailyQuest } from "../core-engine/quest-generator";
 import {
   calculateActionXp,
@@ -40,11 +40,6 @@ export interface Plan {
 }
 
 export const playerNameLimit = 40;
-
-export function localDay(date: Date, offset = 0) {
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-}
 
 function week(date: Date) {
   return localDay(date, -((date.getDay() + 6) % 7));

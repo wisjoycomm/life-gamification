@@ -7,6 +7,7 @@ import { readSavedTheme, setTheme } from "../../config/themes";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
+import { keepReminder } from "../../store/reminder";
 import { useStore } from "../../store/store";
 import { startSyncWorker, syncLabel, useSync } from "../../store/syncWorker";
 import { CheatPanel } from "../dev/cheat-panel";
@@ -27,7 +28,7 @@ import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { primaryViews, resolveView, secondaryViews, sidebarViews, viewHref, type View } from "./navigation";
+import { primaryViews, resolveView, secondaryViews, settingsTab, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
@@ -39,7 +40,7 @@ const text = {
     loadingHub: "Loading Game Hub…",
     noLocal: "Local unavailable", loadingLocal: "Loading local",
     vaultOff: "Off", vaultOpen: "Unlocked", vaultLocked: "Locked",
-    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", prof: "Skill Portfolio", settings: "Skins, Vault, Account",
+    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", prof: "Skill Portfolio", settings: "Skins, Account, Reminder",
     slogan: "Paper Journal \u00b7 8 Stats", nav: "Main", more: "More",
     vaultShort: "Vault", tempoAndVault: "Tempo & Vault", cheatOn: "Cheat Day On", cheatOff: "Cheat Day Off", vault: "Personal Vault",
     warning: "Local data is unavailable. Showing an empty profile; progress may not be saved.",
@@ -50,7 +51,7 @@ const text = {
     loadingHub: "Đang tải Game Hub…",
     noLocal: "Không đọc được dữ liệu trên máy", loadingLocal: "Đang tải dữ liệu trên máy",
     vaultOff: "Tắt", vaultOpen: "Đang mở", vaultLocked: "Đang khóa",
-    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", prof: "Hồ sơ kỹ năng", settings: "Giao diện, Kho, Tài khoản",
+    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", prof: "Hồ sơ kỹ năng", settings: "Giao diện, Tài khoản, Nhắc việc",
     slogan: "Nhật ký giấy \u00b7 8 chỉ số", nav: "Màn hình chính", more: "Thêm",
     vaultShort: "Kho", tempoAndVault: "Nhịp độ & Kho", cheatOn: "Cheat Day: bật", cheatOff: "Cheat Day: tắt", vault: "Kho cá nhân",
     warning: "Không đọc được dữ liệu trên máy. Đang hiện hồ sơ trống; tiến trình có thể không được lưu.",
@@ -108,6 +109,7 @@ function Shell() {
   useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
   const account = useSync(({ link }) => link?.signedIn ? link.account.id : null);
   useEffect(() => account ? startParty() : undefined, [account]);
+  useEffect(() => { void keepReminder(lang, account !== null).catch(() => {}); }, [lang, account]);
   useEffect(takeInvite, [hash]);
   const { party, cheer } = usePartyStore();
   useEffect(() => {
@@ -162,7 +164,7 @@ function Shell() {
     prof: <PortfolioScreen />,
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
-    settings: <SettingsScreen key={hash} start={hash === "account" ? "account" : "themes"} />,
+    settings: <SettingsScreen key={hash} start={settingsTab(hash)} />,
   } satisfies Record<View, ReactNode>;
   const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
   if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;

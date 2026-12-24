@@ -21,6 +21,7 @@ import { useVault } from "../vault";
 import { AccountPanel } from "./account-panel";
 import { DataPanel } from "./data-panel";
 import { LanguageSwitch } from "./language-switch";
+import { ReminderPanel } from "./reminder-panel";
 import "./settings.css";
 
 function subscribeTheme(callback: () => void) {
@@ -50,12 +51,12 @@ function subscribeOctagonSkin(callback: () => void) {
   };
 }
 
-type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "account" | "dev";
+type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "account" | "reminder" | "dev";
 
 const text = {
   en: {
-    screen: "Skins and Settings", title: "Settings", subtitle: "Skins, Vault, backup & account", back: "Back", tabs: "Settings groups",
-    groups: { themes: "Themes", octagon: "Octagon", vault: "Vault", data: "Data", account: "Account", dev: "Dev" },
+    screen: "Skins and Settings", title: "Settings", subtitle: "Skins, Vault, backup, account & reminder", back: "Back", tabs: "Settings groups",
+    groups: { themes: "Themes", octagon: "Octagon", vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", dev: "Dev" },
     appSkins: "App skins", light: "light", dark: "dark", active: "Active \u2713", apply: "Apply",
     preview: "Preview & Navigation", themeHint: "Focus Garden and the Status Octagon adapt immediately to every theme.",
     previewFocus: "Preview in Focus Garden", backToStatus: "Back to Status",
@@ -78,8 +79,8 @@ const text = {
     vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
   },
   vi: {
-    screen: "Giao diện và Cài đặt", title: "Cài đặt", subtitle: "Giao diện, kho, sao lưu & tài khoản", back: "Quay lại", tabs: "Nhóm cài đặt",
-    groups: { themes: "Giao diện", octagon: "Bát giác", vault: "Kho", data: "Dữ liệu", account: "Tài khoản", dev: "Dev" },
+    screen: "Giao diện và Cài đặt", title: "Cài đặt", subtitle: "Giao diện, kho, sao lưu, tài khoản & nhắc việc", back: "Quay lại", tabs: "Nhóm cài đặt",
+    groups: { themes: "Giao diện", octagon: "Bát giác", vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", dev: "Dev" },
     appSkins: "Giao diện của app", light: "sáng", dark: "tối", active: "Đang dùng \u2713", apply: "Áp dụng",
     preview: "Xem thử", themeHint: "Focus Garden và Bát giác ở Trạng thái đổi màu ngay theo giao diện.",
     previewFocus: "Xem trong Focus Garden", backToStatus: "Về Trạng thái",
@@ -117,8 +118,8 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
   const [vaultError, setVaultError] = useState<"enable" | "disable">();
   const isDarkTheme = themeCatalog.find((skin) => skin.id === active)?.mode === "dark";
   const groups: readonly SettingsGroup[] = process.env.NODE_ENV === "development"
-    ? ["themes", "octagon", "vault", "data", "account", "dev"]
-    : ["themes", "octagon", "vault", "data", "account"];
+    ? ["themes", "octagon", "vault", "data", "account", "reminder", "dev"]
+    : ["themes", "octagon", "vault", "data", "account", "reminder"];
 
   async function handleEnableVault() {
     if (!vault || vaultBusy) return;
@@ -427,6 +428,8 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
         {group === "data" && <DataPanel readableNotes={!vault?.setup} />}
 
         {group === "account" && <AccountPanel />}
+
+        {group === "reminder" && <ReminderPanel />}
 
         {group === "dev" && process.env.NODE_ENV === "development" && (
           <Card className="paper-flow settings-links">

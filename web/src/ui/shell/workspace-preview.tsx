@@ -1,9 +1,9 @@
 import { useEffect } from "react";
 import { useLang } from "../../config/language";
-import type { EngineState } from "../../core-engine";
+import { localDay, type EngineState } from "../../core-engine";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { useFocusStore } from "../../store/focus";
-import { cheatDayStatus, localDay, planDeck, usePlanStore, weekOf } from "../../store/plan";
+import { cheatDayStatus, planDeck, usePlanStore, weekOf } from "../../store/plan";
 import type { FocusBuddy } from "../focus";
 import { Button, ButtonLink, Card } from "../primitives";
 import { decimal, summarizeStats } from "../status/status-data";

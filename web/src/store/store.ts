@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { initialState, settle, type EngineState, type Profile } from "../core-engine";
 import { applyIntent, replay, type Intent } from "../core-engine/intents";
-import { fromRow, LifeDB, toRow } from "./db";
+import { LifeDB, readCharacter, toRow } from "./db";
 
 export const db = new LifeDB();
 
@@ -45,11 +45,8 @@ export const useStore = create<Store>((set, get) => ({
   fresh: false,
   pending: [],
   async load(fallback) {
-    const [row, outbox] = await db.transaction("r", db.snapshot, db.syncOutbox, () =>
-      Promise.all([db.snapshot.get("main"), db.syncOutbox.orderBy("seq").toArray()]));
-    const pending = outbox.map(({ intent }) => intent);
-    // Another tab may have saved its snapshot without our latest action. The outbox has both.
-    set({ ...shown(row ? replay(fromRow(row), pending) : initialState(fallback)), fresh: !row, pending });
+    const { saved, pending } = await readCharacter(db);
+    set({ ...shown(saved ?? initialState(fallback)), fresh: !saved, pending });
   },
   async dispatch(intent) {
     const { saved, pending } = get();

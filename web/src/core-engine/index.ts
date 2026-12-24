@@ -167,6 +167,11 @@ export function weekQuotas(days: ReadonlyMap<string, Day>, day: string): Mainten
     friendTouchpoints: { done: contacts, target: 3 }, restDays: { done: rests, target: 2 },
   };
 }
+/** The date on the calendar of this device, some days later or earlier with `offset`. */
+export function localDay(date: Date, offset = 0) {
+  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
+  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+}
 /** Whether a player somewhere on Earth can call `day` today at that moment. */
 export function isToday(day: string, at: string) {
   const start = Date.parse(day), since = Date.parse(at) - start;

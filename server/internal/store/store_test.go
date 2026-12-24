@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -32,7 +33,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()
@@ -219,5 +220,85 @@ func TestPlaceholders(t *testing.T) {
 	s := &Store{driver: Postgres}
 	if got := s.q("a = ? AND b = ?"); got != "a = $1 AND b = $2" {
 		t.Fatal(got)
+	}
+}
+
+func TestPartiesAndReminders(t *testing.T) {
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx, now := t.Context(), time.UnixMilli(1_800_000_000_000).UTC()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan", "tuan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, CreatedAt: now}))
+			}
+			member := func(id string) PartyMember {
+				return PartyMember{UserID: id, ID: "public-" + id, Name: id, JoinedAt: now}
+			}
+
+			if left, err := s.CreateParty(ctx, "one", member("an")); err != nil || left != "" {
+				t.Fatal(left, err)
+			}
+			if _, err := s.JoinParty(ctx, "none", member("lan"), 2); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			_, err := s.JoinParty(ctx, "one", member("lan"), 2)
+			must(err)
+			if _, err := s.JoinParty(ctx, "one", member("tuan"), 2); !errors.Is(err, ErrConflict) {
+				t.Fatal(err)
+			}
+			for _, day := range []string{"2026-12-24", "2026-12-25", "2026-12-24"} {
+				must(s.AddPartyDay(ctx, "one", day))
+			}
+			members, err := s.PartyMembers(ctx, "one")
+			days, err2 := s.PartyDays(ctx, "one")
+			if err != nil || err2 != nil || len(members) != 2 || members[0] != member("an") || len(days) != 2 || days[0] != "2026-12-25" {
+				t.Fatal(members, err, days, err2)
+			}
+			left, err := s.CreateParty(ctx, "two", member("an"))
+			if err != nil || left != "one" {
+				t.Fatal(left, err)
+			}
+			left, err = s.LeaveParty(ctx, "lan")
+			days, err2 = s.PartyDays(ctx, "one")
+			if err != nil || err2 != nil || left != "one" || len(days) != 0 {
+				t.Fatal(left, err, days, err2)
+			}
+
+			for _, fresh := range []string{"first", "second"} {
+				if key, err := s.PushKey(ctx, fresh); err != nil || key != "first" {
+					t.Fatal(key, err)
+				}
+			}
+			d := PushDevice{Endpoint: "e", UserID: "an", Minute: 1200, Zone: "Asia/Ho_Chi_Minh", Site: "https://life.example", OpenedAt: now, NextAt: now.Add(time.Hour)}
+			must(s.SavePushDevice(ctx, d, 1))
+			d.Minute, d.Zone, d.Site, d.OpenedAt, d.NextAt = 60, "UTC", "https://other.example", now.Add(time.Minute), now.Add(2*time.Hour)
+			must(s.SavePushDevice(ctx, d, 1))
+			other := d
+			other.Endpoint = "f"
+			if err := s.SavePushDevice(ctx, other, 1); !errors.Is(err, ErrConflict) {
+				t.Fatal(err)
+			}
+			due := func(at time.Time, want ...PushDevice) {
+				t.Helper()
+				if got, err := s.DuePushDevices(ctx, at); err != nil || !slices.Equal(got, want) {
+					t.Fatalf("due %+v %v, want %+v", got, err, want)
+				}
+			}
+			due(d.NextAt.Add(-time.Millisecond))
+			due(d.NextAt, d)
+			for _, want := range []bool{true, false} { // The second server comes too late.
+				if moved, err := s.MovePushDevice(ctx, d, now.Add(26*time.Hour)); err != nil || moved != want {
+					t.Fatal(moved, err)
+				}
+			}
+			due(d.NextAt)
+			must(s.DeletePushDevice(ctx, "e"))
+			due(now.AddDate(1, 0, 0))
+		})
 	}
 }

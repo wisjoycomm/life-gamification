@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"syscall"
 	"time"
+	_ "time/tzdata" // for reminders: the Docker image has no time zones
 
 	"life-gamification/server/internal/config"
 )
@@ -52,6 +53,11 @@ func run(ctx context.Context, cfg config.Config, origin string) error {
 	if err != nil {
 		return err
 	}
+
+	ctx, stop := context.WithCancel(ctx)
+	reminders := make(chan struct{})
+	go func() { defer close(reminders); api.Remind(ctx, s) }()
+	defer func() { stop(); <-reminders }() // before the database closes
 
 	log.Printf("listening on %s (db %s)", cfg.Addr, cfg.DBPath)
 	srv := http.Server{Addr: cfg.Addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}

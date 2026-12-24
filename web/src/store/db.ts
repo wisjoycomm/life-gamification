@@ -1,7 +1,8 @@
 import Dexie, { type Table } from "dexie";
 import { TEMPO_MODES, type EngineState, type Item, type Profile, type StatKey } from "../core-engine";
-import { focusXp, type Intent } from "../core-engine/intents";
+import { focusXp, replay, type Intent } from "../core-engine/intents";
 import { ANSWER_PASS, TRIAL_PASS } from "../core-engine/scoring";
+import type { Lang } from "../core-engine/text";
 import type { Plan } from "./plan";
 
 // Map/Set are not structured-clone friendly to query, so store them as arrays.
@@ -31,6 +32,8 @@ export interface SyncRow {
   /** Actions the server refused, newest first. Their XP is already taken back. */
   rejected: { intent: Intent; reason: string }[];
 }
+/** The daily reminder of this device (store/reminder.ts). The service worker writes it in this language. */
+export interface ReminderRow { id: "main"; time: string; lang: Lang }
 
 /** Works out what the player did from old outbox rows. A row that cannot be told apart is dropped. */
 export function upgradeOutbox(rows: readonly (OutboxRow | OldOutboxRow)[], plan: Plan | null | undefined): OutboxRow[] {
@@ -74,6 +77,7 @@ export class LifeDB extends Dexie {
   syncOutbox!: Table<OutboxRow, number>;
   plan!: Table<Plan, string>;
   sync!: Table<SyncRow, string>;
+  reminder!: Table<ReminderRow, string>;
   constructor(name = "lifeos") {
     super(name);
     this.version(1).stores({ snapshot: "id", syncOutbox: "++seq, &clientEventId" });
@@ -91,6 +95,7 @@ export class LifeDB extends Dexie {
       await tx.table("plan").put(plan);
       if (await tx.table("snapshot").get("main")) await tx.table("syncOutbox").bulkAdd(rows);
     });
+    this.version(5).stores({ reminder: "id" });
   }
 }
 
@@ -103,4 +108,12 @@ export const fromRow = ({ profile, days, seen, maintenanceDay }: SnapshotRow): E
     mysterySeeds: profile.mysterySeeds ?? 0, hubTickets: profile.hubTickets ?? 0,
   },
   days: new Map(days), seen: new Set(seen), maintenanceDay,
+});
+
+/** The character on the disk after its last action, and the actions the server has not confirmed. None before onboarding. */
+export const readCharacter = (db: LifeDB) => db.transaction("r", db.snapshot, db.syncOutbox, async () => {
+  const [row, outbox] = await Promise.all([db.snapshot.get("main"), db.syncOutbox.orderBy("seq").toArray()]);
+  const pending = outbox.map(({ intent }) => intent);
+  // A tab may have saved its snapshot without the latest action of another one. The outbox has both.
+  return { saved: row && replay(fromRow(row), pending), pending };
 });

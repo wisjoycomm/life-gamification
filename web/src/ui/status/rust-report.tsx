@@ -39,7 +39,7 @@ export function RustReport({ before, profile }: { before: Profile; profile: Prof
   return (
     <Card className="status-rust">
       <div role="status">
-        {changes.length > 0 && <><h2>{t.title}</h2><p><strong>{changes.join(" \u00b7 ")}</strong></p><p>{t.lost}</p></>}
+        {changes.length > 0 && <><h2>{t.title}</h2><p><strong>{changes.map((change) => change.replaceAll(" ", "\u00a0")).join(" \u00b7 ")}</strong></p><p>{t.lost}</p></>}
         {soon.length > 0 && <p><strong>{t.soon}: {soon.join(", ")}</strong>{changes.length === 0 && <> &middot; {t.warn}</>}</p>}
         {pact && pactWaits(profile) && <p>{t.pact(pact.multiplier)}</p>}
       </div>

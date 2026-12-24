@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	wa "github.com/go-webauthn/webauthn/webauthn"
@@ -9,6 +10,7 @@ import (
 	"io"
 	"life-gamification/server/internal/auth"
 	"life-gamification/server/internal/health"
+	"life-gamification/server/internal/push"
 	"life-gamification/server/internal/realtime"
 	"life-gamification/server/internal/store"
 	"mime"
@@ -26,6 +28,7 @@ type server struct {
 	rp      *wa.WebAuthn
 	hub     *realtime.Hub
 	strava  *health.Strava
+	push    push.Sender
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
@@ -53,8 +56,13 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	if e != nil {
 		return nil, e
 	}
+	sender, e := newSender(context.Background(), s)
+	if e != nil {
+		return nil, e
+	}
 	a := &server{
 		s:      s,
+		push:   sender,
 		limits: windows{hits: map[string][]time.Time{}},
 		rp:     rp,
 	}
@@ -91,6 +99,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/hub/runs/{op}":              a.session,
 		"GET /api/v1/party":                       a.showParty,
 		"POST /api/v1/party/{op}":                 a.party,
+		"GET /api/v1/push":                        a.pushKey,
+		"POST /api/v1/push/{op}":                  a.reminder,
 		"GET /api/v1/reports":                     a.report,
 		"GET /api/v1/health/signals":              a.healthSignals,
 		"POST /api/v1/health/manual":              a.healthManual,

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
-import { STAT_KEYS, TEMPO_MODES, type StatKey } from "../../core-engine";
+import { localDay, STAT_KEYS, TEMPO_MODES, type StatKey } from "../../core-engine";
 import { ITEM_LABELS, TEMPO_LABELS, type DailyQuest } from "../../core-engine/quest-generator";
 import {
   calculateActionXp,
@@ -12,7 +12,8 @@ import {
   type ProofType,
 } from "../../core-engine/scoring";
 import type { LangText } from "../../core-engine/text";
-import { cardItem, cheatDayStatus, localDay, planDeck, usePlanStore, weekOf, type DailyQuestCompletion } from "../../store/plan";
+import { cardItem, cheatDayStatus, planDeck, usePlanStore, weekOf, type DailyQuestCompletion } from "../../store/plan";
+import { useReminder } from "../../store/reminder";
 import { act, useStore } from "../../store/store";
 import { Button, Card, StatValue, TextField } from "../primitives";
 import { blankState, decimal, summarizeStats } from "../status/status-data";
@@ -54,6 +55,7 @@ const text = {
     quests: "Daily quests", mystery: "Mystery Card", sealed: "Today\u2019s surprise quest is still sealed", openCard: "Open card", mysteryQuest: "Mystery quest",
     log: "Quick log", logPlaceholder: "+ Quick log or reschedule...", addLog: "Log",
     saveError: "Changes could not be saved.", retrySave: "Retry save", entries: (count: number) => `Quick log entries (${count})`,
+    remind: "Set a daily reminder", reminded: (time: string) => `Daily reminder at ${time}`,
   },
   vi: {
     plan: "Kế hoạch tuần", planError: "Không tải được kế hoạch tuần.", retry: "Thử lại", loading: "Đang tải kế hoạch tuần...",
@@ -72,6 +74,7 @@ const text = {
     quests: "Nhiệm vụ trong ngày", mystery: "Lá bài bí ẩn", sealed: "Nhiệm vụ bất ngờ hôm nay còn niêm phong", openCard: "Mở lá bài", mysteryQuest: "Nhiệm vụ bí ẩn",
     log: "Ghi nhanh", logPlaceholder: "+ Ghi nhanh hoặc dời lịch...", addLog: "Ghi",
     saveError: "Chưa lưu được thay đổi.", retrySave: "Lưu lại", entries: (count: number) => `Các dòng ghi nhanh (${count})`,
+    remind: "Đặt giờ nhắc mỗi ngày", reminded: (time: string) => `Nhắc mỗi ngày lúc ${time}`,
   },
 };
 
@@ -92,6 +95,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     rerollDailyDeck,
   } = usePlanStore();
   const engine = useStore((state) => state.engine) ?? blankState;
+  const reminder = useReminder((state) => state.time);
   const { profile } = engine;
   const { ready } = summarizeStats(profile);
   const [notice, setNotice] = useState<LangText>();
@@ -489,6 +493,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
       <p className="plan-sr" role="status">
         {notice?.[lang]}
       </p>
+      <a className="plan-deep-link plan-reminder" href="#reminder">{reminder ? t.reminded(reminder) : t.remind} {"\u2192"}</a>
       {error === "save" && (
         <p role="alert">
           {t.saveError} <Button onClick={() => void save()}>{t.retrySave}</Button>

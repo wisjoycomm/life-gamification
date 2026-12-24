@@ -10,5 +10,5 @@ test("D1/D2 sidebar and mobile tabs point to valid shell routes", () => {
     expect(resolveView(new URL(viewHref(view), "http://localhost").hash.slice(1))).toBe(view);
   }
   expect(resolveView("unknown")).toBe("status");
-  expect(resolveView("account")).toBe("settings");
+  expect(["account", "reminder", "party-ABC"].map(resolveView)).toEqual(["settings", "settings", "friends"]);
 });

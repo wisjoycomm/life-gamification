@@ -18,9 +18,11 @@ export function viewHref(view: View) {
   return `/#${view}`;
 }
 
-/** `#account` opens Settings on its Account tab. An invite link opens Friends. */
+/** These open Settings on the tab of that name. */
+export const settingsTab = (hash: string) => hash === "account" || hash === "reminder" ? hash : undefined;
+
 export function resolveView(hash: string) {
-  if (hash === "account") return "settings";
+  if (settingsTab(hash)) return "settings";
   if (isInvite(hash)) return "friends";
   return hash === "vault" || hash === "rankup" ? hash : sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
 }
