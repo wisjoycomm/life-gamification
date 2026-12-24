@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { MaintenancePlan, Profile, StatKey } from "../core-engine";
+import { weekQuotas, type EngineState, type Item, type StatKey } from "../core-engine";
 import { generateDailyDeck, type DailyQuest } from "../core-engine/quest-generator";
 import {
   calculateActionXp,
@@ -8,11 +8,10 @@ import {
   type RubricResult,
 } from "../core-engine/scoring";
 import type { LangText } from "../core-engine/text";
-import { db, useStore } from "./store";
+import { act, db, useStore } from "./store";
 
 export const questIds = ["focus", "run", "friend", "vow"] as const;
 type QuestId = (typeof questIds)[number];
-type Tempo = MaintenancePlan["tempoMode"];
 type QuestProgress = { doneOn?: string; scheduledFor?: string };
 
 export interface DailyQuestCompletion {
@@ -29,15 +28,12 @@ export interface DailyQuestCompletion {
 
 export interface Plan {
   id: "main";
-  tempo: Tempo;
   cheatDay?: string;
   quests: Record<QuestId, QuestProgress>;
   logs: { day: string; text: string }[];
   dailyCompletions?: Record<string, DailyQuestCompletion[]>;
   mysteryRevealedDay?: string;
   rerollNonce?: number;
-  /** Minutes from finished Focus Garden sessions, by local day. */
-  focusMinutes?: Record<string, number>;
   playerName?: string;
   /** Axes picked by the onboarding quiz. */
   focusAxes?: StatKey[];
@@ -55,61 +51,42 @@ function week(date: Date) {
 }
 
 function emptyPlan(): Plan {
-  return { id: "main", tempo: "normal", quests: { focus: {}, run: {}, friend: {}, vow: {} }, logs: [] };
+  return { id: "main", quests: { focus: {}, run: {}, friend: {}, vow: {} }, logs: [] };
 }
 
 export function cheatDayStatus(plan: Plan, now: Date) {
   return plan.cheatDay === localDay(now) ? "active" : plan.cheatDay && plan.cheatDay >= week(now) ? "used" : "available";
 }
 
-export function weeklyQuota(plan: Plan, now: Date) {
-  const start = week(now);
-  const end = localDay(now);
-  const done = (id: QuestId) => {
-    const day = plan.quests[id].doneOn;
-    return day && day >= start && day <= end ? 1 : 0;
-  };
-  let extraPhys = 0;
-  let extraFocusMin = 0;
-  let extraFriends = 0;
-  if (plan.dailyCompletions) {
-    for (const [day, list] of Object.entries(plan.dailyCompletions)) {
-      if (day < start || day > end) continue;
-      for (const item of list) {
-        if (item.statKey === "STR" || item.statKey === "END" || item.statKey === "DEX") extraPhys += 1;
-        else if (item.statKey === "INT" || item.statKey === "PROF") extraFocusMin += item.durationMinutes ?? 25;
-        else if (item.statKey === "CHA") extraFriends += 1;
-      }
-    }
-  }
-  for (const [day, minutes] of Object.entries(plan.focusMinutes ?? {})) {
-    if (day >= start && day <= end) extraFocusMin += minutes;
-  }
-  return {
-    physicalSessions: { done: extraPhys, target: 3 },
-    focusMinutes: { done: done("focus") * 50 + extraFocusMin, target: 480 },
-    friendTouchpoints: { done: done("friend") + extraFriends, target: 3 },
-    restDays: { done: 0, target: 2 },
-  };
+/** What the last seven days did for the goals that keep stats from rusting. */
+export function weekOf({ days }: EngineState, now: Date) {
+  // Actions count on their UTC day, a Rest Day on the player's own. The later one includes both.
+  const today = [localDay(now), now.toISOString().slice(0, 10)].sort()[1];
+  return weekQuotas(days, today);
 }
 
-/** Today's quests for this plan. Plan and the desktop preview must show the same deck. */
-export function planDeck(plan: Plan, profile: Profile, now: Date) {
-  const { physicalSessions, focusMinutes, friendTouchpoints } = weeklyQuota(plan, now);
+/** Today's quests for this plan. Every screen must show the same deck. */
+export function planDeck(plan: Plan, engine: EngineState, now: Date) {
   return generateDailyDeck({
-    profile,
+    profile: engine.profile,
     dayKey: localDay(now),
-    tempo: plan.tempo,
-    quotas: { physicalSessions, focusMinutes, friendTouchpoints },
+    tempo: engine.profile.tempoMode,
+    quotas: weekOf(engine, now),
     focusAxes: plan.focusAxes,
     salt: plan.rerollNonce ?? 0,
   });
 }
 
+/** What a Mystery Card still gives, or gave. The card gives one item a day, so a day that already did promises nothing. */
+export const cardItem = (card: DailyQuest, done: boolean, { days }: EngineState, day: string) =>
+  done === Boolean(days.get(day)?.item) ? card.item : undefined;
+
 export interface CompleteDailyResult {
   ok: boolean;
   xpAwarded: number;
   rubric?: RubricResult;
+  /** What the Mystery Card held. */
+  item?: Item;
   reason?: LangText;
 }
 
@@ -118,7 +95,6 @@ interface PlanStore {
   error: "load" | "save" | null;
   load: (now?: Date) => Promise<void>;
   save: () => Promise<void>;
-  setTempo: (tempo: Tempo) => void;
   useCheatDay: (now?: Date) => void;
   complete: (id: QuestId, now?: Date) => void;
   reschedule: (now?: Date) => void;
@@ -130,7 +106,6 @@ interface PlanStore {
   ) => Promise<CompleteDailyResult>;
   revealMysteryCard: (now?: Date) => void;
   rerollDailyDeck: () => void;
-  logFocus: (minutes: number, now?: Date) => void;
   setPlayer: (player: { name?: string; focusAxes?: StatKey[] }) => void;
 }
 
@@ -167,7 +142,6 @@ export const usePlanStore = create<PlanStore>((set, get) => {
         set({ error: "save" });
       }
     },
-    setTempo: (tempo) => update((plan) => plan.tempo === tempo ? plan : { ...plan, tempo }),
     useCheatDay: (now = new Date()) => update((plan) => cheatDayStatus(plan, now) === "available"
       ? { ...plan, cheatDay: localDay(now) } : plan),
     complete: (id, now = new Date()) => update((plan) => {
@@ -190,10 +164,6 @@ export const usePlanStore = create<PlanStore>((set, get) => {
     revealMysteryCard: (now = new Date()) => update((plan) => {
       const day = localDay(now);
       return plan.mysteryRevealedDay === day ? plan : { ...plan, mysteryRevealedDay: day };
-    }),
-    logFocus: (minutes, now = new Date()) => update((plan) => {
-      const day = localDay(now);
-      return { ...plan, focusMinutes: { ...plan.focusMinutes, [day]: (plan.focusMinutes?.[day] ?? 0) + minutes } };
     }),
     setPlayer: ({ name, focusAxes }) => update((plan) => ({
       ...plan,
@@ -258,22 +228,10 @@ export const usePlanStore = create<PlanStore>((set, get) => {
         };
       });
 
-      if (engine && xpRes.rawXp > 0) {
-        try {
-          await useStore.getState().dispatch({
-            clientEventId: crypto.randomUUID(),
-            occurredAt: now.toISOString(),
-            kind: "quest_complete",
-            questId: quest.id,
-            proofType,
-            ...(rubric && { score: rubric.score }),
-          });
-        } catch {
-          // Keep local plan completion even if store dispatch fails in isolated state
-        }
-      }
-
-      return { ok: true, xpAwarded: xpRes.rawXp, rubric };
+      const items = () => (quest.item && useStore.getState().engine?.profile[quest.item]) ?? 0;
+      const before = items();
+      if (engine) act({ kind: "quest_complete", questId: quest.id, proofType, ...(rubric && { score: rubric.score }) }, now);
+      return { ok: true, xpAwarded: xpRes.rawXp, rubric, item: items() > before ? quest.item : undefined };
     },
   };
 });

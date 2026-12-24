@@ -213,7 +213,7 @@ export function CheatPanel() {
       session: null,
       awaySince: null,
       justMatured: null,
-      history: [...state.history, { status: "withered", wisDelta: -0.1 }],
+      history: [...state.history, { status: "withered" }],
     }));
   }
 

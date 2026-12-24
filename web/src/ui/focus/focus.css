@@ -265,6 +265,9 @@
 }
 .focus-targets .ui-button[aria-pressed="true"] { background: var(--accent-sage-bg); color: var(--accent-sage); border-color: var(--accent-sage-border); }
 .focus-target-mark { font: 700 10px/1 var(--font-metrics); opacity: 0.78; }
+.focus-seed { display: grid; gap: 6px; margin-block-end: 10px; padding: 10px 14px; border: 1px solid var(--accent-ochre-border); border-radius: 14px; background: var(--accent-ochre-bg); color: var(--accent-ochre); font-size: 11px; line-height: 16px; text-align: center; }
+.focus-seed .ui-button { min-block-size: 40px; border-color: var(--accent-ochre); border-radius: 12px; background: var(--accent-ochre); color: var(--bg-card); font-size: 12px; }
+.focus-seed .ui-button:disabled { opacity: 0.6; }
 .app-shell .focus-rewards { min-height: 62px; border-radius: 12px; padding: 10px 8px; background: var(--bg-well); font-size: 10px; font-weight: 700; text-align: center; }
 .focus-rewards p + p { margin-top: 8px; color: var(--accent-ochre); }
 .focus-controls { display: grid; gap: 8px; margin-top: 20px; }

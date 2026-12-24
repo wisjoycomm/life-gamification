@@ -14,10 +14,12 @@ function profileAt(value: number, rankLocked = false): Profile {
 for (const vector of vectors) {
   test(`reward: ${vector.id}`, () => {
     const intent = { clientEventId: "1", occurredAt: at, ...vector.intent } as unknown as Intent;
-    const action = toAction(intent, profileAt(vector.value, vector.locked));
+    const action = toAction(intent, initialState(profileAt(vector.value, vector.locked)));
     if (typeof action === "string") expect({ rejected: action }).toEqual(vector.expected);
-    else if (action.kind === "award") expect({ statKey: action.statKey, xp: action.xp, micro: action.micro }).toEqual(vector.expected);
-    else expect(action).toMatchObject({ kind: "passedTrial", statKey: vector.expected.statKey });
+    else if (action.kind === "award") {
+      const { statKey, xp, micro, minutes, gift } = action;
+      expect({ statKey, xp, micro, minutes, item: gift?.item }).toEqual(vector.expected);
+    } else expect(action).toMatchObject({ kind: "passedTrial", statKey: vector.expected.statKey });
   });
 }
 
@@ -36,8 +38,8 @@ test("the XP shown on a dealt quest is the XP it pays", () => {
       quotas: { physicalSessions: quota, focusMinutes: quota, friendTouchpoints: quota },
     });
     for (const quest of [...deck.allQuests, deck.mysteryCard]) {
-      expect(toAction({ clientEventId: "1", occurredAt: at, kind: "quest_complete", questId: quest.id, proofType: quest.proofType, score: 100 }, profile))
-        .toMatchObject({ statKey: quest.statKey, xp: quest.expectedXp, micro: quest.micro });
+      expect(toAction({ clientEventId: "1", occurredAt: at, kind: "quest_complete", questId: quest.id, proofType: quest.proofType, score: 100 }, initialState(profile)))
+        .toMatchObject({ statKey: quest.statKey, xp: quest.expectedXp, micro: quest.micro, gift: quest.item && { item: quest.item } });
     }
   }
 });

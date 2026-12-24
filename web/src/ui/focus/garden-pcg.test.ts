@@ -10,6 +10,7 @@ import {
   generateMeadowLayout,
   generateProceduralTree,
   getSpeciesVariants,
+  isMysterySeed,
   growthStageLabel,
   hashSeed,
   MAX_FOREST_TREES,
@@ -19,6 +20,7 @@ import {
   sampleMeadowY,
   sampleMidHillY,
   SPECIES_VARIANTS,
+  rollMysterySeed,
   TREE_MUTATIONS,
   TREE_SPECIES,
   TREE_WONDERS,
@@ -385,4 +387,20 @@ test("all leaves and adornments stay attached near generated branches", () => {
       }
     }
   }
+});
+
+test("a Mystery Seed always grows an Epic or Mythic form in colors no other tree has", () => {
+  const free = new Set(TREE_SPECIES.flatMap(({ id }) => getSpeciesVariants(id).map(({ name }) => name.en)));
+  const rarities = new Set<string | null>();
+  const names = new Set<string>();
+  for (let n = 0; n < 200; n++) {
+    const tree = generateProceduralTree(0xface0000 + n * 300, { species: TREE_SPECIES[n % TREE_SPECIES.length].id, variantIndex: 2, maxDepth: 2 });
+    rarities.add(tree.mutationRarity);
+    names.add(tree.variantName.en);
+  }
+  expect([...rarities].sort()).toEqual(["Epic", "Mythic"]);
+  expect(names.size).toBe(TREE_SPECIES.length);
+  expect([...names].filter((name) => free.has(name))).toEqual([]);
+  expect(isMysterySeed(rollMysterySeed())).toBe(true);
+  expect([1, 42, 0x7fffffff].filter(isMysterySeed)).toEqual([]); // Every other new seed is in this range.
 });

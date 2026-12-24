@@ -29,20 +29,25 @@ type Pact struct {
 	ExpiresAt   time.Time `json:"expiresAt"`
 }
 type Profile struct {
-	ID           string          `json:"id"`
-	DisplayName  string          `json:"displayName"`
-	Profession   string          `json:"profession"`
-	Level        int             `json:"level"`
-	PeakLevel    int             `json:"peakLevel"`
-	Stats        map[string]Stat `json:"stats"`
-	Mana         int             `json:"mana"`
-	Shards       int             `json:"shards"`
-	TempoMode    string          `json:"tempoMode"`
-	Difficulty   string          `json:"difficulty"`
-	ComebackPact *Pact           `json:"comebackPact"`
-	ActiveTitle  string          `json:"activeTitle"`
-	Revision     int             `json:"revision"`
-	UpdatedAt    time.Time       `json:"updatedAt"`
+	ID          string          `json:"id"`
+	DisplayName string          `json:"displayName"`
+	Profession  string          `json:"profession"`
+	Level       int             `json:"level"`
+	PeakLevel   int             `json:"peakLevel"`
+	Stats       map[string]Stat `json:"stats"`
+	Mana        int             `json:"mana"`
+	Shards      int             `json:"shards"`
+	// What Mystery Cards held. A seed plants a rare tree, a ticket pays for one Hub run.
+	MysterySeeds int       `json:"mysterySeeds"`
+	HubTickets   int       `json:"hubTickets"`
+	TempoMode    string    `json:"tempoMode"`
+	Difficulty   string    `json:"difficulty"`
+	ComebackPact *Pact     `json:"comebackPact"`
+	ActiveTitle  string    `json:"activeTitle"`
+	Revision     int       `json:"revision"`
+	UpdatedAt    time.Time `json:"updatedAt"`
+	// The last UTC day that Settle closed.
+	MaintenanceDay string `json:"maintenanceDay"`
 }
 type Quota struct {
 	Done   int `json:"done"`
@@ -62,6 +67,8 @@ type Intent struct {
 	ProofType       string    `json:"proofType"`
 	Score           int       `json:"score"`
 	DurationMinutes int       `json:"durationMinutes"`
+	TempoMode       string    `json:"tempoMode"`
+	Day             string    `json:"day"`
 	OccurredAt      time.Time `json:"occurredAt"`
 }
 
@@ -71,14 +78,76 @@ type Facts struct {
 	StatKey       string
 	XP            int
 	Micro, Passed bool
+	Minutes       int    // of deep work, for the Focus quota
+	Item          string // what a Mystery Card holds
 	Masteries     []float64
 }
 
-// Day counts what one UTC day already paid out, in the same shape as Day in web/src/core-engine/index.ts.
+// Day says what one UTC day already paid out and what the player set for it, in the same shape as Day in
+// web/src/core-engine/index.ts.
 type Day struct {
 	Credited int            `json:"credited"`
 	Raw      map[string]int `json:"raw"`
 	Micro    map[string]int `json:"micro"`
+	Minutes  int            `json:"minutes,omitempty"` // of deep work; 0 on days saved before they were counted
+	Rest     bool           `json:"rest,omitempty"`    // a Rest Day: nothing rusts
+	Item     bool           `json:"item,omitempty"`    // its Mystery Card item was given
+	Lapse    bool           `json:"lapse,omitempty"`   // an abandoned Focus session already cost WIS
+}
+
+const (
+	oneDay = 24 * time.Hour
+	// A day closes when it is over everywhere on Earth. Until then the player can still make it a Rest Day.
+	closesAfter = 36 * time.Hour
+	pactLength  = 3 * oneDay
+	// Decay exists since this day. An account that gets an older history must not take anything for the time before.
+	decaySince = "2026-12-24"
+)
+
+func dateOf(t time.Time) string { return t.UTC().Format(time.DateOnly) }
+func on(days map[string]*Day, date string) *Day {
+	if days[date] == nil {
+		days[date] = &Day{Raw: map[string]int{}, Micro: map[string]int{}}
+	}
+	return days[date]
+}
+
+// isToday says whether a player somewhere on Earth can call day today at that moment.
+func isToday(day string, at time.Time) bool {
+	start, err := time.Parse(time.DateOnly, day)
+	since := at.Sub(start)
+	return err == nil && since >= -14*time.Hour && since < closesAfter
+}
+func (d *Day) deepMinutes() int {
+	if d.Minutes > 0 {
+		return d.Minutes
+	}
+	return (d.Raw["INT"] + d.Raw["PROF"]) / 4
+}
+
+// WeekQuotas counts what the player did in the seven UTC days up to date. A goal that is met keeps its stats from rusting.
+func WeekQuotas(days map[string]*Day, date string) map[string]Quota {
+	sessions, minutes, contacts, rests := 0, 0, 0, 0
+	end, _ := time.Parse(time.DateOnly, date)
+	for back := range 7 {
+		d := days[dateOf(end.AddDate(0, 0, -back))]
+		if d == nil {
+			continue
+		}
+		for _, k := range [...]string{"STR", "END", "DEX"} {
+			if d.Raw[k] > 0 {
+				sessions++
+			}
+		}
+		minutes += d.deepMinutes()
+		if d.Raw["CHA"] > 0 {
+			contacts++
+		}
+		if d.Rest {
+			rests++
+		}
+	}
+	return map[string]Quota{"physicalSessions": {sessions, 3}, "focusMinutes": {minutes, 480}, "friendTouchpoints": {contacts, 3}, "restDays": {rests, 2}}
 }
 
 func threshold(v int) int {
@@ -136,7 +205,7 @@ func portfolio(masteries []float64) (int, error) {
 	return min(MaxStat*10, (total+breadth+50)/100), nil
 }
 
-// levels only promotes. Demotion happens in maintain, as in the TypeScript engine.
+// levels only promotes. Demotion happens in rust, as in the TypeScript engine.
 func (p *Profile) levels() {
 	sum, low := 0, 100
 	for _, k := range axes {
@@ -149,16 +218,39 @@ func (p *Profile) levels() {
 	}
 	p.PeakLevel = max(p.PeakLevel, p.Level)
 }
-func (p *Profile) expire(at time.Time) {
-	if c := p.ComebackPact; c != nil && c.Active && !at.Before(c.ExpiresAt) {
-		copy := *c
-		copy.Active = false
-		p.ComebackPact = &copy
-	}
+
+// boosted says whether the Comeback Pact had been made at that moment.
+func (p *Profile) boosted(at time.Time) bool {
+	c := p.ComebackPact
+	return c != nil && c.Active && !at.Before(c.ExpiresAt.Add(-pactLength))
 }
 
-// Apply credits one resolved intent. It adds to the UTC-day counters in days, so keep them between calls:
-// they enforce the daily caps. On an error nothing has changed.
+// PactWaits says whether the player has done nothing since the Comeback Pact was made.
+// Its three days start with the first activity.
+func (p *Profile) PactWaits() bool {
+	for _, s := range p.Stats {
+		if p.boosted(s.LastActiveAt) {
+			return false
+		}
+	}
+	return p.ComebackPact != nil && p.ComebackPact.Active
+}
+func (p *Profile) expirePact(at time.Time) {
+	if p.boosted(at) && !at.Before(p.ComebackPact.ExpiresAt) && !p.PactWaits() {
+		p.ComebackPact = nil
+	}
+}
+func (p *Profile) startPact(at time.Time) {
+	if p.boosted(at) && p.PactWaits() {
+		started := *p.ComebackPact
+		started.ExpiresAt = at.Add(pactLength)
+		p.ComebackPact = &started
+	}
+	p.expirePact(at)
+}
+
+// Apply credits one resolved intent. It adds to the UTC days in days, so keep them between calls:
+// they enforce the daily caps. Call Settle first. On an error nothing has changed.
 func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) {
 	if i.ClientEventID == "" || i.OccurredAt.IsZero() {
 		return Profile{}, errors.New("missing event identity or timestamp")
@@ -171,24 +263,53 @@ func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) 
 			return Profile{}, fmt.Errorf("missing stat %s", k)
 		}
 	}
+	p.Stats = maps.Clone(p.Stats)
+	switch i.Kind { // These are no activity: no stat gets fresh and no pact starts.
+	case "tempo_change":
+		p.TempoMode = i.TempoMode
+	case "rest_day_activate":
+		on(days, i.Day).Rest = true
+	case "seed_plant":
+		p.MysterySeeds--
+	case "focus_abandon":
+		s := p.Stats["WIS"]
+		s.Value = float64(tenths(s.Value)-1) / 10
+		s.RankLocked = false
+		p.Stats["WIS"] = s
+		on(days, dateOf(i.OccurredAt)).Lapse = true
+	default:
+		if err := p.act(days, i, f); err != nil {
+			return Profile{}, err
+		}
+	}
+	p.Revision++
+	p.UpdatedAt = i.OccurredAt
+	return p, nil
+}
+func (p *Profile) act(days map[string]*Day, i Intent, f Facts) error {
 	s, ok := p.Stats[f.StatKey]
 	if !ok || (i.StatKey != "" && i.StatKey != f.StatKey) {
-		return Profile{}, errors.New("invalid reward axis")
+		return errors.New("invalid reward axis")
 	}
-	p.Stats = maps.Clone(p.Stats)
-	p.expire(i.OccurredAt)
+	p.startPact(i.OccurredAt)
 	switch i.Kind {
 	case "quest_complete", "focus_complete", "soul_step_meta":
 		if f.XP <= 0 {
-			return Profile{}, errors.New("invalid reward")
+			return errors.New("invalid reward")
 		}
-		date := i.OccurredAt.UTC().Format(time.DateOnly)
-		d := days[date]
-		if d == nil {
-			d = &Day{Raw: map[string]int{}, Micro: map[string]int{}}
-			days[date] = d
+		d := on(days, dateOf(i.OccurredAt))
+		if f.Minutes > 0 {
+			d.Minutes = d.deepMinutes() + f.Minutes
 		}
-		s.XP += d.credit(f.StatKey, f, p.ComebackPact != nil && p.ComebackPact.Active)
+		if f.Item != "" {
+			on(days, questDay(i)).Item = true
+			if f.Item == "hubTickets" {
+				p.HubTickets++
+			} else {
+				p.MysterySeeds++
+			}
+		}
+		s.XP += d.credit(f.StatKey, f, p.boosted(i.OccurredAt))
 		cap := min(s.RankCeiling, MaxStat) * 10
 		v := tenths(s.Value)
 		for !s.RankLocked && v < cap && s.XP >= threshold(v) {
@@ -203,7 +324,7 @@ func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) 
 		}
 	case "rank_up_attempt":
 		if i.SessionID == "" {
-			return Profile{}, errors.New("missing trial")
+			return errors.New("missing trial")
 		}
 		if f.Passed && s.RankLocked && s.RankCeiling < MaxStat {
 			s.RankCeiling++
@@ -211,17 +332,17 @@ func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) 
 		}
 	case "prof_practice":
 		if i.SkillID == "" || f.StatKey != "PROF" || len(f.Masteries) == 0 {
-			return Profile{}, errors.New("invalid practice")
+			return errors.New("invalid practice")
 		}
 		v, err := portfolio(f.Masteries)
 		if err != nil {
-			return Profile{}, err
+			return err
 		}
 		cap := min(s.RankCeiling, MaxStat) * 10
 		s.Value = float64(min(v, cap)) / 10
 		s.RankLocked = v >= cap
 	default:
-		return Profile{}, fmt.Errorf("unsupported intent %q", i.Kind)
+		return fmt.Errorf("unsupported intent %q", i.Kind)
 	}
 	if i.OccurredAt.After(s.LastActiveAt) {
 		s.LastActiveAt = i.OccurredAt
@@ -229,9 +350,7 @@ func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) 
 	s.RustState = "active"
 	p.Stats[f.StatKey] = s
 	p.levels()
-	p.Revision++
-	p.UpdatedAt = i.OccurredAt
-	return p, nil
+	return nil
 }
 
 // Replay starts with empty UTC daily counters. Supply the entire event sequence
@@ -255,14 +374,37 @@ func Replay(p Profile, plan WeeklyPlan, intents []Intent, resolve func(Intent) (
 	}
 	if !evaluateAt.IsZero() {
 		p.Stats = maps.Clone(p.Stats)
-		p.expire(evaluateAt)
-		p.maintain(plan, evaluateAt)
+		p.rust(plan, evaluateAt, evaluateAt)
 	}
 	return p, nil
 }
 
-// maintain applies one decay tick. Keep it in step with applyDecay in web/src/core-engine.
-func (p *Profile) maintain(plan WeeklyPlan, at time.Time) {
+// Settle closes every day that is over at that moment. Each one can cost stats that were idle too long.
+// Keep it in step with settle in web/src/core-engine/index.ts. spec/day-vectors.json tests both.
+func Settle(p Profile, days map[string]*Day, at time.Time) Profile {
+	last := dateOf(at.Add(-closesAfter))
+	if last <= p.MaintenanceDay {
+		return p
+	}
+	from := p.MaintenanceDay
+	p.MaintenanceDay = last
+	if from == "" { // The count starts here.
+		return p
+	}
+	day, _ := time.Parse(time.DateOnly, max(from, decaySince))
+	p.Stats = maps.Clone(p.Stats)
+	for day = day.Add(oneDay); dateOf(day) <= last && p.Level > 2; day = day.Add(oneDay) {
+		if d := days[dateOf(day)]; d == nil || !d.Rest {
+			p.rust(WeeklyPlan{p.TempoMode, WeekQuotas(days, dateOf(day))}, day.Add(oneDay), day.Add(closesAfter))
+		}
+	}
+	return p
+}
+
+// rust applies one day's loss. Idle time counts up to end; a Comeback Pact can start at closed.
+// Keep it in step with rust in web/src/core-engine/index.ts.
+func (p *Profile) rust(plan WeeklyPlan, end, closed time.Time) {
+	p.expirePact(closed)
 	if p.Level <= 2 {
 		return
 	}
@@ -284,20 +426,22 @@ func (p *Profile) maintain(plan WeeklyPlan, at time.Time) {
 		}
 		q, hasQuota := plan.Quotas[quota]
 		paused := plan.TempoMode == "recovery" && k != "END" && k != "CHA" && k != "SOUL"
-		days := int(at.Sub(s.LastActiveAt) / (24 * time.Hour))
-		if !(hasQuota && q.Done >= q.Target) && !paused && days >= due-1 {
+		idle := int(end.Sub(s.LastActiveAt) / oneDay)
+		switch {
+		case hasQuota && q.Done >= q.Target || paused:
+			s.RustState = "active"
+		case idle == due-1:
 			s.RustState = "warning"
-			if days >= due {
-				s.RustState = "rusty"
-				if s.XP > 0 {
-					s.XP = 0
-				} else {
-					s.Value = float64(max(10, old-1)) / 10
-				}
-				s.RankLocked = tenths(s.Value) == s.RankCeiling*10
+		case idle >= due:
+			s.RustState = "rusty"
+			if s.XP > 0 {
+				s.XP = 0
+			} else {
+				s.Value = float64(max(10, old-1)) / 10
 			}
-			p.Stats[k] = s
+			s.RankLocked = tenths(s.Value) == s.RankCeiling*10
 		}
+		p.Stats[k] = s
 		value, rankFloor := tenths(s.Value), (s.RankCeiling-1)*10
 		crossedRank = crossedRank || (old >= rankFloor && value < rankFloor)
 		eligible = eligible && rankFloor-value <= 10
@@ -305,9 +449,13 @@ func (p *Profile) maintain(plan WeeklyPlan, at time.Time) {
 	}
 	level := max(2, min(p.Level, low/10))
 	if crossedRank || level < p.Level {
+		target := p.Level
+		if c := p.ComebackPact; c != nil && c.Active {
+			target = max(target, c.TargetLevel)
+		}
 		p.ComebackPact = nil
 		if eligible {
-			p.ComebackPact = &Pact{true, p.Level, 1.5, at.Add(72 * time.Hour)}
+			p.ComebackPact = &Pact{true, target, 1.5, closed.Add(pactLength)}
 		}
 		p.Level = level
 	}

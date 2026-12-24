@@ -68,18 +68,26 @@ func (a *server) session(w http.ResponseWriter, r *http.Request, id string) erro
 		if e = read(r, &in); e != nil || in.GameID != "ink-dungeon" {
 			return bad
 		}
-		if p.Mana < 1 || (p.Run != nil && now.Sub(p.Run.Started) < 10*time.Minute) {
+		if p.Run != nil && now.Sub(p.Run.Started) < 10*time.Minute {
 			return store.ErrConflict
 		}
-		p.Mana--
+		switch {
+		case p.HubTickets > 0:
+			p.HubTickets--
+		case p.Mana > 0:
+			p.Mana--
+		default:
+			return store.ErrConflict
+		}
 		var key [32]byte
 		rand.Read(key[:])
 		p.Run = &timer{hex.EncodeToString(key[:]), now, 0}
+		fighter := engine.Settle(p.Profile, p.Days, now) // The hero is as rusty as the screens show.
 		stats := map[string]float64{}
-		for k, v := range p.Stats {
+		for k, v := range fighter.Stats {
 			stats[k] = v.Value
 		}
-		result = obj{"playerLevel": p.Level, "stats": stats, "combatStats": p.CombatStats(), "mana": p.Mana, "shards": p.Shards, "themeId": "warm-paper", "runToken": runToken(p.Run, id)}
+		result = obj{"playerLevel": fighter.Level, "stats": stats, "combatStats": fighter.CombatStats(), "mana": p.Mana, "hubTickets": p.HubTickets, "shards": p.Shards, "themeId": "warm-paper", "runToken": runToken(p.Run, id)}
 	case hub && op == "complete":
 		var in struct {
 			RunToken, GameID, Outcome, PartyID string

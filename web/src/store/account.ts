@@ -1,4 +1,4 @@
-import { STAT_KEYS, type EngineState, type Profile } from "../core-engine";
+import { settle, STAT_KEYS, type EngineState, type Profile } from "../core-engine";
 import { replay } from "../core-engine/intents";
 import type { SyncRow } from "./db";
 import { db, useStore } from "./store";
@@ -19,7 +19,8 @@ export interface Choice {
 
 /** True when `a` has something that `b` does not. */
 function ahead(a: Profile, b: Profile) {
-  return a.level > b.level || a.peakLevel > b.peakLevel || a.mana > b.mana || STAT_KEYS.some((key) => {
+  const counts = ["level", "peakLevel", "mana", "mysterySeeds", "hubTickets"] as const;
+  return counts.some((key) => a[key] > b[key]) || STAT_KEYS.some((key) => {
     const mine = a.stats[key], other = b.stats[key];
     return mine.rankCeiling > other.rankCeiling || mine.value > other.value || (mine.value === other.value && mine.xp > other.xp);
   });
@@ -68,7 +69,7 @@ export async function signIn(mode: "login" | "register", email: string, password
   const { engine, fresh, pending } = useStore.getState();
   const owner = useSync.getState().link?.account;
   if (engine && !fresh && owner?.id !== account.id) {
-    const merged = replay(server.base, pending);
+    const merged = settle(replay(server.base, pending), new Date().toISOString());
     const keepsAll = !ahead(engine.profile, merged.profile) && (server.revision === 0 || pending.length === 0);
     if (owner || !keepsAll) {
       return { choice: { account, owner: owner?.email, local: engine, server, merged, waiting: pending.length } };

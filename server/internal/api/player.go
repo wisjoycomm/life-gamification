@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/google/uuid"
 	"life-gamification/server/internal/engine"
 	"life-gamification/server/internal/store"
@@ -19,7 +18,10 @@ type timer struct {
 	Started time.Time
 	Minutes int
 }
-type totals struct{ Quests, FocusMinutes, Runs int }
+type totals struct {
+	Quests, FocusMinutes, Runs int
+	Other                      int `json:",omitempty"` // tempo changes, Rest Days, planted seeds and abandoned sessions
+}
 type player struct {
 	engine.Profile
 	// ponytail: the row holds every UTC day (about 100 bytes each); move old days to their own table when rows get large.
@@ -77,13 +79,8 @@ func (a *server) state(w http.ResponseWriter, r *http.Request, id string) error 
 	if skills == nil {
 		skills = []json.RawMessage{}
 	}
-	now := time.Now().UTC()
-	y, week := now.ISOWeek()
-	focus := 0
-	for i := 0; i < (int(now.Weekday())+6)%7+1; i++ {
-		focus += p.History[now.AddDate(0, 0, -i).Format(time.DateOnly)].FocusMinutes
-	}
-	plan := obj{"weekKey": fmt.Sprintf("%04d-W%02d", y, week), "tempoMode": p.TempoMode, "restDaysUsed": 0, "restDaysMax": 2, "cheatDayUsed": false, "quotas": obj{"physicalSessions": engine.Quota{Target: 3}, "focusMinutes": engine.Quota{Done: focus, Target: 360}, "friendTouchpoints": engine.Quota{Target: 2}}}
+	// The profile is as of the last action. The client closes the days since then itself, like Settle.
+	plan := engine.WeeklyPlan{TempoMode: p.TempoMode, Quotas: engine.WeekQuotas(p.Days, utcDay(time.Now()))}
 	reply(w, obj{"profile": p.Profile, "days": p.Days, "weeklyPlan": plan, "skills": skills, "buffs": []any{}})
 	return nil
 }
@@ -94,7 +91,7 @@ func uuid4(id string) bool {
 
 // award applies a resolved intent. The stored day counters make the daily caps hold across requests.
 func award(p *player, i engine.Intent, f engine.Facts) error {
-	v, e := engine.Apply(p.Profile, p.Days, i, f)
+	v, e := engine.Apply(engine.Settle(p.Profile, p.Days, i.OccurredAt), p.Days, i, f)
 	if e != nil {
 		return bad
 	}
@@ -174,8 +171,10 @@ func (a *server) apply(ctx context.Context, id string, events []engine.Intent, n
 		}
 		results = append(results, result{i.ClientEventID, status, reason})
 		used = append(used, keys...)
-		if day := utcDay(i.OccurredAt); p.Days[day] != nil {
-			days[day] = p.Days[day]
+		for shift := range 3 { // The day on the player's own calendar can be the one before or after the UTC day.
+			if day := utcDay(i.OccurredAt.AddDate(0, 0, shift-1)); p.Days[day] != nil {
+				days[day] = p.Days[day]
+			}
 		}
 	}
 	if len(used) > 0 {
@@ -198,7 +197,7 @@ func (a *server) applyOne(ctx context.Context, p *player, used []string, i engin
 	if done, e := taken(i.ClientEventID); done || e != nil {
 		return nil, e
 	}
-	f, e := engine.Resolve(p.Profile, i)
+	f, e := engine.Resolve(engine.Settle(p.Profile, p.Days, i.OccurredAt), p.Days, i)
 	if e != nil {
 		return nil, e
 	}
@@ -212,6 +211,8 @@ func (a *server) applyOne(ctx context.Context, p *player, used []string, i engin
 		keys = append(keys, "soul:"+day)
 	case "focus_complete":
 		t.FocusMinutes += i.DurationMinutes
+	case "tempo_change", "rest_day_activate", "seed_plant", "focus_abandon":
+		t.Other++
 	}
 	if done, e := taken(keys[len(keys)-1]); e != nil {
 		return nil, e
@@ -219,7 +220,7 @@ func (a *server) applyOne(ctx context.Context, p *player, used []string, i engin
 		return nil, alreadyClaimed
 	}
 	// Far above what a person can do, so it only stops a script from filling the disk.
-	if t.Quests > 100 || t.FocusMinutes > 24*60 {
+	if t.Quests > 100 || t.FocusMinutes > 24*60 || t.Other > 100 {
 		return nil, dailyLimit
 	}
 	if e := award(p, i, f); e != nil {

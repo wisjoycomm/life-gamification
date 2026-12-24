@@ -1,6 +1,6 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { initialState, newProfile, type EngineState } from "../core-engine";
+import { initialState, newProfile, settle, type EngineState } from "../core-engine";
 import { applyIntent, toAction, type Intent } from "../core-engine/intents";
 import { resolveChoice, signIn, signOut } from "./account";
 import { db, useStore } from "./store";
@@ -15,11 +15,11 @@ function fakeServer() {
   const accounts = new Map<string, Account>();
   let cookie: Account | undefined;
   const reply = (status: number, body?: unknown) => new Response(body === undefined ? null : JSON.stringify(body), { status });
-  const view = ({ state, revision, id }: Account) => ({ profile: { ...state.profile, id, revision }, days: Object.fromEntries(state.days) });
+  const view = ({ state, revision, id }: Account) => ({ profile: { ...state.profile, maintenanceDay: state.maintenanceDay, id, revision }, days: Object.fromEntries(state.days) });
   function apply(account: Account, intent: Intent) {
     const { clientEventId } = intent;
     if (account.done.has(clientEventId)) return { clientEventId, status: "confirmed" };
-    const action = toAction(intent, account.state.profile);
+    const action = toAction(intent, settle(account.state, intent.occurredAt));
     const claim = intent.kind === "quest_complete" ? intent.questId : undefined;
     const reason = typeof action === "string" ? action : claim && account.done.has(claim) ? "already_claimed" : undefined;
     if (reason) return { clientEventId, status: "rejected", reason };
@@ -59,7 +59,8 @@ function fakeServer() {
       server.batches.push(body.length);
       const results = body.map((intent: Intent) => apply(account, intent));
       const { profile, days } = view(account);
-      const touched = new Set(body.map((intent: Intent) => intent.occurredAt.slice(0, 10)));
+      const touched = new Set(body.flatMap((intent: Intent) => [-1, 0, 1].map((shift) =>
+        new Date(Date.parse(intent.occurredAt) + shift * 86_400_000).toISOString().slice(0, 10))));
       return reply(200, { results, profile, days: Object.fromEntries(Object.entries(days).filter(([day]) => touched.has(day))) });
     },
   };
@@ -241,6 +242,30 @@ it("keeps the daily limits of every day the server knows", async () => {
   await sync();
   const { engine } = useStore.getState();
   expect([...engine!.days].map(([key, { credited }]) => [key, credited])).toEqual([["2026-01-03", 100], ["2026-01-04", 100]]);
+});
+
+it("brings tempo, items, Rest Days and the last closed day to another device", async () => {
+  const start = { ...newProfile("2027-01-01T10:00:00.000Z"), level: 3, peakLevel: 3 };
+  for (const stat of Object.values(start.stats)) Object.assign(stat, { value: 3.4, rankCeiling: 4 });
+  await register();
+  const account = server.accounts.get(email)!;
+  account.state = { ...initialState(start), maintenanceDay: "2027-01-03" };
+  account.revision = 1;
+  await sync(true);
+  const send = (occurredAt: string, what: object) =>
+    act({ clientEventId: crypto.randomUUID(), occurredAt, ...what } as Intent);
+  await send("2027-01-08T23:00:00.000Z", { kind: "tempo_change", tempoMode: "sprint" });
+  await send("2027-01-08T23:00:00.000Z", { kind: "rest_day_activate", day: "2027-01-09" });
+  await send("2027-01-20T10:00:00.000Z", { kind: "focus_complete", statKey: "INT", durationMinutes: 25 });
+  await sync();
+  const mine = useStore.getState().saved!;
+  expect(mine).toMatchObject({ maintenanceDay: "2027-01-18", profile: { tempoMode: "sprint" } });
+  expect(mine.days.get("2027-01-09")).toMatchObject({ rest: true });
+  expect(mine.profile.stats.STR.value).toBeLessThan(3);
+  await newDevice(false);
+  await login();
+  const other = useStore.getState().saved!;
+  expect([other.profile, other.maintenanceDay, other.days]).toEqual([mine.profile, mine.maintenanceDay, mine.days]);
 });
 
 async function twoSides() {

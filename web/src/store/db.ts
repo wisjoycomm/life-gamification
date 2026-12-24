@@ -1,5 +1,5 @@
 import Dexie, { type Table } from "dexie";
-import type { EngineState, Profile, StatKey } from "../core-engine";
+import { TEMPO_MODES, type EngineState, type Item, type Profile, type StatKey } from "../core-engine";
 import { focusXp, type Intent } from "../core-engine/intents";
 import { ANSWER_PASS, TRIAL_PASS } from "../core-engine/scoring";
 import type { Plan } from "./plan";
@@ -7,7 +7,8 @@ import type { Plan } from "./plan";
 // Map/Set are not structured-clone friendly to query, so store them as arrays.
 export interface SnapshotRow {
   id: "main";
-  profile: Profile;
+  /** Older rows have no tempo and no items. */
+  profile: Omit<Profile, "tempoMode" | Item> & Partial<Pick<Profile, "tempoMode" | Item>>;
   days: [string, EngineState["days"] extends Map<string, infer D> ? D : never][];
   seen: string[];
   maintenanceDay: string;
@@ -58,6 +59,15 @@ export function upgradeOutbox(rows: readonly (OutboxRow | OldOutboxRow)[], plan:
   });
 }
 
+/** Until version 4 the tempo was part of the plan. Takes it out and returns it as an action, so an account learns about it too. */
+export function takeTempo(plan: Plan & { tempo?: unknown }): OutboxRow[] {
+  const tempoMode = TEMPO_MODES.find((mode) => mode === plan.tempo);
+  delete plan.tempo;
+  if (!tempoMode || tempoMode === "normal") return []; // Every character starts at normal.
+  const clientEventId = crypto.randomUUID();
+  return [{ clientEventId, intent: { clientEventId, occurredAt: new Date().toISOString(), kind: "tempo_change", tempoMode } }];
+}
+
 // ponytail: no auth tokens ever go in these tables; the server session is an httpOnly cookie.
 export class LifeDB extends Dexie {
   snapshot!: Table<SnapshotRow, string>;
@@ -74,12 +84,23 @@ export class LifeDB extends Dexie {
       await outbox.clear();
       await outbox.bulkAdd(rows);
     });
+    this.version(4).upgrade(async (tx) => {
+      const plan = await tx.table("plan").get("main");
+      if (!plan) return;
+      const rows = takeTempo(plan);
+      await tx.table("plan").put(plan);
+      if (await tx.table("snapshot").get("main")) await tx.table("syncOutbox").bulkAdd(rows);
+    });
   }
 }
 
 export const toRow = (s: EngineState): SnapshotRow => ({
   id: "main", profile: s.profile, days: [...s.days], seen: [...s.seen], maintenanceDay: s.maintenanceDay,
 });
-export const fromRow = (r: SnapshotRow): EngineState => ({
-  profile: r.profile, days: new Map(r.days), seen: new Set(r.seen), maintenanceDay: r.maintenanceDay,
+export const fromRow = ({ profile, days, seen, maintenanceDay }: SnapshotRow): EngineState => ({
+  profile: {
+    ...profile, tempoMode: profile.tempoMode ?? "normal",
+    mysterySeeds: profile.mysterySeeds ?? 0, hubTickets: profile.hubTickets ?? 0,
+  },
+  days: new Map(days), seen: new Set(seen), maintenanceDay,
 });

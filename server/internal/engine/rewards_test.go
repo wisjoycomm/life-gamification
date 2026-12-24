@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestIntentVectors(t *testing.T) {
@@ -20,7 +21,8 @@ func TestIntentVectors(t *testing.T) {
 		Intent   Intent
 		Expected struct {
 			StatKey       string
-			XP            int
+			XP, Minutes   int
+			Item          string
 			Micro, Passed bool
 			Rejected      Rejection
 		}
@@ -34,13 +36,14 @@ func TestIntentVectors(t *testing.T) {
 		for _, k := range axes {
 			p.Stats[k] = Stat{Value: c.Value, RankCeiling: int(c.Value) + 1, RankLocked: c.Locked}
 		}
-		f, err := Resolve(p, c.Intent)
+		c.Intent.OccurredAt = time.Date(2026, 12, 24, 12, 0, 0, 0, time.UTC)
+		f, err := Resolve(p, nil, c.Intent)
 		var rejected Rejection
 		if err != nil && !errors.As(err, &rejected) {
 			t.Fatalf("%s: %v", c.ID, err)
 		}
 		e := c.Expected
-		if f.StatKey != e.StatKey || f.XP != e.XP || f.Micro != e.Micro || f.Passed != e.Passed || rejected != e.Rejected {
+		if f.StatKey != e.StatKey || f.XP != e.XP || f.Micro != e.Micro || f.Passed != e.Passed || f.Minutes != e.Minutes || f.Item != e.Item || rejected != e.Rejected {
 			t.Errorf("%s: got %+v %q, want %+v", c.ID, f, rejected, e)
 		}
 		if part := strings.Split(c.Intent.QuestID, ":"); e.Rejected == "" && len(part) > 3 {

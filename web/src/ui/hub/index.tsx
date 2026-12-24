@@ -3,11 +3,11 @@
 import { useEffect, useRef, useState, type ComponentType } from "react";
 import { useLang } from "../../config/language";
 import { defaultTheme } from "../../config/themes";
-import { STAT_KEYS, type Profile } from "../../core-engine";
+import { settle as closeDays } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
 import { useStore } from "../../store/store";
-import { sync, useSync } from "../../store/syncWorker";
+import { api, readState, sync, useSync } from "../../store/syncWorker";
 import { buildChronicle } from "../reports/chronicle";
 import { PaperCard } from "../reports/paper-card";
 import { Button, ButtonLink, Card, StatValue } from "../primitives";
@@ -16,21 +16,17 @@ import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
 type Run = { Cartridge: ComponentType<Parameters<Cartridge>[0]>; snapshot: GameHostSnapshot; startedAt: number };
-type Player = { snapshot: GameHostSnapshot; skills: { name: string; mastery: number }[]; tempo: string };
+type Player = { snapshot: GameHostSnapshot; tickets: number; skills: { name: string; mastery: number }[] };
 const number = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
 
-async function loadPlayer(signal?: AbortSignal): Promise<Player> {
-  const response = await fetch("/api/v1/state", { signal, cache: "no-store" });
-  if (!response.ok) throw new Error("Player state unavailable");
-  const { profile, skills, weeklyPlan } = await response.json() as {
-    profile?: Profile & { shards?: number }; skills?: unknown; weeklyPlan?: { tempoMode?: string };
-  };
-  if (!number(profile?.level) || !number(profile?.mana) || !STAT_KEYS.every(key => number(profile.stats?.[key]?.value))) {
-    throw new Error("Invalid player state");
-  }
+async function loadPlayer(): Promise<Player> {
+  const state = await api("state") as { profile?: { shards?: unknown }; skills?: unknown };
+  // Rusted like the hero the server sends into the dungeon.
+  const { profile } = closeDays(readState(state).base, new Date().toISOString());
+  const { profile: { shards } = {}, skills } = state;
   return {
-    snapshot: buildSnapshot(profile, { shards: number(profile.shards) ? profile.shards : 0, themeId: defaultTheme, runToken: "" }),
-    tempo: weeklyPlan?.tempoMode === "sprint" ? "Sprint" : weeklyPlan?.tempoMode === "recovery" ? "Recovery" : "Normal",
+    snapshot: buildSnapshot(profile, { shards: number(shards) ? shards : 0, themeId: defaultTheme, runToken: "" }),
+    tickets: profile.hubTickets,
     skills: Array.isArray(skills) ? skills.filter(skill => typeof skill?.name === "string" && number(skill.mastery)) : [],
   };
 }
@@ -52,7 +48,8 @@ const text = {
       notConfirmed: "The server did not confirm this run. Retry sending the same result.",
     },
     signIn: <>Ink Dungeon runs on the server. <a href="/#account">Sign in</a> to play.</>,
-    loadingStats: "Loading SDK stats…", contacting: "Contacting the game server…", noMana: "Not enough Mana to start Ink Dungeon.", retry: "Retry sending result",
+    loadingStats: "Loading SDK stats…", contacting: "Contacting the game server…", noMana: "Not enough Mana to start Ink Dungeon.",
+    ticket: (count: number) => `A Hub Ticket pays for your next Ink Dungeon run. You have ${count}.`, retry: "Retry sending result",
     sdkStats: "SDK Stats", available: "Available",
     raid: "Weekly Co-op Boss Raid", raidTag: "FEATURED CO-OP RAID", raidTagWide: "FEATURED CO-OP CARTRIDGE · PIXIJS LAYER 2",
     raidTitleWide: "Weekly Raid · Chronos Wyrm (Lv.10)", raidHealth: "Raid preview: Chronos Wyrm health",
@@ -82,7 +79,8 @@ const text = {
       notConfirmed: "Máy chủ chưa xác nhận lượt chơi này. Hãy gửi lại kết quả.",
     },
     signIn: <>Ink Dungeon chạy trên máy chủ. <a href="/#account">Đăng nhập</a> để chơi.</>,
-    loadingStats: "Đang tải chỉ số SDK…", contacting: "Đang kết nối máy chủ game…", noMana: "Không đủ Mana để bắt đầu Ink Dungeon.", retry: "Gửi lại kết quả",
+    loadingStats: "Đang tải chỉ số SDK…", contacting: "Đang kết nối máy chủ game…", noMana: "Không đủ Mana để bắt đầu Ink Dungeon.",
+    ticket: (count: number) => `Lượt Ink Dungeon tới sẽ trả bằng một Vé Hub. Bạn đang có ${count}.`, retry: "Gửi lại kết quả",
     sdkStats: "Chỉ số SDK", available: "đang có",
     raid: "Boss Raid Co-op hằng tuần", raidTag: "RAID CO-OP NỔI BẬT", raidTagWide: "GAME CO-OP NỔI BẬT · PIXIJS LAYER 2",
     raidTitleWide: "Raid tuần · Chronos Wyrm (Lv.10)", raidHealth: "Xem trước raid: máu của Chronos Wyrm",
@@ -118,12 +116,10 @@ export default function GameHub() {
 
   useEffect(() => {
     if (!signedIn) return;
-    const controller = new AbortController();
-    const { signal } = controller;
-    void loadPlayer(signal).then(setPlayer).catch(() => {
-      if (!signal.aborted) setMessage("offline");
-    }).finally(() => { if (!signal.aborted) setLoading(false); });
-    return () => { controller.abort(); setPlayer(undefined); setLoading(true); setMessage(undefined); };
+    let left = false;
+    void loadPlayer().then((next) => { if (!left) setPlayer(next); }, () => { if (!left) setMessage("offline"); })
+      .finally(() => { if (!left) setLoading(false); });
+    return () => { left = true; setPlayer(undefined); setLoading(true); setMessage(undefined); };
   }, [signedIn]);
 
   useEffect(() => {
@@ -133,8 +129,10 @@ export default function GameHub() {
     }
   }, [run]);
 
+  // The server takes a Hub Ticket first, else Mana.
+  const canPlay = player !== undefined && (player.tickets > 0 || player.snapshot.mana >= entryMana);
   async function launchDungeon() {
-    if (!player || player.snapshot.mana < entryMana || locked.current) return;
+    if (!canPlay || locked.current) return;
     locked.current = true;
     setBusy(true);
     setMessage(undefined);
@@ -142,11 +140,12 @@ export default function GameHub() {
       const { default: Cartridge } = await import("../../games/ink-dungeon");
       const runToken = await startRun(gameId);
       const startedAt = performance.now();
-      const snapshot = { ...player.snapshot, runToken, mana: player.snapshot.mana - entryMana,
+      const ticket = player.tickets > 0;
+      const snapshot = { ...player.snapshot, runToken, mana: player.snapshot.mana - (ticket ? 0 : entryMana),
         themeId: document.documentElement.dataset.theme ?? defaultTheme };
-      setPlayer({ ...player, snapshot: { ...snapshot, runToken: "" } });
+      setPlayer({ ...player, tickets: player.tickets - Number(ticket), snapshot: { ...snapshot, runToken: "" } });
       setRun({ Cartridge, snapshot, startedAt });
-      void sync(true); // The server took the Mana.
+      void sync(true); // The server took the ticket or the Mana.
     } catch {
       setMessage("notStarted");
       void loadPlayer().then(setPlayer).catch(() => {});
@@ -183,7 +182,7 @@ export default function GameHub() {
   const combat = displaySnapshot.combatStats;
   const mana = `${displaySnapshot.mana} Mana`;
   const stats = `HP ${combat.hp} · ATK ${combat.physAtk} · CRIT ${combat.critPct}%`;
-  const noticeText = !signedIn ? t.signIn : message ? t.messages[message] : loading ? t.loadingStats : busy ? t.contacting : !run && player && player.snapshot.mana < entryMana ? t.noMana : "";
+  const noticeText = !signedIn ? t.signIn : message ? t.messages[message] : loading ? t.loadingStats : busy ? t.contacting : !run && player && !canPlay ? t.noMana : !run && player && player.tickets > 0 ? t.ticket(player.tickets) : "";
   const noticeBlock = <>
     <p className="hub-notice" role="status">{noticeText}</p>
     {pending && !busy && <Button onClick={() => settle(pending)}>{t.retry}</Button>}
@@ -213,7 +212,7 @@ export default function GameHub() {
               const content = <><span className={`hub-pill ${tone}`}><span className="hub-mobile">{tag}</span><span className="hub-desktop">{wideTag}</span></span>
                 <strong><span className="hub-mobile">{name}</span><span className="hub-desktop">{wideName}</span></strong>
                 <span className="hub-game-description"><span className="hub-mobile">{desc}</span><span className="hub-desktop">{wideDesc}</span><br /><span className="hub-mobile">{detail}</span><span className="hub-desktop">{wideDetail ?? detail}</span></span></>;
-              return i === 0 ? <button key={i} type="button" ref={launch} className="hub-game" disabled={busy || !player || player.snapshot.mana < entryMana} onClick={launchDungeon}>{content}</button>
+              return i === 0 ? <button key={i} type="button" ref={launch} className="hub-game" disabled={busy || !canPlay} onClick={launchDungeon}>{content}</button>
                 : <Card key={i} className={`hub-game ${tone === "custom" ? "hub-custom-game" : ""}`}>{content}</Card>;
             })}
           </div>

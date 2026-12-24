@@ -5,7 +5,7 @@ import { LOCAL_ACCOUNT, vaultDb } from "../ui/vault/storage";
 import { createVault, createVaultSession } from "../vault";
 import { createBackup, parseBackup, restoreBackup } from "./backup";
 import { usePlanStore } from "./plan";
-import { db, useStore } from "./store";
+import { act, db, useStore } from "./store";
 import type { SyncRow } from "./db";
 
 const at = "2026-01-07T03:00:00.000Z";
@@ -20,6 +20,7 @@ function memoryStorage(entries: Record<string, string> = {}) {
     removeItem: (key: string) => { map.delete(key); },
   };
 }
+const focusText = (session: object) => JSON.stringify({ state: { duration: 25, target: "INT", session, history: [] } });
 const wipe = () => Promise.all([...db.tables, ...vaultDb.tables].map((table) => table.clear()));
 
 beforeEach(async () => {
@@ -27,7 +28,6 @@ beforeEach(async () => {
   usePlanStore.setState({ plan: null });
   await usePlanStore.getState().load();
   usePlanStore.getState().setPlayer({ name: " An ", focusAxes: ["STR", "WIS", "SOUL"] });
-  usePlanStore.getState().logFocus(50, new Date(at));
   await usePlanStore.getState().save();
   useStore.setState({ pending: [] });
   await useStore.getState().setEngine(initialState(newProfile(at)));
@@ -75,6 +75,7 @@ it("keeps an enabled vault encrypted in the file and unlockable after a restore"
 
 it("rejects files that are not a usable backup", async () => {
   const good = JSON.parse(JSON.stringify(await createBackup(memoryStorage())));
+  good.local["lifeos-focus"] = focusText({ status: "ready", id: eventId });
   expect(() => parseBackup(JSON.stringify(good))).not.toThrow();
   const broken: ((b: typeof good) => void)[] = [
     (b) => { b.version = 2; },
@@ -92,6 +93,14 @@ it("rejects files that are not a usable backup", async () => {
     (b) => { b.outbox[0].intent.xp = 9000; },
     (b) => { b.outbox[0].intent.durationMinutes = "25"; },
     (b) => { b.outbox[0].intent.score = 80.5; },
+    (b) => { b.outbox[0].intent = { ...b.outbox[0].intent, kind: "tempo_change", tempoMode: "fast" }; },
+    (b) => { b.outbox[0].intent = { ...b.outbox[0].intent, kind: "rest_day_activate", day: "today" }; },
+    (b) => { b.snapshot.profile.tempoMode = "fast"; },
+    (b) => { b.snapshot.profile.hubTickets = -1; },
+    (b) => { b.snapshot.days[0][1].rest = "yes"; },
+    (b) => { b.plan.tempo = "fast"; },
+    // This ID ends up in an action, so the same rule holds for it.
+    (b) => { b.local["lifeos-focus"] = focusText({ status: "ready", id: "x" }); },
   ];
   for (const change of broken) {
     const copy = structuredClone(good);
@@ -109,6 +118,31 @@ it("reads the unsent rewards of an older file and drops one that the server coul
   ];
   expect(parseBackup(JSON.stringify(old)).outbox).toEqual([{ seq: 1, clientEventId: eventId,
     intent: { clientEventId: eventId, occurredAt: at, kind: "focus_complete", statKey: "INT", durationMinutes: 25 } }]);
+});
+
+it("reads a file from before tempo and items belonged to the character", async () => {
+  const old = JSON.parse(JSON.stringify(await createBackup(memoryStorage())));
+  for (const key of ["tempoMode", "mysterySeeds", "hubTickets"]) delete old.snapshot.profile[key];
+  old.plan.tempo = "recovery";
+  const backup = parseBackup(JSON.stringify(old));
+  expect(backup.plan).not.toHaveProperty("tempo");
+  await restoreBackup(backup, memoryStorage());
+  await useStore.getState().load(newProfile(at));
+  expect(useStore.getState().engine!.profile).toMatchObject({ tempoMode: "recovery", mysterySeeds: 0, hubTickets: 0 });
+  expect(useStore.getState().pending.map(({ kind }) => kind)).toEqual(["focus_complete", "tempo_change"]);
+});
+
+it("keeps every kind of waiting action", async () => {
+  const { saved, setEngine } = useStore.getState();
+  await setEngine({ ...saved!, profile: { ...saved!.profile, level: 3, mysterySeeds: 1,
+    stats: { ...saved!.profile.stats, WIS: { ...saved!.profile.stats.WIS, value: 3.4, rankCeiling: 4 } } } });
+  act({ kind: "tempo_change", tempoMode: "sprint" }, new Date(at));
+  act({ kind: "rest_day_activate", day: at.slice(0, 10) }, new Date(at));
+  act({ kind: "seed_plant" }, new Date(at));
+  act({ kind: "focus_abandon" }, new Date(at));
+  await vi.waitFor(async () => { expect(await db.syncOutbox.count()).toBe(5); });
+  const { outbox } = await createBackup(memoryStorage());
+  expect(parseBackup(JSON.stringify(await createBackup(memoryStorage()))).outbox).toEqual(outbox);
 });
 
 it("disconnects the account, because the restored character can differ from the account's", async () => {

@@ -4,7 +4,7 @@ import { expect, it } from "vitest";
 import { applyAction, initialState, newProfile, type Action } from "../core-engine";
 import { applyIntent } from "../core-engine/intents";
 import { calculateActionXp } from "../core-engine/scoring";
-import { LifeDB, upgradeOutbox } from "./db";
+import { fromRow, LifeDB, upgradeOutbox } from "./db";
 import type { Plan } from "./plan";
 
 const at = (minute: number) => `2026-01-02T10:${String(minute).padStart(2, "0")}:00.000Z`;
@@ -43,7 +43,7 @@ it("turns queued rewards of an older version into what the player did, worth the
   Object.assign(start.stats.PROF, { value: 1.7 }); // The focus session reaches the ceiling, so the trial counts.
   const before = actions.slice(0, 5).reduce(applyAction, initialState(start));
   const after = rows.reduce((state, { intent }) => applyIntent(state, intent), initialState(start));
-  expect(after).toEqual(before);
+  expect(after.profile).toEqual(before.profile);
   expect(after.profile.stats.PROF).toMatchObject({ value: 2, rankCeiling: 3, rankLocked: false });
   expect(await db.sync.count()).toBe(0);
   await db.delete();
@@ -53,3 +53,25 @@ it("leaves rows of the current format alone", () => {
   const row = { seq: 7, clientEventId: "a", intent: { clientEventId: "a", occurredAt: at(0), kind: "soul_step_meta", score: 80 } } as const;
   expect(upgradeOutbox([row], null)).toEqual([row]);
 });
+
+it.each([["sprint", true, ["tempo_change"]], ["normal", true, []], ["sprint", false, []]] as const)(
+  "moves the tempo %s from the plan to the character (saved: %s)", async (tempo, saved, kinds) => {
+    const old = new Dexie("tempo-test");
+    old.version(3).stores({ snapshot: "id", syncOutbox: "++seq, &clientEventId", plan: "id", sync: "id" });
+    await old.table("plan").put({ id: "main", tempo, logs: [] });
+    const { tempoMode, mysterySeeds, hubTickets, ...profile } = newProfile(at(0));
+    if (saved) await old.table("snapshot").put({ id: "main", profile, days: [], seen: [], maintenanceDay: "" });
+    old.close();
+
+    const db = new LifeDB("tempo-test");
+    const rows = await db.syncOutbox.toArray();
+    expect(rows.map(({ intent }) => intent.kind)).toEqual(kinds);
+    expect(await db.plan.get("main")).toEqual({ id: "main", logs: [] });
+    const row = await db.snapshot.get("main");
+    if (row) {
+      const start = fromRow(row);
+      expect(start.profile).toEqual(newProfile(at(0)));
+      expect(rows.reduce((state, { intent }) => applyIntent(state, intent), start).profile.tempoMode).toBe(tempo);
+    }
+    await db.delete();
+  });

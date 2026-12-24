@@ -9,6 +9,7 @@ test("UTC periods and public feeds never read or include private data", () => {
     stats: { STR: stat, END: stat, DEX: stat, INT: stat, WIS: stat, PROF: stat,
       get CHA() { return privateRead(); }, get SOUL() { return privateRead(); } },
     get level() { return privateRead(); }, get peakLevel() { return privateRead(); }, mana: 0, comebackPact: null,
+    tempoMode: "normal", mysterySeeds: 0, hubTickets: 0,
   };
   const engine = initialState(profile);
   const raw = { get CHA() { return privateRead(); }, get SOUL() { return privateRead(); } };

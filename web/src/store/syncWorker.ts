@@ -62,10 +62,13 @@ export interface ServerState { base: EngineState; revision: number }
 
 /** Reads the character out of a reply. A captive portal can answer 200 with anything, so the shape is checked. */
 export function readState(reply: unknown): ServerState {
-  const { profile, days } = (reply ?? {}) as { profile?: SnapshotRow["profile"] & { revision?: number }; days?: Record<string, unknown> };
-  const { stats, level, peakLevel, mana, comebackPact, revision = -1 } = profile ?? {};
+  const { profile, days } = (reply ?? {}) as {
+    profile?: SnapshotRow["profile"] & { revision?: number; maintenanceDay?: string }; days?: Record<string, unknown>;
+  };
+  const { stats, level, peakLevel, mana, mysterySeeds, hubTickets, tempoMode, comebackPact, maintenanceDay = "", revision = -1 } = profile ?? {};
   const row: unknown = {
-    id: "main", profile: { stats, level, peakLevel, mana, comebackPact }, days: Object.entries(days ?? {}), seen: [], maintenanceDay: "",
+    id: "main", profile: { stats, level, peakLevel, mana, mysterySeeds, hubTickets, tempoMode, comebackPact },
+    days: Object.entries(days ?? {}), seen: [], maintenanceDay,
   };
   if (!isSnapshot(row) || revision < 0) throw new ApiError(0);
   return { base: fromRow(row), revision };

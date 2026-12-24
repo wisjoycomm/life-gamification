@@ -1,20 +1,19 @@
 import { OCTAGON_CONFIG_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY } from "../config/octagon-skins";
 import { THEME_STORAGE_KEY } from "../config/themes";
-import { MAX_STAT, STAT_KEYS } from "../core-engine";
+import { MAX_STAT, STAT_KEYS, TEMPO_MODES } from "../core-engine";
 import { focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { TREE_SPECIES } from "../ui/focus/garden-pcg";
 import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
 import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
-import { upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
+import { takeTempo, upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
 import { questIds, type Plan } from "./plan";
 import { db } from "./store";
 
 const FOCUS_KEY = "lifeos-focus";
 /** Only these browser settings travel with a backup. The language, dev switches and the AI endpoint stay on the device. */
 const LOCAL_KEYS = [
-  FOCUS_KEY, THEME_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY, OCTAGON_CONFIG_STORAGE_KEY,
-  "lifeos-garden-biome", "lifeos:mystery-reveal",
+  FOCUS_KEY, THEME_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY, OCTAGON_CONFIG_STORAGE_KEY, "lifeos-garden-biome",
 ];
 export const backupMaxBytes = 50 * 1024 * 1024;
 
@@ -73,6 +72,8 @@ const isCount = (v: unknown): v is number => Number.isSafeInteger(v) && (v as nu
 const isDate = (v: unknown) => isText(v) && Number.isFinite(Date.parse(v));
 const isDay = (v: unknown) => isText(v) && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const isStat = (v: unknown) => STAT_KEYS.some((key) => key === v);
+const isTempo = (v: unknown) => TEMPO_MODES.some((mode) => mode === v);
+const isFlag = (v: unknown) => typeof v === "boolean";
 const optional = (v: unknown, check: (v: unknown) => boolean) => v === undefined || check(v);
 const listOf = (v: unknown, check: (v: unknown) => boolean) => Array.isArray(v) && v.every(check);
 const mapOf = (v: unknown, check: (v: unknown) => boolean) => isObject(v) && Object.values(v).every(check);
@@ -83,6 +84,7 @@ export function isSnapshot(v: unknown): v is SnapshotRow {
   if (!isObject(profile) || !isObject(profile.stats)) return false;
   const { stats, comebackPact: pact } = profile;
   return [profile.level, profile.peakLevel, profile.mana].every(isCount)
+    && optional(profile.tempoMode, isTempo) && [profile.mysterySeeds, profile.hubTickets].every((count) => optional(count, isCount))
     && (pact === null || isObject(pact) && typeof pact.active === "boolean" && isCount(pact.targetLevel)
       && isNumber(pact.multiplier) && isDate(pact.expiresAt))
     && STAT_KEYS.every((key) => {
@@ -92,11 +94,12 @@ export function isSnapshot(v: unknown): v is SnapshotRow {
         && isDate(stat.lastActiveAt) && ["active", "warning", "rusty"].includes(stat.rustState as string);
     })
     && listOf(days, (row) => Array.isArray(row) && row.length === 2 && isDay(row[0]) && isObject(row[1])
-      && isCount(row[1].credited) && mapOf(row[1].raw, isCount) && mapOf(row[1].micro, isCount));
+      && isCount(row[1].credited) && mapOf(row[1].raw, isCount) && mapOf(row[1].micro, isCount)
+      && optional(row[1].minutes, isCount) && [row[1].rest, row[1].item, row[1].lapse].every((flag) => optional(flag, isFlag)));
 }
 
 function isPlan(v: unknown): v is Plan {
-  if (!isObject(v) || v.id !== "main" || !["normal", "sprint", "recovery"].includes(v.tempo as string)) return false;
+  if (!isObject(v) || v.id !== "main" || !optional(v.tempo, isTempo)) return false;
   const { quests } = v;
   return isObject(quests)
     && questIds.every((id) => {
@@ -105,21 +108,25 @@ function isPlan(v: unknown): v is Plan {
     })
     && listOf(v.logs, (log) => isObject(log) && isText(log.day) && isText(log.text))
     && optional(v.cheatDay, isDay) && optional(v.mysteryRevealedDay, isDay) && optional(v.rerollNonce, isCount)
-    && optional(v.focusMinutes, (minutes) => mapOf(minutes, isCount))
     && optional(v.playerName, isText) && optional(v.focusAxes, (axes) => listOf(axes, isStat))
     && optional(v.dailyCompletions, (days) => mapOf(days, (list) => listOf(list, (item) => isObject(item)
       && isText(item.questId) && isStat(item.statKey) && isNumber(item.xpAwarded) && isText(item.completedAt)
       && optional(item.durationMinutes, isNumber) && optional(item.rubricScore, isNumber))));
 }
 
-const eventId = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const intentKeys = ["clientEventId", "occurredAt", "kind", "statKey", "questId", "sessionId", "proofType", "score", "durationMinutes"];
+const isEventId = (v: unknown) => isText(v) && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(v);
+const intentKinds = [
+  "quest_complete", "focus_complete", "soul_step_meta", "rank_up_attempt", "focus_abandon", "tempo_change", "rest_day_activate", "seed_plant",
+];
+const intentKeys = [
+  "clientEventId", "occurredAt", "kind", "statKey", "questId", "sessionId", "proofType", "score", "durationMinutes", "tempoMode", "day",
+];
 
 /** The server refuses a whole batch when one intent has the wrong shape, which would block sync for good. */
 function isIntent(v: unknown) {
-  return isObject(v) && isText(v.clientEventId) && eventId.test(v.clientEventId)
+  return isObject(v) && isEventId(v.clientEventId)
     && isDate(v.occurredAt) && new Date(v.occurredAt as string).toISOString() === v.occurredAt
-    && ["quest_complete", "focus_complete", "soul_step_meta", "rank_up_attempt"].includes(v.kind as string)
+    && intentKinds.includes(v.kind as string) && optional(v.tempoMode, isTempo) && optional(v.day, isDay)
     && optional(v.statKey, isStat) && optional(v.questId, isText) && optional(v.sessionId, isText) && optional(v.score, isCount)
     && optional(v.proofType, (proof) => isText(proof) && Object.hasOwn(PROOF_MULTIPLIER, proof))
     && optional(v.durationMinutes, (minutes) => isCount(minutes) && Object.hasOwn(focusXp, minutes))
@@ -151,7 +158,7 @@ function isFocusText(text: unknown) {
     if (!isObject(saved) || !isObject(saved.state)) return false;
     const { duration, target, session, history, forest, activeTree, justMatured } = saved.state;
     return [25, 50, 90].includes(duration as number) && (target === "INT" || target === "PROF")
-      && (session === null || isObject(session) && (session.status === "ready"
+      && (session === null || isObject(session) && optional(session.id, isEventId) && (session.status === "ready"
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining)))
       && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
@@ -172,7 +179,9 @@ export function parseBackup(text: string): Backup {
     throw new Error("Not a LifeOS backup");
   }
   const backup = v as unknown as Backup;
-  return { ...backup, outbox: upgradeOutbox(backup.outbox, backup.plan).filter(({ intent }) => isIntent(intent)) };
+  const outbox = upgradeOutbox(backup.outbox, backup.plan).filter(({ intent }) => isIntent(intent));
+  const tempo = backup.plan ? takeTempo(backup.plan) : [];
+  return { ...backup, outbox: backup.snapshot ? [...outbox, ...tempo] : outbox };
 }
 
 async function writeBackup(backup: Backup, local: LocalStore) {

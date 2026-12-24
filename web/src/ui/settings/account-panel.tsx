@@ -2,9 +2,9 @@
 
 import { useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
-import { creditedXp, STAT_KEYS, type EngineState } from "../../core-engine";
+import { creditedXp, settle, STAT_KEYS, type EngineState } from "../../core-engine";
 import type { Intent } from "../../core-engine/intents";
-import { findQuest } from "../../core-engine/quest-generator";
+import { findQuest, TEMPO_LABELS } from "../../core-engine/quest-generator";
 import type { Lang } from "../../core-engine/text";
 import { resolveChoice, signIn, signOut, type Choice, type SignInError } from "../../store/account";
 import { useStore } from "../../store/store";
@@ -40,12 +40,14 @@ const text = {
     copyFirst: "To keep a copy of this device\u2019s character, cancel and download a backup first (Data tab).",
     combine: "Combine both", useAccount: "Use the account\u2019s character", cancel: "Cancel",
     quest: "Quest", focus: (minutes: number) => `Focus ${minutes} min`, checkIn: "SOUL check-in",
+    left: "Focus session given up", tempo: "Tempo", rest: "Rest Day", seed: "Mystery Seed planted",
     reasons: {
       already_claimed: "Already rewarded, for example on another device.",
       daily_limit: "Over the daily limit.",
       not_locked: "On the server, this stat was not waiting for a Rank-Up.",
       unknown_quest: "The server does not know this quest. It may need an update.",
       invalid: "The server could not use it.",
+      no_effect: "It changed nothing on the server.",
     },
     notSignedIn: "Not signed in", lastSynced: "Last synced",
     offline: "Could not reach the server. Your actions wait on this device and are sent later.",
@@ -55,8 +57,8 @@ const text = {
     optional: "Optional. An account keeps your character on the server, so you can use it on more than one device.",
     sentLater: (count: number) => `${actions(count)} on this device will be sent when you sign in again.`,
     staysLocal: "Your character stays on this device. Sign in again to keep it in sync.",
-    notAccepted: "Not accepted by the server", noXp: "These actions gave no XP. The rest of your progress is not affected.", clear: "Clear list",
-    keeps: "What an account keeps", onServer: "On the server: stats, XP, level, Mana and the PROF portfolio.",
+    notAccepted: "Not accepted by the server", noXp: "These actions did not count. The rest of your progress is not affected.", clear: "Clear list",
+    keeps: "What an account keeps", onServer: "On the server: stats, XP, level, Mana, items, tempo, Rest Days and the PROF portfolio.",
     onDevice: "Only on this device: weekly plan, focus garden, journal, vault and player name. A backup file (Data tab) holds those.",
   },
   vi: {
@@ -84,12 +86,14 @@ const text = {
     copyFirst: "Để giữ một bản nhân vật của máy này, hãy hủy rồi tải bản sao lưu trước (thẻ Dữ liệu).",
     combine: "Gộp cả hai", useAccount: "Dùng nhân vật của tài khoản", cancel: "Hủy",
     quest: "Nhiệm vụ", focus: (minutes: number) => `Tập trung ${minutes} phút`, checkIn: "Check-in SOUL",
+    left: "Bỏ dở phiên tập trung", tempo: "Nhịp độ", rest: "Ngày nghỉ", seed: "Trồng Hạt giống bí ẩn",
     reasons: {
       already_claimed: "Đã nhận thưởng rồi, ví dụ trên một máy khác.",
       daily_limit: "Vượt giới hạn trong ngày.",
       not_locked: "Trên máy chủ, chỉ số này chưa chờ bài thi Rank-Up.",
       unknown_quest: "Máy chủ không biết nhiệm vụ này. Có thể máy chủ cần được cập nhật.",
       invalid: "Máy chủ không dùng được mục này.",
+      no_effect: "Mục này không thay đổi gì trên máy chủ.",
     },
     notSignedIn: "Chưa đăng nhập", lastSynced: "Đồng bộ lần cuối",
     offline: "Không kết nối được máy chủ. Hành động của bạn chờ trên máy này và sẽ được gửi sau.",
@@ -99,8 +103,8 @@ const text = {
     optional: "Không bắt buộc. Tài khoản giữ nhân vật của bạn trên máy chủ, nên bạn dùng được trên nhiều máy.",
     sentLater: (count: number) => `${count} hành động trên máy này sẽ được gửi khi bạn đăng nhập lại.`,
     staysLocal: "Nhân vật của bạn vẫn ở trên máy này. Đăng nhập lại để tiếp tục đồng bộ.",
-    notAccepted: "Máy chủ không nhận", noXp: "Các hành động này không được tính XP. Phần còn lại của tiến trình không bị ảnh hưởng.", clear: "Xóa danh sách",
-    keeps: "Tài khoản giữ những gì", onServer: "Trên máy chủ: chỉ số, XP, Level, Mana và hồ sơ PROF.",
+    notAccepted: "Máy chủ không nhận", noXp: "Các hành động này không được tính. Phần còn lại của tiến trình không bị ảnh hưởng.", clear: "Xóa danh sách",
+    keeps: "Tài khoản giữ những gì", onServer: "Trên máy chủ: chỉ số, XP, Level, Mana, vật phẩm, nhịp độ, Ngày nghỉ và hồ sơ PROF.",
     onDevice: "Chỉ trên máy này: kế hoạch tuần, khu vườn, nhật ký, kho và tên nhân vật. File sao lưu (thẻ Dữ liệu) giữ những thứ này.",
   },
 } satisfies Record<string, { errors: Record<SignInError, string>; [key: string]: unknown }>;
@@ -148,7 +152,7 @@ function ChoiceCard({ choice, onDone }: { choice: Choice; onDone: () => void }) 
   const [error, setError] = useState<SignInError>();
   const { account, owner, local, server, merged, waiting } = choice;
   const canMerge = !owner && waiting > 0;
-  const columns: [string, EngineState][] = [[t.device, local], [t.account, server.base]];
+  const columns: [string, EngineState][] = [[t.device, local], [t.account, settle(server.base, new Date().toISOString())]];
   if (canMerge) columns.push([t.combined, merged]);
   const rows: [string, (state: EngineState) => number | string][] = [
     [t.level, ({ profile }) => profile.level],
@@ -202,6 +206,10 @@ function describe(intent: Intent, lang: Lang) {
     case "focus_complete": return `${t.focus(intent.durationMinutes)} \u00b7 ${intent.statKey}`;
     case "soul_step_meta": return t.checkIn;
     case "rank_up_attempt": return `Rank-Up \u00b7 ${intent.statKey}`;
+    case "focus_abandon": return t.left;
+    case "tempo_change": return `${t.tempo} \u00b7 ${TEMPO_LABELS[intent.tempoMode][lang]}`;
+    case "rest_day_activate": return `${t.rest} \u00b7 ${intent.day}`;
+    case "seed_plant": return t.seed;
   }
 }
 

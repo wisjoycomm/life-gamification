@@ -69,7 +69,8 @@
 
 .plan-quota, .plan-rank, .plan-checklist { margin-block-end: 12px; }
 .plan-quota { min-height: 62px; padding: 9px 13px; border-radius: 14px; }
-.plan-quota h2 { margin-block-end: 8px; font: 700 9px/12px var(--font-metrics); color: var(--ink-muted); text-transform: uppercase; }
+.plan-quota-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plan-quota h2 { font: 700 9px/12px var(--font-metrics); color: var(--ink-muted); text-transform: uppercase; }
 .plan-quota .ui-stat { font: 700 11px/15px var(--font-metrics); }
 .plan-quota .ui-stat span { white-space: nowrap; }
 

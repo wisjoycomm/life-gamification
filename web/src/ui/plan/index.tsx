@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
-import { STAT_KEYS, type StatKey } from "../../core-engine";
-import { TEMPO_LABELS, type DailyQuest, type TempoMode } from "../../core-engine/quest-generator";
+import { STAT_KEYS, TEMPO_MODES, type StatKey } from "../../core-engine";
+import { ITEM_LABELS, TEMPO_LABELS, type DailyQuest } from "../../core-engine/quest-generator";
 import {
   calculateActionXp,
   computeDailyScore,
@@ -12,10 +12,11 @@ import {
   type ProofType,
 } from "../../core-engine/scoring";
 import type { LangText } from "../../core-engine/text";
-import { cheatDayStatus, localDay, planDeck, usePlanStore, weeklyQuota, type DailyQuestCompletion } from "../../store/plan";
-import { useStore } from "../../store/store";
+import { cardItem, cheatDayStatus, localDay, planDeck, usePlanStore, weekOf, type DailyQuestCompletion } from "../../store/plan";
+import { act, useStore } from "../../store/store";
 import { Button, Card, StatValue, TextField } from "../primitives";
-import { blankProfile, decimal, summarizeStats } from "../status/status-data";
+import { blankState, decimal, summarizeStats } from "../status/status-data";
+import { useNow } from "../use-now";
 import "./plan.css";
 
 const HASH_LABELS: Record<string, LangText> = {
@@ -46,7 +47,8 @@ const text = {
     expected: "Expected rubric score", scoring: "Scoring...", complete: (xp: number) => `Complete (+${xp} XP)`,
     title: "Daily & Weekly Plan", cheatOn: "Cheat Day on", cheatUsed: "Cheat Day used", cheatDay: "Cheat Day",
     tempo: "Tempo mode", score: "Daily Execution Score", rank: "Rank", mustDo: "Must-Do", quota: "Quota", balance: "Balance",
-    weeklyQuota: "Weekly Quota (Prevents Busy-Day Decay)", focus: "Focus", friends: "Friends", rest: "Rest",
+    weeklyQuota: "Last 7 days (a goal you meet stops rust)", exercise: "Exercise", focus: "Focus", friends: "Friends", rest: "Rest",
+    restDay: "Rest Day", restOn: "Rest Day on", restUsed: "Rest Days used",
     testReady: (stat: string) => `${stat} ceiling \u00b7 Rank-Up Test ready`, openTest: "Open Rank-Up Test", test: "Test",
     filter: "Filter by category", priority: (count: number) => `Priority (${count} Must-Do)`, all: "All (8 stats)", reroll: "New suggestions",
     quests: "Daily quests", mystery: "Mystery Card", sealed: "Today\u2019s surprise quest is still sealed", openCard: "Open card", mysteryQuest: "Mystery quest",
@@ -63,7 +65,8 @@ const text = {
     expected: "Điểm rubric dự kiến", scoring: "Đang chấm...", complete: (xp: number) => `Hoàn thành (+${xp} XP)`,
     title: "Kế hoạch ngày & tuần", cheatOn: "Cheat Day: bật", cheatUsed: "Cheat Day: đã dùng", cheatDay: "Cheat Day",
     tempo: "Nhịp độ", score: "Điểm thực hiện hôm nay", rank: "Hạng", mustDo: "Phải làm", quota: "Quota", balance: "Cân bằng",
-    weeklyQuota: "Quota tuần (ngày bận không bị tụt)", focus: "Tập trung", friends: "Bạn bè", rest: "Nghỉ",
+    weeklyQuota: "7 ngày qua (đạt mục tiêu thì không bị gỉ)", exercise: "Vận động", focus: "Tập trung", friends: "Bạn bè", rest: "Nghỉ",
+    restDay: "Ngày nghỉ", restOn: "Ngày nghỉ: bật", restUsed: "Hết Ngày nghỉ",
     testReady: (stat: string) => `${stat} đã chạm trần \u00b7 Sẵn sàng thi Rank-Up`, openTest: "Mở bài thi Rank-Up", test: "Thi",
     filter: "Lọc theo hạng mục", priority: (count: number) => `Ưu tiên (${count} việc phải làm)`, all: "Tất cả (8 trục)", reroll: "Đổi gợi ý",
     quests: "Nhiệm vụ trong ngày", mystery: "Lá bài bí ẩn", sealed: "Nhiệm vụ bất ngờ hôm nay còn niêm phong", openCard: "Mở lá bài", mysteryQuest: "Nhiệm vụ bí ẩn",
@@ -82,14 +85,14 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     error,
     load,
     save,
-    setTempo,
     useCheatDay,
     log,
     completeDailyQuest,
     revealMysteryCard,
     rerollDailyDeck,
   } = usePlanStore();
-  const profile = useStore((state) => state.engine?.profile) ?? blankProfile;
+  const engine = useStore((state) => state.engine) ?? blankState;
+  const { profile } = engine;
   const { ready } = summarizeStats(profile);
   const [notice, setNotice] = useState<LangText>();
   const [filter, setFilter] = useState<AxisFilter>("priority");
@@ -99,19 +102,14 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   const [questError, setQuestError] = useState<Record<string, LangText | undefined>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    void load();
-    const refresh = () => setNow(new Date());
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, [load]);
+  const now = useNow();
+  useEffect(() => { void load(); }, [load]);
 
   const dayKey = localDay(now);
-  const quota = useMemo(() => (plan ? weeklyQuota(plan, now) : null), [plan, now]);
-  const deck = useMemo(() => (plan ? planDeck(plan, profile, now) : null), [plan, profile, now]);
+  const quota = useMemo(() => weekOf(engine, now), [engine, now]);
+  const deck = useMemo(() => (plan ? planDeck(plan, engine, now) : null), [plan, engine, now]);
 
-  if (!plan || !quota || !deck) {
+  if (!plan || !deck) {
     return (
       <section className="weekly-plan" aria-label={t.plan}>
         {error ? (
@@ -126,6 +124,8 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   }
 
   const cheat = cheatDayStatus(plan, now);
+  const today = engine.days.get(dayKey);
+  const noRestLeft = quota.restDays.done >= quota.restDays.target;
   const todayDone = plan.dailyCompletions?.[dayKey] ?? [];
   const doneByQuest = new Map<string, DailyQuestCompletion>(todayDone.map((item) => [item.questId, item]));
   const doneByStat = new Set(todayDone.map((item) => item.statKey));
@@ -173,7 +173,8 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     }
     setActiveQuestId(null);
     const reward = `+${result.xpAwarded} ${quest.statKey}-XP${result.rubric ? ` (Rubric ${result.rubric.score}/100)` : ""}.`;
-    setNotice({ en: reward, vi: reward });
+    const item = (inLang: "en" | "vi") => result.item ? ` +1 ${ITEM_LABELS[result.item][inLang]}.` : "";
+    setNotice({ en: reward + item("en"), vi: reward + item("vi") });
   }
 
   function submitLog(event: FormEvent<HTMLFormElement>) {
@@ -195,6 +196,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     const expanded = activeQuestId === quest.id && !isDone;
     const proof = selectedProofFor(quest);
     const draft = noteDraft[quest.id] ?? "";
+    const item = cardItem(quest, isDone, engine, dayKey);
     const liveRubric = quest.promptQuestion && proof !== "self_check" && draft.trim().length > 0
       ? evaluateRubricAnswer(draft)
       : null;
@@ -237,6 +239,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
               {PROOF_MULTIPLIER[proof]}&times;
             </span>
             <span className="plan-psych-pill">{quest.psychTag[lang]}</span>
+            {item && <span className="plan-proof-pill">+1 {ITEM_LABELS[item][lang]}</span>}
           </div>
           <h3>{quest.title[lang]}</h3>
           <p>{quest.subtitle[lang]}</p>
@@ -342,9 +345,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
           className="plan-hit plan-cheat"
           disabled={cheat !== "available"}
           onClick={() => {
-            const date = new Date();
-            setNow(date);
-            useCheatDay(date);
+            useCheatDay();
             setNotice({ en: "Cheat Day selected for today.", vi: "Đã chọn hôm nay là Cheat Day." });
           }}
         >
@@ -353,11 +354,11 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
       </header>
 
       <div className="plan-tempo" role="group" aria-label={t.tempo}>
-        {(Object.keys(TEMPO_LABELS) as TempoMode[]).map((tempo) => (
-          <Button className="plan-hit" key={tempo} aria-pressed={plan.tempo === tempo} onClick={() => setTempo(tempo)}>
+        {TEMPO_MODES.map((tempoMode) => (
+          <Button className="plan-hit" key={tempoMode} aria-pressed={profile.tempoMode === tempoMode} onClick={() => act({ kind: "tempo_change", tempoMode })}>
             <span>
-              {TEMPO_LABELS[tempo][lang]}
-              {plan.tempo === tempo && <span aria-hidden="true"> {"\u2713"}</span>}
+              {TEMPO_LABELS[tempoMode][lang]}
+              {profile.tempoMode === tempoMode && <span aria-hidden="true"> {"\u2713"}</span>}
             </span>
           </Button>
         ))}
@@ -382,9 +383,21 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
       </Card>
 
       <Card className="plan-quota">
-        <h2>{t.weeklyQuota}</h2>
+        <div className="plan-quota-head">
+          <h2>{t.weeklyQuota}</h2>
+          <Button
+            className="plan-hit plan-cheat"
+            disabled={today?.rest || noRestLeft}
+            onClick={() => {
+              act({ kind: "rest_day_activate", day: dayKey });
+              setNotice({ en: "Today is a Rest Day: no stat rusts for it.", vi: "Hôm nay là Ngày nghỉ: không chỉ số nào bị gỉ vì hôm nay." });
+            }}
+          >
+            <span>{today?.rest ? t.restOn : noRestLeft ? t.restUsed : t.restDay}</span>
+          </Button>
+        </div>
         <StatValue>
-          <span>STR {quota.physicalSessions.done}/{quota.physicalSessions.target}</span>{" \u00b7 "}
+          <span>{t.exercise} {quota.physicalSessions.done}/{quota.physicalSessions.target}</span>{" \u00b7 "}
           <span>{t.focus} {Number((quota.focusMinutes.done / 60).toFixed(2))}/{quota.focusMinutes.target / 60}h</span>{" \u00b7 "}
           <span>{t.friends} {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target}</span>{" \u00b7 "}
           <span>{t.rest} {quota.restDays.done}/{quota.restDays.target}</span>
@@ -449,7 +462,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
               <p className="paper-kicker">{t.mystery} &middot; CD7</p>
               <strong>{t.sealed}</strong>
             </div>
-            <Button type="button" onClick={() => revealMysteryCard(now)}>
+            <Button type="button" onClick={() => revealMysteryCard()}>
               {t.openCard}
             </Button>
           </div>

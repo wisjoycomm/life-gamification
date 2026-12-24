@@ -22,7 +22,8 @@ import { ChronicleReportsScreen } from "../reports";
 import { SettingsScreen } from "../settings";
 import { SoulScreen } from "../soul";
 import { Status } from "../status/status";
-import { blankProfile } from "../status/status-data";
+import { blankProfile, blankState } from "../status/status-data";
+import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
 import { primaryViews, resolveView, secondaryViews, sidebarViews, viewHref, type View } from "./navigation";
@@ -80,7 +81,7 @@ function Shell() {
   const t = text[lang];
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const view = resolveView(hash);
-  const engine = useStore((store) => store.engine);
+  const { engine, saved, look } = useStore();
   const ready = engine !== null;
   const fresh = useStore((store) => store.fresh);
   const waiting = useStore((store) => store.pending.length);
@@ -102,6 +103,8 @@ function Shell() {
   }, [load]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
   useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
+  const now = useNow();
+  useEffect(() => look(), [look, now]); // A day can end while the page is open.
   useEffect(() => {
     setMoreOpen(false);
     if (previous.current !== view) {
@@ -119,13 +122,14 @@ function Shell() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [moreOpen]);
 
-  const profile = engine?.profile ?? blankProfile;
+  const state = engine ?? blankState;
+  const { profile } = state;
   const local = (
     <a href="/#account" data-stopped={syncStopped || undefined}>
       &#9679; {engine ? syncState : unavailable ? t.noLocal : t.loadingLocal}
     </a>
   );
-  const tempo = TEMPO_LABELS[plan?.tempo ?? "normal"][lang];
+  const tempo = TEMPO_LABELS[profile.tempoMode][lang];
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
@@ -134,9 +138,10 @@ function Shell() {
     key, title: label[lang], subtitle: key === "friends" && vaultDisabled ? t.friendsOpen : t[key],
   }]);
   const screens = {
-    status: <Status profile={profile} name={plan?.playerName} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
+    status: <Status profile={profile} before={saved?.profile} name={plan?.playerName} local={local} tempo={tempo} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
-    focus: <FocusGarden />,
+    // It can find a session that was left for too long at once, and then it needs the character.
+    focus: (ready || unavailable) && <FocusGarden />,
     hub: <GameHub />,
     friends: <FriendsScreen />,
     vault: <VaultLockScreen />,
@@ -172,7 +177,7 @@ function Shell() {
         </nav>
         <Card className="shell-footer">
           <p className="paper-kicker">{t.tempoAndVault}</p>
-          <p className="paper-pill">{tempo} &middot; {plan && cheatDayStatus(plan, new Date()) === "active" ? t.cheatOn : t.cheatOff}</p>
+          <p className="paper-pill">{tempo} &middot; {plan && cheatDayStatus(plan, now) === "active" ? t.cheatOn : t.cheatOff}</p>
           <p className="status-local" role="status">{local}</p>
           <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>{t.vault}: {vaultLabel}</a>
         </Card>
@@ -180,7 +185,7 @@ function Shell() {
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
         {unavailable && !engine && <p className="shell-warning" role="alert">{t.warning}</p>}
         {screens[view]}
-        {view === "status" && <WorkspacePreview profile={profile} />}
+        {view === "status" && <WorkspacePreview engine={state} now={now} />}
       </main>
       {moreOpen && (
         <>

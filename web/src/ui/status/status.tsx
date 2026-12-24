@@ -1,9 +1,11 @@
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { MAX_STAT, type Profile } from "../../core-engine";
+import { ITEM_LABELS } from "../../core-engine/quest-generator";
 import { ButtonLink, Card, StatValue } from "../primitives";
 import { MysteryCard } from "./mystery-card";
 import { OctagonStage } from "./OctagonStage";
+import { RustReport } from "./rust-report";
 import { decimal, levelNumber, summarizeStats } from "./status-data";
 
 type Summary = ReturnType<typeof summarizeStats>;
@@ -18,7 +20,7 @@ const text = {
     totalSum: "Total Sum", floor: "Min Stat Floor", floorMet: "Minimum stat floor met.",
     bottleneck: (stat: string, missing: string, level: number) => `Bottleneck: ${stat} (+${missing} needed for Lv.${level})`,
     awaiting: (stat: string) => `${stat} awaiting Rank-Up Test`,
-    buffs: "Buffs and rank-up", comeback: "Rank-Up & Comeback", skins: "Skins & Settings",
+    buffs: "Items and rank-up", comeback: "Rank-Up & Comeback", skins: "Skins & Settings",
     diaries: "SOUL Chronicle & PROF Portfolio", vaultOff: "Vault Off \u00b7 Local Storage \u00b7 Tap to open", vaultOn: "Personal Vault Protected \u00b7 Tap to open",
     openSoul: "Open SOUL Chronicle", openProf: "Open PROF Portfolio",
   },
@@ -31,7 +33,7 @@ const text = {
     totalSum: "Tổng 8 chỉ số", floor: "Chỉ số thấp nhất", floorMet: "Chỉ số thấp nhất đã đạt.",
     bottleneck: (stat: string, missing: string, level: number) => `Điểm nghẽn: ${stat} (cần thêm ${missing} để lên Lv.${level})`,
     awaiting: (stat: string) => `${stat} chờ bài thi Rank-Up`,
-    buffs: "Buff và Rank-Up", comeback: "Rank-Up & Trở lại", skins: "Giao diện & Cài đặt",
+    buffs: "Vật phẩm và Rank-Up", comeback: "Rank-Up & Trở lại", skins: "Giao diện & Cài đặt",
     diaries: "Nhật ký SOUL & Hồ sơ PROF", vaultOff: "Kho đang tắt \u00b7 Lưu trên máy \u00b7 Chạm để mở", vaultOn: "Kho cá nhân bảo vệ \u00b7 Chạm để mở",
     openSoul: "Mở Nhật ký SOUL", openProf: "Mở Hồ sơ PROF",
   },
@@ -64,8 +66,13 @@ function Gate({ label, value, target, floor = false }: { label: string; value: n
   );
 }
 
-export function Status({ profile, name: playerName, local, tempo, vaultOpen, vaultDisabled }: { profile: Profile; name?: string; local: ReactNode; tempo: string; vaultOpen?: boolean; vaultDisabled?: boolean }) {
-  const t = text[useLang()];
+/** Where each item is used. */
+const itemLinks = [["mysterySeeds", "#focus"], ["hubTickets", "#hub"]] as const;
+
+/** `before`: the character after the player's last action. Idle days since then can have cost stats. */
+export function Status({ profile, before = profile, name: playerName, local, tempo, vaultDisabled }: { profile: Profile; before?: Profile; name?: string; local: ReactNode; tempo: string; vaultDisabled?: boolean }) {
+  const lang = useLang();
+  const t = text[lang];
   const name = playerName ?? t.player;
   const stats = summarizeStats(profile);
   const { lowest, ready, sum, nextLevel, targetSum } = stats;
@@ -84,6 +91,7 @@ export function Status({ profile, name: playerName, local, tempo, vaultOpen, vau
           <span className="status-local" role="status">{local}</span>
         </div>
       </Card>
+      <RustReport before={before} profile={profile} />
       <Radar {...stats} />
       <Card className="status-gates">
         <h2 className="paper-kicker">{maxLevel ? t.maxLevel : t.gates(nextLevel)}</h2>
@@ -100,6 +108,9 @@ export function Status({ profile, name: playerName, local, tempo, vaultOpen, vau
         <MysteryCard />
         <div className="status-buffs" aria-label={t.buffs}>
           <a className="paper-pill paper-indigo" href="#rankup">&#9733; {ready.length ? t.rankUpReady(ready[0].key) : t.comeback}</a>
+          {itemLinks.map(([item, href]) => profile[item] > 0 && (
+            <a key={item} className="paper-pill paper-ochre" href={href}>{ITEM_LABELS[item][lang]} &times;{profile[item]}</a>
+          ))}
           <a className="paper-pill" href="#settings">{t.skins}</a>
         </div>
       </div>

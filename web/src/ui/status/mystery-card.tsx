@@ -1,68 +1,51 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import { useLang } from "../../config/language";
-import { Button, Card } from "../primitives";
+import { ITEM_LABELS } from "../../core-engine/quest-generator";
+import { cardItem, localDay, planDeck, usePlanStore } from "../../store/plan";
+import { useStore } from "../../store/store";
+import { Button, ButtonLink, Card } from "../primitives";
+import { useNow } from "../use-now";
+import { blankState } from "./status-data";
 
 const text = {
   en: {
-    quests: [
-      ["Walk 10 minutes without headphones.", "Mystery Seed"],
-      ["Send a note to a friend you haven't spoken to lately.", "Hub Ticket"],
-      ["Take a photo of one small thing worth remembering.", "Mystery Seed"],
-    ],
-    title: "Daily Mystery Card", reward: "Quest reward",
+    title: "Daily Mystery Card", reward: "Quest reward", done: "Done",
     sealed: <>Sealed<span className="mobile-only"> Envelope &middot; Reveal Wildcard</span></>,
     hint: "Reveal today's wildcard quest for a Mystery Seed or Hub Ticket.",
-    open: <><span className="mobile-only">Open</span><span className="desktop-only">Reveal</span></>,
+    open: <><span className="mobile-only">Open</span><span className="desktop-only">Reveal</span></>, go: "Do it",
   },
   vi: {
-    quests: [
-      ["Đi bộ 10 phút không đeo tai nghe.", "Hạt giống bí ẩn"],
-      ["Nhắn cho một người bạn lâu rồi chưa nói chuyện.", "Vé Hub"],
-      ["Chụp ảnh một điều nhỏ đáng nhớ.", "Hạt giống bí ẩn"],
-    ],
-    title: "Lá bài bí ẩn hôm nay", reward: "Phần thưởng",
+    title: "Lá bài bí ẩn hôm nay", reward: "Phần thưởng", done: "Đã xong",
     sealed: "Còn niêm phong",
     hint: "Mở nhiệm vụ bất ngờ hôm nay để nhận Hạt giống bí ẩn hoặc Vé Hub.",
-    open: "Mở",
+    open: "Mở", go: "Làm ngay",
   },
 };
-const revealKey = "lifeos:mystery-reveal";
 
+/** The Mystery Card of the Weekly Plan, shown on Status. It is opened once for both and done in the plan. */
 export function MysteryCard() {
-  const t = text[useLang()];
-  const [daily, setDaily] = useState<{ day: number; revealed: boolean }>();
-  useEffect(() => {
-    function update() {
-      const now = new Date();
-      const day = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000;
-      let saved: string | null = null;
-      try { saved = localStorage.getItem(revealKey); } catch { /* Storage can be disabled. */ }
-      setDaily((current) => current?.day === day ? current : { day, revealed: saved === String(day) });
-    }
-    update();
-    const timer = window.setInterval(update, 60_000);
-    window.addEventListener("focus", update);
-    return () => { window.clearInterval(timer); window.removeEventListener("focus", update); };
-  }, []);
-  const quest = daily && t.quests[daily.day % t.quests.length];
+  const lang = useLang();
+  const t = text[lang];
+  const now = useNow();
+  const engine = useStore((state) => state.engine) ?? blankState;
+  const { plan, revealMysteryCard } = usePlanStore();
+  const day = localDay(now);
+  const card = plan && planDeck(plan, engine, now).mysteryCard;
+  const done = card && plan.dailyCompletions?.[day]?.find((entry) => entry.questId === card.id);
+  const open = Boolean(done) || (plan !== null && plan.mysteryRevealedDay === day);
+  const item = card && cardItem(card, Boolean(done), engine, day);
+  const rewards = card && `+${done?.xpAwarded ?? card.expectedXp} ${card.statKey}-XP${item ? ` \u00b7 ${ITEM_LABELS[item][lang]}` : ""}`;
 
   return (
     <Card className="status-mystery">
       <div aria-live="polite">
         <p className="paper-kicker paper-pill paper-ochre">CD7 &middot; {t.title}</p>
-        <h2>{daily?.revealed ? quest?.[0] : t.sealed}</h2>
-        <p className={daily?.revealed ? "" : "desktop-only"}>
-          {daily?.revealed ? `${t.reward}: ${quest?.[1]}` : t.hint}
-        </p>
+        <h2>{open ? card?.title[lang] : t.sealed}</h2>
+        <p className={open ? "" : "desktop-only"}>{open ? `${done ? t.done : t.reward}: ${rewards}` : t.hint}</p>
       </div>
-      {!daily?.revealed && <Button className="mystery-open" disabled={!daily} onClick={() => {
-        if (!daily) return;
-        // ponytail: persist the reveal locally; grant rewards only when quest completion is wired.
-        try { localStorage.setItem(revealKey, String(daily.day)); } catch { /* Reveal still works for this visit. */ }
-        setDaily({ ...daily, revealed: true });
-      }}>{t.open}</Button>}
+      {!open ? <Button className="mystery-open" disabled={!plan} onClick={() => revealMysteryCard()}>{t.open}</Button>
+        : !done && <ButtonLink className="mystery-open" href="#plan">{t.go}</ButtonLink>}
     </Card>
   );
 }

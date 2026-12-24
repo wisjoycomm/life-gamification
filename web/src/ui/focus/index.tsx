@@ -3,7 +3,8 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { focusXp } from "../../core-engine/intents";
-import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
+import { focusDurations, focusNoteLimit, focusRemaining, leavingCosts, useFocusStore, type FocusTarget } from "../../store/focus";
+import { useStore } from "../../store/store";
 import {
   getDevHourOverride,
   getDevLoopSpeed,
@@ -19,6 +20,7 @@ import {
   GARDEN_BIOMES,
   generateProceduralTree,
   growthStageLabel,
+  isMysterySeed,
   RARITY_LABELS,
   TREE_SPECIES,
   type GardenBiome,
@@ -44,7 +46,10 @@ const text = {
     reward: (xp: number, stat: FocusTarget) => `Reward: 1-line output \u00b7 +${xp} ${stat}-XP`, cap: "Full XP up to 400 per stat each day, then half up to 600",
     buddies: "Focusing friends", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
     pauseSession: "Pause Session", resumeSession: "Resume Session", start: "Start Focus Session",
-    abandon: "Leave / Give up \u2192 Tree withers & -0.1 WIS", abandoned: "Tree withered. -0.1 WIS recorded locally.",
+    abandon: (costs: boolean) => `Leave / Give up \u2192 Tree withers${costs ? " & -0.1 WIS" : ""}`,
+    abandoned: (wis = 0) => `Tree withered.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    plantSeed: (count: number) => `Plant a Mystery Seed (${count})`, seedHint: "An Epic or Mythic form in colors no other tree has. The tree keeps its minutes.",
+    seedGrows: "Your Mystery Seed is growing.",
     ready: "Time is up. Add an output note to finish.",
     grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`,
     added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
@@ -65,12 +70,35 @@ const text = {
     reward: (xp: number, stat: FocusTarget) => `Phần thưởng: ghi 1 dòng kết quả \u00b7 +${xp} ${stat}-XP`, cap: "Đủ XP đến 400 cho mỗi chỉ số mỗi ngày, sau đó còn một nửa đến 600",
     buddies: "Bạn bè đang tập trung", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
     pauseSession: "Tạm dừng phiên", resumeSession: "Tiếp tục phiên", start: "Bắt đầu phiên tập trung",
-    abandon: "Rời đi / Bỏ cuộc \u2192 Cây héo & -0.1 WIS", abandoned: "Cây đã héo. Đã ghi -0.1 WIS trên máy này.",
+    abandon: (costs: boolean) => `Rời đi / Bỏ cuộc \u2192 Cây héo${costs ? " & -0.1 WIS" : ""}`,
+    abandoned: (wis = 0) => `Cây đã héo.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    plantSeed: (count: number) => `Trồng Hạt giống bí ẩn (${count})`, seedHint: "Cây mang dáng Sử thi hoặc Thần thoại với màu không cây nào khác có. Số phút đã lớn được giữ nguyên.",
+    seedGrows: "Hạt giống bí ẩn của bạn đang lớn.",
     ready: "Hết giờ. Ghi một dòng kết quả để hoàn tất.",
     grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`,
     added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
   },
 };
+
+/** Keeps the screen on. A phone that turns it off hides the page, and that withers the tree. */
+function useScreenOn(running: boolean) {
+  useEffect(() => {
+    if (!running) return;
+    let lock: WakeLockSentinel | undefined, over = false;
+    const ask = () => {
+      if (document.hidden) return;
+      // Not every browser has it, and one that saves battery can refuse.
+      navigator.wakeLock?.request("screen").then((next) => { if (over) void next.release(); else lock = next; }, () => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask); // The browser ends the lock when the page is hidden.
+    return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", ask);
+      void lock?.release();
+    };
+  }, [running]);
+}
 
 export type FocusBuddy = { id: string; name: string; minutes: number; target?: FocusTarget };
 
@@ -90,11 +118,13 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     select,
     selectSpecies,
     rollTreeSeed,
+    plantMysterySeed,
     toggle,
     observe,
     abandon,
     complete,
   } = useFocusStore();
+  const engine = useStore((state) => state.engine);
   const [now, setNow] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
@@ -207,11 +237,16 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     return () => window.clearInterval(interval);
   }, [loaded, session, observe]);
 
+  useScreenOn(loaded && session?.status === "running");
+
   const outcome = history.at(-1);
   const reward = outcome?.status === "grown" ? outcome.reward : undefined;
   const rewardNote = outcome?.status !== "grown" || !reward ? ""
     : `${reward.xp > 0 ? ` +${reward.xp} ${outcome.target}-XP.` : ` ${t.limit}`}${reward.locked ? ` ${t.ceiling(outcome.target)}` : ""}`;
   const withered = !session && outcome?.status === "withered" && !previewFresh;
+  const costs = leavingCosts(engine, now);
+  const seeds = engine?.profile.mysterySeeds ?? 0;
+  const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session && !previewFresh);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
   const grown = forest.length;
@@ -395,6 +430,13 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
         ))}
       </div>
 
+      {(seeds > 0 || seedGrows) && (
+        <div className="focus-seed">
+          {seeds > 0 && <Button disabled={!loaded || !!session || seedGrows} onClick={() => { setPreviewFresh(true); plantMysterySeed(); }}>{t.plantSeed(seeds)}</Button>}
+          <p>{seedGrows ? t.seedGrows : t.seedHint}</p>
+        </div>
+      )}
+
       <Card className="focus-rewards">
         <p>{t.reward(focusXp[duration], target)}</p>
         <p>{t.cap}</p>
@@ -441,9 +483,9 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
         </div>
       )}
       {session ? <Button className="focus-abandon" onClick={() => { setPreviewFresh(false); abandon(Date.now()); setNote(""); }}>
-        {t.abandon}
-      </Button> : <p className="focus-abandon-hint">{t.abandon}</p>}
-      <p className="focus-feedback" role="status">{withered ? t.abandoned : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) + rewardNote : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) + rewardNote : ""}</p>
+        {t.abandon(costs)}
+      </Button> : <p className="focus-abandon-hint">{t.abandon(costs)}</p>}
+      <p className="focus-feedback" role="status">{withered ? t.abandoned(outcome.wisLost) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) + rewardNote : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) + rewardNote : ""}</p>
     </section>
   );
 }

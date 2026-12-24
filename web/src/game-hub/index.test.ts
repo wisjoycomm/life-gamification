@@ -5,6 +5,7 @@ import { STAT_KEYS } from "../core-engine";
 const entry = { value: 10, xp: 0, rankCeiling: 100, rankLocked: false, lastActiveAt: "", rustState: "active" as const };
 const profile = {
   stats: Object.fromEntries(STAT_KEYS.map((k) => [k, entry])) as never, level: 3, peakLevel: 3, mana: 5, comebackPact: null,
+  tempoMode: "normal" as const, mysterySeeds: 0, hubTickets: 0,
 };
 const snap = buildSnapshot(profile, { shards: 7, themeId: "paper", runToken: "tok" });
 const good = { runToken: "tok", gameId: "g", outcome: "win", score: 1, durationMs: 1000 };

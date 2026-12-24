@@ -1,0 +1,337 @@
+{
+  "start": {
+    "level": 3, "mana": 0, "mysterySeeds": 0, "hubTickets": 0, "tempoMode": "normal", "maintenanceDay": "2027-01-05",
+    "each": { "value": 3.3, "xp": 0, "rankCeiling": 4, "rankLocked": false, "lastActiveAt": "2027-01-01T08:00:00Z", "rustState": "active" }
+  },
+  "cases": [
+    {
+      "id": "a day is still open one second before noon UTC of the next day",
+      "until": "2027-01-08T11:59:59Z",
+      "expected": {
+        "maintenanceDay": "2027-01-06",
+        "stats": { "STR": { "rustState": "warning" }, "END": { "rustState": "warning" }, "DEX": { "rustState": "warning" } }
+      }
+    },
+    {
+      "id": "a day closes at noon UTC of the next day",
+      "until": "2027-01-08T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2027-01-07",
+        "stats": {
+          "STR": { "value": 3.2, "rustState": "rusty" }, "END": { "value": 3.2, "rustState": "rusty" }, "DEX": { "value": 3.2, "rustState": "rusty" },
+          "INT": { "rustState": "warning" }, "WIS": { "rustState": "warning" }, "PROF": { "rustState": "warning" }
+        }
+      }
+    },
+    {
+      "id": "banked XP goes first, then 0.1 a day, then the level; Level 2 stops the loss",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "value": 3.1, "xp": 40, "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "until": "2027-01-11T12:00:00Z",
+      "expected": {
+        "level": 2, "maintenanceDay": "2027-01-10",
+        "comebackPact": { "targetLevel": 3, "expiresAt": "2027-01-13T12:00:00Z", "waiting": true },
+        "stats": { "STR": { "value": 2.9, "xp": 0, "rustState": "rusty" } }
+      }
+    },
+    {
+      "id": "the Comeback Pact waits for the first activity, then runs for three days",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "value": 3.1, "xp": 40, "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [
+        { "occurredAt": "2027-01-20T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 50 },
+        { "occurredAt": "2027-01-23T08:59:59Z", "kind": "focus_complete", "statKey": "PROF", "durationMinutes": 25 },
+        { "occurredAt": "2027-01-23T09:00:00Z", "kind": "focus_complete", "statKey": "PROF", "durationMinutes": 25 }
+      ],
+      "expected": {
+        "level": 2, "maintenanceDay": "2027-01-21",
+        "stats": { "STR": { "value": 2.9, "xp": 0, "rustState": "rusty" }, "INT": { "value": 3.5 }, "PROF": { "value": 3.4, "xp": 100 } }
+      }
+    },
+    {
+      "id": "the first activity sets the end of a waiting Comeback Pact",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "value": 3.1, "xp": 40, "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [
+        { "occurredAt": "2027-01-20T08:00:00Z", "kind": "tempo_change", "tempoMode": "recovery" },
+        { "occurredAt": "2027-01-20T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 50 }
+      ],
+      "expected": {
+        "level": 2, "maintenanceDay": "2027-01-18", "tempoMode": "recovery",
+        "comebackPact": { "targetLevel": 3, "expiresAt": "2027-01-23T09:00:00Z", "waiting": false },
+        "stats": { "STR": { "value": 2.9, "xp": 0, "rustState": "rusty" }, "INT": { "value": 3.5 } }
+      }
+    },
+    {
+      "id": "a second demotion while away keeps the first level as the goal",
+      "start": { "level": 4, "each": { "value": 4, "rankLocked": true } },
+      "until": "2027-01-19T12:00:00Z",
+      "expected": {
+        "level": 2, "maintenanceDay": "2027-01-18",
+        "comebackPact": { "targetLevel": 4, "expiresAt": "2027-01-21T12:00:00Z", "waiting": true },
+        "stats": {
+          "STR": { "value": 2.9, "rankLocked": false, "rustState": "rusty" }, "END": { "value": 2.9, "rankLocked": false, "rustState": "rusty" },
+          "DEX": { "value": 2.9, "rankLocked": false, "rustState": "rusty" }, "INT": { "value": 3, "rankLocked": false, "rustState": "rusty" },
+          "WIS": { "value": 3, "rankLocked": false, "rustState": "rusty" }, "PROF": { "value": 3, "rankLocked": false, "rustState": "rusty" },
+          "CHA": { "value": 3.7, "rankLocked": false, "rustState": "rusty" }, "SOUL": { "value": 3.7, "rankLocked": false, "rustState": "rusty" }
+        }
+      }
+    },
+    {
+      "id": "a Comeback Pact that has ended does not count for the next one",
+      "start": {
+        "comebackPact": { "active": false, "targetLevel": 5, "multiplier": 1.5, "expiresAt": "2026-11-20T12:00:00Z" },
+        "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "value": 3, "lastActiveAt": "2027-01-01T08:00:00Z" } }
+      },
+      "until": "2027-01-08T12:00:00Z",
+      "expected": {
+        "level": 2, "maintenanceDay": "2027-01-07",
+        "comebackPact": { "targetLevel": 3, "expiresAt": "2027-01-11T12:00:00Z", "waiting": true },
+        "stats": { "STR": { "value": 2.9, "rustState": "rusty" } }
+      }
+    },
+    {
+      "id": "an activity before the day closes still saves the stat",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [{ "occurredAt": "2027-01-08T09:00:00Z", "kind": "quest_complete", "questId": "2027-01-08:STR:str-start:0", "proofType": "timer_output" }],
+      "until": "2027-01-08T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-07", "stats": { "STR": { "xp": 99 } } }
+    },
+    {
+      "id": "an activity that arrives late counts for its own day and closes no day",
+      "start": { "maintenanceDay": "2027-01-10", "each": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+      "intents": [{ "occurredAt": "2027-01-08T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 25 }],
+      "expected": { "maintenanceDay": "2027-01-10", "stats": { "INT": { "xp": 100 } } }
+    },
+    {
+      "id": "the count starts with the first action, so nothing is lost for the time before it",
+      "start": { "maintenanceDay": "", "each": { "lastActiveAt": "2026-10-01T08:00:00Z" } },
+      "intents": [{ "occurredAt": "2027-01-08T12:00:00Z", "kind": "tempo_change", "tempoMode": "sprint" }],
+      "until": "2027-01-09T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2027-01-08", "tempoMode": "sprint",
+        "stats": {
+          "STR": { "value": 3.2, "rustState": "rusty" }, "END": { "value": 3.2, "rustState": "rusty" }, "DEX": { "value": 3.2, "rustState": "rusty" },
+          "INT": { "value": 3.2, "rustState": "rusty" }, "WIS": { "value": 3.2, "rustState": "rusty" }, "PROF": { "value": 3.2, "rustState": "rusty" },
+          "CHA": { "value": 3.2, "rustState": "rusty" }, "SOUL": { "value": 3.2, "rustState": "rusty" }
+        }
+      }
+    },
+    {
+      "id": "Level 2 never loses anything",
+      "start": { "level": 2, "each": { "lastActiveAt": "2026-10-01T08:00:00Z" } },
+      "until": "2027-01-31T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-30" }
+    },
+    {
+      "id": "the days before decay existed cost nothing, whenever they are closed",
+      "start": { "maintenanceDay": "2026-12-01", "each": { "lastActiveAt": "2026-12-01T08:00:00Z" } },
+      "until": "2026-12-26T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2026-12-25",
+        "stats": {
+          "STR": { "value": 3.2, "rustState": "rusty" }, "END": { "value": 3.2, "rustState": "rusty" }, "DEX": { "value": 3.2, "rustState": "rusty" },
+          "INT": { "value": 3.2, "rustState": "rusty" }, "WIS": { "value": 3.2, "rustState": "rusty" }, "PROF": { "value": 3.2, "rustState": "rusty" },
+          "CHA": { "value": 3.2, "rustState": "rusty" }, "SOUL": { "value": 3.2, "rustState": "rusty" }
+        }
+      }
+    },
+    {
+      "id": "a Rest Day keeps that day's loss away",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [{ "occurredAt": "2027-01-08T20:00:00Z", "kind": "rest_day_activate", "day": "2027-01-08" }],
+      "until": "2027-01-10T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-09", "restDays": ["2027-01-08"], "stats": { "STR": { "value": 3.1, "rustState": "rusty" } } }
+    },
+    {
+      "id": "a Rest Day still counts late in the evening in Hawaii",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "STR": { "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [{ "occurredAt": "2027-01-09T08:00:00Z", "kind": "rest_day_activate", "day": "2027-01-08" }],
+      "until": "2027-01-10T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-09", "restDays": ["2027-01-08"], "stats": { "STR": { "value": 3.1, "rustState": "rusty" } } }
+    },
+    {
+      "id": "a Rest Day must be today somewhere on Earth",
+      "intents": [
+        { "occurredAt": "2027-01-08T09:59:59Z", "kind": "rest_day_activate", "day": "2027-01-09", "refused": "invalid" },
+        { "occurredAt": "2027-01-08T12:00:00Z", "kind": "rest_day_activate", "day": "2027-01-07", "refused": "invalid" },
+        { "occurredAt": "2027-01-08T12:00:00Z", "kind": "rest_day_activate", "day": "today", "refused": "invalid" },
+        { "occurredAt": "2027-01-08T12:00:00Z", "kind": "rest_day_activate", "refused": "invalid" }
+      ],
+      "expected": { "maintenanceDay": "2027-01-05" }
+    },
+    {
+      "id": "at most two Rest Days in seven days",
+      "start": { "level": 2 },
+      "intents": [
+        { "occurredAt": "2027-01-08T10:00:00Z", "kind": "rest_day_activate", "day": "2027-01-08" },
+        { "occurredAt": "2027-01-08T11:00:00Z", "kind": "rest_day_activate", "day": "2027-01-08", "refused": "no_effect" },
+        { "occurredAt": "2027-01-08T10:00:00Z", "kind": "rest_day_activate", "day": "2027-01-09" },
+        { "occurredAt": "2027-01-10T10:00:00Z", "kind": "rest_day_activate", "day": "2027-01-10", "refused": "no_effect" },
+        { "occurredAt": "2027-01-14T10:00:00Z", "kind": "rest_day_activate", "day": "2027-01-14", "refused": "no_effect" },
+        { "occurredAt": "2027-01-15T10:00:00Z", "kind": "rest_day_activate", "day": "2027-01-15" }
+      ],
+      "expected": { "maintenanceDay": "2027-01-13", "restDays": ["2027-01-08", "2027-01-09", "2027-01-15"] }
+    },
+    {
+      "id": "a closed day cannot become a Rest Day",
+      "start": { "maintenanceDay": "2027-01-10" },
+      "intents": [{ "occurredAt": "2027-01-08T20:00:00Z", "kind": "rest_day_activate", "day": "2027-01-08", "refused": "no_effect" }],
+      "expected": { "maintenanceDay": "2027-01-10" }
+    },
+    {
+      "id": "Recovery keeps Physical and Mental stats and PROF, but not END",
+      "intents": [
+        { "occurredAt": "2027-01-07T10:00:00Z", "kind": "tempo_change", "tempoMode": "recovery" },
+        { "occurredAt": "2027-01-07T11:00:00Z", "kind": "tempo_change", "tempoMode": "recovery", "refused": "no_effect" },
+        { "occurredAt": "2027-01-07T11:00:00Z", "kind": "tempo_change", "tempoMode": "lazy", "refused": "invalid" }
+      ],
+      "until": "2027-01-10T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-09", "tempoMode": "recovery", "stats": { "END": { "value": 3, "rustState": "rusty" } } }
+    },
+    {
+      "id": "Sprint gives Physical stats one more day",
+      "intents": [{ "occurredAt": "2027-01-07T10:00:00Z", "kind": "tempo_change", "tempoMode": "sprint" }],
+      "until": "2027-01-08T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2027-01-07", "tempoMode": "sprint",
+        "stats": {
+          "STR": { "rustState": "warning" }, "END": { "rustState": "warning" }, "DEX": { "rustState": "warning" },
+          "INT": { "rustState": "warning" }, "WIS": { "rustState": "warning" }, "PROF": { "rustState": "warning" }
+        }
+      }
+    },
+    {
+      "id": "three physical sessions in seven days keep every Physical stat",
+      "start": {
+        "each": { "lastActiveAt": "2027-01-10T08:00:00Z" },
+        "stats": { "STR": { "lastActiveAt": "2027-01-01T08:00:00Z" }, "DEX": { "lastActiveAt": "2027-01-01T08:00:00Z" }, "END": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+        "days": { "2027-01-05": { "raw": { "END": 90 } }, "2027-01-06": { "raw": { "END": 90 } }, "2027-01-07": { "raw": { "END": 90 } } }
+      },
+      "until": "2027-01-12T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-11" }
+    },
+    {
+      "id": "two of them are not enough once the third is older than seven days",
+      "start": {
+        "each": { "lastActiveAt": "2027-01-10T08:00:00Z" },
+        "stats": { "STR": { "lastActiveAt": "2027-01-01T08:00:00Z" }, "DEX": { "lastActiveAt": "2027-01-01T08:00:00Z" }, "END": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+        "days": { "2027-01-05": { "raw": { "END": 90 } }, "2027-01-06": { "raw": { "END": 90 } }, "2027-01-07": { "raw": { "END": 90 } } }
+      },
+      "until": "2027-01-13T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2027-01-12",
+        "stats": { "STR": { "value": 3.2, "rustState": "rusty" }, "DEX": { "value": 3.2, "rustState": "rusty" }, "END": { "rustState": "warning" } }
+      }
+    },
+    {
+      "id": "480 minutes of deep work in seven days keep the Mental stats and PROF",
+      "start": {
+        "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "WIS": { "lastActiveAt": "2027-01-01T08:00:00Z" } },
+        "days": { "2027-01-05": { "raw": { "INT": 600 }, "minutes": 300 } }
+      },
+      "intents": [
+        { "occurredAt": "2027-01-07T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 90 },
+        { "occurredAt": "2027-01-07T10:30:00Z", "kind": "focus_complete", "statKey": "PROF", "durationMinutes": 90 }
+      ],
+      "until": "2027-01-09T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-08", "stats": { "INT": { "value": 3.5, "xp": 60 }, "PROF": { "value": 3.5, "xp": 60 } } }
+    },
+    {
+      "id": "479 minutes do not",
+      "start": {
+        "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "WIS": { "lastActiveAt": "2027-01-01T08:00:00Z" } },
+        "days": { "2027-01-05": { "raw": { "INT": 600 }, "minutes": 299 } }
+      },
+      "intents": [
+        { "occurredAt": "2027-01-07T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 90 },
+        { "occurredAt": "2027-01-07T10:30:00Z", "kind": "focus_complete", "statKey": "PROF", "durationMinutes": 90 }
+      ],
+      "until": "2027-01-09T12:00:00Z",
+      "expected": {
+        "maintenanceDay": "2027-01-08",
+        "stats": { "INT": { "value": 3.5, "xp": 60 }, "PROF": { "value": 3.5, "xp": 60 }, "WIS": { "value": 3.2, "rustState": "rusty" } }
+      }
+    },
+    {
+      "id": "days saved before minutes were counted give one minute for 4 XP of INT and PROF",
+      "start": {
+        "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "WIS": { "lastActiveAt": "2027-01-01T08:00:00Z" } },
+        "days": { "2027-01-05": { "raw": { "INT": 600, "PROF": 560 } }, "2027-01-07": { "raw": { "INT": 40 } } }
+      },
+      "intents": [
+        { "occurredAt": "2027-01-07T09:00:00Z", "kind": "focus_complete", "statKey": "INT", "durationMinutes": 90 },
+        { "occurredAt": "2027-01-07T10:30:00Z", "kind": "focus_complete", "statKey": "PROF", "durationMinutes": 90 }
+      ],
+      "until": "2027-01-09T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-08", "stats": { "INT": { "value": 3.5, "xp": 60 }, "PROF": { "value": 3.5, "xp": 60 } } }
+    },
+    {
+      "id": "an abandoned Focus session costs 0.1 WIS once a day and never the level",
+      "start": { "each": { "lastActiveAt": "2027-01-10T08:00:00Z" }, "stats": { "WIS": { "xp": 40 } } },
+      "intents": [
+        { "occurredAt": "2027-01-08T10:00:00Z", "kind": "focus_abandon" },
+        { "occurredAt": "2027-01-08T23:00:00Z", "kind": "focus_abandon", "refused": "no_effect" },
+        { "occurredAt": "2027-01-09T10:00:00Z", "kind": "focus_abandon" },
+        { "occurredAt": "2027-01-10T10:00:00Z", "kind": "focus_abandon" },
+        { "occurredAt": "2027-01-11T10:00:00Z", "kind": "focus_abandon", "refused": "no_effect" }
+      ],
+      "expected": { "maintenanceDay": "2027-01-08", "stats": { "WIS": { "value": 3, "xp": 40 } } }
+    },
+    {
+      "id": "an abandoned Focus session is no activity",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" }, "stats": { "WIS": { "lastActiveAt": "2027-01-01T08:00:00Z" } } },
+      "intents": [{ "occurredAt": "2027-01-08T10:00:00Z", "kind": "focus_abandon" }],
+      "until": "2027-01-09T12:00:00Z",
+      "expected": { "maintenanceDay": "2027-01-08", "stats": { "WIS": { "value": 3.1, "rustState": "rusty" } } }
+    },
+    {
+      "id": "a stat that drops from its ceiling is no longer locked",
+      "start": { "level": 1, "each": { "value": 1.5, "rankCeiling": 2 }, "stats": { "WIS": { "value": 2, "rankLocked": true } } },
+      "intents": [{ "occurredAt": "2027-01-08T10:00:00Z", "kind": "focus_abandon" }],
+      "expected": { "maintenanceDay": "2027-01-06", "stats": { "WIS": { "value": 1.9, "rankLocked": false } } }
+    },
+    {
+      "id": "no stat falls below its rank floor for an abandoned session",
+      "start": { "level": 1, "each": { "value": 1.5, "rankCeiling": 2 }, "stats": { "WIS": { "value": 2, "rankCeiling": 3 } } },
+      "intents": [{ "occurredAt": "2027-01-08T10:00:00Z", "kind": "focus_abandon", "refused": "no_effect" }],
+      "expected": { "maintenanceDay": "2027-01-05" }
+    },
+    {
+      "id": "an abandoned session never takes a stat that the level needs",
+      "start": { "stats": { "WIS": { "value": 3, "rankCeiling": 3, "rankLocked": true } } },
+      "intents": [{ "occurredAt": "2027-01-07T10:00:00Z", "kind": "focus_abandon", "refused": "no_effect" }],
+      "expected": { "maintenanceDay": "2027-01-05" }
+    },
+    {
+      "id": "a new character has no WIS to lose",
+      "start": { "level": 1, "each": { "value": 1, "rankCeiling": 2 } },
+      "intents": [{ "occurredAt": "2027-01-08T10:00:00Z", "kind": "focus_abandon", "refused": "no_effect" }],
+      "expected": { "maintenanceDay": "2027-01-05" }
+    },
+    {
+      "id": "one Mystery Card a day on the player's own calendar gives an item, and planting uses a seed up",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+      "intents": [
+        { "occurredAt": "2027-01-08T09:00:00Z", "kind": "quest_complete", "questId": "2027-01-08:mystery:CHA:0:0", "proofType": "quiz_rubric", "score": 100 },
+        { "occurredAt": "2027-01-08T10:00:00Z", "kind": "quest_complete", "questId": "2027-01-08:mystery:END:1:1", "proofType": "self_check" },
+        { "occurredAt": "2027-01-08T23:00:00Z", "kind": "quest_complete", "questId": "2027-01-09:mystery:END:1:0", "proofType": "self_check" },
+        { "occurredAt": "2027-01-09T10:00:00Z", "kind": "seed_plant" },
+        { "occurredAt": "2027-01-09T11:00:00Z", "kind": "seed_plant", "refused": "no_effect" }
+      ],
+      "expected": { "maintenanceDay": "2027-01-07", "hubTickets": 1, "stats": { "CHA": { "xp": 104 }, "END": { "xp": 42 } } }
+    },
+    {
+      "id": "a Mystery Card of another day pays XP but no item",
+      "start": { "each": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+      "intents": [
+        { "occurredAt": "2027-01-08T12:00:00Z", "kind": "quest_complete", "questId": "2027-01-07:mystery:END:1:0", "proofType": "self_check" },
+        { "occurredAt": "2027-01-08T12:00:00Z", "kind": "quest_complete", "questId": "2027-01-10:mystery:END:1:0", "proofType": "self_check" }
+      ],
+      "expected": { "maintenanceDay": "2027-01-07", "stats": { "END": { "xp": 42 } } }
+    },
+    {
+      "id": "a Mystery Card that pays a seed",
+      "start": { "mysterySeeds": 2, "each": { "lastActiveAt": "2027-01-07T08:00:00Z" } },
+      "intents": [{ "occurredAt": "2027-01-08T09:00:00Z", "kind": "quest_complete", "questId": "2027-01-08:mystery:SOUL:3:0", "proofType": "self_check" }],
+      "expected": { "maintenanceDay": "2027-01-06", "mysterySeeds": 3, "stats": { "SOUL": { "xp": 64 } } }
+    }
+  ]
+}

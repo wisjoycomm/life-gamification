@@ -1,9 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useLang } from "../../config/language";
-import type { Profile } from "../../core-engine";
+import type { EngineState } from "../../core-engine";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { useFocusStore } from "../../store/focus";
-import { cheatDayStatus, localDay, planDeck, usePlanStore, weeklyQuota } from "../../store/plan";
+import { cheatDayStatus, localDay, planDeck, usePlanStore, weekOf } from "../../store/plan";
 import { Button, ButtonLink, Card } from "../primitives";
 import { decimal, summarizeStats } from "../status/status-data";
 import { useVault } from "../vault";
@@ -11,7 +11,7 @@ import { useVault } from "../vault";
 const text = {
   en: {
     preview: "Workspace preview", plan: "Flexible Weekly Plan", viewPlan: "View Plan",
-    quota: "WEEKLY QUOTA", focus: "Focus", friends: "Friends", tempo: "Tempo",
+    quota: "LAST 7 DAYS", exercise: "Exercise", focus: "Focus", friends: "Friends", tempo: "Tempo",
     done: (xp?: number) => `Done +${xp} XP`, test: (stat: string) => `${stat} Rank-Up Test`, raise: "Pass it to raise the ceiling",
     planError: "Weekly plan could not load.", retry: "Retry", loadingPlan: "Loading weekly plan...",
     trees: (count: number, grown: number, target: number) => `${count} grown ${count === 1 ? "tree" : "trees"} \u00b7 Now ${grown}/${target}m`,
@@ -22,7 +22,7 @@ const text = {
   },
   vi: {
     preview: "Xem nhanh", plan: "Kế hoạch tuần linh hoạt", viewPlan: "Xem kế hoạch",
-    quota: "QUOTA TUẦN", focus: "Tập trung", friends: "Bạn bè", tempo: "Nhịp độ",
+    quota: "7 NGÀY QUA", exercise: "Vận động", focus: "Tập trung", friends: "Bạn bè", tempo: "Nhịp độ",
     done: (xp?: number) => `Xong +${xp} XP`, test: (stat: string) => `Bài thi Rank-Up ${stat}`, raise: "Vượt qua để nâng trần",
     planError: "Không tải được kế hoạch tuần.", retry: "Thử lại", loadingPlan: "Đang tải kế hoạch tuần...",
     trees: (count: number, grown: number, target: number) => `Đã trồng ${count} cây \u00b7 Cây này ${grown}/${target} phút`,
@@ -34,7 +34,7 @@ const text = {
 };
 
 /** Desktop side panel: today's top quests, the focus tree and social status, read from the local stores. */
-export function WorkspacePreview({ profile }: { profile: Profile }) {
+export function WorkspacePreview({ engine, now }: { engine: EngineState; now: Date }) {
   const lang = useLang();
   const t = text[lang];
   const vault = useVault();
@@ -42,20 +42,14 @@ export function WorkspacePreview({ profile }: { profile: Profile }) {
   const planError = usePlanStore((state) => state.error);
   const loadPlan = usePlanStore((state) => state.load);
   const { session, duration, activeTree, forest } = useFocusStore();
-  const [now, setNow] = useState(() => new Date());
-  useEffect(() => {
-    void useFocusStore.persist?.rehydrate();
-    const refresh = () => setNow(new Date());
-    window.addEventListener("focus", refresh);
-    return () => window.removeEventListener("focus", refresh);
-  }, []);
+  useEffect(() => { void useFocusStore.persist?.rehydrate(); }, []);
 
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
-  const ready = summarizeStats(profile).ready[0];
-  const quota = plan && weeklyQuota(plan, now);
-  const quests = plan ? planDeck(plan, profile, now).allQuests.slice(0, ready ? 3 : 4) : [];
+  const ready = summarizeStats(engine.profile).ready[0];
+  const quota = weekOf(engine, now);
+  const quests = plan ? planDeck(plan, engine, now).allQuests.slice(0, ready ? 3 : 4) : [];
   const done = new Map(plan?.dailyCompletions?.[localDay(now)]?.map((item) => [item.questId, item.xpAwarded]));
   return (
     <aside className="workspace-preview desktop-only" aria-label={t.preview}>
@@ -64,9 +58,9 @@ export function WorkspacePreview({ profile }: { profile: Profile }) {
           <span className="paper-pill paper-ochre">Cheat Day ({plan && cheatDayStatus(plan, now) !== "available" ? 1 : 0}/1)</span>
           <ButtonLink href="#plan">{t.viewPlan}</ButtonLink>
         </header>
-        {plan && quota ? <>
+        {plan ? <>
           <p className="workspace-quota">
-            {t.quota}: STR {quota.physicalSessions.done}/{quota.physicalSessions.target} &middot; {t.focus} {Number((quota.focusMinutes.done / 60).toFixed(1))}/{quota.focusMinutes.target / 60}h &middot; {t.friends} {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target} &middot; {t.tempo}: {TEMPO_LABELS[plan.tempo][lang]}
+            {t.quota}: {t.exercise} {quota.physicalSessions.done}/{quota.physicalSessions.target} &middot; {t.focus} {Number((quota.focusMinutes.done / 60).toFixed(1))}/{quota.focusMinutes.target / 60}h &middot; {t.friends} {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target} &middot; {t.tempo}: {TEMPO_LABELS[engine.profile.tempoMode][lang]}
           </p>
           <ul>
             {quests.map((quest) => (

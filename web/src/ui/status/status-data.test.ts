@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { MAX_STAT, STAT_KEYS, type Profile } from "../../core-engine";
+import { rustReport } from "./rust-report";
 import { axisNeighbors, RADAR_ORDER, radarRadius, sampleProfile, STAT_DETAILS, statXpThreshold, summarizeStats } from "./status-data";
 
 it("keeps engine axis order, tenths, bottleneck and the next anti-imbalance gate", () => {
@@ -52,4 +53,14 @@ it("computes XP thresholds per band and provides details for all 8 stats", () =>
     expect(STAT_DETAILS[key].name.en.length).toBeGreaterThan(0);
     expect(STAT_DETAILS[key].links.length).toBeGreaterThan(0);
   }
+});
+
+it("tells what idle days took and what goes next", () => {
+  const after = structuredClone(sampleProfile);
+  expect(rustReport(sampleProfile, after)).toEqual({ changes: [], soon: [] });
+  const before = structuredClone(sampleProfile);
+  before.stats.END.xp = 40;
+  Object.assign(after.stats.STR, { value: 2.3, rustState: "rusty" });
+  after.stats.DEX.rustState = "warning";
+  expect(rustReport(before, after)).toEqual({ changes: ["STR 2.5 \u2192 2.3", "END -40 XP"], soon: ["DEX"] });
 });

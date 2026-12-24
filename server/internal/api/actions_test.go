@@ -18,9 +18,12 @@ import (
 )
 
 type actionReply struct {
-	Results []result
-	Profile engine.Profile
-	Days    map[string]engine.Day
+	Results    []result
+	Profile    engine.Profile
+	Days       map[string]engine.Day
+	WeeklyPlan engine.WeeklyPlan
+	// Only from hub/runs/start.
+	PlayerLevel, Mana, HubTickets int
 }
 
 // newPlayer registers a player on an empty server and returns a caller that checks the status and reads the reply.
@@ -31,6 +34,10 @@ func newPlayer(t *testing.T) func(method, path string, in any, status int) actio
 		t.Fatal(e)
 	}
 	t.Cleanup(func() { s.Close() })
+	return playerOn(t, s)
+}
+func playerOn(t *testing.T, s *store.Store) func(method, path string, in any, status int) actionReply {
+	t.Helper()
 	h, e := New(s, "https://life.example")
 	if e != nil {
 		t.Fatal(e)
@@ -182,5 +189,94 @@ func TestActionsFromTwoDevices(t *testing.T) {
 	}
 	if total != 10*90 {
 		t.Fatalf("credited %d XP, want %d", total, 10*90)
+	}
+}
+
+func intent(kind string, at time.Time, more obj) obj {
+	out := obj{"clientEventId": uuid.NewString(), "kind": kind, "occurredAt": at}
+	for k, v := range more {
+		out[k] = v
+	}
+	return out
+}
+
+func TestPlanAndItemsThroughActions(t *testing.T) {
+	call := newPlayer(t)
+	now := time.Now().UTC()
+	today := utcDay(now)
+	r := call("POST", "actions", []obj{
+		intent("tempo_change", now, obj{"tempoMode": "sprint"}),
+		intent("tempo_change", now, obj{"tempoMode": "sprint"}),
+		intent("rest_day_activate", now, obj{"day": today}),
+		intent("rest_day_activate", now, obj{"day": today}),
+		intent("rest_day_activate", now, obj{"day": utcDay(now.AddDate(0, 0, 3))}),
+		intent("focus_abandon", now, nil),
+		intent("seed_plant", now, nil),
+		quest("mystery:END:1:0", "self_check", now),
+		quest("mystery:END:1:1", "self_check", now),
+		quest("INT:int-focus:0", "timer_output", now),
+	}, 200)
+	const want = "confirmed rejected:no_effect confirmed rejected:no_effect rejected:invalid rejected:no_effect rejected:no_effect confirmed confirmed confirmed"
+	if got := outcomes(r); got != want {
+		t.Fatalf("got  %s\nwant %s", got, want)
+	}
+	if d := r.Days[today]; !d.Rest || !d.Item || d.Minutes != 25 || r.Profile.HubTickets != 1 || r.Profile.TempoMode != "sprint" {
+		t.Fatalf("wrong day or items: %+v %+v", d, r.Profile)
+	}
+	plan := engine.WeeklyPlan{TempoMode: "sprint", Quotas: map[string]engine.Quota{
+		"physicalSessions": {Done: 1, Target: 3}, "focusMinutes": {Done: 25, Target: 480}, "friendTouchpoints": {Target: 3}, "restDays": {Done: 1, Target: 2}}}
+	if got := call("GET", "state", nil, 200).WeeklyPlan; !reflect.DeepEqual(got, plan) {
+		t.Fatalf("got %+v, want %+v", got, plan)
+	}
+	// A ticket pays for the run before Mana does.
+	if run := call("POST", "hub/runs/start", obj{"gameId": "ink-dungeon"}, 200); run.HubTickets != 0 || run.Mana != 3 {
+		t.Fatalf("the ticket did not pay: %+v", run)
+	}
+	batch := []obj{}
+	for n := range 102 {
+		batch = append(batch, intent("tempo_change", now, obj{"tempoMode": []string{"normal", "sprint"}[n%2]}))
+	}
+	call("POST", "actions", batch[:64], 200)
+	if got := outcomes(call("POST", "actions", batch[64:], 200)); !strings.HasSuffix(got, "confirmed rejected:daily_limit rejected:no_effect rejected:daily_limit rejected:no_effect") {
+		t.Fatalf("no limit after 100 changes in one day: %s", got)
+	}
+}
+
+func TestIdleDaysCostStats(t *testing.T) {
+	s, e := store.Open(t.Context(), store.SQLite, ":memory:")
+	if e != nil {
+		t.Fatal(e)
+	}
+	defer s.Close()
+	call := playerOn(t, s)
+	u, e := s.UserByEmail(t.Context(), "person@example.com")
+	if e != nil {
+		t.Fatal(e)
+	}
+	a, then := &server{s: s}, time.Date(2027, 2, 1, 12, 0, 0, 0, time.UTC)
+	p, e := a.load(t.Context(), u.ID)
+	if e != nil {
+		t.Fatal(e)
+	}
+	p.Level, p.PeakLevel, p.MaintenanceDay = 3, 3, "2027-01-31"
+	for k := range p.Stats {
+		p.Stats[k] = engine.Stat{Value: 3.5, RankCeiling: 4, LastActiveAt: then, RustState: "active"}
+	}
+	if e = a.save(t.Context(), &p, nil, 0, then); e != nil {
+		t.Fatal(e)
+	}
+	now := then.AddDate(0, 0, 20)
+	run := engine.Intent{ClientEventID: uuid.NewString(), Kind: "quest_complete", QuestID: "2027-02-21:STR:str-start:0", ProofType: "timer_output", OccurredAt: now}
+	if out, e := a.apply(t.Context(), u.ID, []engine.Intent{run}, now); e != nil || outcomes(actionReply{Results: out["results"].([]result)}) != "confirmed" {
+		t.Fatal(out, e)
+	}
+	got := call("GET", "state", nil, 200).Profile
+	// The Physical stats fall to 2.9, which costs the level. Level 2 stops the loss.
+	if end := got.Stats["END"]; got.Level != 2 || got.PeakLevel != 3 || got.MaintenanceDay != "2027-02-20" || end.Value != 2.9 || end.RustState != "rusty" {
+		t.Fatalf("the idle days cost nothing: %+v", got)
+	}
+	// The Comeback Pact starts with this quest: 95 XP and half as much on top is 142, and 125 of it buy one step.
+	if c, str := got.ComebackPact, got.Stats["STR"]; c == nil || !c.ExpiresAt.Equal(now.Add(72*time.Hour)) || str.Value != 3 || str.XP != 17 {
+		t.Fatalf("no Comeback Pact on the first activity: %+v %+v", c, str)
 	}
 }

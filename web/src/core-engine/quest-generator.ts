@@ -1,12 +1,15 @@
-import { STAT_KEYS, type MaintenancePlan, type Profile, type StatKey } from "./index";
+import { STAT_KEYS, type Item, type MaintenancePlan, type Profile, type StatKey, type TempoMode } from "./index";
 import { calculateActionXp, type ProofType, type QuestTier } from "./scoring";
 import type { LangText } from "./text";
 
-export type TempoMode = MaintenancePlan["tempoMode"];
 export const TEMPO_LABELS: Record<TempoMode, LangText> = {
   normal: { en: "Normal", vi: "Bình thường" },
   sprint: { en: "Sprint", vi: "Tăng tốc" },
   recovery: { en: "Recovery", vi: "Phục hồi" },
+};
+export const ITEM_LABELS: Record<Item, LangText> = {
+  mysterySeeds: { en: "Mystery Seed", vi: "Hạt giống bí ẩn" },
+  hubTickets: { en: "Hub Ticket", vi: "Vé Hub" },
 };
 
 export interface DailyQuest {
@@ -24,6 +27,8 @@ export interface DailyQuest {
   targetHash?: string;
   expectedXp: number;
   micro: boolean;
+  /** Only on the Mystery Card, and only the first one of a UTC day pays it. */
+  item?: Item;
 }
 
 export interface StatPriority {
@@ -345,13 +350,16 @@ export const QUEST_CATALOG: Record<StatKey, readonly QuestTemplate[]> = {
   ],
 };
 
-export const MYSTERY_CARD_CATALOG: readonly { statKey: StatKey; title: LangText; subtitle: LangText; tier: QuestTier; promptQuestion?: LangText; targetHash?: string }[] = [
+export const MYSTERY_CARD_CATALOG: readonly {
+  statKey: StatKey; item: Item; title: LangText; subtitle: LangText; tier: QuestTier; promptQuestion?: LangText; targetHash?: string;
+}[] = [
   {
     statKey: "CHA",
+    item: "mysterySeeds",
     title: { en: "Surprise letter: thank someone", vi: "Lá thư bất ngờ: Gửi lời cảm ơn tới 1 người" },
     subtitle: {
-      en: "Mystery Card (CD7) · Two sincere minutes are enough · Reward: +XP & Mystery Seed",
-      vi: "Lá bài bí ẩn (CD7) · Chỉ cần 2 phút nhắn thật lòng · Thưởng +XP & Hạt giống bí ẩn",
+      en: "Mystery Card (CD7) · Two sincere minutes are enough",
+      vi: "Lá bài bí ẩn (CD7) · Chỉ cần 2 phút nhắn thật lòng",
     },
     tier: "standard",
     targetHash: "#friends",
@@ -362,15 +370,17 @@ export const MYSTERY_CARD_CATALOG: readonly { statKey: StatKey; title: LangText;
   },
   {
     statKey: "END",
+    item: "hubTickets",
     title: { en: "10-minute walk without headphones & deep breaths", vi: "Đi dạo 10 phút không tai nghe & hít thở sâu" },
     subtitle: {
-      en: "Mystery Card (CD7) · Listen to the real sounds outside · Reward: +XP & fresh energy",
-      vi: "Lá bài bí ẩn (CD7) · Nghe âm thanh thật ngoài phố · Thưởng +XP & hồi sức",
+      en: "Mystery Card (CD7) · Listen to the real sounds outside",
+      vi: "Lá bài bí ẩn (CD7) · Nghe âm thanh thật ngoài phố",
     },
     tier: "micro",
   },
   {
     statKey: "WIS",
+    item: "hubTickets",
     title: {
       en: "Stop everything for 60 seconds when you feel the urge to scroll",
       vi: "60 giây dừng mọi thứ khi thấy thôi thúc lướt điện thoại",
@@ -387,6 +397,7 @@ export const MYSTERY_CARD_CATALOG: readonly { statKey: StatKey; title: LangText;
   },
   {
     statKey: "SOUL",
+    item: "mysterySeeds",
     title: {
       en: "Write down one small memory so today does not slip away",
       vi: "Ghi 1 kỷ niệm nhỏ khiến hôm nay không trôi tuột",
@@ -516,14 +527,16 @@ const PSYCH_TAG_BY_AXIS: Record<StatKey, LangText> = {
   SOUL: { en: "ACT · Value Action", vi: "ACT · Hành động theo giá trị" },
 };
 
-/** Looks up a quest by the ID that generateDailyDeck gave it. */
-export function findQuest(id: string): { statKey: StatKey; title: LangText; tier: QuestTier; promptQuestion?: LangText } | undefined {
+/** Looks up a quest by the ID that generateDailyDeck gave it. `minutes`: only deep work, which fills the Focus quota. */
+export function findQuest(id: string): {
+  statKey: StatKey; title: LangText; tier: QuestTier; promptQuestion?: LangText; minutes?: number; item?: Item;
+} | undefined {
   const [, mystery, stat, code] = /^\d{4}-\d\d-\d\d:(mystery:)?([A-Z]+):([a-z0-9-]+):\d+$/.exec(id) ?? [];
   const statKey = STAT_KEYS.find((key) => key === stat);
   if (!statKey) return undefined;
   if (mystery) return MYSTERY_CARD_CATALOG.find((card, index) => card.statKey === statKey && String(index) === code);
   const quest = QUEST_CATALOG[statKey].find((template) => template.code === code);
-  return quest && { statKey, ...quest };
+  return quest && { statKey, ...quest, minutes: statKey === "INT" || statKey === "PROF" ? quest.durationMinutes : undefined };
 }
 
 const joined = (first: LangText, rest: LangText): LangText => ({ en: `${first.en} · ${rest.en}`, vi: `${first.vi} · ${rest.vi}` });
@@ -583,7 +596,8 @@ export function generateDailyDeck(input: DailyDeckInput): DailyDeck {
   });
 
   const mustDo = allQuests.filter((q) => q.slot === "must_do");
-  const mysteryIdx = (fnvHash(`${dayKey}|mystery`) + salt) % MYSTERY_CARD_CATALOG.length;
+  // One card a day: "New suggestions" does not change it.
+  const mysteryIdx = fnvHash(`${dayKey}|mystery`) % MYSTERY_CARD_CATALOG.length;
   const mTpl = MYSTERY_CARD_CATALOG[mysteryIdx];
   const mysteryXp = calculateActionXp({
     tier: mTpl.tier,
@@ -592,7 +606,7 @@ export function generateDailyDeck(input: DailyDeckInput): DailyDeck {
   });
 
   const mysteryCard: DailyQuest = {
-    id: `${dayKey}:mystery:${mTpl.statKey}:${mysteryIdx}:${salt}`,
+    id: `${dayKey}:mystery:${mTpl.statKey}:${mysteryIdx}:0`,
     statKey: mTpl.statKey,
     slot: "mystery",
     title: mTpl.title,
@@ -605,6 +619,7 @@ export function generateDailyDeck(input: DailyDeckInput): DailyDeck {
     targetHash: mTpl.targetHash,
     expectedXp: mysteryXp.rawXp,
     micro: mysteryXp.micro,
+    item: mTpl.item,
   };
 
   return {

@@ -1,4 +1,4 @@
-import { MAX_STAT, newProfile, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
+import { initialState, MAX_STAT, newProfile, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import type { LangText } from "../../core-engine/text";
 
 export const RADAR_MIN = -1;
@@ -27,6 +27,7 @@ const values = [2.5, 2.8, 2.2, 3, 2.4, 2.9, 1.7, 2.5];
 
 /** Shown while local data loads or when it cannot be read. Never saved. */
 export const blankProfile = newProfile("1970-01-01T00:00:00Z");
+export const blankState = initialState(blankProfile);
 
 /** Mixed Lv.2 stats for tests and the dev panel. Never shown to players. */
 export const sampleProfile: Profile = {
@@ -34,7 +35,7 @@ export const sampleProfile: Profile = {
     value: values[index], xp: 0, rankCeiling: 3, rankLocked: values[index] === 3,
     lastActiveAt: "1970-01-01T00:00:00Z", rustState: "active",
   }])) as Profile["stats"],
-  level: 2, peakLevel: 3, mana: 0, comebackPact: null,
+  level: 2, peakLevel: 3, mana: 0, mysterySeeds: 0, hubTickets: 0, tempoMode: "normal", comebackPact: null,
 };
 
 export function summarizeStats(profile: Profile) {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useLang } from "../../config/language";
-import { STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
+import { pactWaits, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import {
   generateCalibrationQuiz,
   generateRankUpTrial,
@@ -30,7 +30,7 @@ const text = {
     demotion: "True Demotion + Comeback Pact", demoted: "Demoted", pact: "Comeback Pact",
     lowest: (stat: string, value: string) => `Lowest stat: ${stat} at ${value}. Recovery XP applies while the pact is active.`,
     pactActive: "Comeback Pact Active (Octalysis CD8\u2192CD2)",
-    memory: (multiplier: number, until: string) => `Muscle Memory: ${multiplier}x Recovery XP until ${until}`,
+    memory: (multiplier: number, until?: string) => `Muscle Memory: ${multiplier}x Recovery XP ${until ? `until ${until}` : "for 3 days from your next activity"}`,
     reclaim: (level: number) => `Reclaim Lv.${level} by meeting both level gates`,
     recover: (multiplier: number) => `Start Recovery Session (${multiplier}x XP)`, back: "Back to Status",
   },
@@ -46,7 +46,7 @@ const text = {
     demotion: "Tụt Level + Giao ước trở lại", demoted: "Tụt Level", pact: "Giao ước trở lại",
     lowest: (stat: string, value: string) => `Chỉ số thấp nhất: ${stat}, đang ở ${value}. XP hồi phục có tác dụng khi giao ước còn hiệu lực.`,
     pactActive: "Giao ước trở lại đang có hiệu lực (Octalysis CD8\u2192CD2)",
-    memory: (multiplier: number, until: string) => `Trí nhớ cơ bắp: XP hồi phục x${multiplier} đến ${until}`,
+    memory: (multiplier: number, until?: string) => `Trí nhớ cơ bắp: XP hồi phục x${multiplier} ${until ? `đến ${until}` : "trong 3 ngày, tính từ hoạt động tiếp theo"}`,
     reclaim: (level: number) => `Lấy lại Lv.${level} khi đạt cả hai cổng Level`,
     recover: (multiplier: number) => `Bắt đầu phiên hồi phục (XP x${multiplier})`, back: "Về Trạng thái",
   },
@@ -57,7 +57,8 @@ export function RankUp({ profile }: { profile: Profile }) {
   const t = text[lang];
   const { lowest, sum, ready } = summarizeStats(profile);
   const pact = profile.comebackPact;
-  const recovery = pact?.active && Date.parse(pact.expiresAt) > Date.now() ? pact : null;
+  const waits = pactWaits(profile);
+  const recovery = pact?.active && (waits || Date.parse(pact.expiresAt) > Date.now()) ? pact : null;
   const earned = !recovery && profile.level >= 2 && lowest.value >= profile.level && sum >= 18 + (profile.level - 2) * 8;
 
   const dispatch = useStore((s) => s.dispatch);
@@ -281,7 +282,7 @@ export function RankUp({ profile }: { profile: Profile }) {
           <div className="rankup-pact paper-ochre">
             <p className="paper-kicker">{t.pactActive}</p>
             <ul>
-              <li>{t.memory(recovery.multiplier, new Date(recovery.expiresAt).toLocaleString(lang))}</li>
+              <li>{t.memory(recovery.multiplier, waits ? undefined : new Date(recovery.expiresAt).toLocaleString(lang))}</li>
               <li>{t.reclaim(recovery.targetLevel)}</li>
             </ul>
           </div>

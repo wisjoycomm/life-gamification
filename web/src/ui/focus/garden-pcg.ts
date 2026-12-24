@@ -452,6 +452,59 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
   ],
 };
 
+/** Colors that only a Mystery Seed grows. */
+const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
+  oak: {
+    name: { en: "Nebula Oak", vi: "Sồi tinh vân" },
+    bark: [0x3a3350, 0x241f36, 0x5b5078],
+    foliage: [0x2f1663, 0x53249a, 0x8f45d6, 0xdc92ff],
+    adornmentKind: "flower",
+    adornmentPrimary: 0xffd75e,
+    adornmentSecondary: 0xfff3c4,
+    adornmentCenter: 0xffffff,
+  },
+  blossom: {
+    name: { en: "Aurora Blossom", vi: "Hoa cực quang" },
+    bark: [0x3d4a55, 0x27313a, 0x5f707d],
+    foliage: [0x0f6f78, 0x1fa9ad, 0x5fe0d2, 0xc9fff2],
+    adornmentKind: "flower",
+    adornmentPrimary: 0xff9ad5,
+    adornmentSecondary: 0xffe0f3,
+    adornmentCenter: 0xfff7b0,
+  },
+  fruit: {
+    name: { en: "Stardust Fruit Tree", vi: "Cây quả bụi sao" },
+    bark: [0x4a4d5c, 0x30323e, 0x6d7185],
+    foliage: [0x3c4f6b, 0x5c7797, 0x8fb0cc, 0xd6ecfa],
+    adornmentKind: "fruit",
+    adornmentPrimary: 0xffc93c,
+    adornmentSecondary: 0xffefb0,
+    adornmentCenter: 0xffffff,
+  },
+  willow: {
+    name: { en: "Phoenix Willow", vi: "Liễu phượng hoàng" },
+    bark: [0x4b2e2a, 0x301b19, 0x70463f],
+    foliage: [0x7a1420, 0xc2321f, 0xf07a2a, 0xffd36b],
+    adornmentKind: "flower",
+    adornmentPrimary: 0xffe27a,
+    adornmentSecondary: 0xfff6d0,
+    adornmentCenter: 0xff5a36,
+  },
+  pine: {
+    name: { en: "Rose Quartz Pine", vi: "Thông thạch anh hồng" },
+    bark: [0x51404a, 0x352831, 0x765e6c],
+    foliage: [0x7d2a5a, 0xb8488a, 0xe583b8, 0xffd3ea],
+    adornmentKind: "fruit",
+    adornmentPrimary: 0x9be7ff,
+    adornmentSecondary: 0xe2f9ff,
+    adornmentCenter: 0xffffff,
+  },
+};
+/** Free new seeds end at 0x7fffffff, so a seed from here on can only come from a Mystery Seed. */
+const MYSTERY_SEEDS = 0xface0000;
+export const isMysterySeed = (seed: number) => seed >>> 16 === MYSTERY_SEEDS >>> 16;
+export const rollMysterySeed = () => MYSTERY_SEEDS + Math.floor(Math.random() * 0x10000);
+
 export function getSpeciesVariants(species: TreeSpecies): readonly TreeColorVariant[] {
   return SPECIES_VARIANTS[species];
 }
@@ -515,14 +568,16 @@ export function rollTreeMutation(seed: number): TreeMutation {
   const safeSeed = (seed >>> 0) || 1;
   const salted = ((safeSeed ^ 0x517cc1b7) >>> 0) || 1;
   const mrng = mulberry32(salted);
-  if (mrng() >= MUTATION_CHANCE) return "none";
-  const totalWeight = TREE_MUTATIONS.reduce((acc, item) => acc + item.weight, 0);
+  const mystery = isMysterySeed(safeSeed);
+  if (mrng() >= MUTATION_CHANCE && !mystery) return "none";
+  const pool = mystery ? TREE_MUTATIONS.filter(({ rarity }) => rarity !== "Rare") : TREE_MUTATIONS;
+  const totalWeight = pool.reduce((acc, item) => acc + item.weight, 0);
   let pick = mrng() * totalWeight;
-  for (const item of TREE_MUTATIONS) {
+  for (const item of pool) {
     pick -= item.weight;
     if (pick <= 0) return item.id;
   }
-  return TREE_MUTATIONS[0].id;
+  return pool[0].id;
 }
 
 export function getMutationMeta(mutation: TreeMutation) {
@@ -623,7 +678,7 @@ export function generateProceduralTree(
   const resolvedVariantIdx = typeof options?.variantIndex === "number"
     ? ((Math.floor(options.variantIndex) % variantPool.length) + variantPool.length) % variantPool.length
     : randomVariantIdx;
-  const colors = variantPool[resolvedVariantIdx];
+  const colors = isMysterySeed(safeSeed) ? MYSTERY_VARIANTS[species] : variantPool[resolvedVariantIdx];
   const branches: BranchSegment[] = [];
   const leaves: LeafDab[] = [];
   const adornments: TreeAdornment[] = [];
