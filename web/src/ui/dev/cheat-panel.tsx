@@ -399,7 +399,7 @@ export function CheatPanel() {
                       type="button"
                       onClick={() => spawnWonderMature(wonder.id)}
                     >
-                      100% {wonder.short}
+                      100% {wonder.label.en}
                     </button>
                   ))}
                 </div>
@@ -478,13 +478,13 @@ export function CheatPanel() {
                 <div className="dev-btn-row">
                   {activeSpeciesVariants.map((variant, vi) => (
                     <button
-                      key={variant.name}
+                      key={variant.name.en}
                       type="button"
                       disabled={Boolean(focus.session)}
                       aria-pressed={focus.activeTree.variantIndex === vi}
                       onClick={() => focus.selectVariant(focus.activeTree.species, vi)}
                     >
-                      {variant.name}
+                      {variant.name.en}
                     </button>
                   ))}
                 </div>

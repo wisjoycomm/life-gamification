@@ -2,7 +2,9 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import { useLang } from "../../config/language";
 import { readSavedTheme, setTheme } from "../../config/themes";
+import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { startSyncWorker, syncLabel, useSync } from "../../store/syncWorker";
@@ -23,14 +25,40 @@ import { Status } from "../status/status";
 import { blankProfile } from "../status/status-data";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { primaryViews, resolveView, sidebarViews, viewHref, type View } from "./navigation";
+import { primaryViews, resolveView, secondaryViews, sidebarViews, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
 import "../status/status.css";
 import "../rankup/rankup.css";
 
-const GameHub = dynamic(() => import("../hub"), { loading: () => <p role="status">Loading Game Hub…</p> });
+const text = {
+  en: {
+    loadingHub: "Loading Game Hub…",
+    noLocal: "Local unavailable", loadingLocal: "Loading local",
+    vaultOff: "Off", vaultOpen: "Unlocked", vaultLocked: "Locked",
+    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", prof: "Skill Portfolio", settings: "Skins, Vault, Account",
+    slogan: "Paper Journal \u00b7 8 Stats", nav: "Main", more: "More",
+    vaultShort: "Vault", tempoAndVault: "Tempo & Vault", cheatOn: "Cheat Day On", cheatOff: "Cheat Day Off", vault: "Personal Vault",
+    warning: "Local data is unavailable. Showing an empty profile; progress may not be saved.",
+    moreScreens: "More screens", allScreens: "All Screens", close: "Close menu",
+  },
+  vi: {
+    loadingHub: "Đang tải Game Hub…",
+    noLocal: "Không đọc được dữ liệu trên máy", loadingLocal: "Đang tải dữ liệu trên máy",
+    vaultOff: "Tắt", vaultOpen: "Đang mở", vaultLocked: "Đang khóa",
+    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", prof: "Hồ sơ kỹ năng", settings: "Giao diện, Kho, Tài khoản",
+    slogan: "Nhật ký giấy \u00b7 8 chỉ số", nav: "Màn hình chính", more: "Thêm",
+    vaultShort: "Kho", tempoAndVault: "Nhịp độ & Kho", cheatOn: "Cheat Day: bật", cheatOff: "Cheat Day: tắt", vault: "Kho cá nhân",
+    warning: "Không đọc được dữ liệu trên máy. Đang hiện hồ sơ trống; tiến trình có thể không được lưu.",
+    moreScreens: "Màn hình khác", allScreens: "Tất cả màn hình", close: "Đóng menu",
+  },
+};
+
+function LoadingHub() {
+  return <p role="status">{text[useLang()].loadingHub}</p>;
+}
+const GameHub = dynamic(() => import("../hub"), { loading: LoadingHub });
 
 function subscribe(callback: () => void) {
   window.addEventListener("hashchange", callback);
@@ -39,6 +67,8 @@ function subscribe(callback: () => void) {
 
 export function AppShell() {
   usePaperFx();
+  // The script in <head> hides the page until its texts are in the player's language (config/language.ts).
+  useEffect(() => { delete document.documentElement.dataset.untranslated; }, []);
   // ponytail: one vault per device, whoever is signed in; use the account ID here when vaults sync.
   return <VaultProvider accountId={LOCAL_ACCOUNT}><Shell /></VaultProvider>;
 }
@@ -46,13 +76,15 @@ export function AppShell() {
 const openRankUp = () => { window.location.hash = "rankup"; };
 
 function Shell() {
+  const lang = useLang();
+  const t = text[lang];
   const hash = useSyncExternalStore(subscribe, () => window.location.hash.slice(1), () => "");
   const view = resolveView(hash);
   const engine = useStore((store) => store.engine);
   const ready = engine !== null;
   const fresh = useStore((store) => store.fresh);
   const waiting = useStore((store) => store.pending.length);
-  const syncState = useSync((state) => syncLabel(state, waiting));
+  const syncState = useSync((state) => syncLabel(state, waiting, lang));
   const syncStopped = useSync(({ link, problem }) => link !== null && (!link.signedIn || problem !== null));
   const load = useStore((store) => store.load);
   const plan = usePlanStore((store) => store.plan);
@@ -90,20 +122,17 @@ function Shell() {
   const profile = engine?.profile ?? blankProfile;
   const local = (
     <a href="/#account" data-stopped={syncStopped || undefined}>
-      &#9679; {engine ? syncState : unavailable ? "Local unavailable" : "Loading local"}
+      &#9679; {engine ? syncState : unavailable ? t.noLocal : t.loadingLocal}
     </a>
   );
-  const tempo = plan?.tempo === "sprint" ? "Sprint" : plan?.tempo === "recovery" ? "Recovery" : "Normal";
+  const tempo = TEMPO_LABELS[plan?.tempo ?? "normal"][lang];
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
-  const vaultLabel = vaultDisabled ? "Off" : vaultOpen ? "Unlocked" : "Locked";
+  const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
   const isMoreView = view === "hub" || view === "friends" || view === "prof" || view === "settings";
-  const moreItems: readonly { key: View; title: string; subtitle: string }[] = [
-    { key: "hub", title: "Hub", subtitle: "Game Hub & Raid" },
-    { key: "friends", title: "Friends", subtitle: vaultDisabled ? "Co-op & Diary" : "Co-op \u00b7 Vault" },
-    { key: "prof", title: "PROF", subtitle: "Skill Portfolio" },
-    { key: "settings", title: "Settings", subtitle: "Skins, Vault, Account" },
-  ];
+  const moreItems = secondaryViews.flatMap(([key, label]) => key === "reports" ? [] : [{
+    key, title: label[lang], subtitle: key === "friends" && vaultDisabled ? t.friendsOpen : t[key],
+  }]);
   const screens = {
     status: <Status profile={profile} name={plan?.playerName} local={local} tempo={tempo} vaultOpen={vaultOpen} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
@@ -123,11 +152,11 @@ function Shell() {
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <aside className="shell-sidebar">
-        <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">Paper Journal &middot; 8 Stats</span></header>
-        <nav className="shell-nav" aria-label="Main">
+        <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">{t.slogan}</span></header>
+        <nav className="shell-nav" aria-label={t.nav}>
           {sidebarViews.map(([key, label]) => (
             <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
-              <span aria-hidden="true" />{label}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; Vault</small>}
+              <span aria-hidden="true" />{label[lang]}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; {t.vaultShort}</small>}
             </a>
           ))}
           <button
@@ -138,28 +167,28 @@ function Shell() {
             data-active={isMoreView || moreOpen || undefined}
             onClick={() => setMoreOpen((open) => !open)}
           >
-            <span aria-hidden="true" className="shell-more-dots" />More
+            <span aria-hidden="true" className="shell-more-dots" />{t.more}
           </button>
         </nav>
         <Card className="shell-footer">
-          <p className="paper-kicker">Tempo &amp; Vault</p>
-          <p className="paper-pill">{tempo} &middot; Cheat Day {plan && cheatDayStatus(plan, new Date()) === "active" ? "On" : "Off"}</p>
+          <p className="paper-kicker">{t.tempoAndVault}</p>
+          <p className="paper-pill">{tempo} &middot; {plan && cheatDayStatus(plan, new Date()) === "active" ? t.cheatOn : t.cheatOff}</p>
           <p className="status-local" role="status">{local}</p>
-          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>Personal Vault: {vaultLabel}</a>
+          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>{t.vault}: {vaultLabel}</a>
         </Card>
       </aside>
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
-        {unavailable && !engine && <p className="shell-warning" role="alert">Local data is unavailable. Showing an empty profile; progress may not be saved.</p>}
+        {unavailable && !engine && <p className="shell-warning" role="alert">{t.warning}</p>}
         {screens[view]}
         {view === "status" && <WorkspacePreview profile={profile} />}
       </main>
       {moreOpen && (
         <>
           <div className="shell-sheet-backdrop mobile-only" onClick={() => setMoreOpen(false)} aria-hidden="true" />
-          <div id="mobile-more-sheet" className="shell-sheet mobile-only" role="dialog" aria-label="More screens">
+          <div id="mobile-more-sheet" className="shell-sheet mobile-only" role="dialog" aria-label={t.moreScreens}>
             <div className="shell-sheet-head">
-              <span className="paper-kicker">All Screens</span>
-              <button type="button" className="shell-sheet-close" aria-label="Close menu" onClick={() => setMoreOpen(false)}>&times;</button>
+              <span className="paper-kicker">{t.allScreens}</span>
+              <button type="button" className="shell-sheet-close" aria-label={t.close} onClick={() => setMoreOpen(false)}>&times;</button>
             </div>
             <div className="shell-sheet-grid">
               {moreItems.map(({ key, title, subtitle }) => (

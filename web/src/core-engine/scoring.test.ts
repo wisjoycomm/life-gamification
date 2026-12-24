@@ -46,6 +46,18 @@ test("evaluateRubricAnswer rejects short/spam entries and passes specific Vietna
   expect(thoughtful.criteria).toEqual({ specificity: 40, insight: 30, nextStep: 30 });
 });
 
+test("the same answer scores alike in English and Vietnamese", () => {
+  const pairs = [
+    ["Ran 5 km slower than last week because my legs felt heavy; tomorrow I'll sleep before 23:00.",
+      "Chạy 5 km chậm hơn tuần trước vì chân thấy nặng; ngày mai sẽ ngủ trước 23:00."],
+    ["Legs were tired, so I walked the last lap. I'll continue on Friday.",
+      "Chân mỏi nên mình đi bộ vòng cuối. Thứ Sáu sẽ tiếp tục."],
+    ["Read ten pages about sync and wrote a short summary today.",
+      "Đọc mười trang về đồng bộ và viết tóm tắt ngắn hôm nay."],
+  ];
+  for (const [en, vi] of pairs) expect(evaluateRubricAnswer(en).criteria, en).toEqual(evaluateRubricAnswer(vi).criteria);
+});
+
 test("evaluateQuizAttempt enforces 75% pass bar across MCQ and rubric questions", () => {
   const questions = [
     { id: "q1", kind: "mcq" as const, optionScores: [1, 0, 0.5] },

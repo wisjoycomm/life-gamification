@@ -64,9 +64,10 @@ test("generateDailyDeck builds deterministic 8-axis quests + 1 mystery card and 
   const profQuest = deckA.allQuests.find((q) => q.statKey === "PROF");
   const soulQuest = deckA.allQuests.find((q) => q.statKey === "SOUL");
   const chaQuest = deckA.allQuests.find((q) => q.statKey === "CHA");
-  expect(profQuest?.subtitle).toContain("Unity/C#");
-  expect(soulQuest?.subtitle).toContain("Hoàn thành game indie đầu tiên");
-  expect(chaQuest?.subtitle).toContain("2 liên hệ");
+  expect(profQuest?.subtitle.en).toContain("Suggested skill: Unity/C# · ");
+  expect(soulQuest?.subtitle.vi).toContain("Mục tiêu: Hoàn thành game indie đầu tiên · ");
+  expect(chaQuest?.subtitle.en).toContain("2 contacts");
+  expect(chaQuest?.subtitle.vi).toContain("2 liên hệ");
 
   const deckB = generateDailyDeck({
     profile: p,

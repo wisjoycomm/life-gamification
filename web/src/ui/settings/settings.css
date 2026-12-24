@@ -76,8 +76,9 @@
 
 .octagon-legend-chip {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 6px;
+  gap: 4px 6px;
   min-width: 0;
   padding: 6px 8px;
   border: 1px solid var(--border-hairline);
@@ -88,7 +89,8 @@
 }
 
 .octagon-legend-chip strong {
-  font: 700 11px/1 var(--font-metrics);
+  font: 700 10px/1 var(--font-metrics);
+  white-space: nowrap;
   color: var(--ink-primary);
 }
 
@@ -136,6 +138,15 @@
 .octagon-pill-btn:focus-visible {
   outline: 2px solid var(--ink-primary);
   outline-offset: 2px;
+}
+
+.language-switch {
+  display: flex;
+  gap: 6px;
+}
+
+.language-switch > button {
+  flex: 1;
 }
 
 .settings-skins {

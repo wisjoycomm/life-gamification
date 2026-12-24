@@ -1,17 +1,19 @@
+import type { LangText } from "../../core-engine/text";
+
 export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine";
 
 export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach";
 
-export const GARDEN_BIOMES: readonly { id: GardenBiome; label: string }[] = [
-  { id: "hills", label: "Hills" },
-  { id: "lake", label: "Lake" },
-  { id: "zen", label: "Zen" },
-  { id: "cliff", label: "Cliff" },
-  { id: "beach", label: "Beach" },
+export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText }[] = [
+  { id: "hills", label: { en: "Hills", vi: "Đồi cỏ" } },
+  { id: "lake", label: { en: "Lake", vi: "Hồ nước" } },
+  { id: "zen", label: { en: "Zen", vi: "Vườn Zen" } },
+  { id: "cliff", label: { en: "Cliff", vi: "Vách đá" } },
+  { id: "beach", label: { en: "Beach", vi: "Bãi biển" } },
 ];
 
 export type TreeColorVariant = {
-  name: string;
+  name: LangText;
   bark: readonly [number, number, number];
   foliage: readonly [number, number, number, number];
   adornmentKind: "flower" | "fruit";
@@ -85,6 +87,12 @@ export type TreeMutation =
 
 export type MutationRarity = "Rare" | "Epic" | "Mythic";
 
+export const RARITY_LABELS: Record<MutationRarity, LangText> = {
+  Rare: { en: "Rare", vi: "Hiếm" },
+  Epic: { en: "Epic", vi: "Sử thi" },
+  Mythic: { en: "Mythic", vi: "Thần thoại" },
+};
+
 export type GlowOrb = {
   x: number;
   y: number;
@@ -119,43 +127,41 @@ export const RARE_WONDER_CHANCE = 0.12;
 
 export const TREE_WONDERS: readonly {
   id: TreeWonderKind;
-  label: string;
-  short: string;
+  label: LangText;
   weight: number;
   summary: string;
 }[] = [
-  { id: "bird_nest", label: "Tổ Chim · Bird Nest", short: "Bird Nest", weight: 3, summary: "A woven twig nest with robin-blue eggs and a perched songbird" },
-  { id: "fairy_house", label: "Nhà Tiên · Fairy Hollow", short: "Fairy Hollow", weight: 2, summary: "A warm arched wooden door & glowing window tucked inside the trunk" },
-  { id: "fairy_lanterns", label: "Đèn Đom Đóm · Fairy Lanterns", short: "Fairy Lanterns", weight: 2.2, summary: "Tiny hanging dewdrops glowing along the outer boughs" },
-  { id: "glow_mushrooms", label: "Nấm Phát Sáng · Glow Mushrooms", short: "Glow Mushrooms", weight: 2.5, summary: "Luminous forest toadstools sprouting beside the roots" },
-  { id: "wind_chime", label: "Chuông Gió · Spirit Chime", short: "Wind Chime", weight: 2, summary: "A glass & jade wind chime swaying softly under a bough" },
-  { id: "owl_hollow", label: "Hốc Cú · Little Owl", short: "Little Owl", weight: 1.5, summary: "A cozy upper hollow with a wide-eyed golden owl peeking out" },
+  { id: "bird_nest", label: { en: "Bird Nest", vi: "Tổ Chim" }, weight: 3, summary: "A woven twig nest with robin-blue eggs and a perched songbird" },
+  { id: "fairy_house", label: { en: "Fairy Hollow", vi: "Nhà Tiên" }, weight: 2, summary: "A warm arched wooden door & glowing window tucked inside the trunk" },
+  { id: "fairy_lanterns", label: { en: "Fairy Lanterns", vi: "Đèn Đom Đóm" }, weight: 2.2, summary: "Tiny hanging dewdrops glowing along the outer boughs" },
+  { id: "glow_mushrooms", label: { en: "Glow Mushrooms", vi: "Nấm Phát Sáng" }, weight: 2.5, summary: "Luminous forest toadstools sprouting beside the roots" },
+  { id: "wind_chime", label: { en: "Wind Chime", vi: "Chuông Gió" }, weight: 2, summary: "A glass & jade wind chime swaying softly under a bough" },
+  { id: "owl_hollow", label: { en: "Little Owl", vi: "Hốc Cú" }, weight: 1.5, summary: "A cozy upper hollow with a wide-eyed golden owl peeking out" },
 ];
 
 export const TREE_MUTATIONS: readonly {
   id: Exclude<TreeMutation, "none">;
-  label: string;
-  short: string;
+  label: LangText;
   rarity: MutationRarity;
   weight: number;
   summary: string;
 }[] = [
-  { id: "twin_trunks", label: "Song Thụ · Twin Trunks", short: "Twin Trunks", rarity: "Rare", weight: 3, summary: "Dual curving trunks sharing an intertwined crown" },
-  { id: "windswept", label: "Bạt Phong · Windswept", short: "Windswept", rarity: "Rare", weight: 3, summary: "Coastal cliff bonsai swept dramatically by wind" },
-  { id: "twisted_spiral", label: "Long Mộc · Coiled Dragon", short: "Coiled Dragon", rarity: "Epic", weight: 2, summary: "S-coiled braided dragon trunk with cloud crown" },
-  { id: "lantern_canopy", label: "Đèn Trời · Lantern Canopy", short: "Lantern Canopy", rarity: "Epic", weight: 2, summary: "Overarching umbrella boughs hung with glowing lanterns" },
-  { id: "heart_arch", label: "Liên Lý · Heart Arch", short: "Heart Arch", rarity: "Epic", weight: 1.5, summary: "Twin trunks curving out and meeting in a luminous arch" },
-  { id: "ancient_banyan", label: "Cổ Thụ · Ancient Banyan", short: "Ancient Banyan", rarity: "Mythic", weight: 1, summary: "Monumental spirit trunk with cascading aerial roots & golden orbs" },
+  { id: "twin_trunks", label: { en: "Twin Trunks", vi: "Song Thụ" }, rarity: "Rare", weight: 3, summary: "Dual curving trunks sharing an intertwined crown" },
+  { id: "windswept", label: { en: "Windswept", vi: "Bạt Phong" }, rarity: "Rare", weight: 3, summary: "Coastal cliff bonsai swept dramatically by wind" },
+  { id: "twisted_spiral", label: { en: "Coiled Dragon", vi: "Long Mộc" }, rarity: "Epic", weight: 2, summary: "S-coiled braided dragon trunk with cloud crown" },
+  { id: "lantern_canopy", label: { en: "Lantern Canopy", vi: "Đèn Trời" }, rarity: "Epic", weight: 2, summary: "Overarching umbrella boughs hung with glowing lanterns" },
+  { id: "heart_arch", label: { en: "Heart Arch", vi: "Liên Lý" }, rarity: "Epic", weight: 1.5, summary: "Twin trunks curving out and meeting in a luminous arch" },
+  { id: "ancient_banyan", label: { en: "Ancient Banyan", vi: "Cổ Thụ" }, rarity: "Mythic", weight: 1, summary: "Monumental spirit trunk with cascading aerial roots & golden orbs" },
 ];
 
 export type ProceduralTree = {
   seed: number;
   species: TreeSpecies;
-  label: string;
-  variantName: string;
+  label: LangText;
+  variantName: LangText;
   barkStyle: BarkStyle;
   mutation: TreeMutation;
-  mutationLabel: string | null;
+  mutationLabel: LangText | null;
   mutationRarity: MutationRarity | null;
   colors: TreeColorVariant;
   branches: BranchSegment[];
@@ -166,7 +172,7 @@ export type ProceduralTree = {
   glowOrbs: GlowOrb[];
   wonders: TreeWonder[];
   rarity: MutationRarity | null;
-  rarityLabel: string | null;
+  rarityLabel: LangText | null;
   rootLeft: number;
   rootRight: number;
 };
@@ -183,16 +189,16 @@ export const AVERAGE_TREE_GROWTH_MINUTES = 300;
 
 export const TREE_SPECIES: readonly {
   id: TreeSpecies;
-  label: string;
-  short: string;
+  label: LangText;
+  short: LangText;
   growthMinutes: number;
   shapeSummary: string;
 }[] = [
-  { id: "oak", label: "Oak", short: "Oak", growthMinutes: 390, shapeSummary: "Tall stout trunk & broad spreading crown" },
-  { id: "blossom", label: "Blossom", short: "Blossom", growthMinutes: 210, shapeSummary: "Curving branches covered in 5-petal blooms" },
-  { id: "fruit", label: "Fruit Tree", short: "Fruit", growthMinutes: 270, shapeSummary: "Compact orchard dome heavy with hanging fruit" },
-  { id: "willow", label: "Willow", short: "Willow", growthMinutes: 300, shapeSummary: "Graceful arched crown & cascading leafy vines" },
-  { id: "pine", label: "Cedar Pine", short: "Pine", growthMinutes: 330, shapeSummary: "Straight leader with tiered conical boughs" },
+  { id: "oak", label: { en: "Oak", vi: "Cây sồi" }, short: { en: "Oak", vi: "Sồi" }, growthMinutes: 390, shapeSummary: "Tall stout trunk & broad spreading crown" },
+  { id: "blossom", label: { en: "Blossom", vi: "Cây hoa" }, short: { en: "Blossom", vi: "Hoa" }, growthMinutes: 210, shapeSummary: "Curving branches covered in 5-petal blooms" },
+  { id: "fruit", label: { en: "Fruit Tree", vi: "Cây ăn quả" }, short: { en: "Fruit", vi: "Ăn quả" }, growthMinutes: 270, shapeSummary: "Compact orchard dome heavy with hanging fruit" },
+  { id: "willow", label: { en: "Willow", vi: "Cây liễu" }, short: { en: "Willow", vi: "Liễu" }, growthMinutes: 300, shapeSummary: "Graceful arched crown & cascading leafy vines" },
+  { id: "pine", label: { en: "Cedar Pine", vi: "Cây thông" }, short: { en: "Pine", vi: "Thông" }, growthMinutes: 330, shapeSummary: "Straight leader with tiered conical boughs" },
 ];
 
 export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
@@ -202,7 +208,7 @@ export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
 export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> = {
   oak: [
     {
-      name: "Emerald Oak",
+      name: { en: "Emerald Oak", vi: "Sồi lục bảo" },
       bark: [0x5c4433, 0x3f2d21, 0x7d604b],
       foliage: [0x1c4a39, 0x2d6d50, 0x45966f, 0x7dcf9e],
       adornmentKind: "flower",
@@ -211,7 +217,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xd97706,
     },
     {
-      name: "Crimson Maple",
+      name: { en: "Crimson Maple", vi: "Phong đỏ thẫm" },
       bark: [0x543c39, 0x372523, 0x765853],
       foliage: [0x781d26, 0xa82a34, 0xd9483b, 0xf58458],
       adornmentKind: "fruit",
@@ -220,7 +226,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfff7ed,
     },
     {
-      name: "Golden Ginkgo",
+      name: { en: "Golden Ginkgo", vi: "Bạch quả vàng" },
       bark: [0x614e3d, 0x423428, 0x856d57],
       foliage: [0x926114, 0xba821b, 0xe0aa26, 0xf7d24c],
       adornmentKind: "fruit",
@@ -229,7 +235,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffffff,
     },
     {
-      name: "Autumn Copper",
+      name: { en: "Autumn Copper", vi: "Sồi thu ánh đồng" },
       bark: [0x573b2c, 0x3a261b, 0x795642],
       foliage: [0x7c3718, 0xa84c1f, 0xd46d2c, 0xf09c48],
       adornmentKind: "fruit",
@@ -238,7 +244,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfffbeb,
     },
     {
-      name: "Jade Banyan",
+      name: { en: "Jade Banyan", vi: "Đa ngọc bích" },
       bark: [0x5a4c42, 0x3b312a, 0x7a685b],
       foliage: [0x134e4a, 0x1d7066, 0x2c9c8c, 0x62cfb8],
       adornmentKind: "fruit",
@@ -247,7 +253,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfff1f2,
     },
     {
-      name: "Twilight Indigo",
+      name: { en: "Twilight Indigo", vi: "Sồi chàm hoàng hôn" },
       bark: [0x463d52, 0x2d2636, 0x635873],
       foliage: [0x29326b, 0x3b4991, 0x5669ba, 0x899fe3],
       adornmentKind: "flower",
@@ -258,7 +264,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
   ],
   blossom: [
     {
-      name: "Sakura Rose",
+      name: { en: "Sakura Rose", vi: "Anh đào hồng" },
       bark: [0x593d44, 0x3a262b, 0x7a5760],
       foliage: [0xc75c79, 0xe07b95, 0xf2a0b5, 0xfde0e8],
       adornmentKind: "flower",
@@ -267,7 +273,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfacc15,
     },
     {
-      name: "Wisteria Violet",
+      name: { en: "Wisteria Violet", vi: "Tử đằng tím" },
       bark: [0x524256, 0x362a39, 0x725e78],
       foliage: [0x543884, 0x714fae, 0x9474d1, 0xc3adeb],
       adornmentKind: "flower",
@@ -276,7 +282,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfef08a,
     },
     {
-      name: "Flame Poinciana",
+      name: { en: "Flame Poinciana", vi: "Phượng vĩ đỏ" },
       bark: [0x573f33, 0x3a2920, 0x785949],
       foliage: [0x1f593b, 0x2f7d52, 0x48a36c, 0x78c78d],
       adornmentKind: "flower",
@@ -285,7 +291,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfef08a,
     },
     {
-      name: "Golden Cassia",
+      name: { en: "Golden Cassia", vi: "Muồng hoàng yến" },
       bark: [0x5d4b37, 0x3f3223, 0x806950],
       foliage: [0x275d3b, 0x388253, 0x52a86e, 0x86d195],
       adornmentKind: "flower",
@@ -294,7 +300,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xf97316,
     },
     {
-      name: "Azure Jacaranda",
+      name: { en: "Azure Jacaranda", vi: "Phượng tím" },
       bark: [0x4c4759, 0x322e3c, 0x6b647c],
       foliage: [0x3b429f, 0x525cc7, 0x7580e6, 0xaab4fc],
       adornmentKind: "flower",
@@ -303,7 +309,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfef9c3,
     },
     {
-      name: "Ivory Magnolia",
+      name: { en: "Ivory Magnolia", vi: "Mộc lan ngà" },
       bark: [0x5c4c45, 0x3f332d, 0x7c6860],
       foliage: [0x1b4d3e, 0x296b57, 0x3b9177, 0x6cc4a8],
       adornmentKind: "flower",
@@ -314,7 +320,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
   ],
   fruit: [
     {
-      name: "Ruby Apple",
+      name: { en: "Ruby Apple", vi: "Táo hồng ngọc" },
       bark: [0x5a3e2e, 0x3b281c, 0x7c5944],
       foliage: [0x1e4d33, 0x2d6e49, 0x439664, 0x78c790],
       adornmentKind: "fruit",
@@ -323,7 +329,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffe4e6,
     },
     {
-      name: "Mandarin Citrus",
+      name: { en: "Mandarin Citrus", vi: "Quýt hồng" },
       bark: [0x594230, 0x3a2b1e, 0x785b44],
       foliage: [0x1b4a34, 0x2a6b4a, 0x3e9165, 0x6ec292],
       adornmentKind: "fruit",
@@ -332,7 +338,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfff7ed,
     },
     {
-      name: "Sunburst Lemon",
+      name: { en: "Sunburst Lemon", vi: "Chanh vàng" },
       bark: [0x5c4836, 0x3e3023, 0x7d644d],
       foliage: [0x245736, 0x357a4c, 0x4ca366, 0x82cf8f],
       adornmentKind: "fruit",
@@ -341,7 +347,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffffff,
     },
     {
-      name: "Velvet Peach",
+      name: { en: "Velvet Peach", vi: "Đào nhung" },
       bark: [0x573c38, 0x3a2623, 0x785650],
       foliage: [0x22543e, 0x337557, 0x499c74, 0x7fd1a5],
       adornmentKind: "fruit",
@@ -350,7 +356,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfff1f2,
     },
     {
-      name: "Royal Plum",
+      name: { en: "Royal Plum", vi: "Mận hoàng gia" },
       bark: [0x4c3a44, 0x31242b, 0x6b5360],
       foliage: [0x1a473f, 0x28695c, 0x3b917f, 0x6dc4b0],
       adornmentKind: "fruit",
@@ -359,7 +365,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xf3e8ff,
     },
     {
-      name: "Golden Pear",
+      name: { en: "Golden Pear", vi: "Lê vàng" },
       bark: [0x594635, 0x3b2e22, 0x7a624b],
       foliage: [0x265432, 0x397848, 0x52a362, 0x88d18f],
       adornmentKind: "fruit",
@@ -370,7 +376,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
   ],
   willow: [
     {
-      name: "Jade Willow",
+      name: { en: "Jade Willow", vi: "Liễu ngọc bích" },
       bark: [0x57483b, 0x3a2f26, 0x786554],
       foliage: [0x1d4d3e, 0x2d7059, 0x459978, 0x7cd1a8],
       adornmentKind: "flower",
@@ -379,7 +385,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffffff,
     },
     {
-      name: "Golden Willow",
+      name: { en: "Golden Willow", vi: "Liễu vàng" },
       bark: [0x614e3a, 0x423426, 0x826b52],
       foliage: [0x4d6b1f, 0x71942c, 0x99bf3f, 0xcbe86b],
       adornmentKind: "flower",
@@ -388,7 +394,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xf59e0b,
     },
     {
-      name: "Blossom Willow",
+      name: { en: "Blossom Willow", vi: "Liễu hoa" },
       bark: [0x543c44, 0x37262c, 0x745560],
       foliage: [0x24594c, 0x367d6a, 0x50a68d, 0x86d4ba],
       adornmentKind: "flower",
@@ -397,7 +403,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfef08a,
     },
     {
-      name: "Moonlight Willow",
+      name: { en: "Moonlight Willow", vi: "Liễu ánh trăng" },
       bark: [0x474a5c, 0x2e303d, 0x656982],
       foliage: [0x1e4e5f, 0x2c7085, 0x4199b0, 0x75cfe0],
       adornmentKind: "flower",
@@ -408,7 +414,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
   ],
   pine: [
     {
-      name: "Forest Cedar",
+      name: { en: "Forest Cedar", vi: "Tuyết tùng rừng" },
       bark: [0x573b2c, 0x3a261b, 0x785440],
       foliage: [0x143d32, 0x1e5c4a, 0x2e8267, 0x59b895],
       adornmentKind: "fruit",
@@ -417,7 +423,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfef3c7,
     },
     {
-      name: "Blue Spruce",
+      name: { en: "Blue Spruce", vi: "Vân sam xanh" },
       bark: [0x4c423b, 0x322b26, 0x6b5d54],
       foliage: [0x183c4f, 0x245a73, 0x357d9c, 0x62add1],
       adornmentKind: "fruit",
@@ -426,7 +432,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xf0f9ff,
     },
     {
-      name: "Golden Larch",
+      name: { en: "Golden Larch", vi: "Thông rụng lá vàng" },
       bark: [0x5e4736, 0x402f23, 0x80634c],
       foliage: [0x6e5418, 0x997521, 0xc79b30, 0xf2c952],
       adornmentKind: "fruit",
@@ -435,7 +441,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xfffbeb,
     },
     {
-      name: "Jade Cypress",
+      name: { en: "Jade Cypress", vi: "Bách ngọc bích" },
       bark: [0x4e4237, 0x332b23, 0x6e5e4f],
       foliage: [0x13473a, 0x1c6956, 0x2b9176, 0x56c4a4],
       adornmentKind: "fruit",
@@ -477,13 +483,13 @@ function range(rng: () => number, min: number, max: number): number {
   return min + rng() * (max - min);
 }
 
-export function growthStageLabel(progress: number, _hasSession: boolean, grownDone: boolean): string {
-  if (grownDone || progress >= 0.88) return "Mature";
-  if (progress < 0.04) return "Seed";
-  if (progress < 0.16) return "Sprout";
-  if (progress < 0.36) return "Sapling";
-  if (progress < 0.64) return "Branching";
-  return "Lush";
+export function growthStageLabel(progress: number, _hasSession: boolean, grownDone: boolean): LangText {
+  if (grownDone || progress >= 0.88) return { en: "Mature", vi: "Trưởng thành" };
+  if (progress < 0.04) return { en: "Seed", vi: "Hạt giống" };
+  if (progress < 0.16) return { en: "Sprout", vi: "Nảy mầm" };
+  if (progress < 0.36) return { en: "Sapling", vi: "Cây non" };
+  if (progress < 0.64) return { en: "Branching", vi: "Ra nhánh" };
+  return { en: "Lush", vi: "Sum suê" };
 }
 
 const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
@@ -1231,7 +1237,7 @@ export function generateProceduralTree(
         if (depth === 1 && Math.abs(cx) > 10 * scale) maybePushAerial(cx, cy);
       } else if (mutation === "twisted_spiral") {
         if (depth >= 1 && depth <= 2 && Math.abs(x1) > 16 * scale) maybePushAerial(x1, y1);
-      } else if (species === "oak" && colors.name === "Jade Banyan" && maxDepth >= 4 && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 * scale && aerialRoots.length < 5) {
+      } else if (species === "oak" && colors.name.en === "Jade Banyan" && maxDepth >= 4 && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 * scale && aerialRoots.length < 5) {
         maybePushAerial(x1, y1);
       }
 
@@ -1699,13 +1705,16 @@ export function generateProceduralTree(
         ? "Rare"
         : null;
 
-  const labelParts: string[] = [];
-  if (mutationMeta) labelParts.push(mutationMeta.short);
+  const labelParts: LangText[] = [];
+  if (mutationMeta) labelParts.push(mutationMeta.label);
   for (const w of wonders) {
     const meta = getWonderMeta(w.kind);
-    if (meta) labelParts.push(meta.short);
+    if (meta) labelParts.push(meta.label);
   }
-  const rarityLabel = labelParts.length > 0 ? labelParts.join(" \u00b7 ") : null;
+  const rarityLabel: LangText | null = labelParts.length > 0 ? {
+    en: labelParts.map((part) => part.en).join(" \u00b7 "),
+    vi: labelParts.map((part) => part.vi).join(" \u00b7 "),
+  } : null;
 
   return {
     seed: safeSeed,

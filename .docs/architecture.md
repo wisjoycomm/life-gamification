@@ -42,7 +42,7 @@ User Taps Action
 
 **Opening without a connection** (`web/src/app/sw.ts`): on the first visit the service worker stores the build's files and the start page. Pages come from the network first, so a new version shows on the next load. Without a network any address opens the start page, which holds every screen.
 
-**What an account holds:** stats, XP, level, Mana, the `PROF` portfolio and Hub runs. The weekly plan, focus garden, journal, vault and player name stay on the device. `web/src/store/backup.ts` saves and restores those; restoring a backup disconnects the account.
+**What an account holds:** stats, XP, level, Mana, the `PROF` portfolio and Hub runs. The weekly plan, focus garden, journal, vault and player name stay on the device. `web/src/store/backup.ts` saves and restores those; restoring a backup disconnects the account. The chosen language also stays on the device, and is not in a backup.
 
 **Limits to know:**
 - The server counts intents, never totals. A character whose intents were already sent to one account cannot be moved to a new account or a new server.

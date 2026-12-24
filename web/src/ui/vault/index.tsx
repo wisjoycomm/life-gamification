@@ -1,6 +1,8 @@
 "use client";
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useLang } from "../../config/language";
+import type { LangText } from "../../core-engine/text";
 import { createVault, createVaultSession, type Biometric, type Scope, type VaultSetup } from "../../vault";
 import { Button, ButtonLink, Card } from "../primitives";
 import {
@@ -133,6 +135,53 @@ function VaultAccount({ accountId, biometric, children }: { accountId: string; b
 
 export const useVault = () => useContext(Vault);
 
+const text = {
+  en: {
+    title: "Personal Vault", off: "Vault off", sessionLocked: "Session-locked vault",
+    offHint: "Personal Vault lock is turned off. Your CHA Relationship Diary and SOUL Chronicle open directly without a password.",
+    hint: "Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List).",
+    keepKey: "Save this recovery key somewhere safe. It will only be shown once.", keptKey: "I saved my recovery key",
+    openFriends: "Open Friends Diary", openSoul: "Open SOUL Chronicle", openSettings: "Open Settings", openProf: "Open PROF Portfolio",
+    enable: "Enable Personal Vault", lock: "Lock Vault",
+    biometric: "Unlock with Face ID / Fingerprint", noBiometric: "Biometric unlock is not enrolled on this device.",
+    loading: "Loading vault...", unavailable: "Vault storage is unavailable.",
+    recoveryKey: "Recovery key", password: "Or enter vault password", newPassword: "Create a vault password",
+    unlock: "Unlock", create: "Create", usePassword: "Use vault password", useRecovery: "Use recovery key",
+    skip: "Skip Vault (Use without password)", skipHint: "Store Friends & SOUL locally without a password. You can turn Vault on anytime in Settings.",
+    offNotes: ["Stored locally on this device (unencrypted)", "Enable Personal Vault anytime in Settings"],
+    notes: ["WebAuthn + AES-256-GCM encryption", "Key lives in RAM only \u2014 wiped on exit"],
+    errors: {
+      create: "Could not create the vault. Try again.",
+      unlock: "Could not unlock. Check your credentials and try again.",
+      finish: "Could not finish creating the vault. Try again.",
+      skip: "Could not skip the vault. Try again.",
+      enable: "Could not enable the vault. Try again.",
+    },
+  },
+  vi: {
+    title: "Kho cá nhân", off: "Kho đang tắt", sessionLocked: "Kho khóa theo phiên",
+    offHint: "Khóa Kho cá nhân đang tắt. Nhật ký quan hệ CHA và Nhật ký SOUL mở thẳng, không cần mật khẩu.",
+    hint: "Bảo vệ Nhật ký quan hệ CHA và Nhật ký SOUL (nguyên tắc sống, mục tiêu, Bucket List).",
+    keepKey: "Hãy cất khóa khôi phục này ở nơi an toàn. Khóa chỉ hiện một lần.", keptKey: "Tôi đã cất khóa khôi phục",
+    openFriends: "Mở nhật ký bạn bè", openSoul: "Mở Nhật ký SOUL", openSettings: "Mở Cài đặt", openProf: "Mở Hồ sơ PROF",
+    enable: "Bật Kho cá nhân", lock: "Khóa kho",
+    biometric: "Mở khóa bằng Face ID / Vân tay", noBiometric: "Máy này chưa đăng ký mở khóa bằng sinh trắc học.",
+    loading: "Đang tải kho...", unavailable: "Không dùng được bộ nhớ của kho.",
+    recoveryKey: "Khóa khôi phục", password: "Hoặc nhập mật khẩu kho", newPassword: "Tạo mật khẩu kho",
+    unlock: "Mở khóa", create: "Tạo", usePassword: "Dùng mật khẩu kho", useRecovery: "Dùng khóa khôi phục",
+    skip: "Bỏ qua kho (dùng không mật khẩu)", skipHint: "Lưu Bạn bè & SOUL trên máy mà không có mật khẩu. Bạn có thể bật kho bất cứ lúc nào trong Cài đặt.",
+    offNotes: ["Lưu trên máy này (không mã hóa)", "Bật Kho cá nhân bất cứ lúc nào trong Cài đặt"],
+    notes: ["Mã hóa WebAuthn + AES-256-GCM", "Khóa chỉ nằm trong RAM, bị xóa khi thoát"],
+    errors: {
+      create: "Không tạo được kho. Hãy thử lại.",
+      unlock: "Không mở khóa được. Hãy kiểm tra lại mật khẩu hoặc khóa rồi thử lại.",
+      finish: "Chưa tạo xong kho. Hãy thử lại.",
+      skip: "Không bỏ qua kho được. Hãy thử lại.",
+      enable: "Không bật được kho. Hãy thử lại.",
+    },
+  },
+};
+
 export function VaultGate({ children, embedded = false }: { children: ReactNode; embedded?: boolean }) {
   const vault = useVault();
   return vault && !vault.recoveryPhrase && (vault.disabled === true || vault.unlocked)
@@ -141,10 +190,11 @@ export function VaultGate({ children, embedded = false }: { children: ReactNode;
 }
 
 export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {}) {
+  const t = text[useLang()];
   const vault = useVault();
   const passwordId = useId();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<keyof typeof text.en.errors>();
   const [recovery, setRecovery] = useState(false);
   const setup = vault?.setup;
   const disabled = vault?.disabled;
@@ -152,9 +202,9 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
   async function unlock(method: Parameters<Access["open"]>[0], secret?: string) {
     if (!vault || busy) return;
     setBusy(true);
-    setError("");
+    setError(undefined);
     try { await vault.open(method, secret); }
-    catch { setError(!setup ? "Could not create the vault. Try again." : "Could not unlock. Check your credentials and try again."); }
+    catch { setError(setup ? "unlock" : "create"); }
     finally { setBusy(false); }
   }
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -166,96 +216,97 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
   async function confirmRecovery() {
     if (!vault || busy) return;
     setBusy(true);
-    setError("");
+    setError(undefined);
     try { await vault.confirmRecovery(); }
-    catch { setError("Could not finish creating the vault. Try again."); }
+    catch { setError("finish"); }
     finally { setBusy(false); }
   }
   async function skipVault() {
     if (!vault || busy || setup) return;
     setBusy(true);
-    setError("");
+    setError(undefined);
     try { await vault.disableVault(); }
-    catch { setError("Could not skip the vault. Try again."); }
+    catch { setError("skip"); }
     finally { setBusy(false); }
   }
   async function turnOnVault() {
     if (!vault || busy) return;
     setBusy(true);
-    setError("");
+    setError(undefined);
     try { await vault.enableVault(); }
-    catch { setError("Could not enable the vault. Try again."); }
+    catch { setError("enable"); }
     finally { setBusy(false); }
   }
   const card = (
     <Card className="paper-lock-card">
-      <p className="paper-badge indigo">{disabled ? "Vault off" : "Session-locked vault"}</p>
+      <p className="paper-badge indigo">{disabled ? t.off : t.sessionLocked}</p>
       <svg width="68" height="76" viewBox="0 0 68 76" aria-hidden="true" className="paper-lock-icon">
         <rect x="9" y="2" width="50" height="51" rx="22" fill="none" stroke="currentColor" strokeWidth="3" />
         <rect y="26" width="68" height="50" rx="10" fill="currentColor" />
         <circle cx="34" cy="51" r="6" fill="var(--bg-card)" />
       </svg>
-      {embedded ? <h2>Personal Vault</h2> : <h1>Personal Vault</h1>}
-      <p className="paper-lock-description">
-        {disabled
-          ? "Personal Vault lock is turned off. Your CHA Relationship Diary and SOUL Chronicle open directly without a password."
-          : "Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List)."}
-      </p>
+      {embedded ? <h2>{t.title}</h2> : <h1>{t.title}</h1>}
+      <p className="paper-lock-description">{disabled ? t.offHint : t.hint}</p>
       {vault?.recoveryPhrase ? <div className="paper-form">
-        <p>Save this recovery key somewhere safe. It will only be shown once.</p>
+        <p>{t.keepKey}</p>
         <code className="paper-note">{vault.recoveryPhrase}</code>
-        <Button disabled={busy} onClick={() => void confirmRecovery()}>I saved my recovery key</Button>
+        <Button disabled={busy} onClick={() => void confirmRecovery()}>{t.keptKey}</Button>
       </div> : disabled ? <div className="paper-form paper-vault-links">
-        <ButtonLink href="#friends" className="paper-secondary">Open Friends Diary &rarr;</ButtonLink>
-        <ButtonLink href="#soul" className="paper-secondary">Open SOUL Chronicle &rarr;</ButtonLink>
-        <ButtonLink href="#settings" className="paper-secondary">Open Settings &rarr;</ButtonLink>
-        <Button disabled={busy} onClick={() => void turnOnVault()}>Enable Personal Vault</Button>
+        <ButtonLink href="#friends" className="paper-secondary">{t.openFriends} &rarr;</ButtonLink>
+        <ButtonLink href="#soul" className="paper-secondary">{t.openSoul} &rarr;</ButtonLink>
+        <ButtonLink href="#settings" className="paper-secondary">{t.openSettings} &rarr;</ButtonLink>
+        <Button disabled={busy} onClick={() => void turnOnVault()}>{t.enable}</Button>
       </div> : vault?.unlocked ? <div className="paper-form paper-vault-links">
-        <ButtonLink href="#soul" className="paper-secondary">Open SOUL Chronicle &rarr;</ButtonLink>
-        <ButtonLink href="#friends" className="paper-secondary">Open Friends Diary &rarr;</ButtonLink>
-        <ButtonLink href="#prof" className="paper-secondary">Open PROF Portfolio &rarr;</ButtonLink>
-        <Button onClick={vault.lock}>Lock Vault</Button>
+        <ButtonLink href="#soul" className="paper-secondary">{t.openSoul} &rarr;</ButtonLink>
+        <ButtonLink href="#friends" className="paper-secondary">{t.openFriends} &rarr;</ButtonLink>
+        <ButtonLink href="#prof" className="paper-secondary">{t.openProf} &rarr;</ButtonLink>
+        <Button onClick={vault.lock}>{t.lock}</Button>
       </div> : <>
         <Button className="paper-biometric" disabled={!ready || !setup || !vault?.biometric || busy} onClick={() => void unlock("biometric")}>
-          Unlock with Face ID / Fingerprint
+          {t.biometric}
         </Button>
-        {!vault?.biometric && <p className="paper-meta">Biometric unlock is not enrolled on this device.</p>}
-        {!ready ? <p role="status">{vault?.session && vault.accountId.trim() ? "Loading vault..." : "Vault storage is unavailable."}</p> :
+        {!vault?.biometric && <p className="paper-meta">{t.noBiometric}</p>}
+        {!ready ? <p role="status">{vault?.session && vault.accountId.trim() ? t.loading : t.unavailable}</p> :
           <form className="paper-form paper-lock-password" onSubmit={submit}>
-            <label htmlFor={passwordId}>{recovery ? "Recovery key" : setup ? "Or enter vault password" : "Create a vault password"}</label>
+            <label htmlFor={passwordId}>{recovery ? t.recoveryKey : setup ? t.password : t.newPassword}</label>
             <div className="paper-lock-input-row">
               <input id={passwordId} key={String(recovery)} name="secret" type="password" className="ui-input"
-                placeholder={recovery ? "Recovery key..." : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"}
+                placeholder={recovery ? `${t.recoveryKey}...` : "\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022"}
                 required disabled={busy}
                 autoComplete={!setup ? "new-password" : recovery ? "off" : "current-password"} />
-              <Button type="submit" className="paper-secondary" disabled={busy}>{setup ? "Unlock" : "Create"}</Button>
+              <Button type="submit" className="paper-secondary" disabled={busy}>{setup ? t.unlock : t.create}</Button>
             </div>
             {setup && <Button className="paper-secondary paper-recovery-button" disabled={busy} onClick={() => setRecovery(value => !value)}>
-              {recovery ? "Use vault password" : "Use recovery key"}
+              {recovery ? t.usePassword : t.useRecovery}
             </Button>}
           </form>}
         {ready && !setup && <div className="paper-lock-skip">
           <Button className="paper-secondary" disabled={busy} onClick={() => void skipVault()}>
-            Skip Vault (Use without password)
+            {t.skip}
           </Button>
-          <p className="paper-meta">Store Friends &amp; SOUL locally without a password. You can turn Vault on anytime in Settings.</p>
+          <p className="paper-meta">{t.skipHint}</p>
         </div>}
       </>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t.errors[error]}</p>}
       <div className="paper-note paper-lock-secnote">
-        {disabled ? <>
-          <p>&bull; Stored locally on this device (unencrypted)</p>
-          <p>&bull; Enable Personal Vault anytime in Settings</p>
-        </> : <>
-          <p>&bull; WebAuthn + AES-256-GCM encryption</p>
-          <p>&bull; Key lives in RAM only &mdash; wiped on exit</p>
-        </>}
+        {(disabled ? t.offNotes : t.notes).map(note => <p key={note}>&bull; {note}</p>)}
       </div>
     </Card>
   );
-  if (embedded) return <div className="paper-lock-inline" aria-label="Personal Vault">{card}</div>;
-  return <section className="paper-screen paper-lock" aria-label="Personal Vault">{card}</section>;
+  if (embedded) return <div className="paper-lock-inline" role="group" aria-label={t.title}>{card}</div>;
+  return <section className="paper-screen paper-lock" aria-label={t.title}>{card}</section>;
 }
+
+const documentErrors = {
+  readPlain: { en: "Could not read the local document.", vi: "Không đọc được tài liệu trên máy." },
+  read: { en: "Could not read the encrypted document.", vi: "Không đọc được tài liệu đã mã hóa." },
+  conflict: {
+    en: "This document changed in another tab. Reopen this screen before saving again.",
+    vi: "Tài liệu này đã thay đổi ở một tab khác. Hãy mở lại màn hình này trước khi lưu tiếp.",
+  },
+  savePlain: { en: "Could not save the local document. Try again.", vi: "Chưa lưu được tài liệu trên máy. Hãy thử lại." },
+  save: { en: "Could not save the encrypted document. Try again.", vi: "Chưa lưu được tài liệu đã mã hóa. Hãy thử lại." },
+};
 
 // Use only inside VaultGate: lock unmounts the document, including unsaved form inputs.
 export function useVaultDocument<T>(scope: Scope, initial: T) {
@@ -265,7 +316,7 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
   const disabled = vault?.disabled === true;
   const [data, setData] = useState<T>();
   const revision = useRef<{ iv?: string } | null>(null);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<LangText>();
   const [saving, setSaving] = useState(false);
   const active = useRef(false);
   const writing = useRef(false);
@@ -290,7 +341,7 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
           revision.current = { iv: entry?.ivB64 };
           setData(next);
         }
-      } catch { if (!cancelled) setError(disabled ? "Could not read the local document." : "Could not read the encrypted document."); }
+      } catch { if (!cancelled) setError(disabled ? documentErrors.readPlain : documentErrors.read); }
     })();
     return () => { active.current = false; cancelled = true; revision.current = null; };
   }, [accountId, disabled, initial, scope, session]);
@@ -301,7 +352,7 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
     if (!disabled && (!session || session.locked)) return false;
     writing.current = true;
     setSaving(true);
-    setError("");
+    setError(undefined);
     const key: [string, Scope] = [accountId, scope];
     try {
       if (disabled) {
@@ -324,8 +375,7 @@ export function useVaultDocument<T>(scope: Scope, initial: T) {
       return true;
     } catch (reason) {
       if (active.current && (disabled || !session?.locked)) setError(reason instanceof Error && reason.message === "Conflict"
-        ? "This document changed in another tab. Reopen this screen before saving again."
-        : disabled ? "Could not save the local document. Try again." : "Could not save the encrypted document. Try again.");
+        ? documentErrors.conflict : disabled ? documentErrors.savePlain : documentErrors.save);
       return false;
     } finally {
       writing.current = false;

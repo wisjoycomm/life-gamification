@@ -100,7 +100,7 @@ it("sends nothing without an account", async () => {
   await act(focus());
   await sync(true);
   expect(server.calls).toEqual([]);
-  expect(syncLabel(useSync.getState(), 1)).toBe("Local ready");
+  expect(syncLabel(useSync.getState(), 1, "en")).toBe("Local ready");
 });
 
 it("moves the character of a device into a new account without asking", async () => {
@@ -112,7 +112,7 @@ it("moves the character of a device into a new account without asking", async ()
   expect(onServer("  Player@Example.com ")).toEqual([1.1, 1, 90]);
   expect(stats()).toEqual([1.1, 1, 90]);
   expect(await waiting()).toBe(0);
-  expect(syncLabel(useSync.getState(), 0)).toBe("Sync on");
+  expect(syncLabel(useSync.getState(), 0, "en")).toBe("Sync on");
 });
 
 it("brings the character to an empty device, and onboarding is skipped", async () => {
@@ -150,7 +150,7 @@ it("adds up what two devices did and reports the quest both of them finished", a
   expect(onServer()).toEqual([1.1, 1, 90]);
   expect(await waiting()).toBe(0);
   expect((await db.sync.get("main"))!.rejected).toMatchObject([{ intent: { kind: "quest_complete" }, reason: "already_claimed" }]);
-  expect(syncLabel(useSync.getState(), 0)).toBe("Sync on \u00b7 1 not accepted");
+  expect(syncLabel(useSync.getState(), 0, "en")).toBe("Sync on \u00b7 1 not accepted");
 });
 
 it("keeps actions while the server is away and sends them in batches later", async () => {
@@ -160,7 +160,8 @@ it("keeps actions while the server is away and sends them in batches later", asy
   const before = stats();
   await sync();
   expect(useSync.getState()).toMatchObject({ problem: "offline", busy: false });
-  expect(syncLabel(useSync.getState(), 70)).toBe("Offline \u00b7 70 waiting");
+  expect(syncLabel(useSync.getState(), 70, "en")).toBe("Offline \u00b7 70 waiting");
+  expect(syncLabel(useSync.getState(), 70, "vi")).toBe("Mất kết nối \u00b7 70 mục đang chờ");
   expect(stats()).toEqual(before);
   server.fail = undefined;
   await sync();
@@ -194,7 +195,7 @@ it("asks to sign in again when the session ended, then sends what waited", async
   await act(focus());
   await sync();
   expect(useSync.getState()).toMatchObject({ problem: null, link: { signedIn: false } });
-  expect(syncLabel(useSync.getState(), 1)).toBe("Signed out \u00b7 1 waiting");
+  expect(syncLabel(useSync.getState(), 1, "en")).toBe("Signed out \u00b7 1 waiting");
   expect(await login()).toEqual({});
   expect(onServer()).toEqual([1.1, 1, 0]);
 });

@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { useLang } from "../../config/language";
 import { backupMaxBytes, parseBackup, restoreBackup, type Backup } from "../../store/backup";
 import { pauseSync, reloadOtherTabs, useSync } from "../../store/syncWorker";
 import { Button } from "../primitives";
@@ -16,7 +17,7 @@ const text = {
   },
   vi: {
     pick: "Khôi phục từ file sao lưu",
-    found: (date: string, level: number | undefined) => `Bản sao lưu ngày ${date}${level ? ` \u00b7 Lv.${level}` : ""}. Khôi phục sẽ thay toàn bộ dữ liệu trên máy này.`,
+    found: (date: string, level: number | undefined) => `Bản sao lưu lúc ${date}${level ? ` \u00b7 Lv.${level}` : ""}. Khôi phục sẽ thay toàn bộ dữ liệu trên máy này.`,
     signIn: "Sau đó bạn cần đăng nhập lại tài khoản.",
     confirm: "Thay và khôi phục", cancel: "Hủy", busy: "Đang khôi phục\u2026",
     invalid: "File này không phải bản sao lưu LifeOS hợp lệ. Dữ liệu chưa bị thay đổi.",
@@ -24,25 +25,26 @@ const text = {
   },
 };
 
-export function RestoreBackup({ lang = "en" }: { lang?: keyof typeof text }) {
+export function RestoreBackup() {
+  const lang = useLang();
   const t = text[lang];
   const inputId = useId();
   const linked = useSync((state) => state.link !== null);
   const [backup, setBackup] = useState<Backup | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<"invalid" | "failed">();
 
   async function pick(input: HTMLInputElement) {
     const file = input.files?.[0];
     input.value = ""; // Let the same file be picked again.
     if (!file) return;
-    setError("");
+    setError(undefined);
     setBackup(null);
     try {
       if (file.size > backupMaxBytes) throw new Error("Too large");
       setBackup(parseBackup(await file.text()));
     } catch {
-      setError(t.invalid);
+      setError("invalid");
     }
   }
 
@@ -57,7 +59,7 @@ export function RestoreBackup({ lang = "en" }: { lang?: keyof typeof text }) {
       window.location.reload();
     } catch {
       resumeSync();
-      setError(t.failed);
+      setError("failed");
       setBackup(null);
       setBusy(false);
     }
@@ -77,7 +79,7 @@ export function RestoreBackup({ lang = "en" }: { lang?: keyof typeof text }) {
           </div>
         </div>
       )}
-      {error && <p role="alert">{error}</p>}
+      {error && <p role="alert">{t[error]}</p>}
     </div>
   );
 }

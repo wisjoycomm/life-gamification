@@ -2,7 +2,7 @@
 
 A local-first web app that turns real life into a role-playing game. You finish quests and focus sessions, and eight real-life stats grow: strength, endurance, mobility, thinking, self-control, craft, relationships and purpose.
 
-It opens without a connection, installs like an app and needs no account. An account is optional and lets several devices share one character.
+It opens without a connection, installs like an app and needs no account. An account is optional and lets several devices share one character. The app is in English and Vietnamese.
 
 ## Run it
 
@@ -59,6 +59,8 @@ cd server && gofmt -l . && go vet ./... && go test ./...
 | `design/` | Screen designs |
 
 The game rules exist twice, in `web/src/core-engine/` and `server/internal/engine/`. Change a rule in both, and add the case to `spec/`.
+
+Every text a player sees is written in both languages, next to the screen that shows it. How to add one: [Languages](.docs/ui-design.md#languages).
 
 ## License
 

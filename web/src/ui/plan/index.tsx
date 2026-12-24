@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useLang } from "../../config/language";
 import { STAT_KEYS, type StatKey } from "../../core-engine";
-import type { DailyQuest } from "../../core-engine/quest-generator";
+import { TEMPO_LABELS, type DailyQuest, type TempoMode } from "../../core-engine/quest-generator";
 import {
   calculateActionXp,
   computeDailyScore,
@@ -10,33 +11,72 @@ import {
   PROOF_MULTIPLIER,
   type ProofType,
 } from "../../core-engine/scoring";
+import type { LangText } from "../../core-engine/text";
 import { cheatDayStatus, localDay, planDeck, usePlanStore, weeklyQuota, type DailyQuestCompletion } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { Button, Card, StatValue, TextField } from "../primitives";
 import { blankProfile, decimal, summarizeStats } from "../status/status-data";
 import "./plan.css";
 
-const tempos = { normal: "Normal", sprint: "Sprint", recovery: "Recovery" } as const;
-const HASH_LABELS: Record<string, string> = {
-  "#focus": "Mở Focus Garden",
-  "#soul": "Mở SOUL",
-  "#friends": "Mở Friends",
-  "#prof": "Mở PROF",
-  "#hub": "Mở Hub",
-  "#reports": "Xem Reports",
+const HASH_LABELS: Record<string, LangText> = {
+  "#focus": { en: "Open Focus Garden", vi: "Mở Focus Garden" },
+  "#soul": { en: "Open SOUL", vi: "Mở SOUL" },
+  "#friends": { en: "Open Friends", vi: "Mở Bạn bè" },
+  "#prof": { en: "Open PROF", vi: "Mở PROF" },
+  "#hub": { en: "Open Hub", vi: "Mở Hub" },
+  "#reports": { en: "Open Reports", vi: "Xem Báo cáo" },
 };
 
-const PROOF_OPTIONS: { id: ProofType; label: string }[] = [
-  { id: "timer_output", label: "Timer / Output (1.0×)" },
-  { id: "quiz_rubric", label: "Phản tư Rubric (1.05×)" },
-  { id: "health_sync", label: "Health Sync (1.15×)" },
-  { id: "artifact", label: "Sản phẩm / Artifact (1.2×)" },
-  { id: "self_check", label: "Tự tick nhanh (0.65×)" },
+const PROOF_OPTIONS: { id: ProofType; label: LangText }[] = [
+  { id: "timer_output", label: { en: "Timer / output (1.0×)", vi: "Đồng hồ / kết quả (1.0×)" } },
+  { id: "quiz_rubric", label: { en: "Written reflection (1.05×)", vi: "Viết phản tư (1.05×)" } },
+  { id: "health_sync", label: { en: "Health app data (1.15×)", vi: "Dữ liệu app sức khỏe (1.15×)" } },
+  { id: "artifact", label: { en: "Finished work / artifact (1.2×)", vi: "Sản phẩm hoàn thành (1.2×)" } },
+  { id: "self_check", label: { en: "Quick tick (0.65×)", vi: "Tự tick nhanh (0.65×)" } },
 ];
+
+const text = {
+  en: {
+    plan: "Weekly Plan", planError: "Weekly plan could not load.", retry: "Retry", loading: "Loading weekly plan...",
+    enterNote: "Enter a note before logging.",
+    completed: (title: string) => `${title} completed`, openQuest: (title: string) => `Complete ${title}`,
+    collapse: "Close", answer: "Answer & score", confirm: "Confirm", open: "Open",
+    proof: "Kind of proof", reflection: "Write what you did, what you noticed and the next step...",
+    note: "Short note (optional)", notePlaceholder: "One line about the result or how it felt...",
+    expected: "Expected rubric score", scoring: "Scoring...", complete: (xp: number) => `Complete (+${xp} XP)`,
+    title: "Daily & Weekly Plan", cheatOn: "Cheat Day on", cheatUsed: "Cheat Day used", cheatDay: "Cheat Day",
+    tempo: "Tempo mode", score: "Daily Execution Score", rank: "Rank", mustDo: "Must-Do", quota: "Quota", balance: "Balance",
+    weeklyQuota: "Weekly Quota (Prevents Busy-Day Decay)", focus: "Focus", friends: "Friends", rest: "Rest",
+    testReady: (stat: string) => `${stat} ceiling \u00b7 Rank-Up Test ready`, openTest: "Open Rank-Up Test", test: "Test",
+    filter: "Filter by category", priority: (count: number) => `Priority (${count} Must-Do)`, all: "All (8 stats)", reroll: "New suggestions",
+    quests: "Daily quests", mystery: "Mystery Card", sealed: "Today\u2019s surprise quest is still sealed", openCard: "Open card", mysteryQuest: "Mystery quest",
+    log: "Quick log", logPlaceholder: "+ Quick log or reschedule...", addLog: "Log",
+    saveError: "Changes could not be saved.", retrySave: "Retry save", entries: (count: number) => `Quick log entries (${count})`,
+  },
+  vi: {
+    plan: "Kế hoạch tuần", planError: "Không tải được kế hoạch tuần.", retry: "Thử lại", loading: "Đang tải kế hoạch tuần...",
+    enterNote: "Hãy nhập ghi chú trước khi ghi.",
+    completed: (title: string) => `Đã hoàn thành: ${title}`, openQuest: (title: string) => `Hoàn thành: ${title}`,
+    collapse: "Thu gọn", answer: "Trả lời & Chấm điểm", confirm: "Xác nhận", open: "Mở",
+    proof: "Loại bằng chứng", reflection: "Viết rõ bạn đã làm gì, nhận ra điều gì và bước tiếp theo...",
+    note: "Ghi chú ngắn (tùy chọn)", notePlaceholder: "1 dòng kết quả hoặc cảm nhận...",
+    expected: "Điểm rubric dự kiến", scoring: "Đang chấm...", complete: (xp: number) => `Hoàn thành (+${xp} XP)`,
+    title: "Kế hoạch ngày & tuần", cheatOn: "Cheat Day: bật", cheatUsed: "Cheat Day: đã dùng", cheatDay: "Cheat Day",
+    tempo: "Nhịp độ", score: "Điểm thực hiện hôm nay", rank: "Hạng", mustDo: "Phải làm", quota: "Quota", balance: "Cân bằng",
+    weeklyQuota: "Quota tuần (ngày bận không bị tụt)", focus: "Tập trung", friends: "Bạn bè", rest: "Nghỉ",
+    testReady: (stat: string) => `${stat} đã chạm trần \u00b7 Sẵn sàng thi Rank-Up`, openTest: "Mở bài thi Rank-Up", test: "Thi",
+    filter: "Lọc theo hạng mục", priority: (count: number) => `Ưu tiên (${count} việc phải làm)`, all: "Tất cả (8 trục)", reroll: "Đổi gợi ý",
+    quests: "Nhiệm vụ trong ngày", mystery: "Lá bài bí ẩn", sealed: "Nhiệm vụ bất ngờ hôm nay còn niêm phong", openCard: "Mở lá bài", mysteryQuest: "Nhiệm vụ bí ẩn",
+    log: "Ghi nhanh", logPlaceholder: "+ Ghi nhanh hoặc dời lịch...", addLog: "Ghi",
+    saveError: "Chưa lưu được thay đổi.", retrySave: "Lưu lại", entries: (count: number) => `Các dòng ghi nhanh (${count})`,
+  },
+};
 
 type AxisFilter = "priority" | "all" | StatKey;
 
 export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
+  const lang = useLang();
+  const t = text[lang];
   const {
     plan,
     error,
@@ -51,12 +91,12 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   } = usePlanStore();
   const profile = useStore((state) => state.engine?.profile) ?? blankProfile;
   const { ready } = summarizeStats(profile);
-  const [notice, setNotice] = useState("");
+  const [notice, setNotice] = useState<LangText>();
   const [filter, setFilter] = useState<AxisFilter>("priority");
   const [activeQuestId, setActiveQuestId] = useState<string | null>(null);
   const [proofChoice, setProofChoice] = useState<Record<string, ProofType>>({});
   const [noteDraft, setNoteDraft] = useState<Record<string, string>>({});
-  const [questError, setQuestError] = useState<Record<string, string>>({});
+  const [questError, setQuestError] = useState<Record<string, LangText | undefined>>({});
   const [submittingId, setSubmittingId] = useState<string | null>(null);
 
   const [now, setNow] = useState(() => new Date());
@@ -73,13 +113,13 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
 
   if (!plan || !quota || !deck) {
     return (
-      <section className="weekly-plan" aria-label="Weekly Plan">
+      <section className="weekly-plan" aria-label={t.plan}>
         {error ? (
           <p role="alert">
-            Weekly plan could not load. <Button onClick={() => void load()}>Retry</Button>
+            {t.planError} <Button onClick={() => void load()}>{t.retry}</Button>
           </p>
         ) : (
-          <p role="status">Loading weekly plan...</p>
+          <p role="status">{t.loading}</p>
         )}
       </section>
     );
@@ -121,20 +161,19 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   async function submitQuest(quest: DailyQuest) {
     if (submittingId) return;
     setSubmittingId(quest.id);
-    setQuestError((prev) => ({ ...prev, [quest.id]: "" }));
+    setQuestError((prev) => ({ ...prev, [quest.id]: undefined }));
     const proof = selectedProofFor(quest);
     const answerText = noteDraft[quest.id] ?? "";
     const result = await completeDailyQuest(quest, { proofType: proof, answerText }, new Date());
     setSubmittingId(null);
 
     if (!result.ok) {
-      setQuestError((prev) => ({ ...prev, [quest.id]: result.reason ?? "Không thể hoàn thành." }));
+      setQuestError((prev) => ({ ...prev, [quest.id]: result.reason ?? { en: "Could not complete this quest.", vi: "Không thể hoàn thành nhiệm vụ này." } }));
       return;
     }
     setActiveQuestId(null);
-    setNotice(
-      `+${result.xpAwarded} ${quest.statKey}-XP${result.rubric ? ` (Rubric ${result.rubric.score}/100)` : ""}.`,
-    );
+    const reward = `+${result.xpAwarded} ${quest.statKey}-XP${result.rubric ? ` (Rubric ${result.rubric.score}/100)` : ""}.`;
+    setNotice({ en: reward, vi: reward });
   }
 
   function submitLog(event: FormEvent<HTMLFormElement>) {
@@ -142,12 +181,12 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
     const form = event.currentTarget;
     const input = form.elements.namedItem("note") as HTMLInputElement;
     if (!log(input.value)) {
-      input.setCustomValidity("Enter a note before logging.");
+      input.setCustomValidity(t.enterNote);
       input.reportValidity();
       return;
     }
     form.reset();
-    setNotice("Quick log added.");
+    setNotice({ en: "Quick log added.", vi: "Đã thêm dòng ghi nhanh." });
   }
 
   function renderQuestItem(quest: DailyQuest) {
@@ -179,9 +218,9 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
           className="plan-hit plan-marker"
           disabled={isDone}
           aria-expanded={expanded}
-          aria-label={isDone ? `${quest.title} completed` : `Mở hoàn thành ${quest.title}`}
+          aria-label={isDone ? t.completed(quest.title[lang]) : t.openQuest(quest.title[lang])}
           onClick={() => {
-            setQuestError((prev) => ({ ...prev, [quest.id]: "" }));
+            setQuestError((prev) => ({ ...prev, [quest.id]: undefined }));
             setActiveQuestId(expanded ? null : quest.id);
           }}
         >
@@ -193,14 +232,14 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
         <div className="plan-quest-copy">
           <div className="plan-quest-meta">
             <span className="paper-badge plan-axis-pill">{quest.statKey}</span>
-            <span className="plan-reason-pill">{quest.reasonTag}</span>
+            <span className="plan-reason-pill">{quest.reasonTag[lang]}</span>
             <span className="plan-proof-pill">
               {PROOF_MULTIPLIER[proof]}&times;
             </span>
-            <span className="plan-psych-pill">{quest.psychTag}</span>
+            <span className="plan-psych-pill">{quest.psychTag[lang]}</span>
           </div>
-          <h3>{quest.title}</h3>
-          <p>{quest.subtitle}</p>
+          <h3>{quest.title[lang]}</h3>
+          <p>{quest.subtitle[lang]}</p>
           {isDone && completion ? (
             <small className="plan-done-note">
               +{completion.xpAwarded} {quest.statKey}-XP
@@ -212,15 +251,15 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
                 type="button"
                 className="plan-inline-action"
                 onClick={() => {
-                  setQuestError((prev) => ({ ...prev, [quest.id]: "" }));
+                  setQuestError((prev) => ({ ...prev, [quest.id]: undefined }));
                   setActiveQuestId(expanded ? null : quest.id);
                 }}
               >
-                {expanded ? "Thu gọn" : quest.promptQuestion ? "Trả lời & Chấm điểm →" : "Xác nhận →"}
+                {expanded ? t.collapse : <>{quest.promptQuestion ? t.answer : t.confirm} &rarr;</>}
               </button>
               {quest.targetHash && (
                 <a className="plan-deep-link" href={quest.targetHash}>
-                  {HASH_LABELS[quest.targetHash] ?? "Mở"} &rarr;
+                  {HASH_LABELS[quest.targetHash]?.[lang] ?? t.open} &rarr;
                 </a>
               )}
             </div>
@@ -229,7 +268,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
           {expanded && (
             <div className="plan-complete-box">
               <label className="plan-proof-select">
-                <span>Loại bằng chứng</span>
+                <span>{t.proof}</span>
                 <select
                   className="ui-input"
                   value={proof}
@@ -237,7 +276,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
                 >
                   {PROOF_OPTIONS.map((opt) => (
                     <option key={opt.id} value={opt.id}>
-                      {opt.label}
+                      {opt.label[lang]}
                     </option>
                   ))}
                 </select>
@@ -245,25 +284,25 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
 
               {quest.promptQuestion && proof !== "self_check" ? (
                 <label className="plan-rubric-field">
-                  <span>{quest.promptQuestion}</span>
+                  <span>{quest.promptQuestion[lang]}</span>
                   <textarea
                     className="ui-input plan-rubric-input"
                     rows={3}
-                    placeholder="Viết rõ bạn đã làm gì, nhận ra điều gì và bước tiếp theo..."
+                    placeholder={t.reflection}
                     value={draft}
                     onChange={(e) => {
                       setNoteDraft((prev) => ({ ...prev, [quest.id]: e.target.value }));
-                      setQuestError((prev) => ({ ...prev, [quest.id]: "" }));
+                      setQuestError((prev) => ({ ...prev, [quest.id]: undefined }));
                     }}
                   />
                 </label>
               ) : (
                 <label className="plan-rubric-field">
-                  <span>Ghi chú ngắn (tùy chọn)</span>
+                  <span>{t.note}</span>
                   <input
                     type="text"
                     className="ui-input"
-                    placeholder="1 dòng kết quả hoặc cảm nhận..."
+                    placeholder={t.notePlaceholder}
                     value={draft}
                     onChange={(e) => setNoteDraft((prev) => ({ ...prev, [quest.id]: e.target.value }))}
                   />
@@ -272,10 +311,10 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
 
               {liveRubric && (
                 <p className={liveRubric.passed ? "plan-rubric-live pass" : "plan-rubric-live"}>
-                  Điểm rubric dự kiến: <strong>{liveRubric.score}/100</strong> &middot; {liveRubric.feedback}
+                  {t.expected}: <strong>{liveRubric.score}/100</strong> &middot; {liveRubric.feedback[lang]}
                 </p>
               )}
-              {questError[quest.id] && <p className="plan-quest-error" role="alert">{questError[quest.id]}</p>}
+              {questError[quest.id] && <p className="plan-quest-error" role="alert">{questError[quest.id]?.[lang]}</p>}
 
               <div className="plan-complete-actions">
                 <Button
@@ -283,7 +322,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
                   disabled={submittingId === quest.id}
                   onClick={() => void submitQuest(quest)}
                 >
-                  {submittingId === quest.id ? "Đang chấm..." : `Hoàn thành (+${previewXp} XP)`}
+                  {submittingId === quest.id ? t.scoring : t.complete(previewXp)}
                 </Button>
               </div>
             </div>
@@ -298,7 +337,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
   return (
     <section className="weekly-plan" aria-labelledby="weekly-plan-title">
       <header className="plan-header">
-        <h1 id="weekly-plan-title">Daily &amp; Weekly Plan</h1>
+        <h1 id="weekly-plan-title">{t.title}</h1>
         <Button
           className="plan-hit plan-cheat"
           disabled={cheat !== "available"}
@@ -306,18 +345,18 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
             const date = new Date();
             setNow(date);
             useCheatDay(date);
-            setNotice("Cheat Day selected for today.");
+            setNotice({ en: "Cheat Day selected for today.", vi: "Đã chọn hôm nay là Cheat Day." });
           }}
         >
-          <span>{cheat === "active" ? "Cheat Day on" : cheat === "used" ? "Cheat Day used" : "Cheat Day"}</span>
+          <span>{cheat === "active" ? t.cheatOn : cheat === "used" ? t.cheatUsed : t.cheatDay}</span>
         </Button>
       </header>
 
-      <div className="plan-tempo" role="group" aria-label="Tempo mode">
-        {(Object.keys(tempos) as (keyof typeof tempos)[]).map((tempo) => (
+      <div className="plan-tempo" role="group" aria-label={t.tempo}>
+        {(Object.keys(TEMPO_LABELS) as TempoMode[]).map((tempo) => (
           <Button className="plan-hit" key={tempo} aria-pressed={plan.tempo === tempo} onClick={() => setTempo(tempo)}>
             <span>
-              {tempos[tempo]}
+              {TEMPO_LABELS[tempo][lang]}
               {plan.tempo === tempo && <span aria-hidden="true"> {"\u2713"}</span>}
             </span>
           </Button>
@@ -327,43 +366,43 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
       <Card className="plan-score-card">
         <div className="plan-score-head">
           <div>
-            <p className="paper-kicker">Daily Execution Score</p>
+            <p className="paper-kicker">{t.score}</p>
             <strong className="plan-score-num">{dailyScore.score}/100</strong>
           </div>
           <span className="plan-grade-pill" data-grade={dailyScore.grade}>
-            Rank {dailyScore.grade}
+            {t.rank} {dailyScore.grade}
           </span>
         </div>
         <StatValue>
-          <span>Must-Do {dailyScore.breakdown.mustDo}/40</span>{" \u00b7 "}
-          <span>Quota {dailyScore.breakdown.quota}/30</span>{" \u00b7 "}
-          <span>Balance {dailyScore.breakdown.balance}/20</span>{" \u00b7 "}
+          <span>{t.mustDo} {dailyScore.breakdown.mustDo}/40</span>{" \u00b7 "}
+          <span>{t.quota} {dailyScore.breakdown.quota}/30</span>{" \u00b7 "}
+          <span>{t.balance} {dailyScore.breakdown.balance}/20</span>{" \u00b7 "}
           <span>WIS {dailyScore.breakdown.vow}/10</span>
         </StatValue>
       </Card>
 
       <Card className="plan-quota">
-        <h2>Weekly Quota (Prevents Busy-Day Decay)</h2>
+        <h2>{t.weeklyQuota}</h2>
         <StatValue>
           <span>STR {quota.physicalSessions.done}/{quota.physicalSessions.target}</span>{" \u00b7 "}
-          <span>Focus {Number((quota.focusMinutes.done / 60).toFixed(2))}/{quota.focusMinutes.target / 60}h</span>{" \u00b7 "}
-          <span>Friends {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target}</span>{" \u00b7 "}
-          <span>Rest {quota.restDays.done}/{quota.restDays.target}</span>
+          <span>{t.focus} {Number((quota.focusMinutes.done / 60).toFixed(2))}/{quota.focusMinutes.target / 60}h</span>{" \u00b7 "}
+          <span>{t.friends} {quota.friendTouchpoints.done}/{quota.friendTouchpoints.target}</span>{" \u00b7 "}
+          <span>{t.rest} {quota.restDays.done}/{quota.restDays.target}</span>
         </StatValue>
       </Card>
 
       {ready.length > 0 && (
         <Card className="plan-rank">
           <strong>
-            {ready[0].key} {decimal(ready[0].value)} ceiling {"\u00b7"} Rank-Up Test ready
+            {t.testReady(`${ready[0].key} ${decimal(ready[0].value)}`)}
           </strong>
-          <Button className="plan-hit" onClick={onRankUpTest} aria-label="Open Rank-Up Test">
-            <span>Test {"\u2192"}</span>
+          <Button className="plan-hit" onClick={onRankUpTest} aria-label={t.openTest}>
+            <span>{t.test} {"\u2192"}</span>
           </Button>
         </Card>
       )}
 
-      <div className="plan-filter-bar" role="toolbar" aria-label="Lọc theo hạng mục">
+      <div className="plan-filter-bar" role="toolbar" aria-label={t.filter}>
         <div className="plan-filter-chips">
           <button
             type="button"
@@ -371,7 +410,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
             aria-pressed={filter === "priority"}
             onClick={() => setFilter("priority")}
           >
-            Ưu tiên ({deck.mustDo.length} Must-Do)
+            {t.priority(deck.mustDo.length)}
           </button>
           <button
             type="button"
@@ -379,7 +418,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
             aria-pressed={filter === "all"}
             onClick={() => setFilter("all")}
           >
-            Tất cả (8 trục)
+            {t.all}
           </button>
           {STAT_KEYS.map((key) => (
             <button
@@ -395,27 +434,27 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
           ))}
         </div>
         <button type="button" className="plan-reroll" onClick={rerollDailyDeck}>
-          &#8635; Đổi gợi ý
+          &#8635; {t.reroll}
         </button>
       </div>
 
       <Card className="plan-checklist">
-        <ul aria-label="Daily quests">{visibleQuests.map((quest) => renderQuestItem(quest))}</ul>
+        <ul aria-label={t.quests}>{visibleQuests.map((quest) => renderQuestItem(quest))}</ul>
       </Card>
 
       <Card className="plan-mystery">
         {!mysteryOpen ? (
           <div className="plan-mystery-sealed">
             <div>
-              <p className="paper-kicker">Mystery Card &middot; CD7</p>
-              <strong>Nhiệm vụ bất ngờ hôm nay đang niêm phong</strong>
+              <p className="paper-kicker">{t.mystery} &middot; CD7</p>
+              <strong>{t.sealed}</strong>
             </div>
             <Button type="button" onClick={() => revealMysteryCard(now)}>
-              Mở thẻ
+              {t.openCard}
             </Button>
           </div>
         ) : (
-          <ul className="plan-mystery-open" aria-label="Mystery quest">
+          <ul className="plan-mystery-open" aria-label={t.mysteryQuest}>
             {renderQuestItem(deck.mysteryCard)}
           </ul>
         )}
@@ -424,27 +463,27 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
       <form className="plan-log" onSubmit={submitLog}>
         <TextField
           name="note"
-          label="Quick log"
-          placeholder="+ Quick log or reschedule..."
+          label={t.log}
+          placeholder={t.logPlaceholder}
           required
           maxLength={200}
           onInput={(event) => event.currentTarget.setCustomValidity("")}
         />
         <Button className="plan-hit" type="submit">
-          <span>Log</span>
+          <span>{t.addLog}</span>
         </Button>
       </form>
       <p className="plan-sr" role="status">
-        {notice}
+        {notice?.[lang]}
       </p>
       {error === "save" && (
         <p role="alert">
-          Changes could not be saved. <Button onClick={() => void save()}>Retry save</Button>
+          {t.saveError} <Button onClick={() => void save()}>{t.retrySave}</Button>
         </p>
       )}
       {plan.logs.length > 0 && (
         <details className="plan-notes">
-          <summary>Quick log entries ({plan.logs.length})</summary>
+          <summary>{t.entries(plan.logs.length)}</summary>
           <ul>
             {plan.logs.map(({ day, text }, index) => (
               <li key={index}>

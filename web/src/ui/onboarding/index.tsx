@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "../../config/language";
 import { initialState, newProfile } from "../../core-engine";
 import { generateCalibrationQuiz, type CalibrationResult } from "../../core-engine/question-engine";
 import { playerNameLimit, usePlanStore } from "../../store/plan";
@@ -9,10 +10,41 @@ import { useSync } from "../../store/syncWorker";
 import { Button, Card, TextField } from "../primitives";
 import { CalibrationForm } from "../rankup/calibration";
 import { SignInForm } from "../settings/account-panel";
+import { LanguageSwitch } from "../settings/language-switch";
 import { RestoreBackup } from "../settings/restore-backup";
+
+const text = {
+  en: {
+    ready: "You are ready", quiz: "8 quick questions", welcome: "Turn real life into a role-playing game",
+    first: "3 stats to train first:", plan: "Daily quests put these three first. Every stat starts at 1.0 and only grows when you really do things.",
+    start: "Start at Level 1", skip: "Skip and start",
+    intro: [
+      "You have 8 stats: body, mind, skills, relationships and life goals.",
+      "Do quests or focus with Focus Garden to earn XP.",
+      "Your data stays on your device. Download a backup in Settings \u2192 Data, or sign in to keep your character on the server.",
+    ],
+    name: "Player name (optional)", takeQuiz: "Answer 8 quick questions",
+    signedIn: (email: string) => <>Signed in as <strong>{email}</strong>. This account has no character yet. Create one above.</>,
+    haveAccount: "Have an account? Sign in",
+  },
+  vi: {
+    ready: "Bạn đã sẵn sàng", quiz: "8 câu hỏi nhanh", welcome: "Biến đời thật thành game nhập vai",
+    first: "3 trục nên luyện trước:", plan: "Nhiệm vụ mỗi ngày sẽ ưu tiên ba trục này. Mọi chỉ số bắt đầu từ 1.0 và chỉ tăng khi bạn làm thật.",
+    start: "Bắt đầu ở Level 1", skip: "Bỏ qua, vào luôn",
+    intro: [
+      "Bạn có 8 chỉ số: thể lực, trí tuệ, kỹ năng, quan hệ và mục tiêu sống.",
+      "Làm nhiệm vụ hoặc tập trung với Focus Garden để nhận XP.",
+      "Dữ liệu nằm trên máy của bạn. Hãy tải bản sao lưu trong Cài đặt \u2192 Dữ liệu, hoặc đăng nhập để giữ nhân vật trên máy chủ.",
+    ],
+    name: "Tên nhân vật (tùy chọn)", takeQuiz: "Làm bài đánh giá 8 câu",
+    signedIn: (email: string) => <>Đã đăng nhập <strong>{email}</strong>. Tài khoản này chưa có nhân vật, hãy tạo ở phía trên.</>,
+    haveAccount: "Đã có tài khoản? Đăng nhập",
+  },
+};
 
 /** First visit: name, optional 8-axis quiz, then a Lv.1 character. The quiz picks what to train first; it never grants stats. */
 export function Onboarding() {
+  const t = text[useLang()];
   const setPlayer = usePlanStore((state) => state.setPlayer);
   const setEngine = useStore((state) => state.setEngine);
   const account = useSync((state) => state.link?.signedIn ? state.link.account.email : undefined);
@@ -35,44 +67,41 @@ export function Onboarding() {
   }
 
   return (
-    <main className="onboarding paper-screen" lang="vi">
+    <main className="onboarding paper-screen">
+      <LanguageSwitch />
       <header>
         <p className="paper-kicker">LifeOS RPG</p>
         <h1 tabIndex={-1} ref={heading}>
-          {result ? "Bạn đã sẵn sàng" : step === "quiz" ? "8 câu hỏi nhanh" : "Biến đời thật thành game nhập vai"}
+          {result ? t.ready : t[step]}
         </h1>
       </header>
       {result ? (
         <Card className="paper-flow">
-          <p>3 trục nên luyện trước: <strong>{result.recommendedFocusAxes.join(" \u00b7 ")}</strong></p>
-          <p>Nhiệm vụ mỗi ngày sẽ ưu tiên ba trục này. Mọi chỉ số bắt đầu từ 1.0 và chỉ tăng khi bạn làm thật.</p>
-          <Button onClick={start}>Bắt đầu ở Level 1</Button>
+          <p>{t.first} <strong>{result.recommendedFocusAxes.join(" \u00b7 ")}</strong></p>
+          <p>{t.plan}</p>
+          <Button onClick={start}>{t.start}</Button>
         </Card>
       ) : step === "quiz" ? (
         <Card>
           <CalibrationForm quiz={quiz} onResult={setResult} />
-          <Button className="paper-secondary" onClick={start}>Bỏ qua, vào luôn</Button>
+          <Button className="paper-secondary" onClick={start}>{t.skip}</Button>
         </Card>
       ) : (
         <>
           <Card className="paper-flow">
-            <ul>
-              <li>Bạn có 8 chỉ số: thể lực, trí tuệ, kỹ năng, quan hệ và mục tiêu sống.</li>
-              <li>Làm nhiệm vụ hoặc tập trung với Focus Garden để nhận XP.</li>
-              <li>Dữ liệu nằm trên máy của bạn. Hãy tải bản sao lưu trong Settings &rarr; Data, hoặc đăng nhập để giữ nhân vật trên máy chủ.</li>
-            </ul>
-            <TextField label="Tên nhân vật (tùy chọn)" value={name} maxLength={playerNameLimit} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
+            <ul>{t.intro.map((line) => <li key={line}>{line}</li>)}</ul>
+            <TextField label={t.name} value={name} maxLength={playerNameLimit} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
             <div className="paper-actions">
-              <Button onClick={() => setStep("quiz")}>Làm bài đánh giá 8 câu</Button>
-              <Button className="paper-secondary" onClick={start}>Bỏ qua, vào luôn</Button>
+              <Button onClick={() => setStep("quiz")}>{t.takeQuiz}</Button>
+              <Button className="paper-secondary" onClick={start}>{t.skip}</Button>
             </div>
           </Card>
           <Card>
             {account
-              ? <p role="status">Đã đăng nhập <strong>{account}</strong>. Tài khoản này chưa có nhân vật, hãy tạo ở phía trên.</p>
-              : <details><summary>Đã có tài khoản? Đăng nhập</summary><SignInForm lang="vi" /></details>}
+              ? <p role="status">{t.signedIn(account)}</p>
+              : <details><summary>{t.haveAccount}</summary><SignInForm /></details>}
           </Card>
-          <Card><RestoreBackup lang="vi" /></Card>
+          <Card><RestoreBackup /></Card>
         </>
       )}
     </main>

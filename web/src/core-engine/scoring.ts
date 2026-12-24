@@ -1,4 +1,5 @@
 import { STAT_KEYS, type StatKey } from "./index";
+import type { Lang, LangText } from "./text";
 
 export type QuestTier = "micro" | "standard" | "deep" | "milestone";
 
@@ -101,9 +102,10 @@ export interface RubricResult {
   passed: boolean;
   quality: number;
   criteria: RubricCriteriaScore;
-  feedback: string;
+  feedback: LangText;
 }
 
+// Both lists are checked whatever the language on screen, and hold the same words in both, so an answer scores alike.
 const INSIGHT_CUES = [
   "vì",
   "nên",
@@ -119,8 +121,16 @@ const INSIGHT_CUES = [
   "learned",
   "realized",
   "felt",
+  "feel",
   "noticed",
   "since",
+  " so ",
+  "thanks to",
+  "when",
+  "hard",
+  "difficult",
+  "better",
+  "reason",
 ];
 
 const NEXT_STEP_CUES = [
@@ -141,6 +151,13 @@ const NEXT_STEP_CUES = [
   "keep",
   "start",
   "try",
+  "'ll ",
+  "\u2019ll ",
+  "going to",
+  "this week",
+  "continue",
+  "begin",
+  "schedule",
 ];
 
 /** Evaluates open-ended reflection/proof notes with anti-spam guards and 3 rubric criteria. */
@@ -156,7 +173,10 @@ export function evaluateRubricAnswer(text: string): RubricResult {
       passed: false,
       quality: 0.15,
       criteria: { specificity: 10, insight: 5, nextStep: 0 },
-      feedback: "Câu trả lời quá ngắn hoặc lặp từ. Hãy viết tối thiểu 1–2 câu cụ thể (>= 4 từ khác nhau).",
+      feedback: {
+        en: "Too short, or it repeats the same words. Write at least 1–2 concrete sentences (4 or more different words).",
+        vi: "Câu trả lời quá ngắn hoặc lặp từ. Hãy viết tối thiểu 1–2 câu cụ thể (từ 4 từ khác nhau trở lên).",
+      },
     };
   }
 
@@ -170,16 +190,26 @@ export function evaluateRubricAnswer(text: string): RubricResult {
 
   const score = Math.min(100, specificity + insight + nextStep);
   const passed = score >= ANSWER_PASS;
-  const missing: string[] = [];
-  if (specificity < 40) missing.push("nêu chi tiết cụ thể hơn");
-  if (insight < 30) missing.push("thêm nguyên nhân / điều nhận ra");
-  if (nextStep < 30) missing.push("chốt bước tiếp theo (ví dụ: ngày mai sẽ...)");
+  const missing: LangText[] = [];
+  if (specificity < 40) missing.push({ en: "give more concrete details", vi: "nêu chi tiết cụ thể hơn" });
+  if (insight < 30) missing.push({ en: "add a reason or what you noticed", vi: "thêm nguyên nhân / điều nhận ra" });
+  if (nextStep < 30) missing.push({ en: "name the next step (for example: tomorrow I will...)", vi: "chốt bước tiếp theo (ví dụ: ngày mai sẽ...)" });
+  const list = (lang: Lang, glue: string) => missing.map((item) => item[lang]).join(glue);
 
-  const feedback = passed
-    ? missing.length === 0
-      ? "Rất rõ ràng, phản tư sâu và có bước hành động tiếp theo."
-      : `Đạt yêu cầu (${score}/100). Có thể ${missing.join(", ")} để nhận thưởng tối đa.`
-    : `Chưa đạt (${score}/100). Hãy ${missing.join(" và ")}.`;
+  const feedback: LangText = !passed
+    ? {
+      en: `Not enough yet (${score}/100). Please ${list("en", " and ")}.`,
+      vi: `Chưa đạt (${score}/100). Hãy ${list("vi", " và ")}.`,
+    }
+    : missing.length === 0
+      ? {
+        en: "Very clear, with real reflection and a next step.",
+        vi: "Rất rõ ràng, phản tư sâu và có bước hành động tiếp theo.",
+      }
+      : {
+        en: `Passed (${score}/100). For the full reward you could ${list("en", ", ")}.`,
+        vi: `Đạt yêu cầu (${score}/100). Có thể ${list("vi", ", ")} để nhận thưởng tối đa.`,
+      };
 
   return {
     score,
@@ -205,7 +235,7 @@ export interface QuizQuestionEvaluation {
   score: number;
   maxScore: number;
   passed: boolean;
-  feedback: string;
+  feedback: LangText;
   rubric?: RubricResult;
 }
 
@@ -240,7 +270,9 @@ export function evaluateQuizAttempt(
         score,
         maxScore: 100,
         passed: score >= 75,
-        feedback: score >= 95 ? "Lựa chọn tối ưu." : score >= 50 ? "Đúng hướng nhưng chưa tối ưu." : "Chưa phù hợp mục tiêu rèn luyện.",
+        feedback: score >= 95 ? { en: "Best choice.", vi: "Lựa chọn tối ưu." }
+          : score >= 50 ? { en: "On the right track, but not the best choice.", vi: "Đúng hướng nhưng chưa tối ưu." }
+          : { en: "This does not serve the training goal.", vi: "Chưa phù hợp mục tiêu rèn luyện." },
       });
     } else {
       const text = ans?.kind === "rubric" ? ans.text : "";

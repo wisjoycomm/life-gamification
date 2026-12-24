@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
+import { useLang } from "../../config/language";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
 
@@ -82,15 +83,16 @@ export default function GardenStage({
   onEnterZen,
   onPopupChange,
 }: Props) {
+  const lang = useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
   const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange });
   callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange };
-  const latestRef = useRef({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
+  const latestRef = useRef({ lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride };
+  latestRef.current = { lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -110,8 +112,8 @@ export default function GardenStage({
   }, []);
 
   useEffect(() => {
-    controllerRef.current?.update({ progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
-  }, [progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride]);
+    controllerRef.current?.update({ lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
+  }, [lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride]);
 
   useEffect(() => {
     if (!shakeNonce) return;

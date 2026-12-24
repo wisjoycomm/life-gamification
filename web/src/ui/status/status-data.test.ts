@@ -49,7 +49,7 @@ it("computes XP thresholds per band and provides details for all 8 stats", () =>
   expect(statXpThreshold(3.5)).toBe(150);
   expect(statXpThreshold(5.2)).toBe(200);
   for (const key of STAT_KEYS) {
-    expect(STAT_DETAILS[key].name.length).toBeGreaterThan(0);
+    expect(STAT_DETAILS[key].name.en.length).toBeGreaterThan(0);
     expect(STAT_DETAILS[key].links.length).toBeGreaterThan(0);
   }
 });

@@ -533,7 +533,7 @@ export function TreeCatalog() {
           </button>
           {TREE_SPECIES.map((sp) => (
             <button key={sp.id} type="button" aria-pressed={filter === sp.id} onClick={() => setFilter(sp.id)}>
-              {sp.short} ({getSpeciesVariants(sp.id).length})
+              {sp.short.en} ({getSpeciesVariants(sp.id).length})
             </button>
           ))}
         </div>
@@ -572,7 +572,7 @@ export function TreeCatalog() {
           <div className="cat-mut-species" role="group" aria-label="Mutation base species">
             {TREE_SPECIES.map((sp) => (
               <button key={sp.id} type="button" aria-pressed={mutationSpecies === sp.id} onClick={() => setMutationSpecies(sp.id)}>
-                {sp.short}
+                {sp.short.en}
               </button>
             ))}
           </div>
@@ -597,13 +597,13 @@ export function TreeCatalog() {
                     mutation={mut.id}
                     maturity={pct / 100}
                     night={night}
-                    label={`${mut.label} (${mutationSpecies})`}
+                    label={`${mut.label.en} (${mutationSpecies})`}
                   />
                   <div className="cat-card-body">
                     <span className="cat-mutation-pill" data-rarity={mut.rarity}>
                       &#10022; {mut.rarity}
                     </span>
-                    <h3>{mut.label}</h3>
+                    <h3>{mut.label.vi} &middot; {mut.label.en}</h3>
                     <p className="cat-stats">
                       {tree.branches.length} nhánh &middot; {tree.leaves.length} lá &middot; {tree.adornments.length} {adornLabel}
                     </p>
@@ -630,10 +630,10 @@ export function TreeCatalog() {
       {visibleSpecies.map((sp) => {
         const variants = getSpeciesVariants(sp.id);
         return (
-          <section key={sp.id} className="cat-section" aria-label={sp.label}>
+          <section key={sp.id} className="cat-section" aria-label={sp.label.en}>
             <div className="cat-sec-head">
               <div>
-                <h2>{sp.label} &middot; {sp.growthMinutes}m</h2>
+                <h2>{sp.label.en} &middot; {sp.growthMinutes}m</h2>
                 <p>{sp.shapeSummary}</p>
               </div>
               <span>{variants.length} variants</span>
@@ -653,15 +653,15 @@ export function TreeCatalog() {
                       variantIndex={vi}
                       maturity={pct / 100}
                       night={night}
-                      label={`${variant.name} preview`}
+                      label={`${variant.name.en} preview`}
                     />
                     <div className="cat-card-body">
                       {tree.mutation !== "none" && (
                         <span className="cat-mutation-pill" data-rarity={tree.mutationRarity ?? undefined}>
-                          &#10022; {tree.mutationRarity} &middot; {tree.mutationLabel}
+                          &#10022; {tree.mutationRarity} &middot; {tree.mutationLabel?.vi} &middot; {tree.mutationLabel?.en}
                         </span>
                       )}
-                      <h3>{variant.name}</h3>
+                      <h3>{variant.name.en}</h3>
                       <p className="cat-stats">
                         {tree.branches.length} nhánh &middot; {tree.leaves.length} lá &middot; {tree.adornments.length} {adornLabel}
                       </p>

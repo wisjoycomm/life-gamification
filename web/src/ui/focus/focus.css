@@ -249,7 +249,7 @@
 .focus-durations { justify-content: center; gap: 10px; margin-top: 8px; }
 .focus-durations .ui-button, .focus-targets .ui-button { position: relative; border-color: var(--border-hairline); border-radius: 22px; color: var(--ink-secondary); background: var(--bg-well); }
 .focus-durations .ui-button::after { position: absolute; inset: -8px -4px; content: ""; }
-.focus-durations .ui-button { inline-size: 66px; min-block-size: 28px; padding-block: 4px; border-radius: 14px; font-size: 11px; }
+.focus-durations .ui-button { inline-size: 66px; min-block-size: 28px; padding: 4px; border-radius: 14px; font-size: 11px; white-space: nowrap; }
 .focus-durations .ui-button[aria-pressed="true"] { color: var(--bg-card); background: var(--ink-primary); border-color: var(--ink-primary); }
 .focus-targets { display: grid; grid-template-columns: 1fr; gap: 8px; margin-block: 14px 10px; }
 .focus-targets .ui-button {

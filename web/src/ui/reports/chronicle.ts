@@ -1,4 +1,5 @@
 import type { EngineState } from "../../core-engine";
+import type { Lang } from "../../core-engine/text";
 
 export const periods = ["Weekly", "Monthly", "Yearly"] as const;
 export type ChroniclePeriod = (typeof periods)[number];
@@ -13,14 +14,30 @@ export interface PublicHighlights {
 const publicStats = ["STR", "END", "DEX", "INT", "WIS", "PROF"] as const;
 const month = new Intl.DateTimeFormat("en", { month: "long", timeZone: "UTC" });
 const shortDate = new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+const text = {
+  en: {
+    week: (start: Date) => `Week of ${shortDate.format(start)}`,
+    month: (start: Date) => `${month.format(start)} ${start.getUTCFullYear()}`,
+    trees: "Focus Garden grown", cardio: "Health Sync cardio", skill: "Top PROF skill", active: "Public active days",
+    tree: (count: number) => `${count} ${count === 1 ? "tree" : "trees"}`, noFeed: "No feed", noPractice: "No practice",
+  },
+  vi: {
+    week: (start: Date) => `Tuần từ ${start.getUTCDate()}/${start.getUTCMonth() + 1}/${start.getUTCFullYear()}`,
+    month: (start: Date) => `Tháng ${start.getUTCMonth() + 1}/${start.getUTCFullYear()}`,
+    trees: "Cây đã trồng", cardio: "Cardio (Health Sync)", skill: "Top kỹ năng PROF", active: "Số ngày hoạt động",
+    tree: (count: number) => `${count} cây`, noFeed: "Chưa có", noPractice: "Chưa luyện",
+  },
+};
 const dayKey = (date: Date) => date.toISOString().slice(0, 10);
 
 export function buildChronicle(
   engine: Pick<EngineState, "days" | "profile">,
   period: ChroniclePeriod,
   now: Date,
+  lang: Lang,
   highlights: PublicHighlights = {},
 ) {
+  const t = text[lang];
   const year = now.getUTCFullYear();
   const start = new Date(now);
   start.setUTCHours(0, 0, 0, 0);
@@ -51,16 +68,15 @@ export function buildChronicle(
   return {
     period,
     from,
-    label: period === "Weekly" ? `Week of ${shortDate.format(start)}`
-      : period === "Monthly" ? `${month.format(start)} ${year}` : String(year),
+    label: period === "Weekly" ? t.week(start) : period === "Monthly" ? t.month(start) : String(year),
     activeDays,
     // ponytail: use current stats until public historical snapshots exist.
     stats: publicStats.map((stat) => [stat, engine.profile.stats[stat].value.toFixed(1)] as const),
     highlights: [
-      { label: "Focus Garden grown", value: trees === undefined ? "No feed" : `${trees} ${trees === 1 ? "tree" : "trees"}` },
-      { label: "Health Sync cardio", value: meters === undefined ? "No feed" : `${(meters / 1000).toFixed(1)} km` },
-      { label: "Top PROF skill", value: top ? top.mastery.toFixed(1) : highlights.skills ? "No practice" : "No feed", skill: top?.name.trim() },
-      { label: "Public active days", value: String(activeDays) },
+      { label: t.trees, value: trees === undefined ? t.noFeed : t.tree(trees) },
+      { label: t.cardio, value: meters === undefined ? t.noFeed : `${(meters / 1000).toLocaleString(lang, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km` },
+      { label: t.skill, value: top ? top.mastery.toFixed(1) : highlights.skills ? t.noPractice : t.noFeed, skill: top?.name.trim() },
+      { label: t.active, value: String(activeDays) },
     ],
   };
 }

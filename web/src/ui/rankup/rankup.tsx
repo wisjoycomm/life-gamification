@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useLang } from "../../config/language";
 import { STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import {
   generateCalibrationQuiz,
@@ -10,12 +11,50 @@ import {
   type RankUpTrial,
 } from "../../core-engine/question-engine";
 import { evaluateQuizAttempt, type AssessmentAnswer, type QuizAttemptResult } from "../../core-engine/scoring";
+import type { LangText } from "../../core-engine/text";
 import { useStore } from "../../store/store";
 import { Button, ButtonLink, Card } from "../primitives";
 import { CalibrationForm } from "./calibration";
 import { decimal, levelNumber, summarizeStats } from "../status/status-data";
 
+const text = {
+  en: {
+    engine: "Trials & Assessment Engine", title: "Rank-Up Test & 8-Stat Assessment", quickCheck: "Quick 8-stat check",
+    pick: "Choose a stat for the Rank-Up Test", official: "Raises the ceiling", practice: "Practice", pass: "Pass",
+    question: "Question", hint: "Hint", placeholder: "Write a specific answer (a real action, what you noticed, the next step)...",
+    submit: "Score the test", result: "Result", passed: "PASSED", failed: "NOT PASSED",
+    readiness: "Overall readiness", first: "3 stats to train first",
+    levelUp: "Rank-Up & Level Up", reached: (level: number) => `Level ${level} Reached`,
+    gates: "Anti-imbalance gates met", sum: "8-Stat Sum", floor: "Min Floor",
+    active: "Lv.3+ Active: Weekly Quota enabled \u00b7 True Demotion ON", claim: "Claim & Continue",
+    demotion: "True Demotion + Comeback Pact", demoted: "Demoted", pact: "Comeback Pact",
+    lowest: (stat: string, value: string) => `Lowest stat: ${stat} at ${value}. Recovery XP applies while the pact is active.`,
+    pactActive: "Comeback Pact Active (Octalysis CD8\u2192CD2)",
+    memory: (multiplier: number, until: string) => `Muscle Memory: ${multiplier}x Recovery XP until ${until}`,
+    reclaim: (level: number) => `Reclaim Lv.${level} by meeting both level gates`,
+    recover: (multiplier: number) => `Start Recovery Session (${multiplier}x XP)`, back: "Back to Status",
+  },
+  vi: {
+    engine: "Bài thi & Đánh giá", title: "Bài thi Rank-Up & Đánh giá 8 trục", quickCheck: "Đánh giá nhanh 8 trục",
+    pick: "Chọn trục thi Rank-Up", official: "Mở trần chính thức", practice: "Luyện tập", pass: "Đạt",
+    question: "Câu", hint: "Gợi ý", placeholder: "Nhập câu trả lời cụ thể (hành động thực tế, nhận xét, bước tiếp theo)...",
+    submit: "Chấm điểm bài thi", result: "Kết quả", passed: "ĐẠT", failed: "CHƯA ĐẠT",
+    readiness: "Tổng điểm sẵn sàng", first: "3 trục nên ưu tiên trước",
+    levelUp: "Rank-Up & Lên Level", reached: (level: number) => `Đã đạt Level ${level}`,
+    gates: "Đã qua các cổng chống lệch", sum: "Tổng 8 chỉ số", floor: "Chỉ số thấp nhất",
+    active: "Từ Lv.3: có quota tuần \u00b7 có thể tụt Level", claim: "Nhận & Tiếp tục",
+    demotion: "Tụt Level + Giao ước trở lại", demoted: "Tụt Level", pact: "Giao ước trở lại",
+    lowest: (stat: string, value: string) => `Chỉ số thấp nhất: ${stat}, đang ở ${value}. XP hồi phục có tác dụng khi giao ước còn hiệu lực.`,
+    pactActive: "Giao ước trở lại đang có hiệu lực (Octalysis CD8\u2192CD2)",
+    memory: (multiplier: number, until: string) => `Trí nhớ cơ bắp: XP hồi phục x${multiplier} đến ${until}`,
+    reclaim: (level: number) => `Lấy lại Lv.${level} khi đạt cả hai cổng Level`,
+    recover: (multiplier: number) => `Bắt đầu phiên hồi phục (XP x${multiplier})`, back: "Về Trạng thái",
+  },
+};
+
 export function RankUp({ profile }: { profile: Profile }) {
+  const lang = useLang();
+  const t = text[lang];
   const { lowest, sum, ready } = summarizeStats(profile);
   const pact = profile.comebackPact;
   const recovery = pact?.active && Date.parse(pact.expiresAt) > Date.now() ? pact : null;
@@ -32,7 +71,7 @@ export function RankUp({ profile }: { profile: Profile }) {
   const [rubricAnswers, setRubricAnswers] = useState<Record<string, string>>({});
   const [attemptResult, setAttemptResult] = useState<QuizAttemptResult | null>(null);
   const [calibrationResult, setCalibrationResult] = useState<CalibrationResult | null>(null);
-  const [unlockNotice, setUnlockNotice] = useState("");
+  const [unlockNotice, setUnlockNotice] = useState<LangText | null>(null);
   const [seedNonce, setSeedNonce] = useState(1);
 
   function startTrial(statKey: StatKey) {
@@ -42,7 +81,7 @@ export function RankUp({ profile }: { profile: Profile }) {
     setCalibration(null);
     setCalibrationResult(null);
     setAttemptResult(null);
-    setUnlockNotice("");
+    setUnlockNotice(null);
     setMcqAnswers({});
     setRubricAnswers({});
     setTrial(nextTrial);
@@ -54,7 +93,7 @@ export function RankUp({ profile }: { profile: Profile }) {
     setTrial(null);
     setAttemptResult(null);
     setCalibrationResult(null);
-    setUnlockNotice("");
+    setUnlockNotice(null);
     setMcqAnswers({});
     setRubricAnswers({});
     setCalibration(quiz);
@@ -81,14 +120,23 @@ export function RankUp({ profile }: { profile: Profile }) {
           sessionId: trial.id,
           score: res.pct,
         });
-        setUnlockNotice(`Đã mở khóa trần ${trial.statKey}! Ceiling tăng lên ${(trial.targetCeiling + 1).toFixed(1)}.`);
+        const ceiling = decimal(trial.targetCeiling + 1);
+        setUnlockNotice({
+          en: `${trial.statKey} ceiling unlocked! It goes up to ${ceiling}.`,
+          vi: `Đã mở khóa trần ${trial.statKey}! Trần tăng lên ${ceiling}.`,
+        });
       } catch {
-        setUnlockNotice("Đạt bài test nhưng chưa cập nhật được trạng thái local.");
+        setUnlockNotice({
+          en: "You passed, but this device could not save it. Try again.",
+          vi: "Bạn đã đạt nhưng chưa lưu được trên máy này. Hãy thử lại.",
+        });
       }
     } else if (res.passed) {
-      setUnlockNotice(`Đạt ${res.pct}%! ${lockedStat ? "Hoàn tất vượt ngưỡng." : "Chế độ luyện tập đã ghi nhận."}`);
+      setUnlockNotice(lockedStat
+        ? { en: "You are past the ceiling.", vi: "Bạn đã vượt trần." }
+        : { en: "Good practice. The ceiling does not change.", vi: "Luyện tập tốt. Trần không thay đổi." });
     } else {
-      setUnlockNotice("");
+      setUnlockNotice(null);
     }
   }
 
@@ -97,15 +145,15 @@ export function RankUp({ profile }: { profile: Profile }) {
       <Card className="rankup-trial">
         <div className="rankup-trial-head">
           <div>
-            <p className="paper-kicker">Trials &amp; Assessment Engine</p>
-            <h2>Kiểm tra Vượt ngưỡng &amp; Đánh giá 8 trục</h2>
+            <p className="paper-kicker">{t.engine}</p>
+            <h2>{t.title}</h2>
           </div>
           <Button type="button" className="paper-secondary" onClick={startCalibration}>
-            Đánh giá nhanh 8 trục
+            {t.quickCheck}
           </Button>
         </div>
 
-        <div className="rankup-axis-pick" role="group" aria-label="Chọn trục thi Rank-Up">
+        <div className="rankup-axis-pick" role="group" aria-label={t.pick}>
           {STAT_KEYS.map((key) => {
             const locked = profile.stats[key].rankLocked;
             const selected = trial?.statKey === key && !calibration;
@@ -127,16 +175,16 @@ export function RankUp({ profile }: { profile: Profile }) {
         {trial && (
           <div className="rankup-quiz-body">
             <div className="rankup-quiz-meta">
-              <strong>{trial.title}</strong>
+              <strong>{trial.title[lang]}</strong>
               <span className="paper-pill paper-indigo">
-                {profile.stats[trial.statKey].rankLocked ? "Mở trần chính thức" : "Luyện tập"} &middot; Đạt &ge; {trial.passingPct}%
+                {profile.stats[trial.statKey].rankLocked ? t.official : t.practice} &middot; {t.pass} &ge; {trial.passingPct}%
               </span>
             </div>
 
             {trial.questions.map((q, idx) => (
               <fieldset className="rankup-question" key={q.id}>
                 <legend>
-                  Câu {idx + 1}: {q.prompt}
+                  {t.question} {idx + 1}: {q.prompt[lang]}
                 </legend>
                 {q.kind === "mcq" && q.options ? (
                   <div className="rankup-options">
@@ -148,17 +196,17 @@ export function RankUp({ profile }: { profile: Profile }) {
                           checked={mcqAnswers[q.id] === optIdx}
                           onChange={() => setMcqAnswers((prev) => ({ ...prev, [q.id]: optIdx }))}
                         />
-                        <span>{opt.label}</span>
+                        <span>{opt.label[lang]}</span>
                       </label>
                     ))}
                   </div>
                 ) : (
                   <div className="rankup-rubric-wrap">
-                    {q.hint && <p className="rankup-hint">Gợi ý: {q.hint}</p>}
+                    {q.hint && <p className="rankup-hint">{t.hint}: {q.hint[lang]}</p>}
                     <textarea
                       className="ui-input rankup-textarea"
                       rows={3}
-                      placeholder="Nhập câu trả lời cụ thể (hành động thực tế, nhận xét, bước tiếp theo)..."
+                      placeholder={t.placeholder}
                       value={rubricAnswers[q.id] ?? ""}
                       onChange={(e) => setRubricAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
                     />
@@ -166,7 +214,7 @@ export function RankUp({ profile }: { profile: Profile }) {
                 )}
                 {attemptResult?.perQuestion[idx] && (
                   <p className={attemptResult.perQuestion[idx].passed ? "rankup-q-feedback pass" : "rankup-q-feedback fail"}>
-                    {attemptResult.perQuestion[idx].score}/100 &middot; {attemptResult.perQuestion[idx].feedback}
+                    {attemptResult.perQuestion[idx].score}/100 &middot; {attemptResult.perQuestion[idx].feedback[lang]}
                   </p>
                 )}
               </fieldset>
@@ -174,16 +222,16 @@ export function RankUp({ profile }: { profile: Profile }) {
 
             <div className="rankup-quiz-actions">
               <Button type="button" onClick={() => void submitTrial()}>
-                Chấm điểm bài thi
+                {t.submit}
               </Button>
             </div>
 
             {attemptResult && (
               <div className={attemptResult.passed ? "rankup-result pass" : "rankup-result fail"} role="status">
                 <strong>
-                  Kết quả: {attemptResult.pct}% ({attemptResult.passed ? "ĐẠT" : "CHƯA ĐẠT"})
+                  {t.result}: {attemptResult.pct}% ({attemptResult.passed ? t.passed : t.failed})
                 </strong>
-                {unlockNotice && <p>{unlockNotice}</p>}
+                {unlockNotice && <p>{unlockNotice[lang]}</p>}
               </div>
             )}
           </div>
@@ -194,8 +242,8 @@ export function RankUp({ profile }: { profile: Profile }) {
             <CalibrationForm key={calibration.id} quiz={calibration} onResult={setCalibrationResult} />
             {calibrationResult && (
               <div className="rankup-result pass" role="status">
-                <strong>Tổng điểm sẵn sàng: {calibrationResult.overallPct}%</strong>
-                <p>3 trục nên ưu tiên trước: {calibrationResult.recommendedFocusAxes.join(" · ")}</p>
+                <strong>{t.readiness}: {calibrationResult.overallPct}%</strong>
+                <p>{t.first}: {calibrationResult.recommendedFocusAxes.join(" · ")}</p>
               </div>
             )}
           </div>
@@ -204,41 +252,41 @@ export function RankUp({ profile }: { profile: Profile }) {
 
       {earned && (
         <Card className="rankup-cert">
-          <p className="paper-kicker paper-pill paper-sage">Rank-Up &amp; Level Up</p>
+          <p className="paper-kicker paper-pill paper-sage">{t.levelUp}</p>
           <div className="rankup-seal" aria-hidden="true">
             {levelNumber(profile.level)}
           </div>
-          <h1>Level {profile.level} Reached</h1>
+          <h1>{t.reached(profile.level)}</h1>
           <p className="rankup-sub">
             LV. {levelNumber(profile.level - 1)} &rarr; LV. {levelNumber(profile.level)}
           </p>
           <ul className="rankup-checks">
-            <li>&#10003; Anti-imbalance gates met</li>
-            <li>&#10003; 8-Stat Sum: {decimal(sum)} / {decimal(18 + (profile.level - 2) * 8)}</li>
-            <li>&#10003; Min Floor: {decimal(lowest.value)} / {decimal(profile.level)}</li>
+            <li>&#10003; {t.gates}</li>
+            <li>&#10003; {t.sum}: {decimal(sum)} / {decimal(18 + (profile.level - 2) * 8)}</li>
+            <li>&#10003; {t.floor}: {decimal(lowest.value)} / {decimal(profile.level)}</li>
           </ul>
-          {profile.level >= 3 && <p className="rankup-note">Lv.3+ Active: Weekly Quota enabled &middot; True Demotion ON</p>}
-          <ButtonLink href="#status" className="rankup-claim">Claim &amp; Continue</ButtonLink>
+          {profile.level >= 3 && <p className="rankup-note">{t.active}</p>}
+          <ButtonLink href="#status" className="rankup-claim">{t.claim}</ButtonLink>
         </Card>
       )}
       {recovery && (
         <Card className="rankup-demotion">
-          <p className="paper-kicker paper-pill paper-brick">True Demotion + Comeback Pact</p>
+          <p className="paper-kicker paper-pill paper-brick">{t.demotion}</p>
           <h2>
             {recovery.targetLevel > profile.level
-              ? <>Demoted: Lv. {levelNumber(recovery.targetLevel)} &rarr; Lv. {levelNumber(profile.level)}</>
-              : "Comeback Pact"}
+              ? <>{t.demoted}: Lv. {levelNumber(recovery.targetLevel)} &rarr; Lv. {levelNumber(profile.level)}</>
+              : t.pact}
           </h2>
-          <p>Lowest stat: {lowest.key} at {decimal(lowest.value)}. Recovery XP applies while the pact is active.</p>
+          <p>{t.lowest(lowest.key, decimal(lowest.value))}</p>
           <div className="rankup-pact paper-ochre">
-            <p className="paper-kicker">Comeback Pact Active (Octalysis CD8&rarr;CD2)</p>
+            <p className="paper-kicker">{t.pactActive}</p>
             <ul>
-              <li>Muscle Memory: {recovery.multiplier}x Recovery XP until {new Date(recovery.expiresAt).toLocaleString()}</li>
-              <li>Reclaim Lv.{recovery.targetLevel} by meeting both level gates</li>
+              <li>{t.memory(recovery.multiplier, new Date(recovery.expiresAt).toLocaleString(lang))}</li>
+              <li>{t.reclaim(recovery.targetLevel)}</li>
             </ul>
           </div>
-          <ButtonLink href="#focus" className="rankup-recovery">Start Recovery Session ({recovery.multiplier}x XP)</ButtonLink>
-          <ButtonLink href="#status" className="rankup-back">Back to Status</ButtonLink>
+          <ButtonLink href="#focus" className="rankup-recovery">{t.recover(recovery.multiplier)}</ButtonLink>
+          <ButtonLink href="#status" className="rankup-back">{t.back}</ButtonLink>
         </Card>
       )}
     </div>

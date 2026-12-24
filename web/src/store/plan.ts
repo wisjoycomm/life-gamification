@@ -7,6 +7,7 @@ import {
   type ProofType,
   type RubricResult,
 } from "../core-engine/scoring";
+import type { LangText } from "../core-engine/text";
 import { db, useStore } from "./store";
 
 export const questIds = ["focus", "run", "friend", "vow"] as const;
@@ -109,7 +110,7 @@ export interface CompleteDailyResult {
   ok: boolean;
   xpAwarded: number;
   rubric?: RubricResult;
-  reason?: string;
+  reason?: LangText;
 }
 
 interface PlanStore {
@@ -205,11 +206,11 @@ export const usePlanStore = create<PlanStore>((set, get) => {
     })),
     async completeDailyQuest(quest, input = {}, now = new Date()) {
       const plan = get().plan;
-      if (!plan) return { ok: false, xpAwarded: 0, reason: "Chưa tải được kế hoạch." };
+      if (!plan) return { ok: false, xpAwarded: 0, reason: { en: "The plan has not loaded yet.", vi: "Chưa tải được kế hoạch." } };
       const day = localDay(now);
       const existing = plan.dailyCompletions?.[day] ?? [];
       if (existing.some((item) => item.questId === quest.id)) {
-        return { ok: false, xpAwarded: 0, reason: "Task này đã hoàn thành hôm nay." };
+        return { ok: false, xpAwarded: 0, reason: { en: "This quest is already done today.", vi: "Nhiệm vụ này đã hoàn thành hôm nay." } };
       }
 
       const proofType = input.proofType ?? quest.proofType;

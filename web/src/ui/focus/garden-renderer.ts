@@ -1,4 +1,5 @@
 import type { Application, Container, Graphics, Matrix, Sprite, Text, Texture } from "pixi.js";
+import type { Lang } from "../../core-engine/text";
 import {
   BEACH_HEADLANDS,
   CLIFF_ISLETS,
@@ -12,6 +13,7 @@ import {
   getSpeciesGrowthMinutes,
   MAX_FOREST_TREES,
   mulberry32,
+  RARITY_LABELS,
   sampleFarHillY,
   sampleMeadowY,
   TREE_SPECIES,
@@ -42,7 +44,13 @@ import {
   type FallingLeafShape,
 } from "./wonder-loops";
 
+const trayText = {
+  en: { seed: "Choose Seed", biome: "Garden Biome", reroll: "Reroll Seed", mystery: "Mystery", random: "Random", minutes: (count: number) => `${count}m` },
+  vi: { seed: "Chọn hạt giống", biome: "Cảnh vườn", reroll: "Đổi hạt giống", mystery: "Bí ẩn", random: "Ngẫu nhiên", minutes: (count: number) => `${count} phút` },
+};
+
 export type GardenState = {
+  lang: Lang;
   progress: number;
   grown: number;
   grownSeeds: readonly number[];
@@ -1592,7 +1600,6 @@ export function mountGardenScene(
     const seedTrayLayer = new Container();
     const trayBgG = new Graphics();
     const popupHeaderText = new Text({
-      text: "Choose Seed",
       style: {
         fontFamily: "system-ui, -apple-system, sans-serif",
         fontSize: 12,
@@ -1610,7 +1617,6 @@ export function mountGardenScene(
       },
     });
     const rerollText = new Text({
-      text: "\u21bb Reroll Seed",
       style: {
         fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
         fontSize: 10,
@@ -1618,13 +1624,8 @@ export function mountGardenScene(
         fill: 0x1c1917,
       },
     });
-    const seedSlotsMeta: readonly { id: TreeSpecies | "auto"; name: string; sub: string }[] = [
-      { id: "auto", name: "Mystery", sub: "Random" },
-      ...TREE_SPECIES.map((sp) => ({ id: sp.id, name: sp.short, sub: `${sp.growthMinutes}m` })),
-    ];
-    const seedSlotTexts = seedSlotsMeta.map((slot) => ({
+    const seedSlotTexts = ["auto", ...TREE_SPECIES].map(() => ({
       title: new Text({
-        text: slot.name,
         style: {
           fontFamily: "system-ui, -apple-system, sans-serif",
           fontSize: 10.5,
@@ -1633,7 +1634,6 @@ export function mountGardenScene(
         },
       }),
       sub: new Text({
-        text: slot.sub,
         style: {
           fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
           fontSize: 8.5,
@@ -1642,8 +1642,7 @@ export function mountGardenScene(
         },
       }),
     }));
-    const biomeSlotTexts = GARDEN_BIOMES.map((item) => new Text({
-      text: item.label,
+    const biomeSlotTexts = GARDEN_BIOMES.map(() => new Text({
       style: {
         fontFamily: "system-ui, -apple-system, sans-serif",
         fontSize: 10.5,
@@ -1749,6 +1748,7 @@ export function mountGardenScene(
       const activeBiome: GardenBiome = state.biome ?? "hills";
       const dark = palette.night;
       const isRare = cachedTree.rarity !== null;
+      const t = trayText[state.lang];
       trayBgG.clear();
 
       if (activePopup === "none") {
@@ -1828,8 +1828,8 @@ export function mountGardenScene(
           .fill({ color: dark ? 0x0f172a : 0xfbf8f1, alpha: 0.98 })
           .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1.4, alpha: 0.95 });
 
-        const activeLabel = GARDEN_BIOMES.find((item) => item.id === activeBiome)?.label ?? "Hills";
-        popupHeaderText.text = `Garden Biome \u00b7 ${activeLabel}`;
+        const activeLabel = (GARDEN_BIOMES.find((item) => item.id === activeBiome) ?? GARDEN_BIOMES[0]).label[state.lang];
+        popupHeaderText.text = `${t.biome} \u00b7 ${activeLabel}`;
         popupHeaderText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
         popupHeaderText.position.set(popX + 14, popY + 12);
 
@@ -1884,6 +1884,7 @@ export function mountGardenScene(
           drawBiomeVectorIcon(trayBgG, item.id, bx + tileW * 0.5, by + tileH * 0.36, 1.15, selected || hovered ? 1 : 0.86);
 
           const bt = biomeSlotTexts[i];
+          bt.text = item.label[state.lang];
           bt.style.fill = selected
             ? (dark ? 0xa7f3d0 : 0x14532d)
             : (dark ? 0xe2e8f0 : 0x292524);
@@ -1913,10 +1914,10 @@ export function mountGardenScene(
         .stroke({ color: isRare ? 0xf59e0b : (dark ? 0x475569 : 0xd6cfc2), width: 1.4, alpha: 0.95 });
 
       // Header title & close button
-      const mins = getSpeciesGrowthMinutes(cachedTree.species);
-      popupHeaderText.text = isRare
-        ? `\u2726 ${cachedTree.rarity} \u00b7 ${cachedTree.label} (${mins}m)`
-        : `Choose Seed \u00b7 ${cachedTree.label} (${mins}m)`;
+      const mins = t.minutes(getSpeciesGrowthMinutes(cachedTree.species));
+      popupHeaderText.text = cachedTree.rarity
+        ? `\u2726 ${RARITY_LABELS[cachedTree.rarity][state.lang]} \u00b7 ${cachedTree.label[state.lang]} (${mins})`
+        : `${t.seed} \u00b7 ${cachedTree.label[state.lang]} (${mins})`;
       popupHeaderText.style.fill = isRare
         ? (dark ? 0xfde68a : 0x92400e)
         : (dark ? 0xf1f5f9 : 0x1c1917);
@@ -1935,6 +1936,10 @@ export function mountGardenScene(
       closeText.position.set(cx + (closeSize - closeText.width) * 0.5, cy + (closeSize - closeText.height) * 0.5 - 0.5);
 
       // 3x2 grid of seed tiles
+      const seedSlots: readonly { id: TreeSpecies | "auto"; name: string; sub: string }[] = [
+        { id: "auto", name: t.mystery, sub: t.random },
+        ...TREE_SPECIES.map((sp) => ({ id: sp.id, name: sp.short[state.lang], sub: t.minutes(sp.growthMinutes) })),
+      ];
       const padX = 12;
       const gridX = popX + padX;
       const gridY = popY + 38;
@@ -1945,8 +1950,8 @@ export function mountGardenScene(
       const tileH = (gridH - gap) / 2;
       const nextRects: ({ id: TreeSpecies | "auto" } & HitRect)[] = [];
 
-      for (let i = 0; i < seedSlotsMeta.length; i++) {
-        const meta = seedSlotsMeta[i];
+      for (let i = 0; i < seedSlots.length; i++) {
+        const meta = seedSlots[i];
         const col = i % 3;
         const row = Math.floor(i / 3);
         const sx = gridX + col * (tileW + gap);
@@ -1979,6 +1984,8 @@ export function mountGardenScene(
         drawSeedVectorIcon(trayBgG, meta.id, sx + tileW * 0.5, sy + tileH * 0.34, 1.0, selected || hovered ? 1 : 0.86);
 
         const texts = seedSlotTexts[i];
+        texts.title.text = meta.name;
+        texts.sub.text = meta.sub;
         texts.title.style.fill = selected
           ? (dark ? 0xfef3c7 : 0x14532d)
           : (dark ? 0xe2e8f0 : 0x292524);
@@ -2001,6 +2008,7 @@ export function mountGardenScene(
         .roundRect(rx, ry, rw, rh, 13)
         .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: rerollHover ? 1 : 0.9 })
         .stroke({ color: rerollHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2), width: 1.1, alpha: 0.95 });
+      rerollText.text = `\u21bb ${t.reroll}`;
       rerollText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
       rerollText.position.set(rx + (rw - rerollText.width) * 0.5, ry + (rh - rerollText.height) * 0.5);
     }
@@ -4033,7 +4041,7 @@ export function mountGardenScene(
       const minuteBucket = Math.round(sampledHour * 60);
       const moonBucket = Math.round(computeMoonPhase(new Date(), state.moonPhaseOverride).phase * 100);
       const biome = state.biome ?? "hills";
-      const stateKey = `${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${state.seed}|${state.species}|${state.preferredSpecies ?? "auto"}|${state.variantIndex ?? "auto"}|${state.withered}|${state.running}|${state.hasSession}|${Boolean(state.zenMode)}|${Boolean(state.windActive)}|${state.target}|${state.grown}|${state.grownSeeds.join(",")}|${(state.grownSpecies ?? []).join(",")}`;
+      const stateKey = `${state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${state.seed}|${state.species}|${state.preferredSpecies ?? "auto"}|${state.variantIndex ?? "auto"}|${state.withered}|${state.running}|${state.hasSession}|${Boolean(state.zenMode)}|${Boolean(state.windActive)}|${state.target}|${state.grown}|${state.grownSeeds.join(",")}|${(state.grownSpecies ?? []).join(",")}`;
       if (stateKey !== lastDrawnStateKey) {
         palette = nextPalette;
         if (lastWindActive !== Boolean(state.windActive)) {

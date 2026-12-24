@@ -1,6 +1,7 @@
 import { create } from "zustand";
 import type { EngineState } from "../core-engine";
 import type { Intent } from "../core-engine/intents";
+import type { Lang } from "../core-engine/text";
 import { isSnapshot } from "./backup";
 import { fromRow, type SnapshotRow, type SyncRow } from "./db";
 import { db, useStore } from "./store";
@@ -124,13 +125,19 @@ async function exchange() {
   }
 }
 
+const syncText = {
+  en: { local: "Local ready", signedOut: "Signed out", refused: "Sync problem", offline: "Offline", on: "Sync on", notAccepted: "not accepted", waiting: "waiting" },
+  vi: { local: "Lưu trên máy này", signedOut: "Đã đăng xuất", refused: "Lỗi đồng bộ", offline: "Mất kết nối", on: "Đã bật đồng bộ", notAccepted: "mục bị từ chối", waiting: "mục đang chờ" },
+};
+
 /** One short line for the shell and the Status screen. */
-export function syncLabel({ link, problem }: Pick<SyncState, "link" | "problem">, waiting: number) {
-  if (!link) return "Local ready";
-  const refused = link.rejected.length > 0 ? ` \u00b7 ${link.rejected.length} not accepted` : "";
-  const tail = `${waiting > 0 ? ` \u00b7 ${waiting} waiting` : ""}${refused}`;
-  if (!link.signedIn) return `Signed out${tail}`;
-  return problem ? `${problem === "refused" ? "Sync problem" : "Offline"}${tail}` : `Sync on${refused}`;
+export function syncLabel({ link, problem }: Pick<SyncState, "link" | "problem">, waiting: number, lang: Lang) {
+  const t = syncText[lang];
+  if (!link) return t.local;
+  const refused = link.rejected.length > 0 ? ` \u00b7 ${link.rejected.length} ${t.notAccepted}` : "";
+  const tail = `${waiting > 0 ? ` \u00b7 ${waiting} ${t.waiting}` : ""}${refused}`;
+  if (!link.signedIn) return `${t.signedOut}${tail}`;
+  return problem ? `${t[problem]}${tail}` : `${t.on}${refused}`;
 }
 
 /** Sends waiting actions in order and takes over the server's answer. `refresh` also fetches what other devices did. */
