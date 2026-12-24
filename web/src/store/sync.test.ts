@@ -154,6 +154,31 @@ it("adds up what two devices did and reports the quest both of them finished", a
   expect(syncLabel(useSync.getState(), 0, "en")).toBe("Sync on \u00b7 1 not accepted");
 });
 
+it("reports a Rest Day the server had no room for, but not one it already has", async () => {
+  await register();
+  const event = () => ({ clientEventId: crypto.randomUUID(), occurredAt: at });
+  const rest = (day: string): Intent => ({ clientEventId: crypto.randomUUID(), occurredAt: `${day}T10:00:00.000Z`, kind: "rest_day_activate", day });
+  const elsewhere = (...intents: Intent[]) => { // What another device did in the meantime.
+    const account = server.accounts.get(email)!;
+    account.state = intents.reduce(applyIntent, account.state);
+  };
+  elsewhere(rest("2026-01-01"), rest("2026-01-02"), { ...event(), kind: "tempo_change", tempoMode: "sprint" });
+  await act(rest("2026-01-02"));
+  await act({ ...event(), kind: "tempo_change", tempoMode: "sprint" });
+  await act({ ...event(), kind: "focus_abandon" });
+  await sync();
+  expect(await waiting()).toBe(0);
+  expect(useSync.getState().link!.rejected).toEqual([]);
+
+  elsewhere(rest("2026-01-10"), rest("2026-01-11")); // The week has only two.
+  const late = rest("2026-01-12");
+  await act(late);
+  expect(useStore.getState().engine!.days.get("2026-01-12")?.rest).toBe(true);
+  await sync();
+  expect(useSync.getState().link!.rejected).toEqual([{ intent: late, reason: "no_effect" }]);
+  expect(useStore.getState().engine!.days.get("2026-01-12")?.rest).toBeFalsy();
+});
+
 it("keeps actions while the server is away and sends them in batches later", async () => {
   await register();
   server.fail = () => { throw new TypeError("offline"); };

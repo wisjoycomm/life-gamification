@@ -82,6 +82,10 @@ function readRejections(reply: unknown, batch: readonly Intent[]): SyncRow["reje
   return batch.flatMap((intent, n) => results[n].status === "rejected" ? [{ intent, reason: String(results[n].reason) }] : []);
 }
 
+/** For "no_effect": the server has it already, for example from another device, or let the player off. Nothing is lost. */
+const isFine = (intent: Intent, { days }: EngineState) => intent.kind === "tempo_change" || intent.kind === "focus_abandon"
+  || (intent.kind === "rest_day_activate" && days.get(intent.day)?.rest === true);
+
 const batchSize = 64; // The server's limit for one request.
 /** The server's last known state, without our pending actions. */
 let base: EngineState | null = null;
@@ -112,7 +116,7 @@ async function exchange() {
       if (batch.length === 0) break;
       const reply = await request("actions", batch);
       const next = readState(reply).base;
-      rejected.unshift(...readRejections(reply, batch).reverse());
+      rejected.unshift(...readRejections(reply, batch).filter(({ intent, reason }) => reason !== "no_effect" || !isFine(intent, next)).reverse());
       base = { ...next, days: new Map([...base.days, ...next.days]) }; // The reply holds only the days it touched.
       for (const intent of batch) settled.add(intent);
     }
