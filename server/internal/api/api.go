@@ -57,9 +57,11 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		s:      s,
 		limits: windows{hits: map[string][]time.Time{}},
 		rp:     rp,
-		hub: &realtime.Hub{
-			Auth: func(r *http.Request) (string, error) { return auth.User(s, r) },
-		},
+	}
+	a.hub = &realtime.Hub{
+		Auth:    func(r *http.Request) (string, error) { return auth.User(s, r) },
+		PartyOf: s.PartyOf,
+		Load:    a.roster,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -87,6 +89,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/vault/webauthn/{op}/{step}": a.biometrics,
 		"POST /api/v1/focus/{op}":                 a.session,
 		"POST /api/v1/hub/runs/{op}":              a.session,
+		"GET /api/v1/party":                       a.showParty,
+		"POST /api/v1/party/{op}":                 a.party,
 		"GET /api/v1/reports":                     a.report,
 		"GET /api/v1/health/signals":              a.healthSignals,
 		"POST /api/v1/health/manual":              a.healthManual,

@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { readSavedTheme, setTheme } from "../../config/themes";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
+import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { startSyncWorker, syncLabel, useSync } from "../../store/syncWorker";
@@ -43,6 +44,7 @@ const text = {
     vaultShort: "Vault", tempoAndVault: "Tempo & Vault", cheatOn: "Cheat Day On", cheatOff: "Cheat Day Off", vault: "Personal Vault",
     warning: "Local data is unavailable. Showing an empty profile; progress may not be saved.",
     moreScreens: "More screens", allScreens: "All Screens", close: "Close menu",
+    cheers: (name: string) => `${name} cheers for you!`, cheered: (name: string) => `You cheered for ${name}.`,
   },
   vi: {
     loadingHub: "Đang tải Game Hub…",
@@ -53,6 +55,7 @@ const text = {
     vaultShort: "Kho", tempoAndVault: "Nhịp độ & Kho", cheatOn: "Cheat Day: bật", cheatOff: "Cheat Day: tắt", vault: "Kho cá nhân",
     warning: "Không đọc được dữ liệu trên máy. Đang hiện hồ sơ trống; tiến trình có thể không được lưu.",
     moreScreens: "Màn hình khác", allScreens: "Tất cả màn hình", close: "Đóng menu",
+    cheers: (name: string) => `${name} đang cổ vũ bạn!`, cheered: (name: string) => `Bạn đã cổ vũ ${name}.`,
   },
 };
 
@@ -103,6 +106,15 @@ function Shell() {
   }, [load]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
   useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
+  const account = useSync(({ link }) => link?.signedIn ? link.account.id : null);
+  useEffect(() => account ? startParty() : undefined, [account]);
+  useEffect(takeInvite, [hash]);
+  const { party, cheer } = usePartyStore();
+  useEffect(() => {
+    if (!cheer) return;
+    const timer = setTimeout(() => usePartyStore.setState({ cheer: null }), 6000);
+    return () => clearTimeout(timer);
+  }, [cheer]);
   const now = useNow();
   useEffect(() => look(), [look, now]); // A day can end while the page is open.
   useEffect(() => {
@@ -130,6 +142,7 @@ function Shell() {
     </a>
   );
   const tempo = TEMPO_LABELS[profile.tempoMode][lang];
+  const buddies = focusingFriends(party, now.getTime());
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
@@ -141,9 +154,9 @@ function Shell() {
     status: <Status profile={profile} before={saved?.profile} name={plan?.playerName} local={local} tempo={tempo} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
     // It can find a session that was left for too long at once, and then it needs the character.
-    focus: (ready || unavailable) && <FocusGarden />,
+    focus: (ready || unavailable) && <FocusGarden buddies={buddies} online={friendsOnline(party)} />,
     hub: <GameHub />,
-    friends: <FriendsScreen />,
+    friends: <FriendsScreen focusingFriends={buddies.map(({ name }) => name)} coopStreak={party?.streak} />,
     vault: <VaultLockScreen />,
     soul: <SoulScreen />,
     prof: <PortfolioScreen />,
@@ -185,7 +198,7 @@ function Shell() {
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
         {unavailable && !engine && <p className="shell-warning" role="alert">{t.warning}</p>}
         {screens[view]}
-        {view === "status" && <WorkspacePreview engine={state} now={now} />}
+        {view === "status" && <WorkspacePreview engine={state} now={now} buddies={buddies} />}
       </main>
       {moreOpen && (
         <>
@@ -206,6 +219,7 @@ function Shell() {
           </div>
         </>
       )}
+      <p className="shell-toast" role="status">{cheer && t[cheer.sent ? "cheered" : "cheers"](cheer.name)}</p>
       {devPanel}
     </div>
   );

@@ -58,7 +58,7 @@ const text = {
     sentLater: (count: number) => `${actions(count)} on this device will be sent when you sign in again.`,
     staysLocal: "Your character stays on this device. Sign in again to keep it in sync.",
     notAccepted: "Not accepted by the server", noXp: "These actions did not count. The rest of your progress is not affected.", clear: "Clear list",
-    keeps: "What an account keeps", onServer: "On the server: stats, XP, level, Mana, items, tempo, Rest Days and the PROF portfolio.",
+    keeps: "What an account keeps", onServer: "On the server: stats, XP, level, Mana, items, tempo, Rest Days, the PROF portfolio and your co-op party.",
     onDevice: "Only on this device: weekly plan, focus garden, journal, vault and player name. A backup file (Data tab) holds those.",
   },
   vi: {
@@ -104,7 +104,7 @@ const text = {
     sentLater: (count: number) => `${count} hành động trên máy này sẽ được gửi khi bạn đăng nhập lại.`,
     staysLocal: "Nhân vật của bạn vẫn ở trên máy này. Đăng nhập lại để tiếp tục đồng bộ.",
     notAccepted: "Máy chủ không nhận", noXp: "Các hành động này không được tính. Phần còn lại của tiến trình không bị ảnh hưởng.", clear: "Xóa danh sách",
-    keeps: "Tài khoản giữ những gì", onServer: "Trên máy chủ: chỉ số, XP, Level, Mana, vật phẩm, nhịp độ, Ngày nghỉ và hồ sơ PROF.",
+    keeps: "Tài khoản giữ những gì", onServer: "Trên máy chủ: chỉ số, XP, Level, Mana, vật phẩm, nhịp độ, Ngày nghỉ, hồ sơ PROF và nhóm Co-op.",
     onDevice: "Chỉ trên máy này: kế hoạch tuần, khu vườn, nhật ký, kho và tên nhân vật. File sao lưu (thẻ Dữ liệu) giữ những thứ này.",
   },
 } satisfies Record<string, { errors: Record<SignInError, string>; [key: string]: unknown }>;

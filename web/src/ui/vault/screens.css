@@ -101,6 +101,9 @@
   .paper-friends .paper-badge { font: 600 10px/13px var(--font-body); text-transform: none; white-space: nowrap; }
   .paper-friends > h2 { margin: 2px 0 -4px; }
   .paper-friends .paper-item { min-height: 152px; }
+  .paper-friends .paper-party { display: grid; gap: 10px; padding: 14px 16px; }
+  .paper-friends .paper-party > p { padding: 0; text-align: start; }
+  .paper-party ul { display: grid; gap: 10px; padding: 0; list-style: none; }
   .paper-friends .paper-item .ui-button { position: relative; min-block-size: 28px; min-height: 28px; padding-block: 4px; }
   .paper-friends .paper-meta :is(a, button) { text-decoration: underline; }
   .paper-friends > .paper-foot { margin-top: 4px; }

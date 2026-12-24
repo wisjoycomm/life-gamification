@@ -4,6 +4,7 @@ import type { EngineState } from "../../core-engine";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { useFocusStore } from "../../store/focus";
 import { cheatDayStatus, localDay, planDeck, usePlanStore, weekOf } from "../../store/plan";
+import type { FocusBuddy } from "../focus";
 import { Button, ButtonLink, Card } from "../primitives";
 import { decimal, summarizeStats } from "../status/status-data";
 import { useVault } from "../vault";
@@ -16,7 +17,7 @@ const text = {
     planError: "Weekly plan could not load.", retry: "Retry", loadingPlan: "Loading weekly plan...",
     trees: (count: number, grown: number, target: number) => `${count} grown ${count === 1 ? "tree" : "trees"} \u00b7 Now ${grown}/${target}m`,
     running: "Running", paused: "Paused", ready: "Ready", returnToFocus: "Return to Focus", openFocus: "Open Focus",
-    friendsAndVault: "Friends & Vault", garden: "Co-op Garden", nobody: "No friends focusing",
+    friendsAndVault: "Friends & Vault", garden: "Co-op Garden", nobody: "No friends focusing", minutes: (count: number) => `${count}m`,
     vaultOff: "VAULT OFF (Local)", vaultOpen: "VAULT OPEN (Session)", vaultLocked: "VAULT LOCKED (Session)",
     diaries: "CHA Diary & SOUL Chronicle", openDiary: "Open Friends Diary", openVault: "Open Personal Vault",
   },
@@ -27,14 +28,14 @@ const text = {
     planError: "Không tải được kế hoạch tuần.", retry: "Thử lại", loadingPlan: "Đang tải kế hoạch tuần...",
     trees: (count: number, grown: number, target: number) => `Đã trồng ${count} cây \u00b7 Cây này ${grown}/${target} phút`,
     running: "Đang chạy", paused: "Tạm dừng", ready: "Hoàn thành", returnToFocus: "Quay lại phiên tập trung", openFocus: "Mở Focus Garden",
-    friendsAndVault: "Bạn bè & Kho", garden: "Vườn Co-op", nobody: "Chưa có bạn bè nào đang tập trung",
+    friendsAndVault: "Bạn bè & Kho", garden: "Vườn Co-op", nobody: "Chưa có bạn bè nào đang tập trung", minutes: (count: number) => `${count} phút`,
     vaultOff: "KHO ĐANG TẮT (Trên máy)", vaultOpen: "KHO ĐANG MỞ (Phiên này)", vaultLocked: "KHO ĐANG KHÓA (Phiên này)",
     diaries: "Nhật ký CHA & SOUL", openDiary: "Mở nhật ký bạn bè", openVault: "Mở Kho cá nhân",
   },
 };
 
 /** Desktop side panel: today's top quests, the focus tree and social status, read from the local stores. */
-export function WorkspacePreview({ engine, now }: { engine: EngineState; now: Date }) {
+export function WorkspacePreview({ engine, now, buddies }: { engine: EngineState; now: Date; buddies: readonly FocusBuddy[] }) {
   const lang = useLang();
   const t = text[lang];
   const vault = useVault();
@@ -92,7 +93,7 @@ export function WorkspacePreview({ engine, now }: { engine: EngineState; now: Da
         <Card className="workspace-widget">
           <h2 className="paper-kicker">{t.friendsAndVault}</h2>
           <ul className="workspace-party">
-            <li><strong>{t.garden}</strong><p>{t.nobody}</p></li>
+            <li><strong>{t.garden}</strong><p>{buddies.map(({ name, minutes }) => `${name} (${t.minutes(minutes)})`).join(", ") || t.nobody}</p></li>
             <li className="paper-indigo"><strong>{vaultLabel}</strong><p>{t.diaries}</p></li>
           </ul>
           <ButtonLink href={vaultDisabled ? "#friends" : "#vault"} className="paper-button">

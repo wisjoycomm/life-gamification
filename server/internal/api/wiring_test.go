@@ -41,7 +41,7 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
-	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws/v1/party?party=squad1"
+	wsURL := "ws" + strings.TrimPrefix(srv.URL, "http") + "/ws/v1/party"
 	if _, resp, err := websocket.Dial(ctx, wsURL, nil); err == nil || resp.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated ws: want 401, got %v %+v", err, resp)
 	}
@@ -63,6 +63,22 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 
 	c1 := register("alice@example.com")
 	c2 := register("bob@example.com")
+	enter := func(c *http.Cookie, op, body string) (party struct{ Code string }) {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/party/"+op, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(c)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		if err := json.NewDecoder(resp.Body).Decode(&party); err != nil || party.Code == "" {
+			t.Fatalf("party %s: %d %v", op, resp.StatusCode, err)
+		}
+		return
+	}
+	squad := enter(c1, "create", `{"name":"Alice"}`).Code
+	enter(c2, "join", fmt.Sprintf(`{"code":%q,"name":"Bob"}`, squad))
 
 	dial := func(c *http.Cookie) *websocket.Conn {
 		conn, _, err := websocket.Dial(ctx, wsURL, &websocket.DialOptions{
@@ -74,10 +90,11 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 		return conn
 	}
 	type msg struct {
-		Type, From, To string
-		Members        []struct {
-			UserID   string `json:"userId"`
-			Focusing bool   `json:"focusing"`
+		Type    string
+		Members []struct {
+			Name   string
+			Online bool
+			Since  *time.Time
 		}
 		Boss struct {
 			HP       int  `json:"hp"`
@@ -98,25 +115,25 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 
 	ws1 := dial(c1)
 	defer ws1.Close(websocket.StatusNormalClosure, "")
-	if m := readMsg(ws1); m.Type != "state" || len(m.Members) != 1 || m.Boss.HP != 1000 {
+	if m := readMsg(ws1); m.Type != "party" || len(m.Members) != 2 || !m.Members[0].Online || m.Members[1].Online || m.Boss.HP != 1000 {
 		t.Fatalf("join1: %+v", m)
 	}
 
 	ws2 := dial(c2)
 	defer ws2.Close(websocket.StatusNormalClosure, "")
 	readMsg(ws1)
-	if m := readMsg(ws2); len(m.Members) != 2 {
+	if m := readMsg(ws2); len(m.Members) != 2 || !m.Members[0].Online || !m.Members[1].Online {
 		t.Fatalf("join2: %+v", m)
 	}
 
-	if err := ws1.Write(ctx, websocket.MessageText, []byte(`{"type":"focus","active":true}`)); err != nil {
+	if err := ws1.Write(ctx, websocket.MessageText, []byte(`{"type":"focus","active":true,"target":"PROF","elapsed":0}`)); err != nil {
 		t.Fatal(err)
 	}
 	for _, conn := range []*websocket.Conn{ws1, ws2} {
 		m := readMsg(conn)
 		focusingCount := 0
 		for _, mem := range m.Members {
-			if mem.Focusing {
+			if mem.Since != nil && mem.Name == "Alice" {
 				focusingCount++
 			}
 		}
@@ -176,7 +193,7 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 	}
 
 	completeReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/hub/runs/complete",
-		strings.NewReader(fmt.Sprintf(`{"runToken":%q,"gameId":"ink-dungeon","outcome":"win","score":100,"durationMs":65000,"partyId":"squad1","bossDamageDealt":9999}`, startBody.RunToken)))
+		strings.NewReader(fmt.Sprintf(`{"runToken":%q,"gameId":"ink-dungeon","outcome":"win","score":100,"durationMs":65000,"partyId":%q,"bossDamageDealt":9999}`, startBody.RunToken, squad)))
 	completeReq.Header.Set("Content-Type", "application/json")
 	completeReq.AddCookie(c1)
 	completeResp, err := http.DefaultClient.Do(completeReq)

@@ -147,6 +147,12 @@ func (a *server) actions(w http.ResponseWriter, r *http.Request, id string) erro
 	if e != nil {
 		return e
 	}
+	for n, v := range out["results"].([]result) {
+		if events[n].Kind == "focus_complete" && v.Status == "confirmed" {
+			a.focused(r.Context(), id)
+			break
+		}
+	}
 	reply(w, out)
 	return nil
 }

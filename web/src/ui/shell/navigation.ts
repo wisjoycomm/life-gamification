@@ -1,3 +1,5 @@
+import { isInvite } from "../../store/party";
+
 export const primaryViews = [
   ["status", { en: "Status", vi: "Trạng thái" }], ["plan", { en: "Plan", vi: "Kế hoạch" }],
   ["focus", { en: "Focus", vi: "Tập trung" }], ["soul", { en: "SOUL", vi: "SOUL" }],
@@ -16,8 +18,9 @@ export function viewHref(view: View) {
   return `/#${view}`;
 }
 
-/** `#account` opens Settings on its Account tab. */
+/** `#account` opens Settings on its Account tab. An invite link opens Friends. */
 export function resolveView(hash: string) {
   if (hash === "account") return "settings";
+  if (isInvite(hash)) return "friends";
   return hash === "vault" || hash === "rankup" ? hash : sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
 }

@@ -4,6 +4,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { useLang } from "../../config/language";
 import { focusXp } from "../../core-engine/intents";
 import { focusDurations, focusNoteLimit, focusRemaining, leavingCosts, useFocusStore, type FocusTarget } from "../../store/focus";
+import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
 import {
   getDevHourOverride,
@@ -44,7 +45,7 @@ const text = {
     growth: (grown: number, target: number, percent: number) => `Tree growth: ${grown}m / ${target}m (${percent}%)`, maturity: "Tree maturity progress",
     duration: "Session duration", target: "Target stat", active: "Active", select: "Select",
     reward: (xp: number, stat: FocusTarget) => `Reward: 1-line output \u00b7 +${xp} ${stat}-XP`, cap: "Full XP up to 400 per stat each day, then half up to 600",
-    buddies: "Focusing friends", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
+    buddies: "Focusing friends", cheer: "Cheer", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
     pauseSession: "Pause Session", resumeSession: "Resume Session", start: "Start Focus Session",
     abandon: (costs: boolean) => `Leave / Give up \u2192 Tree withers${costs ? " & -0.1 WIS" : ""}`,
     abandoned: (wis = 0) => `Tree withered.${wis > 0 ? ` -${wis} WIS.` : ""}`,
@@ -68,7 +69,7 @@ const text = {
     growth: (grown: number, target: number, percent: number) => `Cây đã lớn: ${grown} / ${target} phút (${percent}%)`, maturity: "Tiến độ lớn của cây",
     duration: "Thời lượng phiên", target: "Chỉ số nhận XP", active: "Đang chọn", select: "Chọn",
     reward: (xp: number, stat: FocusTarget) => `Phần thưởng: ghi 1 dòng kết quả \u00b7 +${xp} ${stat}-XP`, cap: "Đủ XP đến 400 cho mỗi chỉ số mỗi ngày, sau đó còn một nửa đến 600",
-    buddies: "Bạn bè đang tập trung", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
+    buddies: "Bạn bè đang tập trung", cheer: "Cổ vũ", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
     pauseSession: "Tạm dừng phiên", resumeSession: "Tiếp tục phiên", start: "Bắt đầu phiên tập trung",
     abandon: (costs: boolean) => `Rời đi / Bỏ cuộc \u2192 Cây héo${costs ? " & -0.1 WIS" : ""}`,
     abandoned: (wis = 0) => `Cây đã héo.${wis > 0 ? ` -${wis} WIS.` : ""}`,
@@ -102,8 +103,8 @@ function useScreenOn(running: boolean) {
 
 export type FocusBuddy = { id: string; name: string; minutes: number; target?: FocusTarget };
 
-// ponytail: receive real presence from the shell when party transport lands; do not show sample friends as live.
-export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] }) {
+/** `buddies` are friends in a session right now, `online` counts all friends who have the app open. */
+export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly FocusBuddy[]; online?: number }) {
   const lang = useLang();
   const t = text[lang];
   const {
@@ -153,6 +154,11 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   useEffect(() => {
     return subscribeDevShake(() => setShakeNonce((n) => n + 1));
   }, []);
+
+  // The leaves rustle when a friend cheers.
+  useEffect(() => usePartyStore.subscribe(({ cheer: next }, { cheer: before }) => {
+    if (next && next !== before && !next.sent) setShakeNonce((n) => n + 1);
+  }), []);
 
   useEffect(() => {
     const wind = createGentleWindAudio();
@@ -278,7 +284,7 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
         <h1>Focus Garden</h1>
         <div className="focus-header-actions">
           <a className="focus-skin-link" href="#settings">{t.skins}</a>
-          <a className="focus-live" href="#friends" data-empty={buddies.length === 0 || undefined}>{t.live(buddies.length)}</a>
+          <a className="focus-live" href="#friends" data-empty={online === 0 || undefined}>{t.live(online)}</a>
         </div>
       </header>
 
@@ -453,8 +459,11 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
 
       {buddies.length > 0 ? (
         <ul className="focus-buddies" aria-label={t.buddies}>
-          {buddies.slice(0, 2).map((buddy) => (
-            <li key={buddy.id} title={buddy.name}>{buddy.name} &middot; {t.minutes(buddy.minutes)} ({buddy.target ?? "Co-op"})</li>
+          {buddies.map((buddy) => (
+            <li key={buddy.id}>
+              <span>{buddy.name} &middot; {t.minutes(buddy.minutes)} ({buddy.target ?? "Co-op"})</span>
+              <button type="button" onClick={() => cheer(buddy)}>{t.cheer}<span className="sr-only"> {buddy.name}</span></button>
+            </li>
           ))}
         </ul>
       ) : (

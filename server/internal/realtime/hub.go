@@ -1,5 +1,5 @@
-// Package realtime runs the party WebSocket hub (GET /ws/v1/party): live Co-op
-// Focus presence, Cheers and shared Boss Raid HP, broadcast to everyone in a party.
+// Package realtime runs the party WebSocket hub (GET /ws/v1/party): who is online and
+// in a Focus session, Cheers and shared Boss Raid HP, sent to everyone in a party.
 package realtime
 
 import (
@@ -7,9 +7,10 @@ import (
 	"context"
 	"encoding/json"
 	"io"
+	"log"
 	"net/http"
-	"regexp"
-	"sort"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -18,35 +19,95 @@ import (
 
 const DefaultBossHP = 1000
 
-var partyID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
+// A person never gets near these; they stop a script from filling the memory.
+const (
+	maxDevices  = 8  // open connections of one player
+	maxMessages = 60 // from one connection in a minute
+)
 
-// Hub is an http.Handler. Auth returns the user ID for the request's session
-// (e.g. auth.User) or an error, which rejects the upgrade with 401.
-// ponytail: party state lives in memory on one process; parties reset on restart
-// and anyone with the party ID can join. Add a party table + membership check
-// and a pub/sub (Postgres LISTEN/NOTIFY) when running more than one server.
+// Member is one player as the database knows them. User is the account and is never sent to the others.
+type Member struct {
+	User  string
+	ID    string
+	Name  string
+	Today bool // finished a Focus session on this UTC day
+}
+
+// Roster is a party as the database knows it.
+type Roster struct {
+	Streak  int // days in a row on which at least two members finished a Focus session
+	Members []Member
+}
+
+// Hub is an http.Handler. Its owner fills in how to reach the database.
+// ponytail: who is connected and the boss live in memory on one process, and one party loads at a time.
+// Add a pub/sub (Postgres LISTEN/NOTIFY) when running more than one server.
 type Hub struct {
-	Auth    func(*http.Request) (string, error)
+	Auth    func(*http.Request) (user string, err error)                    // an error answers 401
+	PartyOf func(ctx context.Context, user string) (code string, err error) // an error answers 404
+	Load    func(ctx context.Context, code string) (Roster, error)
+	Beat    time.Duration // how often a connection is checked, 30 seconds by default
+
+	loading sync.Mutex // taken before mu, so that states leave in the order of the changes
 	mu      sync.Mutex
 	parties map[string]*party
 }
 
 type party struct {
 	clients map[*client]struct{}
+	roster  Roster // as last sent
 	hp      int
 }
 
 type client struct {
 	user      string
 	since     *time.Time // focusing since, nil when idle
+	target    string
 	lastCheer time.Time
 	send      chan []byte
 }
 
-type member struct {
-	UserID   string     `json:"userId"`
-	Focusing bool       `json:"focusing"`
-	Since    *time.Time `json:"since,omitempty"`
+// View is a party as one of its members sees it.
+type View struct {
+	Type    string    `json:"type"` // "party"
+	Code    string    `json:"code"`
+	Me      string    `json:"me"`  // the ID of the member it is for
+	Now     time.Time `json:"now"` // device clocks differ, so the client measures Since from here
+	Streak  int       `json:"streak"`
+	Members []person  `json:"members"`
+	Boss    boss      `json:"boss"`
+}
+type person struct {
+	ID     string     `json:"id"`
+	Name   string     `json:"name"`
+	Online bool       `json:"online"`
+	Today  bool       `json:"today"`
+	Since  *time.Time `json:"since,omitempty"` // in a Focus session since then
+	Target string     `json:"target,omitempty"`
+}
+type boss struct {
+	HP       int  `json:"hp"`
+	MaxHP    int  `json:"maxHp"`
+	Defeated bool `json:"defeated"`
+}
+
+// message is what a client may send.
+type message struct {
+	Type    string `json:"type"`
+	Active  bool   `json:"active"`
+	Target  string `json:"target"`
+	Elapsed int    `json:"elapsed"` // seconds of the session that are already over
+	To      string `json:"to"`
+}
+
+// browserHost is the host in the address bar. Behind the web server the Host header names this server
+// instead. A page on another site cannot set this header, so its Origin still does not match.
+func browserHost(r *http.Request) []string {
+	host, _, _ := strings.Cut(r.Header.Get("X-Forwarded-Host"), ",")
+	if host = strings.TrimSpace(host); host == "" {
+		return nil
+	}
+	return []string{strings.NewReplacer(`\`, `\\`, "[", `\[`, "*", `\*`, "?", `\?`).Replace(host)}
 }
 
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -55,13 +116,13 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "unauthorized", http.StatusUnauthorized)
 		return
 	}
-	id := r.URL.Query().Get("party")
-	if !partyID.MatchString(id) {
-		http.Error(w, "invalid party", http.StatusBadRequest)
+	code, err := h.PartyOf(r.Context(), user)
+	if err != nil {
+		http.Error(w, "no party", http.StatusNotFound)
 		return
 	}
-	// Accept rejects cross-origin upgrades by default, which blocks cookie-riding pages.
-	c, err := websocket.Accept(w, r, nil)
+	// Accept rejects upgrades from other sites, which blocks cookie-riding pages.
+	c, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: browserHost(r)})
 	if err != nil {
 		return
 	}
@@ -70,161 +131,263 @@ func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	cl := &client{user: user, send: make(chan []byte, 16)}
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
+	if !h.join(code, cl) {
+		c.Close(websocket.StatusTryAgainLater, "too many devices")
+		return
+	}
+	defer h.leave(ctx, code, cl)
 	go func() {
-		for {
-			select {
-			case m, ok := <-cl.send:
-				if !ok { // left, or dropped as too slow
-					c.CloseNow()
-					return
-				}
-				wctx, done := context.WithTimeout(ctx, 5*time.Second)
-				err := c.Write(wctx, websocket.MessageText, m)
-				done()
-				if err != nil {
-					cancel()
-					return
-				}
-			case <-ctx.Done():
-				return
-			}
-		}
+		defer cancel()
+		h.serve(ctx, c, r, code, cl)
 	}()
-	h.join(id, cl)
-	defer h.leave(id, cl)
-	for {
+	h.Publish(ctx, code)
+	for minute, n := time.Now(), 1; ; n++ {
 		_, b, err := c.Read(ctx)
 		if err != nil {
 			return
 		}
-		var in struct {
-			Type   string `json:"type"`
-			Active bool   `json:"active"`
-			To     string `json:"to"`
+		if time.Since(minute) > time.Minute {
+			minute, n = time.Now(), 1
 		}
+		var in message
 		d := json.NewDecoder(bytes.NewReader(b))
 		d.DisallowUnknownFields()
-		if d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF || !h.handle(id, cl, in.Type, in.Active, in.To) {
+		if n > maxMessages || d.Decode(&in) != nil || d.Decode(new(any)) != io.EOF || !h.handle(ctx, code, cl, in) {
 			c.Close(websocket.StatusUnsupportedData, "invalid message")
 			return
 		}
 	}
 }
 
-// handle applies one client message; false means the message is invalid.
-func (h *Hub) handle(id string, cl *client, kind string, active bool, to string) bool {
-	h.mu.Lock()
-	defer h.mu.Unlock()
-	p := h.parties[id]
-	if p == nil {
-		return false
+// serve writes what is queued for a client until its connection ends.
+func (h *Hub) serve(ctx context.Context, c *websocket.Conn, r *http.Request, code string, cl *client) {
+	every := h.Beat
+	if every == 0 {
+		every = 30 * time.Second
 	}
-	if _, ok := p.clients[cl]; !ok {
-		return false // dropped as too slow
-	}
-	switch kind {
-	case "focus":
-		if active && cl.since == nil {
-			now := time.Now().UTC()
-			cl.since = &now
-		} else if !active {
-			cl.since = nil
+	beat := time.NewTicker(every)
+	defer beat.Stop()
+	day := time.Now().UTC().YearDay()
+	for {
+		select {
+		case m, ok := <-cl.send:
+			if !ok { // left the party, or dropped as too slow
+				c.CloseNow()
+				return
+			}
+			wait, done := context.WithTimeout(ctx, 5*time.Second)
+			err := c.Write(wait, websocket.MessageText, m)
+			done()
+			if err != nil {
+				return
+			}
+		case <-beat.C:
+			if user, err := h.Auth(r); err != nil || user != cl.user {
+				c.Close(websocket.StatusPolicyViolation, "signed out")
+				return
+			}
+			// A phone that lost its network does not say goodbye.
+			wait, done := context.WithTimeout(ctx, 10*time.Second)
+			err := c.Ping(wait)
+			done()
+			if err != nil {
+				return
+			}
+			if now := time.Now().UTC().YearDay(); now != day { // Today and the streak have changed.
+				day = now
+				h.Publish(ctx, code)
+			}
+		case <-ctx.Done():
+			return
 		}
-		h.broadcastState(id, p)
-	case "cheer":
-		if to == "" || to == cl.user || len(to) > 64 {
+	}
+}
+
+// handle applies one client message; false means the message is invalid.
+func (h *Hub) handle(ctx context.Context, code string, cl *client, in message) bool {
+	switch in.Type {
+	case "focus":
+		if in.Active && (in.Target != "INT" && in.Target != "PROF" || in.Elapsed < 0 || in.Elapsed > 90*60) {
 			return false
 		}
-		if time.Since(cl.lastCheer) < time.Second {
-			return true // drop spam silently
+		h.mu.Lock()
+		cl.since, cl.target = nil, ""
+		if in.Active {
+			since := time.Now().UTC().Add(-time.Duration(in.Elapsed) * time.Second)
+			cl.since, cl.target = &since, in.Target
+		}
+		h.mu.Unlock()
+		h.Publish(ctx, code)
+	case "cheer":
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		if in.To == "" || time.Since(cl.lastCheer) < time.Second {
+			return in.To != "" // drop spam silently
 		}
 		cl.lastCheer = time.Now()
-		h.broadcast(id, p, map[string]string{"type": "cheer", "from": cl.user, "to": to})
+		p := h.parties[code]
+		if p == nil {
+			return true
+		}
+		from := slices.IndexFunc(p.roster.Members, func(m Member) bool { return m.User == cl.user })
+		to := slices.IndexFunc(p.roster.Members, func(m Member) bool { return m.ID == in.To })
+		if from < 0 || to < 0 || from == to { // left in the meantime
+			return true
+		}
+		b, _ := json.Marshal(map[string]string{"type": "cheer", "from": p.roster.Members[from].ID, "name": p.roster.Members[from].Name})
+		for other := range p.clients {
+			if other.user == p.roster.Members[to].User {
+				h.queue(code, p, other, b)
+			}
+		}
 	default:
 		return false
 	}
 	return true
 }
 
-// Damage lowers a party's Boss HP (clamped at 0) and broadcasts the new state.
+// Damage lowers a party's Boss HP (clamped at 0) and sends everyone the new state.
 // Only server code calls it (e.g. after a verified Game Hub run), never clients.
-func (h *Hub) Damage(id string, n int) {
+func (h *Hub) Damage(ctx context.Context, code string, n int) {
 	if n <= 0 {
 		return
 	}
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if p := h.parties[id]; p != nil {
+	p := h.parties[code]
+	if p != nil {
 		p.hp = max(p.hp-n, 0)
-		h.broadcastState(id, p)
+	}
+	h.mu.Unlock()
+	if p != nil {
+		h.Publish(ctx, code)
 	}
 }
 
-func (h *Hub) join(id string, cl *client) {
+// join is false when the player already has too many open connections.
+func (h *Hub) join(code string, cl *client) bool {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.parties == nil {
 		h.parties = map[string]*party{}
 	}
-	p := h.parties[id]
+	p := h.parties[code]
 	if p == nil {
 		p = &party{clients: map[*client]struct{}{}, hp: DefaultBossHP}
-		h.parties[id] = p
+		h.parties[code] = p
+	}
+	devices := 0
+	for other := range p.clients {
+		if other.user == cl.user {
+			devices++
+		}
+	}
+	if devices >= maxDevices {
+		return false
 	}
 	p.clients[cl] = struct{}{}
-	h.broadcastState(id, p)
+	return true
 }
 
-func (h *Hub) leave(id string, cl *client) {
+func (h *Hub) leave(ctx context.Context, code string, cl *client) {
 	h.mu.Lock()
-	defer h.mu.Unlock()
-	if p := h.parties[id]; p != nil && h.drop(id, p, cl) {
-		h.broadcastState(id, p)
+	p := h.parties[code]
+	watched := p != nil && h.drop(code, p, cl) && len(p.clients) > 0
+	h.mu.Unlock()
+	if watched {
+		h.Publish(ctx, code)
 	}
 }
 
 // drop removes a client once; caller holds h.mu.
-func (h *Hub) drop(id string, p *party, cl *client) bool {
+func (h *Hub) drop(code string, p *party, cl *client) bool {
 	if _, ok := p.clients[cl]; !ok {
 		return false
 	}
 	delete(p.clients, cl)
 	close(cl.send)
 	if len(p.clients) == 0 {
-		delete(h.parties, id)
+		delete(h.parties, code)
 	}
 	return true
 }
 
-func (h *Hub) broadcastState(id string, p *party) {
-	byUser := map[string]*member{}
+// Publish reads a party from the database and sends it to everyone who is connected to it. Whoever is no
+// longer a member is cut off. Call it after every change of the members or of what they finished today.
+func (h *Hub) Publish(ctx context.Context, code string) {
+	h.loading.Lock()
+	defer h.loading.Unlock()
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second) // The change is made, whoever asked for it is gone or not.
+	defer cancel()
+	roster, err := h.Load(ctx, code)
+	if err != nil {
+		log.Printf("party: %v", err) // The next change sends the state again.
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	p := h.parties[code]
+	if p == nil {
+		return
+	}
+	p.roster = roster
 	for cl := range p.clients {
-		m := byUser[cl.user]
-		if m == nil {
-			m = &member{UserID: cl.user}
-			byUser[cl.user] = m
-		}
-		if cl.since != nil && (m.Since == nil || cl.since.Before(*m.Since)) {
-			m.Focusing, m.Since = true, cl.since
+		if !slices.ContainsFunc(roster.Members, func(m Member) bool { return m.User == cl.user }) {
+			h.drop(code, p, cl)
 		}
 	}
-	members := make([]member, 0, len(byUser))
-	for _, m := range byUser {
-		members = append(members, *m)
+	for cl := range p.clients {
+		b, _ := json.Marshal(h.view(code, roster, cl.user))
+		h.queue(code, p, cl, b)
 	}
-	sort.Slice(members, func(i, j int) bool { return members[i].UserID < members[j].UserID })
-	h.broadcast(id, p, map[string]any{"type": "state", "party": id, "members": members,
-		"boss": map[string]any{"hp": p.hp, "maxHp": DefaultBossHP, "defeated": p.hp == 0}})
 }
 
-// broadcast queues v for every client; a client whose queue is full is dropped. Caller holds h.mu.
-func (h *Hub) broadcast(id string, p *party, v any) {
-	b, _ := json.Marshal(v)
-	for cl := range p.clients {
-		select {
-		case cl.send <- b:
-		default:
-			h.drop(id, p, cl)
+// View returns the party as user sees it.
+func (h *Hub) View(ctx context.Context, code, user string) (View, error) {
+	roster, err := h.Load(ctx, code)
+	if err != nil {
+		return View{}, err
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.view(code, roster, user), nil
+}
+
+// view adds what only memory knows to a roster; caller holds h.mu.
+func (h *Hub) view(code string, roster Roster, user string) View {
+	v := View{Type: "party", Code: code, Now: time.Now().UTC(), Streak: roster.Streak, Members: []person{}, Boss: boss{DefaultBossHP, DefaultBossHP, false}}
+	p := h.parties[code]
+	if p != nil {
+		v.Boss = boss{p.hp, DefaultBossHP, p.hp == 0}
+	}
+	for _, m := range roster.Members {
+		if m.User == user {
+			v.Me = m.ID
 		}
+		who := person{ID: m.ID, Name: m.Name, Today: m.Today}
+		if p != nil {
+			for cl := range p.clients {
+				if cl.user != m.User {
+					continue
+				}
+				who.Online = true
+				if cl.since != nil && (who.Since == nil || cl.since.Before(*who.Since)) {
+					who.Since, who.Target = cl.since, cl.target
+				}
+			}
+		}
+		v.Members = append(v.Members, who)
+	}
+	return v
+}
+
+// queue hands a message to a client. One whose queue is full is dropped; caller holds h.mu.
+func (h *Hub) queue(code string, p *party, cl *client, b []byte) {
+	if _, ok := p.clients[cl]; !ok {
+		return
+	}
+	select {
+	case cl.send <- b:
+	default:
+		h.drop(code, p, cl)
 	}
 }

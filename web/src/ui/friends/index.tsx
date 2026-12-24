@@ -5,6 +5,7 @@ import { useLang } from "../../config/language";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
 import { useVault, useVaultDocument, VaultGate } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
+import { PartyPanel } from "./party-panel";
 
 type Contact = { id: string; name: string; href: string; closeness: number; sentiment: string; addedAt: string;
   interactions: { at: string; note: string }[] };
@@ -15,7 +16,7 @@ const SENTIMENTS = ["Warmth", "Respect", "Friction"] as const;
 
 const text = {
   en: {
-    title: "Friends", addLink: "+ Add Link", social: "Open social (no password)",
+    title: "Friends", addLink: "+ Add Link", social: "Co-op \u00b7 outside the vault",
     focusing: "Focusing now", nobody: "No friends focusing", streak: (days: number) => `Co-op Streak: ${days}d`, join: "Join", or: "or",
     vaultOff: "VAULT OFF \u00b7 Local Storage", vaultOpen: "VAULT OPEN \u00b7 CHA Diary (Session)", vaultSettings: "Vault Settings", lock: "Lock Now",
     plainDiary: "Relationship diary (local \u00b7 no password)", privateDiary: "Relationship diary (private \u00b7 AES-256)",
@@ -31,7 +32,7 @@ const text = {
     note: "Interaction note", saveInteraction: "Save Interaction", history: (count: number) => `Interaction history (${count})`,
   },
   vi: {
-    title: "Bạn bè", addLink: "+ Thêm liên kết", social: "Khu vực mở (không cần mật khẩu)",
+    title: "Bạn bè", addLink: "+ Thêm liên kết", social: "Co-op \u00b7 không nằm trong kho",
     focusing: "Đang tập trung", nobody: "Chưa có bạn bè nào", streak: (days: number) => `Chuỗi Co-op: ${days} ngày`, join: "Vào", or: "hoặc",
     vaultOff: "KHO ĐANG TẮT \u00b7 Lưu trên máy", vaultOpen: "KHO ĐANG MỞ \u00b7 Nhật ký CHA (phiên này)", vaultSettings: "Cài đặt kho", lock: "Khóa ngay",
     plainDiary: "Nhật ký quan hệ (trên máy \u00b7 không mật khẩu)", privateDiary: "Nhật ký quan hệ (riêng tư \u00b7 AES-256)",
@@ -75,6 +76,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
       <p><strong>{t.focusing}:</strong> {focusingFriends.join(", ") || t.nobody} <span className="paper-meta">&middot; {t.streak(coopStreak)}</span></p>
       <p className="paper-meta">{t.join} {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} {t.or} {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="#hub">Boss Raid</a>} &rarr;</p>
     </Card>
+    <PartyPanel />
     <VaultGate embedded>
       <div className="paper-callout indigo paper-row">
         <p>{disabled ? t.vaultOff : t.vaultOpen}</p>

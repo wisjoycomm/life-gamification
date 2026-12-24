@@ -176,13 +176,17 @@
 }
 .focus-buddies { display: grid; gap: 8px; margin-top: 10px; list-style: none; }
 .focus-buddies li {
-  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  padding: 4px 4px 4px 12px;
   border: 1px solid var(--border-hairline);
   border-radius: 10px;
   background: var(--bg-card);
   font-size: 11px;
   font-weight: 600;
 }
+.focus-buddies li span { overflow-wrap: anywhere; }
+.focus-buddies button { min-block-size: 40px; margin-inline-start: auto; padding-inline: 12px; color: var(--accent-sage); font-weight: 700; text-decoration: underline; white-space: nowrap; }
 .focus-coop-note {
   margin-top: 10px;
   color: var(--ink-secondary);

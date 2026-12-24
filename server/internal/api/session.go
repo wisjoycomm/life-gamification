@@ -116,7 +116,7 @@ func (a *server) session(w http.ResponseWriter, r *http.Request, id string) erro
 			return e
 		}
 		if in.Outcome != "abort" && in.PartyID != "" && in.BossDamageDealt > 0 && a.hub != nil {
-			a.hub.Damage(in.PartyID, min(in.BossDamageDealt, 250))
+			a.hub.Damage(ctx, in.PartyID, min(in.BossDamageDealt, 250))
 		}
 		result["revision"] = p.Revision
 		reply(w, result)
