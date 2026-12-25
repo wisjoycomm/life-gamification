@@ -80,7 +80,8 @@ function EnterForm({ invite }: { invite: string | null }) {
 
 /** Who is in the party and what they are doing now. The invite link and the way out are here as well. */
 export function PartyPanel() {
-  const t = text[useLang()];
+  const lang = useLang();
+  const t = text[lang];
   const now = useNow();
   const signedIn = useSync(({ link }) => link?.signedIn === true);
   const { party, invite } = usePartyStore();
@@ -122,7 +123,7 @@ export function PartyPanel() {
             <span className={`paper-avatar ${member.focusSince !== undefined ? "sage" : ""}`} aria-hidden="true">{member.name.slice(0, 1).toUpperCase()}</span>
             <div>
               <h3>{member.name}{member.id === party.me && ` (${t.you})`}</h3>
-              <p className="paper-meta">{doing(member)}{member.today && ` \u00b7 ${t.today} \u2713`}</p>
+              <p className="paper-meta">{doing(member)}{member.today && ` \u00b7 ${t.today} \u2713`}{member.damage > 0 && ` \u00b7 Boss Raid: ${member.damage.toLocaleString(lang)}`}</p>
             </div>
             {member.id !== party.me && member.online && (
               <Button className="paper-secondary" onClick={() => cheer(member)}>

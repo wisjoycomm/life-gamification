@@ -11,9 +11,13 @@ export interface Member {
   /** When the running Focus session began, on this device's clock. */
   focusSince?: number;
   target?: FocusTarget;
+  /** To the raid boss this week. */
+  damage: number;
 }
+/** Of the Boss Raid. Beaten at 0 hp. */
+export interface Boss { level: number; hp: number; maxHp: number }
 /** `me` is the ID of this player. `streak` counts days in a row on which two members finished a Focus session. */
-export interface Party { code: string; me: string; streak: number; members: Member[] }
+export interface Party { code: string; me: string; streak: number; members: Member[]; boss?: Boss & { ends: string } }
 export type PartyError = "name" | "gone" | "full" | "offline";
 
 interface PartyState {
@@ -48,12 +52,12 @@ export const friendsOnline = (party: Party | null | undefined) =>
 type Reply = Partial<Omit<Party, "members">> & { now?: string; members?: (Member & { since?: string })[] } | null;
 function readParty(reply: Reply): Party {
   if (typeof reply?.code !== "string" || !Array.isArray(reply.members)) throw new ApiError(0);
-  const { code, me = "", streak = 0, now = "", members } = reply;
+  const { code, me = "", streak = 0, now = "", members, boss } = reply;
   const ahead = Date.now() - Date.parse(now) || 0; // Two clocks differ.
   return {
-    code, me, streak,
-    members: members.map(({ id, name, online, today, since, target }) =>
-      ({ id, name, online, today, target, focusSince: since ? Date.parse(since) + ahead : undefined })),
+    code, me, streak, boss,
+    members: members.map(({ id, name, online, today, since, target, damage = 0 }) =>
+      ({ id, name, online, today, target, damage, focusSince: since ? Date.parse(since) + ahead : undefined })),
   };
 }
 

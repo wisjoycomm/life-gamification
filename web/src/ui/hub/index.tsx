@@ -1,17 +1,19 @@
 "use client";
 
-import { useEffect, useRef, useState, type ComponentType } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { useLang } from "../../config/language";
 import { defaultTheme } from "../../config/themes";
 import { settle as closeDays } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
+import { startFight, useRaidStore, watchRaid } from "../../store/raid";
 import { useStore } from "../../store/store";
 import { api, readState, sync, useSync } from "../../store/syncWorker";
 import { buildChronicle } from "../reports/chronicle";
 import { PaperCard } from "../reports/paper-card";
 import { Button, ButtonLink, Card, StatValue } from "../primitives";
 import { blankProfile } from "../status/status-data";
+import { RaidCard } from "./raid-card";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
@@ -51,10 +53,6 @@ const text = {
     loadingStats: "Loading SDK stats…", contacting: "Contacting the game server…", noMana: "Not enough Mana to start Ink Dungeon.",
     ticket: (count: number) => `A Hub Ticket pays for your next Ink Dungeon run. You have ${count}.`, retry: "Retry sending result",
     sdkStats: "SDK Stats", available: "Available",
-    raid: "Weekly Co-op Boss Raid", raidTag: "FEATURED CO-OP RAID", raidTagWide: "FEATURED CO-OP CARTRIDGE · PIXIJS LAYER 2",
-    raidTitleWide: "Weekly Raid · Chronos Wyrm (Lv.10)", raidHealth: "Raid preview: Chronos Wyrm health",
-    raidMeta: "68,400 / 100k HP · Preview", raidMetaWide: (stats: string) => `68,400 / 100,000 HP · Powered by 8 Real-Life Stats (${stats})`,
-    crit: "-1,420 CRIT", raidClosed: "Co-op raid is not available yet", play: "Play · 20 Mana", playWide: "Launch Raid (20 Mana)",
     games: "MY MINI-GAMES (LIFEOS GAME SDK)", gamesWide: "MY GAME HUB (ROBLOX-STYLE · PLUG PIXIJS OR SANDBOXED IFRAME)",
     steam: "STEAM BRIDGE (PHASE 2)", steamWide: "STEAM INTEGRATION BRIDGE (PHASE 2 · SERVER OPENID 2.0)",
     steamTitle: "Connect Steam Account", steamTitleWide: "Connect Steam Library, Achievements & Weekly Playtime Guard",
@@ -82,10 +80,6 @@ const text = {
     loadingStats: "Đang tải chỉ số SDK…", contacting: "Đang kết nối máy chủ game…", noMana: "Không đủ Mana để bắt đầu Ink Dungeon.",
     ticket: (count: number) => `Lượt Ink Dungeon tới sẽ trả bằng một Vé Hub. Bạn đang có ${count}.`, retry: "Gửi lại kết quả",
     sdkStats: "Chỉ số SDK", available: "đang có",
-    raid: "Boss Raid Co-op hằng tuần", raidTag: "RAID CO-OP NỔI BẬT", raidTagWide: "GAME CO-OP NỔI BẬT · PIXIJS LAYER 2",
-    raidTitleWide: "Raid tuần · Chronos Wyrm (Lv.10)", raidHealth: "Xem trước raid: máu của Chronos Wyrm",
-    raidMeta: "68.400 / 100k HP · Xem trước", raidMetaWide: (stats: string) => `68.400 / 100.000 HP · Sức mạnh từ 8 chỉ số đời thật (${stats})`,
-    crit: "-1.420 CRIT", raidClosed: "Raid Co-op chưa mở", play: "Chơi · 20 Mana", playWide: "Vào raid (20 Mana)",
     games: "MINI-GAME CỦA TÔI (LIFEOS GAME SDK)", gamesWide: "GAME HUB CỦA TÔI (KIỂU ROBLOX · GẮN PIXIJS HOẶC IFRAME CÁCH LY)",
     steam: "CẦU NỐI STEAM (GIAI ĐOẠN 2)", steamWide: "CẦU NỐI STEAM (GIAI ĐOẠN 2 · SERVER OPENID 2.0)",
     steamTitle: "Kết nối tài khoản Steam", steamTitleWide: "Kết nối thư viện Steam, thành tích & giới hạn giờ chơi tuần",
@@ -105,6 +99,7 @@ export default function GameHub() {
   const signedIn = useSync((state) => state.link?.signedIn === true);
   const [player, setPlayer] = useState<Player>();
   const [run, setRun] = useState<Run>();
+  const [raid, setRaid] = useState<{ Game: ComponentType<{ onLeave: () => void }> }>();
   const [pending, setPending] = useState<GameRunResult>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<keyof typeof text.en.messages>();
@@ -121,6 +116,20 @@ export default function GameHub() {
       .finally(() => { if (!left) setLoading(false); });
     return () => { left = true; setPlayer(undefined); setLoading(true); setMessage(undefined); };
   }, [signedIn]);
+
+  useEffect(() => signedIn ? watchRaid() : undefined, [signedIn]);
+  const leaveRaid = useCallback(() => {
+    main.current?.focus();
+    setRaid(undefined);
+  }, []);
+  async function launchRaid() {
+    try {
+      const [{ default: Game }, started] = await Promise.all([import("../../games/chronos-wyrm"), startFight()]);
+      if (started) setRaid({ Game });
+    } catch { // The game could not be downloaded.
+      useRaidStore.setState({ failed: true });
+    }
+  }
 
   useEffect(() => {
     if (!run && restoreFocus.current) {
@@ -190,21 +199,16 @@ export default function GameHub() {
 
   return <div className="hub-view">
     <div className="hub-content" ref={main} tabIndex={-1} aria-label="Game Hub">
-      {run ? <><run.Cartridge snapshot={run.snapshot} startedAt={run.startedAt} busy={busy || !!pending} onResult={settle} />{noticeBlock}</> : <>
+      {run ? <><run.Cartridge snapshot={run.snapshot} startedAt={run.startedAt} busy={busy || !!pending} onResult={settle} />{noticeBlock}</>
+      : raid && signedIn ? <raid.Game onLeave={leaveRaid} /> : <>
         <header className="hub-mobile-header"><h1>Game Hub</h1><span className="hub-pill indigo">{mana}</span></header>
-        <Card className="hub-sdk"><StatValue>{t.sdkStats}: {stats} · SOUL ULT —</StatValue></Card>
-        <section className="hub-raid" aria-label={t.raid}>
-          <span className="hub-pill raid-tag"><span className="hub-mobile">{t.raidTag}</span><span className="hub-desktop">{t.raidTagWide}</span></span>
-          <span className="hub-pill raid-mana hub-desktop">{mana}{player && ` ${t.available}`}</span>
-          <h2><span className="hub-mobile">Chronos Wyrm · Lv.10</span><span className="hub-desktop">{t.raidTitleWide}</span></h2>
-          <progress aria-label={t.raidHealth} value={68400} max={100000} />
-          <p className="raid-meta"><span className="hub-mobile">{t.raidMeta}</span><span className="hub-desktop">{t.raidMetaWide(stats)}</span></p>
-          <svg className="raid-art" viewBox="0 0 150 138" aria-hidden="true"><path className="raid-diamond" d="M75 4 138 67 75 130 12 67Z"/><path className="raid-slash" d="M2 96 56 60 61 71 147 20" /></svg>
-          <span className="hub-pill raid-crit hub-desktop">{t.crit}</span>
-          <Button disabled title={t.raidClosed}><span className="hub-mobile">{t.play}</span><span className="hub-desktop">{t.playWide}</span></Button>
-        </section>
+        <Card className="hub-sdk"><StatValue>{t.sdkStats}: {stats} · SOUL ULT +{combat.ultimatePct}%</StatValue></Card>
+        <RaidCard stats={`${stats} · ULT +${combat.ultimatePct}%`} onFight={() => void launchRaid()} />
         <section className="hub-games" aria-labelledby="hub-games-title">
-          <h2 id="hub-games-title" className="hub-kicker"><span className="hub-mobile">{t.games}</span><span className="hub-desktop">{t.gamesWide}</span></h2>
+          <header>
+            <h2 id="hub-games-title" className="hub-kicker"><span className="hub-mobile">{t.games}</span><span className="hub-desktop">{t.gamesWide}</span></h2>
+            <span className="hub-pill indigo hub-desktop">{mana}{player && ` ${t.available}`}</span>
+          </header>
           {noticeBlock}
           <div className="hub-grid">
             {t.cards.map(([tag, wideTag, name, wideName, desc, wideDesc, detail, wideDetail], i) => {

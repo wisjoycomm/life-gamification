@@ -7,7 +7,7 @@ import { useSync } from "./syncWorker";
 const minute = 60_000, start = Date.parse("2027-02-10T10:00:00Z");
 /** The server's clock is an hour behind this device. */
 const serverTime = (ago = 0) => new Date(Date.now() - 60 * minute - ago).toISOString();
-const member = (id: string, more = {}) => ({ id, name: `name of ${id}`, online: true, today: false, ...more });
+const member = (id: string, more = {}) => ({ id, name: `name of ${id}`, online: true, today: false, damage: 0, ...more });
 const state = (...members: object[]) => ({ type: "party", code: "ABC", me: "me", now: serverTime(), streak: 2, members: [member("me"), ...members] });
 
 class Socket {

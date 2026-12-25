@@ -2,28 +2,35 @@
 .hub-content { min-width: 0; max-width: 430px; margin-inline: auto; padding: 0 20px 20px; }
 .hub-content h1 { font-size: 21px; line-height: 28px; }
 .hub-mobile-header { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 8px; border-bottom: 1px solid var(--border-divider); }
-.hub-portfolio, .hub-desktop { display: none; }
 .hub-pill { display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--border-hairline); border-radius: 999px; padding: 4px 10px; background: var(--bg-well); color: var(--ink-secondary); font: 700 9px/11px var(--font-metrics); }
+.hub-portfolio, .hub-desktop { display: none; }
 .hub-pill.indigo { background: var(--accent-indigo-bg); border-color: var(--accent-indigo-border); color: var(--accent-indigo); }
 .hub-pill.sage { background: var(--accent-sage-bg); border-color: var(--accent-sage-border); color: var(--accent-sage); }
 .hub-pill.custom { background: var(--bg-card); color: var(--ink-primary); }
 .hub-mobile-header .hub-pill { font-family: var(--font-body); min-height: 28px; min-width: 96px; font-size: 11px; }
 .hub-sdk { border-radius: 12px; margin: 12px 0; padding: 12px 8px; text-align: center; font: 700 10px/16px var(--font-metrics); }
-.hub-raid { position: relative; min-height: 174px; padding: 13px; border: 1px solid #1c1917; border-radius: 16px; background: #23272a; color: #faf8f4; }
+.hub-raid { position: relative; padding: 13px; border: 1px solid #1c1917; border-radius: 16px; background: #23272a; color: #faf8f4; }
 .hub-raid h2 { margin-top: 8px; font-size: 18px; line-height: 25px; }
 .raid-tag { min-height: 22px; background: #303438; border-color: #4b5563; color: #e5e7eb; }
-.hub-raid progress { display: block; appearance: none; width: 100%; height: 8px; margin-top: 7px; overflow: hidden; border: 0; border-radius: 8px; background: #3b4046; }
-.hub-raid progress::-webkit-progress-bar { background: #3b4046; }
-.hub-raid progress::-webkit-progress-value { border-radius: 8px; background: #e11d48; }
-.hub-raid progress::-moz-progress-bar { border-radius: 8px; background: #e11d48; }
-.raid-meta { margin-top: 8px; padding-right: 70px; color: #d6d3d1; font: 500 10px/14px var(--font-metrics); }
-.raid-art { position: absolute; right: 18px; top: 91px; width: 70px; pointer-events: none; }
-.raid-diamond { fill: #3f3f46; stroke: #faf8f4; stroke-width: 3; }
-.raid-slash { display: none; fill: none; stroke: #f59e0b; stroke-width: 3; }
-.hub-raid .ui-button { min-block-size: 32px; min-height: 32px; margin-top: 10px; min-inline-size: 132px; min-width: 132px; padding: 3px 10px; border-radius: 999px; border-color: #e5dfd3; background: #faf8f4; color: #1c1917; font-size: 11px; }
-.hub-raid .ui-button:disabled { opacity: 0.92; }
+.hub-raid progress, .raid-bars progress { --bar: #e11d48; display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 8px; background: #3b4046; }
+.hub-raid progress { margin-top: 7px; }
+.hub-raid progress::-webkit-progress-bar, .raid-bars progress::-webkit-progress-bar { background: #3b4046; }
+.hub-raid progress::-webkit-progress-value, .raid-bars progress::-webkit-progress-value { border-radius: 8px; background: var(--bar); }
+.hub-raid progress::-moz-progress-bar, .raid-bars progress::-moz-progress-bar { border-radius: 8px; background: var(--bar); }
+.raid-meta { margin-top: 8px; color: #d6d3d1; font: 500 10px/14px var(--font-metrics); }
+.raid-act { display: grid; align-content: end; justify-items: start; gap: 10px; min-height: 92px; margin-top: 8px; padding-right: 122px; font-size: 12px; line-height: 17px; }
+.raid-art { position: absolute; right: 8px; bottom: 10px; width: 124px; pointer-events: none; }
+.wyrm-body { fill: #2f343a; stroke: #faf8f4; stroke-width: 3.5; stroke-linejoin: round; }
+.wyrm-scales { fill: none; stroke: #faf8f4; stroke-width: 1.6; opacity: 0.5; }
+.wyrm-clock { fill: #17191b; stroke: #bba584; stroke-width: 3; }
+.wyrm-health { fill: none; stroke: #e11d48; stroke-width: 12; }
+.wyrm-hand { fill: #bba584; }
+.wyrm-mane { fill: #e11d48; }
+.wyrm-eye { fill: #f59e0b; }
+.hub-raid .ui-button { min-block-size: 32px; min-height: 32px; min-inline-size: 132px; min-width: 132px; padding: 3px 10px; border-radius: 999px; border-color: #e5dfd3; background: #faf8f4; color: #1c1917; font-size: 11px; }
 .hub-kicker { color: var(--ink-muted); font: 700 10px/14px var(--font-metrics); }
 .hub-games { margin-top: 16px; }
+.hub-games > header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .hub-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 8px; }
 .hub-game { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; min-height: auto; padding: 14px 16px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-card); color: var(--ink-primary); text-align: left; }
 button.hub-game:not(:disabled) { cursor: pointer; }
@@ -44,7 +51,25 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 .dungeon { display: grid; gap: 12px; margin-top: 20px; padding: 16px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
 .dungeon-stage { overflow: hidden; border-radius: 12px; }
 .dungeon-stage canvas { width: 100%; height: auto; }
-.dungeon-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.dungeon-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.raid-stage { aspect-ratio: 640 / 340; background: #1d2023; font-family: var(--font-metrics); }
+.raid-stage canvas { display: block; }
+.raid-bars { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px 10px; font: 700 11px/15px var(--font-metrics); }
+.raid-bars label { display: contents; }
+.raid-bars progress { background: var(--bg-well); }
+.raid-bars progress::-webkit-progress-bar { background: var(--bg-well); }
+.raid-bars label:nth-child(2) progress { --bar: var(--accent-sage); }
+.raid-bars label:nth-child(3) progress { --bar: #f59e0b; }
+.raid-bars label > :last-child { text-align: right; }
+.raid-events { display: grid; align-content: start; gap: 4px; min-height: 82px; font-size: 13px; line-height: 19px; }
+.raid-moves { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.raid-moves .ui-button { display: grid; align-content: center; justify-items: center; gap: 1px; min-height: 54px; padding: 7px; transition: opacity 0.12s; }
+.raid-moves small { font: 500 10px/14px var(--font-metrics); }
+/* Late, so that the buttons do not flicker while the server answers. */
+.raid-moves [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transition-delay: 0.25s; }
+.raid-fight .hub-notice { margin: 0; }
+.raid-fight .raid-back { border-color: var(--border-hairline); background: var(--bg-well); color: var(--ink-primary); }
+.raid-fight .dungeon-actions .ui-button { font-size: 13px; }
 
 /* The sidebar and central grid fit before the optional D2 portfolio does. */
 @media (min-width: 760px) {
@@ -52,17 +77,19 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
   .hub-notice { margin-top: 8px; line-height: 16px; }
   .hub-mobile, .hub-mobile-header, .hub-sdk { display: none; }
   .hub-desktop { display: inline; }
-  .hub-raid { min-height: 330px; padding: 19px 23px; border-radius: 18px; }
-  .raid-tag { min-height: 24px; }
-  .raid-mana, .raid-crit { position: absolute; display: inline-flex; min-height: 26px; background: #faf8f4; color: #3730a3; font-size: 11px; }
-  .raid-mana { top: 17px; right: 23px; min-width: 135px; min-height: 28px; }
+  .hub-pill.hub-desktop { display: inline-flex; flex: none; }
+  .hub-raid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); align-content: start; column-gap: 24px; min-height: 330px; padding: 19px 23px; border-radius: 18px; }
+  .hub-raid > * { grid-column: 1 / -1; }
+  .raid-tag { justify-self: start; min-height: 24px; }
   .hub-raid h2 { margin-top: 12px; font-size: 22px; line-height: 30px; }
   .hub-raid progress { height: 10px; margin-top: 8px; }
-  .raid-meta { padding: 0; font-size: 11px; line-height: 15px; }
-  .raid-art { top: 134px; right: auto; left: 50%; width: 140px; transform: translateX(-50%); }
-  .raid-slash { display: initial; }
-  .raid-crit { min-width: 112px; top: 141px; left: calc(50% + 68px); color: #b91c1c; }
-  .hub-raid .ui-button { position: absolute; left: 23px; bottom: 19px; min-width: 186px; min-height: 38px; font-size: 12px; }
+  .raid-meta { font-size: 11px; line-height: 15px; }
+  .hub-raid > .raid-art { position: static; grid-area: 6 / 2; width: 100%; margin-top: 6px; }
+  .hub-raid > .raid-act { grid-area: 6 / 1; padding: 0; font-size: 14px; line-height: 21px; }
+  .wyrm-body { stroke-width: 2; }
+  .hub-raid .ui-button { min-width: 186px; min-height: 38px; font-size: 12px; }
+  .raid-events { min-height: 44px; font-size: 14px; }
+  .raid-moves { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .hub-games { min-height: 336px; margin-top: 20px; padding: 17px 19px 21px; border: 1px solid var(--border-hairline); border-radius: 16px; background: var(--bg-card); }
   .hub-kicker { font-size: 11px; line-height: 15px; }
   .hub-grid { gap: 16px; margin-top: 17px; }
@@ -79,7 +106,6 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 
 @media (min-width: 960px) {
   .raid-tag { min-width: 274px; }
-  .raid-mana { min-width: 162px; }
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-game .hub-pill { min-width: 108px; min-height: 22px; }
   .hub-steam { padding-right: 200px; }

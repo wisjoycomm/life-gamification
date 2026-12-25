@@ -77,7 +77,7 @@ Loaded via `dynamic import()` only when opening `Status`, `Focus`, or `Hub`:
    - **Native PixiJS Cartridges (`src/games/<id>/`):** Registered via manifest; receive typed `GameHostContext` and emit `reportRunResult`. First cartridge: **`ink-dungeon`** (`1–2 min` D&D-style room encounters checking all 8 real-life stats).
    - **Sandboxed External Games (`<iframe>`):** `sandbox="allow-scripts"` with strict `postMessage` origin verification. Never receives auth cookies, Vault keys, or PII.
    - **Server `runToken` Flow:** Client calls `POST /api/v1/hub/runs/start` (takes a Hub Ticket, or else 1 Mana, and returns a signed `runToken`) → game runs locally at 60fps → `POST /api/v1/hub/runs/complete` verifies `runToken` + duration/cap bounds and grants Shards. Garden Seeds, Relics and a Trial Pass *(not built)*.
-   - **Weekly Boss Raid:** no `runToken`. The server plays each round itself (`server/internal/raid/`), stores the fight and tells the party (`server/internal/realtime/`), so the client only shows it.
+   - **Weekly Boss Raid (`src/games/chronos-wyrm/`):** no `runToken`. The server plays each round itself (`server/internal/raid/`), stores the fight and tells the party (`server/internal/realtime/`). The client only asks (`web/src/store/raid.ts`) and shows the answer.
 4. **Local Dev Sandbox (`web/src/ui/dev/`):** Development-only `CheatPanel` + `dev-clock.ts` (hour/moon/loop-speed overrides, shake trigger, stat presets, tree catalog) toggled in Settings.
 
 ---
