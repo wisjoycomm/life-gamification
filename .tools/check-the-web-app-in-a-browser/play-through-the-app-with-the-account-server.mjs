@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { createServer as createHttpServer } from 'node:http';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
@@ -11,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 
 const { values } = parseArgs({ options: {
-  only: { type: 'string', default: 'devices,party,reminder,raid' },
+  only: { type: 'string', default: 'devices,party,reminder,raid,steam' },
   shots: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } });
 if (values.help) {
-  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid] [--shots <folder>]
+  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid,steam] [--shots <folder>]
 
 Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
   devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
@@ -24,12 +25,13 @@ Plays with real browsers, the web server and the account server together, which 
   party     an invitation to a new player, who is focusing, a cheer, a server that stops and comes back, the streak.
   reminder  the calendar file, switching the reminder on, what it says, and sign-out switching it off.
   raid      a fight that is left and goes on, an answer that gets lost, two friends against one wyrm, and the chest.
+  steam     signing in on a page that stands in for Steam, a weekly limit, the reward for a week, hidden playtime.
 Prints one line for each part that fails, and then exits with 1. Takes less than a minute.
 
 It starts its own servers with an empty database in .tmp/play-through/, and removes that folder when all is well.
 --shots saves a picture of the pages after each step, and of the moment when one fails.
 Needs Go, a current build of the app (cd web && npm run build), and Playwright, which is not a dependency of this
-project. The browser's own push service is replaced, so whether a real one delivers is not tested.`);
+project. The browser's own push service and Steam are replaced, so whether the real ones work is not tested.`);
   process.exit(0);
 }
 
@@ -61,6 +63,52 @@ const freePort = () => new Promise((resolve) => {
 
 const end = (child) => new Promise((resolve) => { child.once('exit', resolve); child.kill(); });
 
+/** Stands in for Steam: the page where players sign in, and the methods of the Web API that the account server asks. */
+async function startSteam() {
+  const players = {
+    Rabscuttle: { id: '76561197960287930', minutes: 600, hidden: false }, Robin: { id: '76561197960287931', minutes: 90, hidden: true },
+  };
+  const port = await freePort();
+  const url = `http://127.0.0.1:${port}`;
+  const used = new Set();
+  const signIn = (q, name, sig) => {
+    const back = new URL(q.get('openid.return_to'));
+    const id = `https://steamcommunity.com/openid/id/${players[name].id}`;
+    for (const [key, value] of Object.entries({
+      ns: 'http://specs.openid.net/auth/2.0', mode: 'id_res', op_endpoint: `${url}/openid/login`, claimed_id: id, identity: id, return_to: back.href,
+      response_nonce: crypto.randomUUID(), assoc_handle: '1', signed: 'signed,op_endpoint,claimed_id,identity,return_to,response_nonce,assoc_handle', sig,
+    })) back.searchParams.set(`openid.${key}`, value);
+    return back.href.replaceAll('&', '&amp;');
+  };
+  const server = createHttpServer(async (request, response) => {
+    const { pathname, searchParams: q } = new URL(request.url, url);
+    const json = (data) => response.setHeader('content-type', 'application/json').end(JSON.stringify(data));
+    if (pathname === '/openid/login' && request.method === 'POST') {
+      let body = '';
+      for await (const part of request) body += part;
+      const [nonce, sig] = ['openid.response_nonce', 'openid.sig'].map((name) => new URLSearchParams(body).get(name));
+      response.end(`ns:http://specs.openid.net/auth/2.0\nis_valid:${sig === 'good' && !used.has(nonce)}\n`);
+      used.add(nonce); // Like Steam, it says yes only once.
+    } else if (pathname === '/openid/login') {
+      const back = new URL(q.get('openid.return_to'));
+      back.searchParams.set('openid.mode', 'cancel');
+      response.setHeader('content-type', 'text/html').end(`<h1>Not Steam</h1><a href="${back.href.replaceAll('&', '&amp;')}">Cancel</a> <a href="${signIn(q, 'Robin', 'bad')}">Forged</a>
+        ${Object.keys(players).map((name) => `<a href="${signIn(q, name, 'good')}">${name}</a>`).join(' ')}`);
+    } else {
+      const [name, player] = Object.entries(players).find(([, { id }]) => id === (q.get('steamid') ?? q.get('steamids'))) ?? [];
+      if (!player || q.get('key') !== 'stand-in') response.writeHead(401).end();
+      else if (pathname.startsWith('/ISteamUser/GetPlayerSummaries/')) json({ response: { players: [{ personaname: name }] } });
+      else if (pathname.startsWith('/IPlayerService/GetRecentlyPlayedGames/')) {
+        json({ response: player.hidden ? {} : { total_count: 1, games: [{ appid: 440, name: 'Team Fortress 2', playtime_2weeks: 500, playtime_forever: player.minutes }] } });
+      } else if (pathname.startsWith('/ISteamUserStats/GetPlayerAchievements/')) {
+        json({ playerstats: { success: true, achievements: [{ achieved: 1, unlocktime: 1_798_160_000, name: 'Head of the Class' }, { achieved: 0, unlocktime: 0, name: 'World Traveler' }] } });
+      } else response.writeHead(404).end();
+    }
+  });
+  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return { url, players, close: () => { server.closeAllConnections(); server.close(); } };
+}
+
 /** An account server with an empty database, and a web server in front of it. */
 async function startServers(name) {
   const [apiPort, webPort] = [await freePort(), await freePort()];
@@ -78,7 +126,7 @@ async function startServers(name) {
     return () => end(child);
   }
   const startApi = () => start(binary, [], work, {
-    LIFEOS_ADDR: `127.0.0.1:${apiPort}`, LIFEOS_DB_PATH: join(work, `${name}.db`), LIFEOS_TRUSTED_PROXIES: '127.0.0.1/32',
+    LIFEOS_ADDR: `127.0.0.1:${apiPort}`, LIFEOS_DB_PATH: join(work, `${name}.db`), LIFEOS_TRUSTED_PROXIES: '127.0.0.1/32', STEAM_WEB_API_KEY: 'stand-in',
   }, `http://127.0.0.1:${apiPort}/healthz`);
   const stopApi = await startApi();
   await start(process.execPath, [join(web, 'node_modules/next/dist/bin/next'), 'start', '-p', String(webPort), '-H', '127.0.0.1'], web,
@@ -432,14 +480,84 @@ async function raid({ url, database, add, step }) {
   }
 }
 
-const parts = { devices, party, reminder, raid };
+async function steam({ url, database, add, step }) {
+  const [an, lan] = [await add(), await add(true)];
+  const change = (statement, ...with_) => {
+    const db = new DatabaseSync(database);
+    db.exec('PRAGMA busy_timeout = 5000');
+    db.prepare(statement).run(...with_);
+    db.close();
+  };
+  const signIn = async ({ page, click }, as) => {
+    await click(/^Link Steam/);
+    await page.getByRole('link', { name: as }).click();
+  };
+
+  await step('only a sign-in that Steam confirms links an account');
+  await an.open();
+  await an.begin('An');
+  await an.register('an@example.com');
+  await an.go('hub');
+  await signIn(an, 'Cancel');
+  await signIn(an, 'Forged');
+  await an.see('Steam did not confirm the sign-in.');
+  assert.equal(an.page.url(), `${url}/#hub`);
+  await until(async () => assert.ok(await an.page.evaluate(() => navigator.serviceWorker.controller)));
+  await signIn(an, 'Rabscuttle');
+  await an.see('This week: 0m');
+  await an.see('Rabscuttle');
+
+  await step('what is played this week counts against the limit');
+  standIn.players.Rabscuttle.minutes += 75;
+  change("UPDATE steam_links SET data = json_remove(data, '$.looked')"); // As if ten minutes had passed.
+  await an.open(`${url}/#hub`);
+  await an.see('This week: 1h 15m');
+  await an.see(/Head of the Class/);
+  await an.page.getByLabel('Weekly limit').selectOption('5h');
+  await an.see(new Date().getUTCDay() === 1 ? 'This week: 1h 15m of 5h' : /^From .+: 5h\./);
+
+  await step('a week within the limit gives WIS once');
+  const monday = new Date();
+  monday.setUTCHours(0, 0, 0, 0);
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7 - 7);
+  const week = monday.toISOString().slice(0, 10);
+  change('UPDATE steam_links SET week = ?, data = ?', week, JSON.stringify({ week, since: monday, base: { 440: standIn.players.Rabscuttle.minutes - 180 }, limit: 5, next: 5 }));
+  const { stats: { WIS: before } } = await an.saved();
+  await an.open(`${url}/#hub`);
+  await an.see('This week: 0m of 5h');
+  await an.see('Last week you played 3h of 5h. Well kept!');
+  await an.click('Collect +200 WIS XP');
+  await an.see('Last week was within your limit: +200 WIS XP.');
+  assert.equal(await an.page.getByRole('button', { name: 'Collect' }).count(), 0);
+  await until(async () => assert.notDeepEqual((await an.saved()).stats.WIS, before));
+  const { profile } = await an.page.evaluate(async () => (await fetch('/api/v1/state')).json());
+  const { stats: { WIS: after } } = await an.saved();
+  assert.deepEqual(after, [profile.stats.WIS.value, profile.stats.WIS.xp]);
+
+  await step('hidden playtime counts from when the player shows it');
+  await lan.open();
+  await lan.begin('Lan');
+  await lan.register('lan@example.com');
+  await lan.go('hub');
+  await signIn(lan, 'Robin');
+  await lan.see('Steam hides your playtime.');
+  standIn.players.Robin.hidden = false;
+  await lan.click('Check again');
+  await lan.see('This week: 0m');
+  await lan.click('Unlink Steam');
+  await lan.page.getByRole('button', { name: /^Link Steam/ }).waitFor();
+}
+
+const parts = { devices, party, reminder, raid, steam };
 const chosen = values.only.split(',');
 for (const name of chosen) if (!Object.hasOwn(parts, name)) stop(`There is no part "${name}". Choose from ${Object.keys(parts).join(', ')}.`);
 if (values.shots) mkdirSync(values.shots, { recursive: true });
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
+const standIn = await startSteam();
 try {
-  execFileSync('go', ['build', '-o', binary, './cmd/server'], { cwd: join(root, 'server'), stdio: 'pipe' });
+  const ask = ['community', 'webAPI'].map((name) => `-X life-gamification/server/internal/steam.${name}=${standIn.url}`).join(' ');
+  execFileSync('go', ['build', '-ldflags', ask, '-o', binary, './cmd/server'], { cwd: join(root, 'server'), stdio: 'pipe' });
 } catch (error) {
   stop(`The account server does not build. ${error.stderr || error.message}`);
 }
@@ -476,6 +594,7 @@ async function play(name) {
 }
 
 await Promise.all(chosen.map(play));
+standIn.close();
 for (const problem of problems) console.log(problem);
 if (!problems.length) rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 console.log(`${problems.length || 'No'} problems. Played ${steps} steps in ${chosen.length} parts.`);

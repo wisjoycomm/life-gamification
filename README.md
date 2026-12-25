@@ -25,6 +25,7 @@ For phones and other computers you need an `https://` address, because browsers 
 - **Daily reminder:** one notification on days when you have done nothing yet, or a calendar file if you have no account.
 - **SOUL and Friends:** a journal and a diary about people, encrypted on your device with your own password.
 - **Boss Raid:** your party fights one wyrm a week, together or alone. Each day on which you earn XP gives you a fight, and all eight of your real stats count in it. Needs an account.
+- **Steam:** link your account and set a limit for your weekly playtime. A week within it gives WIS XP. Needs an account, and a key for Steam on the server.
 - **Reports and Game Hub:** weekly to yearly summaries, and Ink Dungeon, a mini-game that uses your real stats. Ink Dungeon needs an account.
 
 What works today and what is only planned: [game design](.docs/game-design.md).
@@ -56,7 +57,7 @@ cd server && gofmt -l . && go vet ./... && go test ./...
 | Folder | Holds |
 |---|---|
 | `web/` | The app: Next.js, TypeScript, PixiJS |
-| `server/` | Accounts, sync, co-op party and reminders: Go, SQLite |
+| `server/` | Accounts, sync, co-op party, Boss Raid, Steam and reminders: Go, SQLite |
 | `spec/` | Test cases that both rule engines must pass |
 | `.docs/` | Design, architecture, security. Start at [`.docs/README.md`](.docs/README.md) |
 | `design/` | Screen designs |

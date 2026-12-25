@@ -106,7 +106,7 @@ function WyrmPicture({ raid, fight, health }: { raid: Raid; fight: RaidFight; he
 export default function ChronosWyrm({ onLeave }: { onLeave: () => void }) {
   const lang = useLang();
   const t = text[lang];
-  const { raid, busy, failed } = useRaidStore();
+  const { data: raid, busy, failed } = useRaidStore();
   const party = usePartyStore((state) => state.party);
   const title = useRef<HTMLHeadingElement>(null);
   const boss = raid && bossNow(raid, party), fight = raid?.fight;

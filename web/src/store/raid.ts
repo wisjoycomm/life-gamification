@@ -1,7 +1,7 @@
-import { create } from "zustand";
 import type { CombatStats } from "../core-engine";
 import { usePartyStore, type Boss, type Party } from "./party";
-import { api, ApiError, sync, useSync } from "./syncWorker";
+import { createRemote } from "./remote";
+import { ApiError, sync, useSync } from "./syncWorker";
 
 export type RaidMove = "strike" | "spell" | "guard" | "ultimate";
 /** What the wyrm does in a round. The player sees it before choosing a move. */
@@ -35,17 +35,6 @@ export interface Raid {
   chest: boolean;
 }
 
-interface RaidState {
-  /** Undefined: the server has not answered yet. */
-  raid?: Raid;
-  /** The server works on what the player did. */
-  busy: boolean;
-  /** The last request got no usable answer. */
-  failed: boolean;
-}
-const nothing: RaidState = { raid: undefined, busy: false, failed: false };
-export const useRaidStore = create<RaidState>(() => nothing);
-
 /** Numbers of server/internal/raid/raid.go, for the hints on screen. The server alone decides what a round does. */
 export const raidRounds = 8;
 export const fullGauge = 100;
@@ -72,43 +61,24 @@ export function bossNow({ boss, ends }: Raid, party: Party | null | undefined): 
   return boss && live?.ends === ends ? { ...boss, hp: Math.min(boss.hp, live.hp) } : boss;
 }
 
-type Reply = Partial<Omit<Raid, "endsAt">> & { now?: string } | null;
-function readRaid(reply: Reply): Raid {
-  const { boss, fight, fightsLeft, chest, ends = "", now = "" } = reply ?? {};
+function readRaid(reply: unknown): Raid {
+  const { boss, fight, fightsLeft, chest, ends = "", now = "" } = (reply ?? {}) as Partial<Omit<Raid, "endsAt">> & { now?: string };
   const endsAt = Date.now() + Date.parse(ends) - Date.parse(now); // Two clocks differ.
   if (boss === undefined || fight === undefined || typeof fightsLeft !== "number" || typeof chest !== "boolean" || Number.isNaN(endsAt)) throw new ApiError(0);
   return { boss, fight, fightsLeft, chest, ends, endsAt };
 }
 
-let latest = 0;
 let nextWeek: ReturnType<typeof setTimeout> | undefined;
-/** Without a body it only looks. Resolves to whether the server did what was asked. */
-async function ask(path = "", body?: object): Promise<boolean> {
-  if (useRaidStore.getState().busy) return false; // The answer on its way is newer than this one would be.
-  const mine = ++latest;
-  useRaidStore.setState({ busy: body !== undefined });
-  try {
-    const raid = readRaid(await api(`hub/raid${path}`, body) as Reply);
-    if (mine !== latest) return false;
-    useRaidStore.setState({ raid, busy: false, failed: false });
-    clearTimeout(nextWeek);
-    nextWeek = setTimeout(loadRaid, Math.max(1_000, raid.endsAt - Date.now()));
-    return true;
-  } catch (error) {
-    if (mine !== latest) return false;
-    // Refused: a new week has begun, or a friend or another device was faster. So the state here is old.
-    const refused = body !== undefined && error instanceof ApiError && error.status > 0;
-    useRaidStore.setState({ busy: false, failed: !refused });
-    if (refused) await ask();
-    return false;
-  }
-}
-
+const { use, ask, forget } = createRemote((op) => `hub/raid${op}`, readRaid, ({ endsAt }) => {
+  clearTimeout(nextWeek);
+  nextWeek = setTimeout(loadRaid, Math.max(1_000, endsAt - Date.now()));
+});
+export const useRaidStore = use;
 export const loadRaid = () => void ask();
 /** Goes on with a fight that still runs. */
 export const startFight = () => ask("/start", {});
 /** The server plays no round twice, so after a lost answer the player can simply choose again. */
-export const playRound = (move: RaidMove) => ask("/turn", { move, round: useRaidStore.getState().raid?.fight?.round });
+export const playRound = (move: RaidMove) => ask("/turn", { move, round: use.getState().data?.fight?.round });
 export async function openChest() {
   const opened = await ask("/claim", {});
   if (opened) void sync(true); // The items are in the character now.
@@ -127,7 +97,6 @@ export function watchRaid(): () => void {
     stopParty();
     stopSync();
     clearTimeout(nextWeek);
-    latest++;
-    useRaidStore.setState(nothing);
+    forget();
   };
 }

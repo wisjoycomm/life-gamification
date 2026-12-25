@@ -43,7 +43,7 @@ export function RaidCard({ stats, onFight }: { stats: string; onFight: () => voi
   const now = useNow().getTime();
   const signedIn = useSync(({ link }) => link?.signedIn === true);
   const party = usePartyStore((state) => state.party);
-  const { raid, busy, failed } = useRaidStore();
+  const { data: raid, busy, failed } = useRaidStore();
   const [opened, setOpened] = useState(false);
   const boss = raid && bossNow(raid, party);
   const number = (value: number) => value.toLocaleString(lang);

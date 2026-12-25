@@ -15,4 +15,4 @@ The unit tests check the web and the server apart. This plays with both together
 4. Run `git checkout -- web/next-env.d.ts`: the build rewrites that file.
 
 It reads the English texts of the screens, so a changed text can also make a step fail. Then correct the script.
-A real push service and a click on the notification are not part of it. Try those on a phone.
+A real push service, a click on the notification and the real Steam are not part of it. Try those by hand.

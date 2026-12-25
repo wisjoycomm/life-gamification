@@ -14,6 +14,7 @@ import { PaperCard } from "../reports/paper-card";
 import { Button, ButtonLink, Card, StatValue } from "../primitives";
 import { blankProfile } from "../status/status-data";
 import { RaidCard } from "./raid-card";
+import { SteamCard } from "./steam-card";
 import "./hub.css";
 
 type Cartridge = (typeof import("../../games/ink-dungeon"))["default"];
@@ -54,11 +55,6 @@ const text = {
     ticket: (count: number) => `A Hub Ticket pays for your next Ink Dungeon run. You have ${count}.`, retry: "Retry sending result",
     sdkStats: "SDK Stats", available: "Available",
     games: "MY MINI-GAMES (LIFEOS GAME SDK)", gamesWide: "MY GAME HUB (ROBLOX-STYLE · PLUG PIXIJS OR SANDBOXED IFRAME)",
-    steam: "STEAM BRIDGE (PHASE 2)", steamWide: "STEAM INTEGRATION BRIDGE (PHASE 2 · SERVER OPENID 2.0)",
-    steamTitle: "Connect Steam Account", steamTitleWide: "Connect Steam Library, Achievements & Weekly Playtime Guard",
-    steamHint: <>• Showcase Steam Achievements in Hub<br />• Weekly Playtime Guard feeds WIS discipline</>,
-    steamHintWide: "Keep weekly Steam playtime within your committed WIS budget · Showcase favorite achievements in Hub.",
-    linkSteam: "Link Steam (Coming Soon)",
     portfolio: "PROF Skill Portfolio", mastery: "Mastery",
     signInForSkills: "Sign in to see your skills.", loadingSkills: "Loading skills...", noSkills: "No skills logged yet.", noPortfolio: "Portfolio unavailable.",
     paperCard: "Monthly Paper Card", noReport: "Monthly activity unavailable.", export: "Export PNG in Reports",
@@ -81,11 +77,6 @@ const text = {
     ticket: (count: number) => `Lượt Ink Dungeon tới sẽ trả bằng một Vé Hub. Bạn đang có ${count}.`, retry: "Gửi lại kết quả",
     sdkStats: "Chỉ số SDK", available: "đang có",
     games: "MINI-GAME CỦA TÔI (LIFEOS GAME SDK)", gamesWide: "GAME HUB CỦA TÔI (KIỂU ROBLOX · GẮN PIXIJS HOẶC IFRAME CÁCH LY)",
-    steam: "CẦU NỐI STEAM (GIAI ĐOẠN 2)", steamWide: "CẦU NỐI STEAM (GIAI ĐOẠN 2 · SERVER OPENID 2.0)",
-    steamTitle: "Kết nối tài khoản Steam", steamTitleWide: "Kết nối thư viện Steam, thành tích & giới hạn giờ chơi tuần",
-    steamHint: <>• Khoe thành tích Steam trong Hub<br />• Giới hạn giờ chơi tuần giúp rèn kỷ luật WIS</>,
-    steamHintWide: "Giữ giờ chơi Steam mỗi tuần trong mức WIS đã cam kết · Khoe thành tích yêu thích trong Hub.",
-    linkSteam: "Liên kết Steam (Sắp có)",
     portfolio: "Hồ sơ kỹ năng PROF", mastery: "Thành thạo",
     signInForSkills: "Đăng nhập để xem kỹ năng của bạn.", loadingSkills: "Đang tải kỹ năng...", noSkills: "Chưa ghi kỹ năng nào.", noPortfolio: "Chưa xem được hồ sơ.",
     paperCard: "Thẻ giấy tháng này", noReport: "Chưa có hoạt động của tháng này.", export: "Xuất PNG trong Báo cáo",
@@ -221,13 +212,7 @@ export default function GameHub() {
             })}
           </div>
         </section>
-        <Card className="hub-steam">
-          <h2 className="hub-kicker"><span className="hub-mobile">{t.steam}</span><span className="hub-desktop">{t.steamWide}</span></h2>
-          <span className="hub-pill hub-mobile">OpenID</span>
-          <h3><span className="hub-mobile">{t.steamTitle}</span><span className="hub-desktop">{t.steamTitleWide}</span></h3>
-          <p><span className="hub-mobile">{t.steamHint}</span><span className="hub-desktop">{t.steamHintWide}</span></p>
-          <Button disabled>{t.linkSteam}</Button>
-        </Card>
+        <SteamCard />
       </>}
     </div>
     <Card className="hub-portfolio">

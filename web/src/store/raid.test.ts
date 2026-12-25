@@ -48,14 +48,14 @@ it("knows what a move is worth against what the wyrm does next", () => {
 });
 
 it("shows the raid, and the time left whatever the clocks say", async () => {
-  expect(useRaidStore.getState()).toMatchObject({ raid: undefined, busy: false, failed: false });
+  expect(useRaidStore.getState()).toMatchObject({ data: undefined, busy: false, failed: false });
   await wait(100);
-  expect(useRaidStore.getState().raid).toEqual({ boss: { level: 1, hp: 2700, maxHp: 2700 }, ends, endsAt: Date.parse(ends) + hour, fightsLeft: 1, fight: null, chest: false });
+  expect(useRaidStore.getState().data).toEqual({ boss: { level: 1, hp: 2700, maxHp: 2700 }, ends, endsAt: Date.parse(ends) + hour, fightsLeft: 1, fight: null, chest: false });
 });
 
 it("takes a friend's hit from the party, but only from the same week", async () => {
   await wait(100);
-  const raid = useRaidStore.getState().raid!;
+  const raid = useRaidStore.getState().data!;
   expect(bossNow(raid, party(1200))?.hp).toBe(1200);
   expect(bossNow({ ...raid, boss: { ...raid.boss!, hp: 900 } }, party(1200))?.hp).toBe(900);
   expect(bossNow(raid, party(0, { boss: { level: 1, hp: 0, maxHp: 2700, ends: "2027-02-08T00:00:00Z" } }))?.hp).toBe(2700);
@@ -73,7 +73,7 @@ it("plays a round once, however often the player clicks", async () => {
   expect(useRaidStore.getState().busy).toBe(true);
   await wait(100);
   expect(calls).toEqual([[""], ["/start", {}], ["/turn", { move: "strike", round: 1 }]]);
-  expect(useRaidStore.getState()).toMatchObject({ busy: false, raid: { fight: { round: 2 } } });
+  expect(useRaidStore.getState()).toMatchObject({ busy: false, data: { fight: { round: 2 } } });
 });
 
 it("asks for the same round again when the answer got lost", async () => {
@@ -82,12 +82,12 @@ it("asks for the same round again when the answer got lost", async () => {
   answer = () => [0];
   void playRound("strike");
   await wait(100);
-  expect(useRaidStore.getState()).toMatchObject({ busy: false, failed: true, raid: { fight: { round: 1 } } });
+  expect(useRaidStore.getState()).toMatchObject({ busy: false, failed: true, data: { fight: { round: 1 } } });
   answer = () => [200, reply({ fight: { ...fight, round: 2 } })];
   void playRound("guard");
   await wait(100);
   expect(calls.at(-1)).toEqual(["/turn", { move: "guard", round: 1 }]);
-  expect(useRaidStore.getState()).toMatchObject({ failed: false, raid: { fight: { round: 2 } } });
+  expect(useRaidStore.getState()).toMatchObject({ failed: false, data: { fight: { round: 2 } } });
 });
 
 it("looks again when the server refuses, because something happened elsewhere", async () => {
@@ -96,7 +96,7 @@ it("looks again when the server refuses, because something happened elsewhere", 
   const started = startFight();
   await wait(200);
   expect(await started).toBe(false);
-  expect(useRaidStore.getState()).toMatchObject({ busy: false, failed: false, raid: { chest: true } });
+  expect(useRaidStore.getState()).toMatchObject({ busy: false, failed: false, data: { chest: true } });
   const opened = openChest();
   await wait(100);
   expect(await opened).toBe(true);
@@ -119,11 +119,11 @@ it("forgets everything when it leaves the screen, also an answer on its way", as
   await wait(50);
   stop();
   await wait(100);
-  expect(useRaidStore.getState().raid).toBeUndefined();
+  expect(useRaidStore.getState().data).toBeUndefined();
 });
 
 it("does not take a strange answer for a raid", async () => {
   answer = () => [200, { hello: "captive portal" }];
   await wait(100);
-  expect(useRaidStore.getState()).toMatchObject({ raid: undefined, failed: true });
+  expect(useRaidStore.getState()).toMatchObject({ data: undefined, failed: true });
 });

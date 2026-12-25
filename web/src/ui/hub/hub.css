@@ -12,11 +12,11 @@
 .hub-raid { position: relative; padding: 13px; border: 1px solid #1c1917; border-radius: 16px; background: #23272a; color: #faf8f4; }
 .hub-raid h2 { margin-top: 8px; font-size: 18px; line-height: 25px; }
 .raid-tag { min-height: 22px; background: #303438; border-color: #4b5563; color: #e5e7eb; }
-.hub-raid progress, .raid-bars progress { --bar: #e11d48; display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 8px; background: #3b4046; }
+.hub-raid progress, .raid-bars progress, .hub-steam progress { --bar: #e11d48; display: block; appearance: none; width: 100%; height: 8px; overflow: hidden; border: 0; border-radius: 8px; background: #3b4046; }
 .hub-raid progress { margin-top: 7px; }
-.hub-raid progress::-webkit-progress-bar, .raid-bars progress::-webkit-progress-bar { background: #3b4046; }
-.hub-raid progress::-webkit-progress-value, .raid-bars progress::-webkit-progress-value { border-radius: 8px; background: var(--bar); }
-.hub-raid progress::-moz-progress-bar, .raid-bars progress::-moz-progress-bar { border-radius: 8px; background: var(--bar); }
+.hub-raid progress::-webkit-progress-bar { background: #3b4046; }
+.hub-raid progress::-webkit-progress-value, .raid-bars progress::-webkit-progress-value, .hub-steam progress::-webkit-progress-value { border-radius: 8px; background: var(--bar); }
+.hub-raid progress::-moz-progress-bar, .raid-bars progress::-moz-progress-bar, .hub-steam progress::-moz-progress-bar { border-radius: 8px; background: var(--bar); }
 .raid-meta { margin-top: 8px; color: #d6d3d1; font: 500 10px/14px var(--font-metrics); }
 .raid-act { display: grid; align-content: end; justify-items: start; gap: 10px; min-height: 92px; margin-top: 8px; padding-right: 122px; font-size: 12px; line-height: 17px; }
 .raid-art { position: absolute; right: 8px; bottom: 10px; width: 124px; pointer-events: none; }
@@ -40,11 +40,19 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 .hub-game strong { margin-top: 5px; font-size: 14px; line-height: 19px; }
 .hub-game-description { color: var(--ink-secondary); font-size: 11px; line-height: 16px; }
 .hub-custom-game { background: var(--bg-well); border-width: 1.2px; border-color: var(--ink-primary); }
-.hub-steam { position: relative; min-height: 144px; margin-top: 20px; padding: 13px 15px 10px; border-radius: 16px; }
-.hub-steam .hub-pill { position: absolute; top: 9px; right: 13px; }
-.hub-steam h3 { margin-top: 12px; font: 700 14px/19px var(--font-body); }
-.hub-steam p { margin-top: 6px; color: var(--ink-secondary); font-size: 12px; line-height: 18px; }
-.hub-steam .ui-button { min-block-size: 26px; min-height: 26px; margin-top: 6px; border-radius: 999px; padding: 3px 12px; font-size: 10px; }
+.hub-steam { display: grid; justify-items: start; gap: 8px; margin-top: 20px; padding: 13px 15px; border-radius: 16px; color: var(--ink-secondary); font-size: 12px; line-height: 18px; }
+.hub-steam h3 { margin-top: 4px; color: var(--ink-primary); font: 700 14px/19px var(--font-body); }
+.hub-steam h4, .hub-steam label { color: var(--ink-primary); font: 700 12px/18px var(--font-body); }
+.hub-steam .ui-button { min-block-size: 36px; min-height: 36px; border-radius: 999px; padding: 6px 16px; font-size: 12px; }
+.hub-steam select { display: block; width: 100%; max-width: 240px; margin-top: 4px; font-weight: 400; }
+.hub-steam progress { --bar: var(--accent-sage); background: var(--bg-well); }
+.hub-steam progress::-webkit-progress-bar { background: var(--bg-well); }
+.hub-steam .steam-over { --bar: var(--accent-ochre); }
+.steam-last { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; justify-self: stretch; padding: 10px 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-well); color: var(--ink-primary); }
+.steam-kept { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); }
+.steam-columns { display: grid; gap: 16px; justify-self: stretch; margin-top: 4px; }
+.steam-columns > div { display: grid; align-content: start; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.steam-details { font: 500 10px/14px var(--font-metrics); }
 .hub-notice { margin-top: 12px; color: var(--ink-secondary); font-size: 12px; }
 .hub-notice:empty { display: none; }
 .hub-notice a { text-decoration: underline; }
@@ -68,7 +76,7 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
 /* Late, so that the buttons do not flicker while the server answers. */
 .raid-moves [aria-disabled="true"] { opacity: 0.5; cursor: not-allowed; transition-delay: 0.25s; }
 .raid-fight .hub-notice { margin: 0; }
-.raid-fight .raid-back { border-color: var(--border-hairline); background: var(--bg-well); color: var(--ink-primary); }
+.raid-fight .raid-back, .hub-steam .steam-unlink { border-color: var(--border-hairline); background: var(--bg-well); color: var(--ink-primary); }
 .raid-fight .dungeon-actions .ui-button { font-size: 13px; }
 
 /* The sidebar and central grid fit before the optional D2 portfolio does. */
@@ -97,10 +105,12 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
   .hub-custom-game { background: var(--bg-well); }
   .hub-game strong { margin-top: 5px; font-size: 15px; line-height: 21px; }
   .hub-game-description { font-size: 12px; line-height: 17px; }
-  .hub-steam { min-height: 138px; padding: 15px 19px; }
-  .hub-steam h3 { margin-top: 13px; font-size: 15px; line-height: 21px; }
-  .hub-steam p { margin-top: 6px; }
-  .hub-steam .ui-button { margin-top: 12px; min-height: 36px; padding: 6px 16px; font-size: 12px; }
+  .hub-steam { padding: 15px 19px 17px; font-size: 13px; line-height: 19px; }
+  .hub-steam h3 { font-size: 15px; line-height: 21px; }
+  .hub-steam h4, .hub-steam label { font-size: 13px; line-height: 19px; }
+  .steam-columns { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 28px; }
+  .steam-columns > :nth-child(3) { grid-column: 1 / -1; }
+  .steam-details { font-size: 11px; line-height: 15px; }
   .dungeon { margin-top: 0; }
 }
 
@@ -108,8 +118,6 @@ button.hub-game:disabled { cursor: not-allowed; opacity: 0.78; }
   .raid-tag { min-width: 274px; }
   .hub-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hub-game .hub-pill { min-width: 108px; min-height: 22px; }
-  .hub-steam { padding-right: 200px; }
-  .hub-steam .ui-button { position: absolute; top: 49px; right: 23px; margin: 0; width: 160px; padding-inline: 6px; font-size: 11px; }
 }
 
 @media (min-width: 1240px) {
