@@ -1,0 +1,380 @@
+#!/usr/bin/env node
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { createServer } from 'node:net';
+import { join } from 'node:path';
+import { setTimeout as sleep } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { parseArgs, stripVTControlCharacters } from 'node:util';
+
+const { values } = parseArgs({ options: {
+  only: { type: 'string', default: 'devices,party,reminder' },
+  shots: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+} });
+if (values.help) {
+  console.log(`node play-through-two-devices-a-party-and-a-reminder.mjs [--only devices,party,reminder] [--shots <folder>]
+
+Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
+  devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
+            and both offline at once. Both must end with the same character as the server.
+  party     an invitation to a new player, who is focusing, a cheer, a server that stops and comes back, the streak.
+  reminder  the calendar file, switching the reminder on, what it says, and sign-out switching it off.
+Prints one line for each part that fails, and then exits with 1. Takes less than a minute.
+
+It starts its own servers with an empty database in .tmp/play-through/, and removes that folder when all is well.
+--shots saves a picture of the pages after each step, and of the moment when one fails.
+Needs Go, a current build of the app (cd web && npm run build), and Playwright, which is not a dependency of this
+project. The browser's own push service is replaced, so whether a real one delivers is not tested.`);
+  process.exit(0);
+}
+
+const stop = (message) => { console.error(message); process.exit(2); };
+let chromium;
+try {
+  // From web/node_modules or NODE_PATH.
+  ({ chromium } = createRequire(new URL('../../web/package.json', import.meta.url))('playwright'));
+} catch {
+  stop('Playwright is missing. In web/: npm install --no-save playwright && npx playwright install chromium');
+}
+const root = fileURLToPath(new URL('../../', import.meta.url));
+const web = join(root, 'web');
+const work = join(root, '.tmp', 'play-through');
+const binary = join(work, process.platform === 'win32' ? 'server.exe' : 'server');
+const DAY = 86_400_000;
+
+/** Tries again until `check` does not throw, for what arrives from the server a moment later. */
+async function until(check) {
+  for (const last = Date.now() + 10_000; ;) {
+    try { return await check(); } catch (error) { if (Date.now() > last) throw error; }
+    await sleep(100);
+  }
+}
+
+const freePort = () => new Promise((resolve) => {
+  const probe = createServer().listen(0, '127.0.0.1', () => { const { port } = probe.address(); probe.close(() => resolve(port)); });
+});
+
+const end = (child) => new Promise((resolve) => { child.once('exit', resolve); child.kill(); });
+
+/** An account server with an empty database, and a web server in front of it. */
+async function startServers(name) {
+  const [apiPort, webPort] = [await freePort(), await freePort()];
+  const log = join(work, `${name}.log`);
+  const output = openSync(log, 'a');
+  const running = new Set();
+  async function start(command, args, cwd, env, url) {
+    const child = spawn(command, args, { cwd, env: { ...process.env, ...env }, stdio: ['ignore', output, output] });
+    running.add(child);
+    child.once('exit', () => running.delete(child));
+    await until(async () => {
+      assert.ok(running.has(child), `it does not start, see ${log}`);
+      await fetch(url);
+    });
+    return () => end(child);
+  }
+  const startApi = () => start(binary, [], work, {
+    LIFEOS_ADDR: `127.0.0.1:${apiPort}`, LIFEOS_DB_PATH: join(work, `${name}.db`), LIFEOS_TRUSTED_PROXIES: '127.0.0.1/32',
+  }, `http://127.0.0.1:${apiPort}/healthz`);
+  const stopApi = await startApi();
+  await start(process.execPath, [join(web, 'node_modules/next/dist/bin/next'), 'start', '-p', String(webPort), '-H', '127.0.0.1'], web,
+    { LIFEOS_API_URL: `http://127.0.0.1:${apiPort}` }, `http://127.0.0.1:${webPort}/`);
+  // Sign-in needs https or this name.
+  return { url: `http://localhost:${webPort}`, startApi, stopApi, close: () => Promise.all([...running].map(end)) };
+}
+
+/** One browser with its own storage, like one device. */
+async function device(browser, url, phone = false) {
+  const context = await browser.newContext({ locale: 'en-US', viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 }, permissions: ['clipboard-read', 'clipboard-write', 'notifications'] });
+  context.setDefaultTimeout(10_000);
+  const page = await context.newPage();
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  const click = (name) => page.getByRole('button', { name }).first().click();
+  const see = (text) => page.getByText(text).first().waitFor();
+  const go = (hash) => page.evaluate((to) => { location.hash = to; }, hash);
+  async function sendAccount(email) {
+    await page.getByLabel('Email').fill(email);
+    await page.locator('input[type=password]').fill('a long passphrase');
+    await page.locator('form button[type=submit]').click();
+  }
+  return {
+    context, page, errors, click, see, go, sendAccount,
+    async open(address = url) {
+      await page.goto('about:blank'); // Otherwise a new part after # does not load the page again.
+      await page.goto(address);
+    },
+    async begin(name) {
+      await page.getByLabel('Player name').fill(name);
+      await click('Skip and start');
+      await page.locator('.app-shell').waitFor();
+    },
+    async register(email) {
+      await go('account');
+      await click('New account');
+      await sendAccount(email);
+      await page.getByRole('button', { name: 'Sign out' }).waitFor();
+    },
+    post: (path, body) => page.evaluate(async ([to, data]) => {
+      const response = await fetch(`/api/v1/${to}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(data) });
+      if (!response.ok) throw new Error(`${to}: ${response.status} ${await response.text()}`);
+    }, [path, body]),
+    /** The character as this device has it, and how many actions still wait. */
+    saved: () => page.evaluate(async () => {
+      const db = await new Promise((ok) => { const request = indexedDB.open('lifeos'); request.onsuccess = () => ok(request.result); });
+      const tables = db.transaction(['snapshot', 'syncOutbox']);
+      const result = (request) => new Promise((ok) => { request.onsuccess = () => ok(request.result); });
+      const [{ profile, days }, waiting] = await Promise.all([result(tables.objectStore('snapshot').get('main')), result(tables.objectStore('syncOutbox').count())]);
+      db.close();
+      const { mana, hubTickets, tempoMode, level, stats } = profile;
+      return { waiting, mana, hubTickets, tempoMode, level, restDays: days.filter(([, day]) => day.rest).length, stats: Object.fromEntries(Object.entries(stats).map(([key, { value, xp }]) => [key, [value, xp]])) };
+    }),
+  };
+}
+
+async function devices({ url, add, step }) {
+  const computer = await add();
+  await step('a new player makes an account');
+  await computer.open();
+  await computer.begin('An');
+  await computer.register('an@example.com');
+
+  await step('a Mystery Card gives the item it shows');
+  const card = computer.page.locator('.plan-mystery-open');
+  for (let back = 0; ; back += 1) { // Only some days have a card with a ticket.
+    assert.ok(back < 60, 'no card with a Hub Ticket in 60 days');
+    await computer.context.clock.setFixedTime(Date.now() - back * DAY);
+    await computer.open(`${url}/#plan`);
+    await computer.click('Open card');
+    await card.locator('h3').waitFor();
+    if (await card.getByText('+1 Hub Ticket').count()) break;
+  }
+  await card.locator('.plan-marker').click();
+  await card.locator('select').selectOption('self_check');
+  await card.getByRole('button', { name: /^Complete \(/ }).click();
+  await until(async () => { const { hubTickets, waiting } = await computer.saved(); assert.deepEqual({ hubTickets, waiting }, { hubTickets: 1, waiting: 0 }); });
+  await computer.context.clock.setFixedTime(Date.now());
+
+  await step('a phone signs in and has the ticket too');
+  const phone = await add(true);
+  await phone.open();
+  await phone.see('Have an account? Sign in');
+  await phone.page.getByText('Have an account? Sign in').click();
+  await phone.sendAccount('an@example.com');
+  await phone.see('Hub Ticket ×1');
+
+  await step('a run in the Hub takes the ticket, not Mana');
+  const { mana } = await phone.saved();
+  await phone.go('hub');
+  await phone.see('A Hub Ticket pays for your next Ink Dungeon run. You have 1.');
+  await phone.page.locator('button.hub-game').click();
+  await phone.click('Abandon run');
+  await computer.open();
+  for (const { saved } of [phone, computer]) await until(async () => { const now = await saved(); assert.deepEqual([now.hubTickets, now.mana], [0, mana]); });
+
+  await step('a session that is given up costs 0.1 WIS on both');
+  const past = Array.from({ length: 8 }, (_, i) => new Date(Date.now() - (i + 1) * DAY).toISOString());
+  await computer.post('actions', past.flatMap((occurredAt) => ['wis-vow', 'wis-decide'].map((code) => (
+    { clientEventId: crypto.randomUUID(), occurredAt, kind: 'quest_complete', questId: `${occurredAt.slice(0, 10)}:WIS:${code}:0`, proofType: 'artifact', score: 95 }))));
+  await computer.open(`${url}/#focus`);
+  const wis = await until(async () => { const [value] = (await computer.saved()).stats.WIS; assert.ok(value > 1.1, `WIS is ${value}`); return value; });
+  await computer.click('Start Focus Session');
+  await computer.click(/^Leave \/ Give up/);
+  await computer.see('Tree withered. -0.1 WIS.');
+  await phone.open();
+  for (const { saved } of [computer, phone]) await until(async () => assert.equal((await saved()).stats.WIS[0], Math.round(wis * 10 - 1) / 10));
+
+  await step('both play offline and then agree with the server');
+  for (const [who, tempo] of [[computer, 'Sprint'], [phone, 'Recovery']]) {
+    await who.context.setOffline(true);
+    await who.go('plan');
+    await who.page.getByRole('button', { name: 'Rest Day', exact: true }).click();
+    await who.click(tempo);
+    await until(async () => assert.equal((await who.saved()).waiting, 2));
+  }
+  for (const who of [computer, phone]) {
+    await who.context.setOffline(false);
+    await until(async () => assert.equal((await who.saved()).waiting, 0));
+  }
+  await computer.open();
+  const same = await until(async () => {
+    const [here, there] = await Promise.all([computer.saved(), phone.saved()]);
+    assert.deepEqual(here, there);
+    return here;
+  });
+  assert.deepEqual([same.tempoMode, same.restDays], ['recovery', 1]);
+  const { profile } = await computer.page.evaluate(async () => (await fetch('/api/v1/state')).json());
+  assert.deepEqual([profile.tempoMode, profile.hubTickets, profile.mana, profile.stats.WIS.value], [same.tempoMode, same.hubTickets, same.mana, same.stats.WIS[0]]);
+  await phone.go('account');
+  await phone.see('Last synced');
+  assert.equal(await phone.page.getByText('Not accepted by the server').count(), 0, 'nothing was refused');
+}
+
+async function party({ url, add, step, stopApi, startApi }) {
+  const an = await add();
+  await step('a party has an invite link');
+  await an.open();
+  await an.begin('An');
+  await an.register('an@example.com');
+  await an.go('friends');
+  await an.click('Create a party');
+  await an.click('Copy invite link');
+  await an.see('Link copied');
+  const link = await an.page.evaluate(() => navigator.clipboard.readText());
+
+  await step('a new player keeps the invitation through the first screens');
+  const lan = await add(true);
+  await lan.open(link);
+  await lan.begin('Lan');
+  await lan.see('You are invited to a party. Sign in');
+  await lan.register('lan@example.com');
+  await lan.go('friends');
+  await lan.click('Join the party');
+  await lan.see('Lan (you)');
+
+  await step('friends see who is focusing, and a cheer arrives');
+  await lan.go('focus');
+  await lan.click('Start Focus Session');
+  await an.see('Focusing 0m · INT');
+  await an.click('Cheer Lan');
+  await lan.see('An cheers for you!');
+
+  await step('the party comes back after the server was down');
+  await stopApi();
+  await an.see('Connecting');
+  assert.equal(await an.page.getByText('Offline', { exact: true }).count(), 2);
+  await startApi();
+  await an.page.getByText('Focusing 0m · INT').waitFor({ timeout: 30_000 });
+
+  await step('a day with two finished sessions starts the streak');
+  const session = () => ({ clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString(), kind: 'focus_complete', statKey: 'INT', durationMinutes: 25 });
+  for (const { post } of [an, lan]) await post('actions', session());
+  await an.see('Co-op Streak: 1d');
+
+  await step('leaving and signing out reach the others');
+  await lan.go('account');
+  await lan.click('Sign out');
+  await an.see(/^Offline/);
+  await an.click('Leave the party');
+  await an.click('Leave the party');
+  await an.page.getByRole('button', { name: 'Create a party' }).waitFor();
+}
+
+/** Runs in the page: a script gets no subscription from the browser's own push service. */
+function replacePushService() {
+  const read = () => JSON.parse(localStorage.getItem('test-push') ?? 'null');
+  const subscription = () => read() && { ...read(), unsubscribe: async () => { localStorage.removeItem('test-push'); return true; } };
+  PushManager.prototype.getSubscription = async () => subscription();
+  PushManager.prototype.subscribe = async () => {
+    if (!read()) localStorage.setItem('test-push', JSON.stringify({ endpoint: `https://fcm.googleapis.com/fcm/send/${crypto.randomUUID()}` }));
+    return subscription();
+  };
+}
+
+async function reminder({ url, add, step }) {
+  const an = await add();
+  await an.context.addInitScript(replacePushService);
+  await step('a calendar file works without an account');
+  await an.open();
+  await an.begin('An');
+  await an.go('reminder');
+  await an.see('This needs an account');
+  const [file] = await Promise.all([an.page.waitForEvent('download'), an.click('Download calendar file')]);
+  assert.match(readFileSync(await file.path(), 'utf8'), /T200000\r\n[^]*RRULE:FREQ=DAILY/);
+
+  await step('the reminder can be switched on');
+  await an.register('an@example.com');
+  await an.go('reminder');
+  await an.page.getByLabel('Time').fill('07:15');
+  await an.click('Turn on');
+  await an.see('On: every day at 07:15 on this device.');
+
+  await step('it says what is about to rust, in the language of the app');
+  const worker = await an.context.newCDPSession(an.page);
+  let registrationId;
+  worker.on('ServiceWorker.workerRegistrationUpdated', ({ registrations }) => { registrationId = registrations.find((one) => !one.isDeleted)?.registrationId ?? registrationId; });
+  await worker.send('ServiceWorker.enable');
+  await until(async () => assert.ok(registrationId, 'no service worker'));
+  const push = () => worker.send('ServiceWorker.deliverPushMessage', { origin: new URL(url).origin, registrationId, data: '' });
+  const shown = () => an.page.evaluate(async () => (await (await navigator.serviceWorker.getRegistration()).getNotifications()).map(({ body }) => body));
+  await push();
+  await until(async () => assert.deepEqual(await shown(), ['It is your time. How about one small quest?']));
+  await an.page.evaluate(async () => {
+    const db = await new Promise((ok) => { const request = indexedDB.open('lifeos'); request.onsuccess = () => ok(request.result); });
+    const table = db.transaction('snapshot', 'readwrite').objectStore('snapshot');
+    const row = await new Promise((ok) => { const request = table.get('main'); request.onsuccess = () => ok(request.result); });
+    Object.assign(row.profile, { level: 4 });
+    for (const stat of Object.values(row.profile.stats)) Object.assign(stat, { value: 4.2, rankCeiling: 5 });
+    row.profile.stats.DEX.rustState = 'warning';
+    await new Promise((ok) => { table.put(row).onsuccess = ok; });
+    db.close();
+  });
+  await an.go('settings');
+  await an.click('Tiếng Việt');
+  await until(async () => {
+    await push();
+    await sleep(300);
+    const [text, ...more] = await shown();
+    assert.match(text, /^Sắp gỉ: DEX\./);
+    assert.deepEqual(more, [], 'a new notification replaces the old one');
+  });
+  await an.click('English');
+
+  await step('signing out switches it off');
+  await an.go('account');
+  await an.click('Sign out');
+  await an.go('reminder');
+  await an.see('Off on this device.');
+  await until(async () => assert.equal(await an.page.evaluate(() => localStorage.getItem('test-push')), null));
+}
+
+const parts = { devices, party, reminder };
+const chosen = values.only.split(',');
+for (const name of chosen) if (!Object.hasOwn(parts, name)) stop(`There is no part "${name}". Choose from ${Object.keys(parts).join(', ')}.`);
+if (values.shots) mkdirSync(values.shots, { recursive: true });
+rmSync(work, { recursive: true, force: true });
+mkdirSync(work, { recursive: true });
+try {
+  execFileSync('go', ['build', '-o', binary, './cmd/server'], { cwd: join(root, 'server'), stdio: 'pipe' });
+} catch (error) {
+  stop(`The account server does not build. ${error.stderr || error.message}`);
+}
+
+const problems = [];
+let steps = 0;
+async function play(browser, name) {
+  const open = [];
+  let now = 'starting the servers';
+  let number = 0;
+  let servers;
+  const look = async (how) => {
+    if (!values.shots || !number) return;
+    for (const [i, { page }] of open.entries()) await page.screenshot({ path: join(values.shots, `${name}-step-${number}-page-${i + 1}-${how}.png`) }).catch(() => {});
+  };
+  try {
+    servers = await startServers(name);
+    await parts[name]({
+      ...servers,
+      add: async (phone) => { open.push(await device(browser, servers.url, phone)); return open.at(-1); },
+      step: async (next) => { await look('done'); now = next; number += 1; steps += 1; },
+    });
+    await look('done');
+  } catch (error) {
+    problems.push(`${name}, ${now}: ${stripVTControlCharacters(error.message).replace(/\s+/g, ' ')}`);
+    await look('failed');
+  }
+  for (const { errors } of open) for (const error of errors) problems.push(`${name}, error in the page: ${error}`);
+  for (const { context } of open) await context.close();
+  await servers?.close();
+}
+
+// Only the full browser shows notifications.
+const browser = await chromium.launch({ channel: 'chromium' });
+await Promise.all(chosen.map((name) => play(browser, name)));
+await browser.close();
+for (const problem of problems) console.log(problem);
+if (!problems.length) rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+console.log(`${problems.length || 'No'} problems. Played ${steps} steps in ${chosen.length} parts.`);
+process.exit(problems.length ? 1 : 0);
