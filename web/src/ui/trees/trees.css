@@ -71,18 +71,23 @@
 .tree-empty { display: grid; justify-items: center; gap: 12px; padding: 18px 12px; color: var(--ink-secondary); text-align: center; }
 
 .tree-dialog {
+  --stage: clamp(200px, 44dvh, 420px);
   inline-size: min(1000px, 100% - 20px);
   max-block-size: calc(100dvh - 20px);
   margin: auto;
   padding: 0;
   overflow: auto;
+  overscroll-behavior: contain;
+  scroll-padding-block-start: calc(var(--stage) + 8px);
   border: 1px solid var(--border-hairline);
   border-radius: 20px;
   background: var(--bg-paper);
   color: var(--ink-primary);
 }
 .tree-dialog::backdrop { background: color-mix(in srgb, #14120f 62%, transparent); }
-.tree-stage { position: sticky; z-index: 1; inset-block-start: 0; block-size: clamp(230px, 44dvh, 420px); overflow: hidden; background: var(--bg-garden); }
+/* On a phone the tree stays in view above everything that is said about it. */
+.tree-view { display: contents; }
+.tree-stage { position: sticky; z-index: 1; inset-block-start: 0; block-size: var(--stage); overflow: hidden; background: var(--bg-garden); }
 .tree-stage .focus-art { cursor: grab; }
 .tree-stage-foot { position: absolute; inset: auto 10px 10px; display: flex; align-items: end; gap: 8px; pointer-events: none; }
 .tree-stage-foot > span {
@@ -146,7 +151,8 @@
 @media (min-width: 760px) {
   .tree-collection { padding-inline: 0; }
   .tree-collection .tree-grid { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 14px; }
+  .tree-dialog { --stage: min(56dvh, 460px); scroll-padding-block-start: auto; }
   .tree-dialog-body { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(280px, 1fr); }
-  .tree-stage { block-size: min(56dvh, 460px); }
+  .tree-view { display: block; }
   .tree-facts { padding: 22px 22px 24px; }
 }

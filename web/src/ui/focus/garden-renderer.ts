@@ -106,7 +106,8 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
 
     const canvas = app.canvas;
     canvas.setAttribute("aria-hidden", "true");
-    Object.assign(canvas.style, { display: "block", width: "100%", height: "100%" });
+    // PixiJS sets touchAction to "none", and then a finger on the picture could not scroll the page.
+    Object.assign(canvas.style, { display: "block", width: "100%", height: "100%", touchAction: "manipulation" });
     host.appendChild(canvas);
 
     // The same object as `live`, now with the layers.
