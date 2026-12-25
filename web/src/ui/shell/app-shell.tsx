@@ -23,6 +23,7 @@ import { RankUp } from "../rankup/rankup";
 import { ChronicleReportsScreen } from "../reports";
 import { SettingsScreen } from "../settings";
 import { SoulScreen } from "../soul";
+import { TreeCollection } from "../trees";
 import { Status } from "../status/status";
 import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
@@ -157,6 +158,7 @@ function Shell() {
     plan: <WeeklyPlan onRankUpTest={openRankUp} />,
     // It can find a session that was left for too long at once, and then it needs the character.
     focus: (ready || unavailable) && <FocusGarden buddies={buddies} online={friendsOnline(party)} />,
+    trees: <TreeCollection />,
     hub: <GameHub />,
     friends: <FriendsScreen focusingFriends={buddies.map(({ name }) => name)} coopStreak={party?.streak} />,
     vault: <VaultLockScreen />,
@@ -175,7 +177,7 @@ function Shell() {
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">{t.slogan}</span></header>
         <nav className="shell-nav" aria-label={t.nav}>
           {sidebarViews.map(([key, label]) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : view === "trees" && key === "focus" ? "true" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
               <span aria-hidden="true" />{label[lang]}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; {t.vaultShort}</small>}
             </a>
           ))}

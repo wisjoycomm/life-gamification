@@ -6,7 +6,7 @@ test("D1/D2 sidebar and mobile tabs point to valid shell routes", () => {
   expect(sidebarViews.map(([key]) => key)).toEqual([
     "status", "plan", "focus", "hub", "friends", "soul", "prof", "reports", "settings",
   ]);
-  for (const view of [...sidebarViews.map(([key]) => key), "vault", "rankup"] as const) {
+  for (const view of [...sidebarViews.map(([key]) => key), "vault", "rankup", "trees"] as const) {
     expect(resolveView(new URL(viewHref(view), "http://localhost").hash.slice(1))).toBe(view);
   }
   expect(resolveView("unknown")).toBe("status");

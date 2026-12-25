@@ -12,7 +12,9 @@ export const secondaryViews = [
 const [status, plan, focus, soul] = primaryViews;
 const [hub, friends, prof, reports, settings] = secondaryViews;
 export const sidebarViews = [status, plan, focus, hub, friends, soul, prof, reports, settings] as const;
-export type View = (typeof sidebarViews)[number][0] | "vault" | "rankup";
+/** Screens without a tab of their own. */
+const innerViews = ["vault", "rankup", "trees"] as const;
+export type View = (typeof sidebarViews)[number][0] | (typeof innerViews)[number];
 
 export function viewHref(view: View) {
   return `/#${view}`;
@@ -24,5 +26,5 @@ export const settingsTab = (hash: string) => hash === "account" || hash === "rem
 export function resolveView(hash: string) {
   if (settingsTab(hash)) return "settings";
   if (isInvite(hash)) return "friends";
-  return hash === "vault" || hash === "rankup" ? hash : sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
+  return innerViews.find((key) => key === hash) ?? sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
 }
