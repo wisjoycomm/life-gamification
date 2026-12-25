@@ -1,1 +1,8 @@
 @import "tailwindcss";
+
+/* The page is built in English. In another language it waits for its texts, at most 3 seconds (config/language.ts). */
+html[data-untranslated] body {
+  visibility: hidden;
+  animation: show-anyway 0s 3s forwards;
+}
+@keyframes show-anyway { to { visibility: visible; } }

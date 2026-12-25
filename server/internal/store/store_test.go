@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -32,7 +33,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"steam_links", "raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()
@@ -219,5 +220,211 @@ func TestPlaceholders(t *testing.T) {
 	s := &Store{driver: Postgres}
 	if got := s.q("a = ? AND b = ?"); got != "a = $1 AND b = $2" {
 		t.Fatal(got)
+	}
+}
+
+func TestPartiesAndReminders(t *testing.T) {
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx, now := t.Context(), time.UnixMilli(1_800_000_000_000).UTC()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan", "tuan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, CreatedAt: now}))
+			}
+			member := func(id string) PartyMember { // The IDs sort the other way round: only joining gives the order.
+				return PartyMember{UserID: id, ID: string(rune('z'-len(id))) + id, Name: id, JoinedAt: now}
+			}
+
+			if left, err := s.CreateParty(ctx, "one", member("an")); err != nil || left != "" {
+				t.Fatal(left, err)
+			}
+			if _, err := s.JoinParty(ctx, "none", member("lan"), 2); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			_, err := s.JoinParty(ctx, "one", member("lan"), 2)
+			must(err)
+			if _, err := s.JoinParty(ctx, "one", member("tuan"), 2); !errors.Is(err, ErrConflict) {
+				t.Fatal(err)
+			}
+			for _, day := range []string{"2026-12-24", "2026-12-25", "2026-12-24"} {
+				must(s.AddPartyDay(ctx, "one", day))
+			}
+			members, err := s.PartyMembers(ctx, "one")
+			days, err2 := s.PartyDays(ctx, "one")
+			if err != nil || err2 != nil || len(members) != 2 || members[0] != member("an") || len(days) != 2 || days[0] != "2026-12-25" {
+				t.Fatal(members, err, days, err2)
+			}
+			left, err := s.CreateParty(ctx, "two", member("an"))
+			if err != nil || left != "one" {
+				t.Fatal(left, err)
+			}
+			left, err = s.LeaveParty(ctx, "lan")
+			days, err2 = s.PartyDays(ctx, "one")
+			if err != nil || err2 != nil || left != "one" || len(days) != 0 {
+				t.Fatal(left, err, days, err2)
+			}
+
+			for _, fresh := range []string{"first", "second"} {
+				if key, err := s.PushKey(ctx, fresh); err != nil || key != "first" {
+					t.Fatal(key, err)
+				}
+			}
+			d := PushDevice{Endpoint: "e", UserID: "an", Minute: 1200, Zone: "Asia/Ho_Chi_Minh", Site: "https://life.example", OpenedAt: now, NextAt: now.Add(time.Hour)}
+			must(s.SavePushDevice(ctx, d, 1))
+			d.Minute, d.Zone, d.Site, d.OpenedAt, d.NextAt = 60, "UTC", "https://other.example", now.Add(time.Minute), now.Add(2*time.Hour)
+			must(s.SavePushDevice(ctx, d, 1))
+			other := d
+			other.Endpoint = "f"
+			if err := s.SavePushDevice(ctx, other, 1); !errors.Is(err, ErrConflict) {
+				t.Fatal(err)
+			}
+			due := func(at time.Time, want ...PushDevice) {
+				t.Helper()
+				if got, err := s.DuePushDevices(ctx, at); err != nil || !slices.Equal(got, want) {
+					t.Fatalf("due %+v %v, want %+v", got, err, want)
+				}
+			}
+			due(d.NextAt.Add(-time.Millisecond))
+			due(d.NextAt, d)
+			for _, want := range []bool{true, false} { // The second server comes too late.
+				if moved, err := s.MovePushDevice(ctx, d, now.Add(26*time.Hour)); err != nil || moved != want {
+					t.Fatal(moved, err)
+				}
+			}
+			due(d.NextAt)
+			must(s.DeletePushDevice(ctx, "e"))
+			due(now.AddDate(1, 0, 0))
+		})
+	}
+}
+
+func TestRaids(t *testing.T) {
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx, now := t.Context(), time.UnixMilli(1_800_000_000_000).UTC()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, CreatedAt: now}))
+			}
+			_, err := s.CreateParty(ctx, "one", PartyMember{UserID: "an", ID: "public-an", Name: "An", JoinedAt: now})
+			must(err)
+			if _, err := s.LastRaid(ctx, "one"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+
+			r := Raid{Party: "one", Week: "2026-12-21", Level: 1, MaxHP: 100, HP: 100}
+			must(s.SaveFight(ctx, r, "an", "", Fighter{0, 1, "a"}, 0))
+			must(s.SaveFight(ctx, r, "an", "a", Fighter{30, 1, "b"}, 30))
+			must(s.SaveFight(ctx, Raid{r.Party, r.Week, 1, 100, 70}, "lan", "", Fighter{20, 1, "c"}, 20))
+			// Neither a hit on an old state of the wyrm nor one in an old state of the fight counts.
+			for _, c := range []struct {
+				hp     int
+				before string
+			}{{70, "b"}, {50, "a"}, {50, ""}} {
+				if err := s.SaveFight(ctx, Raid{r.Party, r.Week, 1, 100, c.hp}, "an", c.before, Fighter{50, 2, "d"}, 50); !errors.Is(err, ErrConflict) {
+					t.Fatalf("%+v: %v", c, err)
+				}
+			}
+			fighters, err := s.Fighters(ctx, "one", r.Week)
+			last, err2 := s.LastRaid(ctx, "one")
+			if err != nil || err2 != nil || len(fighters) != 2 || fighters["an"] != (Fighter{30, 1, "b"}) || last != (Raid{"one", r.Week, 1, 100, 50}) {
+				t.Fatal(fighters, err, last, err2)
+			}
+
+			won := func(user, after, want string) {
+				t.Helper()
+				if week, err := s.WonRaid(ctx, user, after); err != nil || week != want {
+					t.Fatalf("won %q %v, want %q", week, err, want)
+				}
+			}
+			won("an", "", "")
+			must(s.SaveFight(ctx, last, "lan", "c", Fighter{70, 1, "e"}, 50))
+			won("an", "", r.Week)
+			won("an", r.Week, "")
+
+			// The other party's fights count too, but someone who only watched has won nothing.
+			must(s.SaveFight(ctx, Raid{"two", r.Week, 1, 100, 100}, "an", "", Fighter{0, 2, "f"}, 100))
+			if n, err := s.RaidFights(ctx, "an", r.Week); err != nil || n != 3 {
+				t.Fatal(n, err)
+			}
+			must(s.SaveFight(ctx, Raid{"one", "2026-12-28", 2, 200, 200}, "lan", "", Fighter{0, 1, "g"}, 200))
+			won("an", r.Week, "")
+			won("lan", r.Week, "")
+			won("lan", "", r.Week)
+
+			// Party "two" has no members, so its old raid goes as well. The new raid of "one" stays.
+			must(s.ForgetRaids(ctx, "one", "2026-12-28"))
+			won("an", "", "")
+			if last, err := s.LastRaid(ctx, "one"); err != nil || last.Week != "2026-12-28" {
+				t.Fatal(last, err)
+			}
+			if _, err := s.LastRaid(ctx, "two"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			if n, err := s.RaidFights(ctx, "an", r.Week); err != nil || n != 0 {
+				t.Fatal(n, err)
+			}
+			// A party that still has members keeps its raid when another one tidies up.
+			must(s.ForgetRaids(ctx, "two", "2027-01-04"))
+			if last, err := s.LastRaid(ctx, "one"); err != nil || last.Level != 2 {
+				t.Fatal(last, err)
+			}
+		})
+	}
+}
+
+func TestSteamLinks(t *testing.T) {
+	ctx := context.Background()
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, PasswordHash: "x", CreatedAt: time.Now()}))
+			}
+			if _, err := s.SteamLink(ctx, "an"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			link := SteamLink{"an", "1", "2026-12-14", "a"}
+			must(s.LinkSteam(ctx, link))
+			must(s.LinkSteam(ctx, SteamLink{"lan", "2", "2026-12-21", "x"}))
+			if old, err := s.OldSteamLinks(ctx, "2026-12-21"); err != nil || len(old) != 1 || old[0] != link {
+				t.Fatal(old, err)
+			}
+			link.Week, link.Data = "2026-12-21", "b"
+			must(s.SaveSteam(ctx, link, "a"))
+			if err := s.SaveSteam(ctx, SteamLink{"an", "1", "2026-12-21", "c"}, "a"); !errors.Is(err, ErrConflict) {
+				t.Fatalf("saved over newer data: %v", err)
+			}
+			if old, err := s.OldSteamLinks(ctx, "2026-12-21"); err != nil || len(old) != 0 {
+				t.Fatal(old, err)
+			}
+			// Another account takes the place of the first. News of the first one that come late are dropped.
+			must(s.LinkSteam(ctx, SteamLink{"an", "3", "2026-12-21", "b"}))
+			if err := s.SaveSteam(ctx, link, "b"); !errors.Is(err, ErrConflict) {
+				t.Fatalf("saved for another account: %v", err)
+			}
+			must(s.UnlinkSteam(ctx, "an"))
+			if _, err := s.SteamLink(ctx, "an"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			if l, err := s.SteamLink(ctx, "lan"); err != nil || l.SteamID != "2" {
+				t.Fatal(l, err)
+			}
+		})
 	}
 }

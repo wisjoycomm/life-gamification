@@ -10,6 +10,7 @@ import {
   generateMeadowLayout,
   generateProceduralTree,
   getSpeciesVariants,
+  isMysterySeed,
   growthStageLabel,
   hashSeed,
   MAX_FOREST_TREES,
@@ -19,6 +20,7 @@ import {
   sampleMeadowY,
   sampleMidHillY,
   SPECIES_VARIANTS,
+  rollMysterySeed,
   TREE_MUTATIONS,
   TREE_SPECIES,
   TREE_WONDERS,
@@ -36,13 +38,13 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   expect(a.leaves.length).toBeGreaterThanOrEqual(160);
   expect(c.branches).not.toEqual(a.branches);
 
-  expect(growthStageLabel(0, false, false)).toBe("Seed");
-  expect(growthStageLabel(0.1, true, false)).toBe("Sprout");
-  expect(growthStageLabel(0.25, true, false)).toBe("Sapling");
-  expect(growthStageLabel(0.5, true, false)).toBe("Branching");
-  expect(growthStageLabel(0.75, true, false)).toBe("Lush");
-  expect(growthStageLabel(0.95, true, false)).toBe("Mature");
-  expect(growthStageLabel(0, false, true)).toBe("Mature");
+  expect(growthStageLabel(0, false, false).en).toBe("Seed");
+  expect(growthStageLabel(0.1, true, false).en).toBe("Sprout");
+  expect(growthStageLabel(0.25, true, false).en).toBe("Sapling");
+  expect(growthStageLabel(0.5, true, false).en).toBe("Branching");
+  expect(growthStageLabel(0.75, true, false).en).toBe("Lush");
+  expect(growthStageLabel(0.95, true, false).en).toBe("Mature");
+  expect(growthStageLabel(0, false, true).en).toBe("Mature");
 
   const seenSpecies = new Set<string>();
   for (let i = 1; i <= 50; i++) {
@@ -70,7 +72,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
 
   const blossomVariants = new Set<string>();
   for (let i = 1; i <= 25; i++) {
-    blossomVariants.add(generateProceduralTree(hashSeed(`var-${i}`), { species: "blossom" }).variantName);
+    blossomVariants.add(generateProceduralTree(hashSeed(`var-${i}`), { species: "blossom" }).variantName.en);
   }
   expect(blossomVariants.size).toBeGreaterThanOrEqual(3);
 
@@ -197,7 +199,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   const avgGrowth = growthDurations.reduce((acc, m) => acc + m, 0) / growthDurations.length;
   expect(avgGrowth).toBe(AVERAGE_TREE_GROWTH_MINUTES);
   expect(new Set(growthDurations).size).toBe(TREE_SPECIES.length);
-  expect(growthStageLabel(0.25, false, false)).toBe("Sapling");
+  expect(growthStageLabel(0.25, false, false).en).toBe("Sapling");
 
   const variantTotal = TREE_SPECIES.reduce((acc, s) => acc + getSpeciesVariants(s.id).length, 0);
   expect(variantTotal).toBe(26);
@@ -321,7 +323,8 @@ test("rare tree wonders spawn at low rate, span all kinds, and anchor cleanly", 
     const tree = generateProceduralTree(matchedSeed);
     expect(tree.wonders.some((item) => item.kind === w.id)).toBe(true);
     expect(tree.rarity).not.toBeNull();
-    expect(tree.rarityLabel).toBeTruthy();
+    expect(tree.rarityLabel?.en).toContain(w.label.en);
+    expect(tree.rarityLabel?.vi).toContain(w.label.vi);
     for (const item of tree.wonders) {
       expect(Number.isFinite(item.x) && Number.isFinite(item.y) && item.scale > 0).toBe(true);
     }
@@ -384,4 +387,20 @@ test("all leaves and adornments stay attached near generated branches", () => {
       }
     }
   }
+});
+
+test("a Mystery Seed always grows an Epic or Mythic form in colors no other tree has", () => {
+  const free = new Set(TREE_SPECIES.flatMap(({ id }) => getSpeciesVariants(id).map(({ name }) => name.en)));
+  const rarities = new Set<string | null>();
+  const names = new Set<string>();
+  for (let n = 0; n < 200; n++) {
+    const tree = generateProceduralTree(0xface0000 + n * 300, { species: TREE_SPECIES[n % TREE_SPECIES.length].id, variantIndex: 2, maxDepth: 2 });
+    rarities.add(tree.mutationRarity);
+    names.add(tree.variantName.en);
+  }
+  expect([...rarities].sort()).toEqual(["Epic", "Mythic"]);
+  expect(names.size).toBe(TREE_SPECIES.length);
+  expect([...names].filter((name) => free.has(name))).toEqual([]);
+  expect(isMysterySeed(rollMysterySeed())).toBe(true);
+  expect([1, 42, 0x7fffffff].filter(isMysterySeed)).toEqual([]); // Every other new seed is in this range.
 });

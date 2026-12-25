@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { languages } from "./text";
 import {
   BUCKET_STARTER_PACK,
   draftPrinciplesFromValues,
@@ -13,20 +14,23 @@ test("VALUE_CARDS and draftPrinciplesFromValues provide ACT value coverage and 3
   const ids = VALUE_CARDS.map((v) => v.id);
   expect(new Set(ids).size).toBe(ids.length);
 
-  const drafts = draftPrinciplesFromValues(["autonomy", "mastery", "vitality", "benevolence", "integrity", "courage"]);
-  expect(drafts).toHaveLength(5);
-  expect(drafts.every((d) => d.length > 15)).toBe(true);
+  for (const lang of languages) {
+    const drafts = draftPrinciplesFromValues(["autonomy", "mastery", "vitality", "benevolence", "integrity", "courage"], lang);
+    expect(drafts).toHaveLength(5);
+    expect(drafts.every((d) => d.length > 15)).toBe(true);
+  }
 });
 
 test("WOOP_TEMPLATES and BUCKET_STARTER_PACK include actionable obstacles and Fogg tiny steps", () => {
   expect(WOOP_TEMPLATES.length).toBeGreaterThanOrEqual(4);
-  for (const tpl of WOOP_TEMPLATES) {
-    expect(formatWoopPlan(tpl)).toContain(tpl.obstacle);
-    expect(formatWoopPlan(tpl)).toContain(tpl.ifThenPlan);
+  for (const lang of languages) for (const { obstacle, ifThenPlan } of WOOP_TEMPLATES) {
+    const line = formatWoopPlan({ obstacle: obstacle[lang], ifThenPlan: ifThenPlan[lang] }, lang);
+    expect(line).toContain(obstacle[lang]);
+    expect(line).toContain(ifThenPlan[lang]);
   }
   expect(BUCKET_STARTER_PACK.length).toBeGreaterThanOrEqual(10);
   for (const item of BUCKET_STARTER_PACK) {
-    expect(item.firstStep.length).toBeGreaterThan(10);
+    for (const lang of languages) expect(item.firstStep[lang].length).toBeGreaterThan(10);
   }
 });
 

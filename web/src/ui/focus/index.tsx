@@ -1,7 +1,11 @@
 "use client";
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { focusDurations, focusNoteLimit, focusRemaining, useFocusStore, type FocusTarget } from "../../store/focus";
+import { useLang } from "../../config/language";
+import { focusXp } from "../../core-engine/intents";
+import { focusDurations, focusNoteLimit, focusRemaining, leavingCosts, useFocusStore, type FocusTarget } from "../../store/focus";
+import { cheer, usePartyStore } from "../../store/party";
+import { useStore } from "../../store/store";
 import {
   getDevHourOverride,
   getDevLoopSpeed,
@@ -17,6 +21,8 @@ import {
   GARDEN_BIOMES,
   generateProceduralTree,
   growthStageLabel,
+  isMysterySeed,
+  RARITY_LABELS,
   TREE_SPECIES,
   type GardenBiome,
 } from "./garden-pcg";
@@ -24,13 +30,83 @@ import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
-const targets = { INT: "Deep Work", PROF: "Unity/C#" } as const;
-const rewardPreview = { 25: [100, 20], 50: [200, 40], 90: [360, 70] } as const;
+const text = {
+  en: {
+    targets: { INT: "Deep Work", PROF: "Skill Practice" }, minutes: (count: number) => `${count}m`,
+    limit: "Daily XP limit reached.", ceiling: (stat: FocusTarget) => `${stat} is at its ceiling: pass the Rank-Up Test to raise it.`,
+    skins: "Skins", live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
+    living: (count: number) => count > 0 ? `Living Garden \u00b7 ${count} ${count === 1 ? "tree" : "trees"}` : "Living Paper Garden",
+    lock: "Strict Lock", lockHint: "The tree withers after more than 25 seconds away.", zenHint: "Tap garden \u00b7 Zen Mode",
+    quit: "Quit", breeze: "Toggle breeze", wind: "Wind", muted: "Muted",
+    timeLeft: (minutes: number, seconds: number) => `${minutes} minutes ${seconds} seconds remaining`, focusProgress: "Focus progress",
+    note: "Write a one-line output note", complete: "Complete session", pause: "Pause", resume: "Resume", focus: "Focus",
+    chooseSeed: "Choose tree seed", randomSeed: "Random Seed", chooseBiome: "Choose garden biome",
+    witheredTree: (tree: string) => `${tree} withered`,
+    growth: (grown: number, target: number, percent: number) => `Tree growth: ${grown}m / ${target}m (${percent}%)`, maturity: "Tree maturity progress",
+    duration: "Session duration", target: "Target stat", active: "Active", select: "Select",
+    reward: (xp: number, stat: FocusTarget) => `Reward: 1-line output \u00b7 +${xp} ${stat}-XP`, cap: "Full XP up to 400 per stat each day, then half up to 600",
+    buddies: "Focusing friends", cheer: "Cheer", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
+    pauseSession: "Pause Session", resumeSession: "Resume Session", start: "Start Focus Session",
+    abandon: (costs: boolean) => `Leave / Give up \u2192 Tree withers${costs ? " & -0.1 WIS" : ""}`,
+    abandoned: (wis = 0) => `Tree withered.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    plantSeed: (count: number) => `Plant a Mystery Seed (${count})`, seedHint: "An Epic or Mythic form in colors no other tree has. The tree keeps its minutes.",
+    seedGrows: "Your Mystery Seed is growing.",
+    ready: "Time is up. Add an output note to finish.",
+    grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`,
+    added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
+  },
+  vi: {
+    targets: { INT: "Làm việc sâu", PROF: "Luyện kỹ năng" }, minutes: (count: number) => `${count} phút`,
+    limit: "Đã đạt giới hạn XP hôm nay.", ceiling: (stat: FocusTarget) => `${stat} đã chạm trần: hãy đạt bài thi Rank-Up để nâng trần.`,
+    skins: "Giao diện", live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
+    living: (count: number) => count > 0 ? `Vườn của bạn \u00b7 ${count} cây` : "Khu vườn giấy",
+    lock: "Khóa chặt", lockHint: "Cây sẽ héo nếu bạn rời đi quá 25 giây.", zenHint: "Chạm vào vườn \u00b7 Chế độ Zen",
+    quit: "Thoát", breeze: "Bật hoặc tắt tiếng gió", wind: "Tiếng gió", muted: "Im lặng",
+    timeLeft: (minutes: number, seconds: number) => `Còn ${minutes} phút ${seconds} giây`, focusProgress: "Tiến độ tập trung",
+    note: "Ghi một dòng về kết quả", complete: "Hoàn thành phiên", pause: "Tạm dừng", resume: "Tiếp tục", focus: "Tập trung",
+    chooseSeed: "Chọn hạt giống", randomSeed: "Hạt ngẫu nhiên", chooseBiome: "Chọn cảnh vườn",
+    witheredTree: (tree: string) => `${tree} đã héo`,
+    growth: (grown: number, target: number, percent: number) => `Cây đã lớn: ${grown} / ${target} phút (${percent}%)`, maturity: "Tiến độ lớn của cây",
+    duration: "Thời lượng phiên", target: "Chỉ số nhận XP", active: "Đang chọn", select: "Chọn",
+    reward: (xp: number, stat: FocusTarget) => `Phần thưởng: ghi 1 dòng kết quả \u00b7 +${xp} ${stat}-XP`, cap: "Đủ XP đến 400 cho mỗi chỉ số mỗi ngày, sau đó còn một nửa đến 600",
+    buddies: "Bạn bè đang tập trung", cheer: "Cổ vũ", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
+    pauseSession: "Tạm dừng phiên", resumeSession: "Tiếp tục phiên", start: "Bắt đầu phiên tập trung",
+    abandon: (costs: boolean) => `Rời đi / Bỏ cuộc \u2192 Cây héo${costs ? " & -0.1 WIS" : ""}`,
+    abandoned: (wis = 0) => `Cây đã héo.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    plantSeed: (count: number) => `Trồng Hạt giống bí ẩn (${count})`, seedHint: "Cây mang dáng Sử thi hoặc Thần thoại với màu không cây nào khác có. Số phút đã lớn được giữ nguyên.",
+    seedGrows: "Hạt giống bí ẩn của bạn đang lớn.",
+    ready: "Hết giờ. Ghi một dòng kết quả để hoàn tất.",
+    grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`,
+    added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
+  },
+};
+
+/** Keeps the screen on. A phone that turns it off hides the page, and that withers the tree. */
+function useScreenOn(running: boolean) {
+  useEffect(() => {
+    if (!running) return;
+    let lock: WakeLockSentinel | undefined, over = false;
+    const ask = () => {
+      if (document.hidden) return;
+      // Not every browser has it, and one that saves battery can refuse.
+      navigator.wakeLock?.request("screen").then((next) => { if (over) void next.release(); else lock = next; }, () => {});
+    };
+    ask();
+    document.addEventListener("visibilitychange", ask); // The browser ends the lock when the page is hidden.
+    return () => {
+      over = true;
+      document.removeEventListener("visibilitychange", ask);
+      void lock?.release();
+    };
+  }, [running]);
+}
 
 export type FocusBuddy = { id: string; name: string; minutes: number; target?: FocusTarget };
 
-// ponytail: receive real presence from the shell when party transport lands; do not show sample friends as live.
-export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] }) {
+/** `buddies` are friends in a session right now, `online` counts all friends who have the app open. */
+export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly FocusBuddy[]; online?: number }) {
+  const lang = useLang();
+  const t = text[lang];
   const {
     duration,
     target,
@@ -43,11 +119,13 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     select,
     selectSpecies,
     rollTreeSeed,
+    plantMysterySeed,
     toggle,
     observe,
     abandon,
     complete,
   } = useFocusStore();
+  const engine = useStore((state) => state.engine);
   const [now, setNow] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
@@ -76,6 +154,11 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
   useEffect(() => {
     return subscribeDevShake(() => setShakeNonce((n) => n + 1));
   }, []);
+
+  // The leaves rustle when a friend cheers.
+  useEffect(() => usePartyStore.subscribe(({ cheer: next }, { cheer: before }) => {
+    if (next && next !== before && !next.sent) setShakeNonce((n) => n + 1);
+  }), []);
 
   useEffect(() => {
     const wind = createGentleWindAudio();
@@ -160,8 +243,16 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     return () => window.clearInterval(interval);
   }, [loaded, session, observe]);
 
+  useScreenOn(loaded && session?.status === "running");
+
   const outcome = history.at(-1);
+  const reward = outcome?.status === "grown" ? outcome.reward : undefined;
+  const rewardNote = outcome?.status !== "grown" || !reward ? ""
+    : `${reward.xp > 0 ? ` +${reward.xp} ${outcome.target}-XP.` : ` ${t.limit}`}${reward.locked ? ` ${t.ceiling(outcome.target)}` : ""}`;
   const withered = !session && outcome?.status === "withered" && !previewFresh;
+  const costs = leavingCosts(engine, now);
+  const seeds = engine?.profile.mysterySeeds ?? 0;
+  const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session && !previewFresh);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
   const grown = forest.length;
@@ -171,13 +262,12 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     () => generateProceduralTree(shownTree.seed, { species: shownTree.species, variantIndex: shownTree.variantIndex }),
     [shownTree.seed, shownTree.species, shownTree.variantIndex],
   );
-  const speciesLabel = shownTreeData.variantName;
+  const speciesLabel = shownTreeData.variantName[lang];
   const remaining = loaded ? Math.min(duration * 60_000, focusRemaining({ duration, session }, now)) : duration * 60_000;
   const seconds = Math.ceil(remaining / 1000);
   const progress = 1 - remaining / (duration * 60_000);
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-  const [rewardXp, rewardMana] = rewardPreview[duration];
   const sessionElapsedMinutes = session ? (duration * 60_000 - remaining) / 60_000 : 0;
   const liveTreeMinutes = grownDone
     ? shownTree.targetMinutes
@@ -186,19 +276,19 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
     ? Math.min(1, Math.max(0, liveTreeMinutes / shownTree.targetMinutes))
     : 0;
   const treePct = Math.round(treeProgress * 100);
-  const stageLabel = growthStageLabel(treeProgress, Boolean(session), grownDone);
+  const stageLabel = growthStageLabel(treeProgress, Boolean(session), grownDone)[lang];
 
   return (
     <section className="focus-garden" aria-label="Focus Garden">
       <header className="focus-header">
         <h1>Focus Garden</h1>
         <div className="focus-header-actions">
-          <a className="focus-skin-link" href="#settings">Skins</a>
-          <a className="focus-live" href="#friends" data-empty={buddies.length === 0 || undefined}>{buddies.length} live {buddies.length === 1 ? "friend" : "friends"}</a>
+          <a className="focus-skin-link" href="#settings">{t.skins}</a>
+          <a className="focus-live" href="#friends" data-empty={online === 0 || undefined}>{t.live(online)}</a>
         </div>
       </header>
 
-      <Card className="focus-stage" data-zen={zenMode || undefined} aria-label="Paper garden" role="region">
+      <Card className="focus-stage" data-zen={zenMode || undefined} aria-label={t.stage} role="region">
         <Suspense fallback={null}>
           <GardenStage
             progress={treeProgress}
@@ -234,32 +324,32 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             <>
               <div className="focus-badges">
                 <div className="focus-badge-group">
-                  <span>{grown > 0 ? `Living Garden \u00b7 ${grown} ${grown === 1 ? "tree" : "trees"}` : "Living Paper Garden"}</span>
+                  <span>{t.living(grown)}</span>
                 </div>
-                <span title="The tree withers after more than 25 seconds away.">Strict Lock</span>
+                <span title={t.lockHint}>{t.lock}</span>
               </div>
-              <span className="focus-zen-hint">Tap garden &middot; Zen Mode</span>
+              <span className="focus-zen-hint">{t.zenHint}</span>
             </>
           )
         ) : (
           <>
             <div className="focus-zen-top">
               <button type="button" className="focus-glass-btn" onClick={exitZen}>
-                Quit
+                {t.quit}
               </button>
               <button
                 type="button"
                 className="focus-glass-btn"
                 aria-pressed={windEnabled}
                 onClick={() => { void toggleWind(); }}
-                aria-label="Toggle breeze"
+                aria-label={t.breeze}
               >
-                &#8779; {windEnabled ? "Wind" : "Muted"}
+                &#8779; {windEnabled ? t.wind : t.muted}
               </button>
             </div>
             <div className="focus-zen-hud">
-              <p className="focus-zen-clock" role="timer" aria-label={`${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds remaining`}>{clock}</p>
-              <progress className="focus-progress focus-zen-progress" aria-label="Focus progress" value={progress} max={1} />
+              <p className="focus-zen-clock" role="timer" aria-label={t.timeLeft(Math.floor(seconds / 60), seconds % 60)}>{clock}</p>
+              <progress className="focus-progress focus-zen-progress" aria-label={t.focusProgress} value={progress} max={1} />
               {session?.status === "ready" ? (
                 <form className="focus-controls" onSubmit={(event) => {
                   event.preventDefault();
@@ -269,13 +359,13 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
                     setPreviewFresh(false);
                   }
                 }}>
-                  <TextField label="Write a one-line output note" value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
-                  <Button type="submit" disabled={!note.trim()}>Complete session</Button>
+                  <TextField label={t.note} value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
+                  <Button type="submit" disabled={!note.trim()}>{t.complete}</Button>
                 </form>
               ) : (
                 <div className="focus-zen-actions">
                   <Button disabled={!loaded} onClick={() => { const time = Date.now(); setPreviewFresh(false); setNow(time); toggle(time); }}>
-                    {session?.status === "running" ? "Pause" : session?.status === "paused" ? "Resume" : "Focus"}
+                    {session?.status === "running" ? t.pause : session?.status === "paused" ? t.resume : t.focus}
                   </Button>
                 </div>
               )}
@@ -284,20 +374,20 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
         )}
 
         {!session && (
-          <div className="focus-sr" role="group" aria-label="Choose tree seed">
-            <button type="button" aria-pressed={preferredSpecies === "auto"} onClick={() => { setPreviewFresh(true); selectSpecies("auto"); }}>Random Seed</button>
+          <div className="focus-sr" role="group" aria-label={t.chooseSeed}>
+            <button type="button" aria-pressed={preferredSpecies === "auto"} onClick={() => { setPreviewFresh(true); selectSpecies("auto"); }}>{t.randomSeed}</button>
             {TREE_SPECIES.map((item) => (
               <button key={item.id} type="button" aria-pressed={preferredSpecies === item.id} onClick={() => { setPreviewFresh(true); selectSpecies(item.id); }}>
-                {item.label} ({item.growthMinutes}m)
+                {item.label[lang]} ({t.minutes(item.growthMinutes)})
               </button>
             ))}
           </div>
         )}
         {!zenMode && (
-          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+          <div className="focus-sr" role="group" aria-label={t.chooseBiome}>
             {GARDEN_BIOMES.map((item) => (
               <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
-                {item.label}
+                {item.label[lang]}
               </button>
             ))}
           </div>
@@ -306,54 +396,61 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
 
       <Card className="focus-timer">
         <p className="focus-mode">
-          {withered ? `${speciesLabel} withered` : `${stageLabel} \u00b7 ${speciesLabel}`} &middot; {targets[target]}
+          {withered ? t.witheredTree(speciesLabel) : `${stageLabel} \u00b7 ${speciesLabel}`} &middot; {t.targets[target]}
           {!withered && shownTreeData.rarity && (
             <span className="focus-mutation-pill" data-rarity={shownTreeData.rarity}>
-              &#10022; {shownTreeData.rarity} &middot; {shownTreeData.rarityLabel}
+              &#10022; {RARITY_LABELS[shownTreeData.rarity][lang]} &middot; {shownTreeData.rarityLabel?.[lang]}
             </span>
           )}
         </p>
-        <p className="focus-clock" role="timer" aria-label={`${Math.floor(seconds / 60)} minutes ${seconds % 60} seconds remaining`}>{clock}</p>
-        <progress className="focus-progress" aria-label="Focus progress" value={progress} max={1} />
+        <p className="focus-clock" role="timer" aria-label={t.timeLeft(Math.floor(seconds / 60), seconds % 60)}>{clock}</p>
+        <progress className="focus-progress" aria-label={t.focusProgress} value={progress} max={1} />
         <div className="focus-tree-growth">
-          <span>Tree growth: {Math.round(liveTreeMinutes)}m / {shownTree.targetMinutes}m ({treePct}%)</span>
-          <progress className="focus-tree-bar" aria-label="Tree maturity progress" value={treeProgress} max={1} />
+          <span>{t.growth(Math.round(liveTreeMinutes), shownTree.targetMinutes, treePct)}</span>
+          <progress className="focus-tree-bar" aria-label={t.maturity} value={treeProgress} max={1} />
         </div>
-        <div className="focus-durations" role="group" aria-label="Session duration">
+        <div className="focus-durations" role="group" aria-label={t.duration}>
           {focusDurations.map((value) => (
             <Button key={value} disabled={!loaded || !!session} aria-pressed={duration === value} onClick={() => select({ duration: value })}>
-              {value}m
+              {t.minutes(value)}
             </Button>
           ))}
         </div>
         {!zenMode && (
-          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+          <div className="focus-sr" role="group" aria-label={t.chooseBiome}>
             {GARDEN_BIOMES.map((item) => (
               <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
-                {item.label}
+                {item.label[lang]}
               </button>
             ))}
           </div>
         )}
       </Card>
 
-      <div className="focus-targets" role="group" aria-label="Target stat">
+      <div className="focus-targets" role="group" aria-label={t.target}>
         {(["INT", "PROF"] as const).map((value) => (
           <Button key={value} disabled={!loaded || !!session} aria-pressed={target === value} onClick={() => select({ target: value })}>
-            <span>{value} &middot; {targets[value]}</span>
-            <span className="focus-target-mark">{target === value ? "Active \u2713" : "Select"}</span>
+            <span>{value} &middot; {t.targets[value]}</span>
+            <span className="focus-target-mark">{target === value ? `${t.active} \u2713` : t.select}</span>
           </Button>
         ))}
       </div>
 
+      {(seeds > 0 || seedGrows) && (
+        <div className="focus-seed">
+          {seeds > 0 && <Button disabled={!loaded || !!session || seedGrows} onClick={() => { setPreviewFresh(true); plantMysterySeed(); }}>{t.plantSeed(seeds)}</Button>}
+          <p>{seedGrows ? t.seedGrows : t.seedHint}</p>
+        </div>
+      )}
+
       <Card className="focus-rewards">
-        <p>Reward preview: 1-line output &middot; +{rewardXp} {target}-XP &middot; +{rewardMana} Mana</p>
-        <p>CD7 Drop: 20% chance of a Mystery Seed</p>
+        <p>{t.reward(focusXp[duration], target)}</p>
+        <p>{t.cap}</p>
         {!zenMode && (
-          <div className="focus-sr" role="group" aria-label="Choose garden biome">
+          <div className="focus-sr" role="group" aria-label={t.chooseBiome}>
             {GARDEN_BIOMES.map((item) => (
               <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
-                {item.label}
+                {item.label[lang]}
               </button>
             ))}
           </div>
@@ -361,14 +458,17 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
       </Card>
 
       {buddies.length > 0 ? (
-        <ul className="focus-buddies" aria-label="Focusing friends">
-          {buddies.slice(0, 2).map((buddy) => (
-            <li key={buddy.id} title={buddy.name}>{buddy.name} &middot; {buddy.minutes}m ({buddy.target ?? "Co-op"})</li>
+        <ul className="focus-buddies" aria-label={t.buddies}>
+          {buddies.map((buddy) => (
+            <li key={buddy.id}>
+              <span>{buddy.name} &middot; {t.minutes(buddy.minutes)} ({buddy.target ?? "Co-op"})</span>
+              <button type="button" onClick={() => cheer(buddy)}>{t.cheer}<span className="sr-only"> {buddy.name}</span></button>
+            </li>
           ))}
         </ul>
       ) : (
         <p className="focus-coop-note">
-          Co-op: No friends focusing right now &middot; <a href="#friends">Friends &rarr;</a>
+          {t.noBuddies} &middot; <a href="#friends">{t.friends} &rarr;</a>
         </p>
       )}
 
@@ -381,20 +481,20 @@ export function FocusGarden({ buddies = [] }: { buddies?: readonly FocusBuddy[] 
             setPreviewFresh(false);
           }
         }}>
-          <TextField label="Write a one-line output note" value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
-          <Button type="submit" disabled={!note.trim()}>Complete session</Button>
+          <TextField label={t.note} value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
+          <Button type="submit" disabled={!note.trim()}>{t.complete}</Button>
         </form>
       ) : (
         <div className="focus-controls">
           <Button disabled={!loaded} onClick={() => { const time = Date.now(); setPreviewFresh(false); setNow(time); toggle(time); }}>
-            {session?.status === "running" ? "Pause Session" : session?.status === "paused" ? "Resume Session" : "Start Focus Session"}
+            {session?.status === "running" ? t.pauseSession : session?.status === "paused" ? t.resumeSession : t.start}
           </Button>
         </div>
       )}
       {session ? <Button className="focus-abandon" onClick={() => { setPreviewFresh(false); abandon(Date.now()); setNote(""); }}>
-        Leave / Give up &rarr; Tree withers &amp; -0.1 WIS
-      </Button> : <p className="focus-abandon-hint">Leave / Give up &rarr; Tree withers &amp; -0.1 WIS</p>}
-      <p className="focus-feedback" role="status">{withered ? "Tree withered. -0.1 WIS recorded locally." : session?.status === "ready" ? "Time is up. Add an output note to finish." : grownDone && justMatured ? `${speciesLabel} reached 100% (${justMatured.targetMinutes}m) and joined your forest!` : !session && outcome?.status === "grown" ? `+${duration}m added to ${speciesLabel} (${Math.round(activeTree.grownMinutes)}/${activeTree.targetMinutes}m).` : ""}</p>
+        {t.abandon(costs)}
+      </Button> : <p className="focus-abandon-hint">{t.abandon(costs)}</p>}
+      <p className="focus-feedback" role="status">{withered ? t.abandoned(outcome.wisLost) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) + rewardNote : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) + rewardNote : ""}</p>
     </section>
   );
 }

@@ -1,17 +1,17 @@
 import { create } from "zustand";
-import type { MaintenancePlan, StatKey } from "../core-engine";
-import type { DailyQuest } from "../core-engine/quest-generator";
+import { localDay, weekQuotas, type EngineState, type Item, type StatKey } from "../core-engine";
+import { generateDailyDeck, type DailyQuest } from "../core-engine/quest-generator";
 import {
   calculateActionXp,
   evaluateRubricAnswer,
   type ProofType,
   type RubricResult,
 } from "../core-engine/scoring";
-import { db, useStore } from "./store";
+import type { LangText } from "../core-engine/text";
+import { act, db, useStore } from "./store";
 
 export const questIds = ["focus", "run", "friend", "vow"] as const;
 type QuestId = (typeof questIds)[number];
-type Tempo = MaintenancePlan["tempoMode"];
 type QuestProgress = { doneOn?: string; scheduledFor?: string };
 
 export interface DailyQuestCompletion {
@@ -28,71 +28,61 @@ export interface DailyQuestCompletion {
 
 export interface Plan {
   id: "main";
-  tempo: Tempo;
   cheatDay?: string;
-  sampleWeek: string;
   quests: Record<QuestId, QuestProgress>;
   logs: { day: string; text: string }[];
   dailyCompletions?: Record<string, DailyQuestCompletion[]>;
   mysteryRevealedDay?: string;
   rerollNonce?: number;
+  playerName?: string;
+  /** Axes picked by the onboarding quiz. */
+  focusAxes?: StatKey[];
 }
 
-export function localDay(date: Date, offset = 0) {
-  const day = new Date(date.getFullYear(), date.getMonth(), date.getDate() + offset, 12);
-  return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, "0")}-${String(day.getDate()).padStart(2, "0")}`;
-}
+export const playerNameLimit = 40;
 
 function week(date: Date) {
   return localDay(date, -((date.getDay() + 6) % 7));
 }
 
-// ponytail: the S2 sample supplies the first checklist. Replace its sample progress with catalog and verified activity data when available.
-function samplePlan(now: Date): Plan {
-  return {
-    id: "main", tempo: "normal", sampleWeek: week(now),
-    quests: { focus: { doneOn: localDay(now) }, run: { doneOn: localDay(now) }, friend: {}, vow: {} }, logs: [],
-  };
+function emptyPlan(): Plan {
+  return { id: "main", quests: { focus: {}, run: {}, friend: {}, vow: {} }, logs: [] };
 }
 
 export function cheatDayStatus(plan: Plan, now: Date) {
   return plan.cheatDay === localDay(now) ? "active" : plan.cheatDay && plan.cheatDay >= week(now) ? "used" : "available";
 }
 
-export function weeklyQuota(plan: Plan, now: Date) {
-  const start = week(now);
-  const end = localDay(now);
-  const done = (id: QuestId) => {
-    const day = plan.quests[id].doneOn;
-    return day && day >= start && day <= end ? 1 : 0;
-  };
-  let extraPhys = 0;
-  let extraFocusMin = 0;
-  let extraFriends = 0;
-  if (plan.dailyCompletions) {
-    for (const [day, list] of Object.entries(plan.dailyCompletions)) {
-      if (day < start || day > end) continue;
-      for (const item of list) {
-        if (item.statKey === "STR" || item.statKey === "END" || item.statKey === "DEX") extraPhys += 1;
-        else if (item.statKey === "INT" || item.statKey === "PROF") extraFocusMin += item.durationMinutes ?? 25;
-        else if (item.statKey === "CHA") extraFriends += 1;
-      }
-    }
-  }
-  const sample = plan.sampleWeek === start;
-  return {
-    physicalSessions: { done: (sample ? 2 : 0) + extraPhys, target: 3 },
-    focusMinutes: { done: (sample ? 340 : 0) + done("focus") * 50 + extraFocusMin, target: 480 },
-    friendTouchpoints: { done: (sample ? 2 : 0) + done("friend") + extraFriends, target: 3 },
-    restDays: { done: sample ? 1 : 0, target: 2 },
-  };
+/** What the last seven days did for the goals that keep stats from rusting. */
+export function weekOf({ days }: EngineState, now: Date) {
+  // Actions count on their UTC day, a Rest Day on the player's own. The later one includes both.
+  const today = [localDay(now), now.toISOString().slice(0, 10)].sort()[1];
+  return weekQuotas(days, today);
 }
+
+/** Today's quests for this plan. Every screen must show the same deck. */
+export function planDeck(plan: Plan, engine: EngineState, now: Date) {
+  return generateDailyDeck({
+    profile: engine.profile,
+    dayKey: localDay(now),
+    tempo: engine.profile.tempoMode,
+    quotas: weekOf(engine, now),
+    focusAxes: plan.focusAxes,
+    salt: plan.rerollNonce ?? 0,
+  });
+}
+
+/** What a Mystery Card still gives, or gave. The card gives one item a day, so a day that already did promises nothing. */
+export const cardItem = (card: DailyQuest, done: boolean, { days }: EngineState, day: string) =>
+  done === Boolean(days.get(day)?.item) ? card.item : undefined;
 
 export interface CompleteDailyResult {
   ok: boolean;
   xpAwarded: number;
   rubric?: RubricResult;
-  reason?: string;
+  /** What the Mystery Card held. */
+  item?: Item;
+  reason?: LangText;
 }
 
 interface PlanStore {
@@ -100,7 +90,6 @@ interface PlanStore {
   error: "load" | "save" | null;
   load: (now?: Date) => Promise<void>;
   save: () => Promise<void>;
-  setTempo: (tempo: Tempo) => void;
   useCheatDay: (now?: Date) => void;
   complete: (id: QuestId, now?: Date) => void;
   reschedule: (now?: Date) => void;
@@ -112,6 +101,7 @@ interface PlanStore {
   ) => Promise<CompleteDailyResult>;
   revealMysteryCard: (now?: Date) => void;
   rerollDailyDeck: () => void;
+  setPlayer: (player: { name?: string; focusAxes?: StatKey[] }) => void;
 }
 
 let loading: Promise<void> | undefined;
@@ -132,7 +122,7 @@ export const usePlanStore = create<PlanStore>((set, get) => {
     async load(now = new Date()) {
       if (get().plan) return;
       loading ??= db.plan.get("main")
-        .then((plan) => set({ plan: plan ?? samplePlan(now), error: null }))
+        .then((plan) => set({ plan: plan ?? emptyPlan(), error: null }))
         .catch(() => set({ error: "load" }))
         .finally(() => { loading = undefined; });
       await loading;
@@ -147,7 +137,6 @@ export const usePlanStore = create<PlanStore>((set, get) => {
         set({ error: "save" });
       }
     },
-    setTempo: (tempo) => update((plan) => plan.tempo === tempo ? plan : { ...plan, tempo }),
     useCheatDay: (now = new Date()) => update((plan) => cheatDayStatus(plan, now) === "available"
       ? { ...plan, cheatDay: localDay(now) } : plan),
     complete: (id, now = new Date()) => update((plan) => {
@@ -171,17 +160,22 @@ export const usePlanStore = create<PlanStore>((set, get) => {
       const day = localDay(now);
       return plan.mysteryRevealedDay === day ? plan : { ...plan, mysteryRevealedDay: day };
     }),
+    setPlayer: ({ name, focusAxes }) => update((plan) => ({
+      ...plan,
+      ...(name !== undefined && { playerName: name.trim().slice(0, playerNameLimit) || undefined }),
+      ...(focusAxes && { focusAxes }),
+    })),
     rerollDailyDeck: () => update((plan) => ({
       ...plan,
       rerollNonce: (plan.rerollNonce ?? 0) + 1,
     })),
     async completeDailyQuest(quest, input = {}, now = new Date()) {
       const plan = get().plan;
-      if (!plan) return { ok: false, xpAwarded: 0, reason: "Chưa tải được kế hoạch." };
+      if (!plan) return { ok: false, xpAwarded: 0, reason: { en: "The plan has not loaded yet.", vi: "Chưa tải được kế hoạch." } };
       const day = localDay(now);
       const existing = plan.dailyCompletions?.[day] ?? [];
       if (existing.some((item) => item.questId === quest.id)) {
-        return { ok: false, xpAwarded: 0, reason: "Task này đã hoàn thành hôm nay." };
+        return { ok: false, xpAwarded: 0, reason: { en: "This quest is already done today.", vi: "Nhiệm vụ này đã hoàn thành hôm nay." } };
       }
 
       const proofType = input.proofType ?? quest.proofType;
@@ -229,22 +223,10 @@ export const usePlanStore = create<PlanStore>((set, get) => {
         };
       });
 
-      if (engine && xpRes.rawXp > 0) {
-        try {
-          await useStore.getState().dispatch({
-            clientEventId: crypto.randomUUID(),
-            occurredAt: now.toISOString(),
-            kind: "award",
-            statKey: quest.statKey,
-            xp: xpRes.rawXp,
-            micro: xpRes.micro,
-          });
-        } catch {
-          // Keep local plan completion even if store dispatch fails in isolated state
-        }
-      }
-
-      return { ok: true, xpAwarded: xpRes.rawXp, rubric };
+      const items = () => (quest.item && useStore.getState().engine?.profile[quest.item]) ?? 0;
+      const before = items();
+      if (engine) act({ kind: "quest_complete", questId: quest.id, proofType, ...(rubric && { score: rubric.score }) }, now);
+      return { ok: true, xpAwarded: xpRes.rawXp, rubric, item: items() > before ? quest.item : undefined };
     },
   };
 });

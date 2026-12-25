@@ -5,7 +5,7 @@ type ButtonProps = ComponentPropsWithoutRef<"button">;
 type LinkProps = ComponentPropsWithoutRef<"a"> & { href: string };
 type TextFieldProps = Omit<ComponentPropsWithoutRef<"input">, "type"> & {
   label: string;
-  type?: "text" | "email" | "password" | "search" | "tel" | "url" | "number";
+  type?: "text" | "email" | "password" | "search" | "tel" | "url" | "number" | "time";
 };
 
 export function Button({ className = "", type = "button", ...props }: ButtonProps) {

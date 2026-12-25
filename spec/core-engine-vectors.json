@@ -51,7 +51,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -115,7 +115,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1.5,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":150,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -179,7 +179,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":2.5,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":250,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -243,7 +243,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":3.5,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":350,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -307,7 +307,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":5.5,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":550,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -378,7 +378,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":6,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":600,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -466,7 +466,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":14,"physAtk":1,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":140,"physAtk":100,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -562,7 +562,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -666,7 +666,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":14,"physAtk":1.4,"magicAtk":1.4,"critPct":1,"evasionPct":1.4,"resist":1.2,"auraPct":1}
+      "combatStats": {"hp":140,"physAtk":140,"magicAtk":140,"critPct":10,"evasionPct":14,"resist":12,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -738,7 +738,7 @@
       },
       "mana": 1,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":2,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":200,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -803,7 +803,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":2.1,"magicAtk":1,"critPct":1,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":210,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -867,7 +867,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":30,"physAtk":2.9,"magicAtk":2,"critPct":2,"evasionPct":2,"resist":2,"auraPct":2}
+      "combatStats": {"hp":300,"physAtk":290,"magicAtk":200,"critPct":20,"evasionPct":20,"resist":20,"auraPct":2,"ultimatePct":30}
     }
   },
   {
@@ -931,7 +931,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":40,"physAtk":2.9,"magicAtk":2,"critPct":2,"evasionPct":2,"resist":2,"auraPct":2}
+      "combatStats": {"hp":400,"physAtk":290,"magicAtk":200,"critPct":20,"evasionPct":20,"resist":20,"auraPct":2,"ultimatePct":29}
     }
   },
   {
@@ -995,7 +995,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":30,"physAtk":3,"magicAtk":2,"critPct":2,"evasionPct":2,"resist":2,"auraPct":2}
+      "combatStats": {"hp":300,"physAtk":300,"magicAtk":200,"critPct":20,"evasionPct":20,"resist":20,"auraPct":2,"ultimatePct":30}
     }
   },
   {
@@ -1051,7 +1051,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":20,"physAtk":2,"magicAtk":4,"critPct":2,"evasionPct":2,"resist":2,"auraPct":2}
+      "combatStats": {"hp":200,"physAtk":200,"magicAtk":400,"critPct":20,"evasionPct":20,"resist":20,"auraPct":2,"ultimatePct":30}
     }
   },
   {
@@ -1107,7 +1107,7 @@
       },
       "mana": 0,
       "comebackActive": true,
-      "combatStats": {"hp":30,"physAtk":2.9,"magicAtk":5,"critPct":3,"evasionPct":3,"resist":3,"auraPct":3}
+      "combatStats": {"hp":300,"physAtk":290,"magicAtk":500,"critPct":30,"evasionPct":30,"resist":30,"auraPct":3,"ultimatePct":40}
     }
   },
   {
@@ -1172,7 +1172,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":6,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":100,"critPct":60,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -1237,7 +1237,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":2.7,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":100,"critPct":27,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -1302,7 +1302,7 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":10,"physAtk":1,"magicAtk":1,"critPct":5.5,"evasionPct":1,"resist":1,"auraPct":1}
+      "combatStats": {"hp":100,"physAtk":100,"magicAtk":100,"critPct":55,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -1357,7 +1357,367 @@
       },
       "mana": 0,
       "comebackActive": false,
-      "combatStats": {"hp":15,"physAtk":1,"magicAtk":2.5,"critPct":3.5,"evasionPct":2,"resist":3,"auraPct":4}
+      "combatStats": {"hp":150,"physAtk":100,"magicAtk":250,"critPct":35,"evasionPct":20,"resist":30,"auraPct":4,"ultimatePct":55}
+    }
+  },
+  {
+    "id": "decay-clears-xp",
+    "description": "An overdue axis with banked XP loses the whole pool before any stat value.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":120,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-11-27T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":0,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-03T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": false,
+      "combatStats": {"hp":300,"physAtk":300,"magicAtk":500,"critPct":30,"evasionPct":30,"resist":30,"auraPct":3,"ultimatePct":40}
+    }
+  },
+  {
+    "id": "decay-all-axes",
+    "description": "After 14 idle days every axis is overdue: Physical, Mental, Craft, Social and Identity.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":0,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-17T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 2,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":4.9,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": true,
+      "combatStats": {"hp":290,"physAtk":290,"magicAtk":490,"critPct":29,"evasionPct":29,"resist":29,"auraPct":2.9,"ultimatePct":39}
+    }
+  },
+  {
+    "id": "decay-mental-window",
+    "description": "Mental and Craft axes decay at 7 days; Social and Identity do not. A met physical quota protects Physical.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":3,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-10T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 2,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":4.9,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": true,
+      "combatStats": {"hp":300,"physAtk":300,"magicAtk":490,"critPct":29,"evasionPct":30,"resist":29,"auraPct":3,"ultimatePct":40}
+    }
+  },
+  {
+    "id": "decay-sprint-window",
+    "description": "Sprint moves the physical window from 6 to 7 days, so day 6 is only a warning.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-11-27T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "sprint",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "sprint",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":0,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-03T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": false,
+      "combatStats": {"hp":300,"physAtk":300,"magicAtk":500,"critPct":30,"evasionPct":30,"resist":30,"auraPct":3,"ultimatePct":40}
+    }
+  },
+  {
+    "id": "decay-recovery-end-only",
+    "description": "Recovery pauses STR decay but not END.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-11-27T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-11-27T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "recovery",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "recovery",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":0,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-03T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 2,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": true,
+      "combatStats": {"hp":290,"physAtk":300,"magicAtk":500,"critPct":30,"evasionPct":30,"resist":30,"auraPct":3,"ultimatePct":40}
+    }
+  },
+  {
+    "id": "decay-no-pact",
+    "description": "No Comeback Pact when any axis is more than 1.0 below its rank floor.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 3,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-11-27T12:00:00Z","rustState":"active"},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":1.9,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {
+        "physicalSessions": {"done":0,"target":3},
+        "focusMinutes": {"done":0,"target":360},
+        "friendTouchpoints": {"done":0,"target":2}
+      }
+    },
+    "context": {"evaluateAt":"2026-12-03T12:00:00Z"},
+    "intents": [],
+    "expected": {
+      "level": 2,
+      "peakLevel": 3,
+      "stats": {
+        "STR": {"value":2.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "DEX": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "INT": {"value":5,"xp":0,"rankCeiling":6,"rankLocked":false},
+        "WIS": {"value":1.9,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "PROF": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "CHA": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
+        "SOUL": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": false,
+      "combatStats": {"hp":300,"physAtk":290,"magicAtk":500,"critPct":30,"evasionPct":30,"resist":19,"auraPct":3,"ultimatePct":40}
     }
   }
 ]

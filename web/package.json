@@ -1,7 +1,7 @@
 {
   "name": "web",
   "version": "1.0.0",
-  "description": "",
+  "description": "Local-first real-life RPG and habit tracker.",
   "scripts": {
     "test": "vitest run",
     "dev": "next dev --turbopack",
@@ -11,7 +11,7 @@
   },
   "keywords": [],
   "author": "",
-  "license": "ISC",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "dependencies": {
     "@serwist/next": "^9.6.0",
@@ -34,5 +34,5 @@
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
-  "private": "true"
+  "private": true
 }

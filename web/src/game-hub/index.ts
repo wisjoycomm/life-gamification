@@ -1,4 +1,4 @@
-import { deriveCombatStats, type Profile, type StatKey, STAT_KEYS } from "../core-engine";
+import { deriveCombatStats, type CombatStats, type Profile, type StatKey, STAT_KEYS } from "../core-engine";
 
 export type ThemeId = string;
 export type StatBlock8 = Record<StatKey, number>;
@@ -6,7 +6,7 @@ export type StatBlock8 = Record<StatKey, number>;
 export interface GameHostSnapshot {
   playerLevel: number;
   stats: StatBlock8;
-  combatStats: { hp: number; physAtk: number; magicAtk: number; critPct: number; evasionPct: number; resist: number; auraPct: number };
+  combatStats: CombatStats;
   mana: number;
   shards: number;
   themeId: ThemeId;
@@ -19,7 +19,6 @@ export interface GameRunResult {
   outcome: "win" | "loss" | "abort";
   score: number;
   durationMs: number;
-  bossDamageDealt?: number;
   statChecksPassed?: StatKey[];
 }
 
@@ -42,12 +41,10 @@ export function parseRunResult(v: unknown, runToken: string): GameRunResult | nu
   if (r.runToken !== runToken || typeof r.gameId !== "string" || !r.gameId) return null;
   if (r.outcome !== "win" && r.outcome !== "loss" && r.outcome !== "abort") return null;
   if (!num(r.score) || !num(r.durationMs)) return null;
-  if (r.bossDamageDealt !== undefined && !num(r.bossDamageDealt)) return null;
   const checks = r.statChecksPassed;
   if (checks !== undefined && !(Array.isArray(checks) && checks.every((c) => STAT_KEYS.includes(c as StatKey)))) return null;
   return {
     runToken, gameId: r.gameId, outcome: r.outcome, score: r.score as number, durationMs: r.durationMs as number,
-    ...(r.bossDamageDealt !== undefined && { bossDamageDealt: r.bossDamageDealt as number }),
     ...(checks !== undefined && { statChecksPassed: checks as StatKey[] }),
   };
 }

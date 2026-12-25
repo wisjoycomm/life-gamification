@@ -1,4 +1,5 @@
 import { STAT_KEYS, type StatKey } from "./index";
+import type { Lang, LangText } from "./text";
 
 export type QuestTier = "micro" | "standard" | "deep" | "milestone";
 
@@ -25,6 +26,10 @@ export const PROOF_MULTIPLIER: Record<ProofType, number> = {
   artifact: 1.2,
   friend_witness: 1.25,
 };
+
+/** Lowest passing scores out of 100: a written answer, and a Rank-Up trial. */
+export const ANSWER_PASS = 60;
+export const TRIAL_PASS = 75;
 
 export function statBandMultiplier(statValue: number): number {
   if (statValue < 2) return 1.0;
@@ -66,7 +71,11 @@ export function calculateActionXp(input: ActionXpInput): ActionXpResult {
   const effectiveMultiplier = Number(
     (proofMultiplier * bandMultiplier * streakFactor * qualityFactor).toFixed(4),
   );
-  const rawXp = Math.round(baseXp * proofMultiplier * bandMultiplier * streakFactor * qualityFactor);
+  // Whole numbers only, so a half rounds up here and in Go alike (questXP in server/internal/engine/rewards.go).
+  const percent = (factor: number) => Math.round(factor * 100);
+  const rawXp = q < 0.5 ? 0 : Math.round(
+    (baseXp * percent(proofMultiplier) * percent(bandMultiplier) * percent(streakFactor) * (600 + 4 * percent(Math.min(1, q)))) / 1e9,
+  );
 
   return {
     rawXp,
@@ -89,13 +98,16 @@ export interface RubricCriteriaScore {
 }
 
 export interface RubricResult {
+  /** Set when AI gave the marks. */
+  source?: "ai";
   score: number;
   passed: boolean;
   quality: number;
   criteria: RubricCriteriaScore;
-  feedback: string;
+  feedback: LangText;
 }
 
+// Both lists are checked whatever the language on screen, and hold the same words in both, so an answer scores alike.
 const INSIGHT_CUES = [
   "vì",
   "nên",
@@ -111,8 +123,16 @@ const INSIGHT_CUES = [
   "learned",
   "realized",
   "felt",
+  "feel",
   "noticed",
   "since",
+  " so ",
+  "thanks to",
+  "when",
+  "hard",
+  "difficult",
+  "better",
+  "reason",
 ];
 
 const NEXT_STEP_CUES = [
@@ -133,22 +153,38 @@ const NEXT_STEP_CUES = [
   "keep",
   "start",
   "try",
+  "'ll ",
+  "\u2019ll ",
+  "going to",
+  "this week",
+  "continue",
+  "begin",
+  "schedule",
 ];
+
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** False for an answer that is too short, or that repeats the same words. */
+export function isRealAnswer(text: string): boolean {
+  const words = wordsOf(text);
+  return text.trim().length >= 15 && words.length >= 4 && new Set(words).size / words.length >= 0.45;
+}
 
 /** Evaluates open-ended reflection/proof notes with anti-spam guards and 3 rubric criteria. */
 export function evaluateRubricAnswer(text: string): RubricResult {
   const trimmed = text.trim();
-  const words = trimmed.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  const uniqueWords = new Set(words);
-  const uniqueRatio = words.length > 0 ? uniqueWords.size / words.length : 0;
+  const uniqueWords = new Set(wordsOf(trimmed));
 
-  if (trimmed.length < 15 || words.length < 4 || uniqueRatio < 0.45) {
+  if (!isRealAnswer(text)) {
     return {
       score: 15,
       passed: false,
       quality: 0.15,
       criteria: { specificity: 10, insight: 5, nextStep: 0 },
-      feedback: "Câu trả lời quá ngắn hoặc lặp từ. Hãy viết tối thiểu 1–2 câu cụ thể (>= 4 từ khác nhau).",
+      feedback: {
+        en: "Too short, or it repeats the same words. Write at least 1–2 concrete sentences (4 or more different words).",
+        vi: "Câu trả lời quá ngắn hoặc lặp từ. Hãy viết tối thiểu 1–2 câu cụ thể (từ 4 từ khác nhau trở lên).",
+      },
     };
   }
 
@@ -161,17 +197,27 @@ export function evaluateRubricAnswer(text: string): RubricResult {
   const nextStep = hasNextCue || uniqueWords.size >= 20 ? 30 : uniqueWords.size >= 10 ? 12 : 0;
 
   const score = Math.min(100, specificity + insight + nextStep);
-  const passed = score >= 60;
-  const missing: string[] = [];
-  if (specificity < 40) missing.push("nêu chi tiết cụ thể hơn");
-  if (insight < 30) missing.push("thêm nguyên nhân / điều nhận ra");
-  if (nextStep < 30) missing.push("chốt bước tiếp theo (ví dụ: ngày mai sẽ...)");
+  const passed = score >= ANSWER_PASS;
+  const missing: LangText[] = [];
+  if (specificity < 40) missing.push({ en: "give more concrete details", vi: "nêu chi tiết cụ thể hơn" });
+  if (insight < 30) missing.push({ en: "add a reason or what you noticed", vi: "thêm nguyên nhân / điều nhận ra" });
+  if (nextStep < 30) missing.push({ en: "name the next step (for example: tomorrow I will...)", vi: "chốt bước tiếp theo (ví dụ: ngày mai sẽ...)" });
+  const list = (lang: Lang, glue: string) => missing.map((item) => item[lang]).join(glue);
 
-  const feedback = passed
-    ? missing.length === 0
-      ? "Rất rõ ràng, phản tư sâu và có bước hành động tiếp theo."
-      : `Đạt yêu cầu (${score}/100). Có thể ${missing.join(", ")} để nhận thưởng tối đa.`
-    : `Chưa đạt (${score}/100). Hãy ${missing.join(" và ")}.`;
+  const feedback: LangText = !passed
+    ? {
+      en: `Not enough yet (${score}/100). Please ${list("en", " and ")}.`,
+      vi: `Chưa đạt (${score}/100). Hãy ${list("vi", " và ")}.`,
+    }
+    : missing.length === 0
+      ? {
+        en: "Very clear, with real reflection and a next step.",
+        vi: "Rất rõ ràng, phản tư sâu và có bước hành động tiếp theo.",
+      }
+      : {
+        en: `Passed (${score}/100). For the full reward you could ${list("en", ", ")}.`,
+        vi: `Đạt yêu cầu (${score}/100). Có thể ${list("vi", ", ")} để nhận thưởng tối đa.`,
+      };
 
   return {
     score,
@@ -197,7 +243,7 @@ export interface QuizQuestionEvaluation {
   score: number;
   maxScore: number;
   passed: boolean;
-  feedback: string;
+  feedback: LangText;
   rubric?: RubricResult;
 }
 
@@ -210,10 +256,14 @@ export interface QuizAttemptResult {
   perQuestion: QuizQuestionEvaluation[];
 }
 
-/** Scores mixed MCQ + Rubric trial attempts against a 75% breakthrough passing bar. */
+/**
+ * Scores mixed MCQ + Rubric trial attempts against a 75% breakthrough passing bar. `marks` holds, by question ID, the
+ * written answers that have been marked already.
+ */
 export function evaluateQuizAttempt(
   questions: readonly QuizQuestionSpec[],
   answers: readonly AssessmentAnswer[],
+  marks?: ReadonlyMap<string, RubricResult>,
 ): QuizAttemptResult {
   const answerMap = new Map(answers.map((a) => [a.questionId, a]));
   let totalScore = 0;
@@ -232,11 +282,13 @@ export function evaluateQuizAttempt(
         score,
         maxScore: 100,
         passed: score >= 75,
-        feedback: score >= 95 ? "Lựa chọn tối ưu." : score >= 50 ? "Đúng hướng nhưng chưa tối ưu." : "Chưa phù hợp mục tiêu rèn luyện.",
+        feedback: score >= 95 ? { en: "Best choice.", vi: "Lựa chọn tối ưu." }
+          : score >= 50 ? { en: "On the right track, but not the best choice.", vi: "Đúng hướng nhưng chưa tối ưu." }
+          : { en: "This does not serve the training goal.", vi: "Chưa phù hợp mục tiêu rèn luyện." },
       });
     } else {
       const text = ans?.kind === "rubric" ? ans.text : "";
-      const rubric = evaluateRubricAnswer(text);
+      const rubric = marks?.get(q.id) ?? evaluateRubricAnswer(text);
       totalScore += rubric.score;
       perQuestion.push({
         questionId: q.id,
@@ -254,7 +306,7 @@ export function evaluateQuizAttempt(
     totalScore,
     maxScore,
     pct,
-    passed: pct >= 75,
+    passed: pct >= TRIAL_PASS,
     quality: Number((pct / 100).toFixed(2)),
     perQuestion,
   };

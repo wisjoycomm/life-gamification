@@ -1,0 +1,11 @@
+# Secrets and local settings must never end up in an image
+.env*
+# Made again inside the image
+node_modules
+.next
+public/sw.js*
+public/swe-worker-*
+*.tsbuildinfo
+coverage
+# Tests read ../spec, which is outside this folder. CI runs them.
+**/*.test.ts

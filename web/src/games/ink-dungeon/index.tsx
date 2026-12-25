@@ -1,12 +1,35 @@
 import { Application, Graphics } from "pixi.js";
 import "pixi.js/unsafe-eval";
 import { useEffect, useRef, useState } from "react";
+import { useLang } from "../../config/language";
 import { Button } from "../../ui/primitives";
 import type { GameHostSnapshot, GameRunResult } from "../../game-hub";
 import type { StatKey } from "../../core-engine";
 import { gameId, minimumRunMs, resolveCheck, rooms } from "./rules";
 
+const text = {
+  en: {
+    noArt: "Dungeon artwork is unavailable. You can still play with the controls below.",
+    room: (number: number) => `Room ${number} of ${rooms.length}`, complete: "Run complete", daylight: "Back to daylight",
+    check: (stat: StatKey, modifier: number, difficulty: number) => `${stat} check: d20 + ${modifier} vs DC ${difficulty}`,
+    rolled: "Rolled", passed: "Passed.", failed: "Failed.", roll: "Roll d20", next: "Continue", abandon: "Abandon run",
+    score: (passed: number) => `${passed} of ${rooms.length} checks passed.`,
+    won: "You escaped with the ink heart.", lost: "The ink heart slipped away.",
+    wait: (seconds: number) => `Runs settle after one minute. ${seconds}s remaining.`, finish: "Finish run",
+  },
+  vi: {
+    noArt: "Không hiện được hình hầm ngục. Bạn vẫn chơi được bằng các nút bên dưới.",
+    room: (number: number) => `Phòng ${number} / ${rooms.length}`, complete: "Hết lượt chơi", daylight: "Trở lại ánh sáng",
+    check: (stat: StatKey, modifier: number, difficulty: number) => `Thử ${stat}: d20 + ${modifier}, cần đạt ${difficulty}`,
+    rolled: "Tung được", passed: "Vượt qua.", failed: "Thất bại.", roll: "Tung d20", next: "Tiếp tục", abandon: "Bỏ lượt chơi",
+    score: (passed: number) => `Vượt qua ${passed} / ${rooms.length} lần thử.`,
+    won: "Bạn thoát ra cùng trái tim mực.", lost: "Trái tim mực đã tuột mất.",
+    wait: (seconds: number) => `Kết quả được chốt sau một phút. Còn ${seconds} giây.`, finish: "Kết thúc lượt chơi",
+  },
+};
+
 function DungeonStage({ cleared, room }: { cleared: readonly StatKey[]; room: number }) {
+  const t = text[useLang()];
   const mount = useRef<HTMLDivElement>(null);
   const [stage, setStage] = useState<{ app: Application; art: Graphics }>();
   const [unavailable, setUnavailable] = useState(false);
@@ -45,7 +68,7 @@ function DungeonStage({ cleared, room }: { cleared: readonly StatKey[]; room: nu
   }, [stage, cleared, room]);
 
   return <><div className="dungeon-stage" ref={mount} aria-hidden="true" hidden={unavailable} />
-    {unavailable && <p role="status">Dungeon artwork is unavailable. You can still play with the controls below.</p>}</>;
+    {unavailable && <p role="status">{t.noArt}</p>}</>;
 }
 
 export default function InkDungeon({ snapshot, startedAt, busy, onResult }: {
@@ -54,6 +77,8 @@ export default function InkDungeon({ snapshot, startedAt, busy, onResult }: {
   busy: boolean;
   onResult: (result: GameRunResult) => void;
 }) {
+  const lang = useLang();
+  const t = text[lang];
   const [room, setRoom] = useState(0);
   const [cleared, setCleared] = useState<StatKey[]>([]);
   const [check, setCheck] = useState<ReturnType<typeof resolveCheck>>();
@@ -78,27 +103,27 @@ export default function InkDungeon({ snapshot, startedAt, busy, onResult }: {
   }
 
   return <article className="dungeon" aria-labelledby="dungeon-title">
-    <p className="hub-kicker">Ink Dungeon / {encounter ? `Room ${room + 1} of ${rooms.length}` : "Run complete"}</p>
-    <h1 id="dungeon-title" tabIndex={-1} ref={title}>{encounter?.[1] ?? "Back to daylight"}</h1>
+    <p className="hub-kicker">Ink Dungeon / {encounter ? t.room(room + 1) : t.complete}</p>
+    <h1 id="dungeon-title" tabIndex={-1} ref={title}>{encounter?.[1][lang] ?? t.daylight}</h1>
     <DungeonStage cleared={cleared} room={room} />
     {encounter ? <>
-      <p>{encounter[2]}</p>
-      <p>{encounter[0]} check: d20 + {Math.floor(snapshot.stats[encounter[0]])} vs DC {encounter[3]}</p>
-      <p role="status">{check && `Rolled ${check.roll} + ${check.modifier} = ${check.roll + check.modifier}. ${check.passed ? "Passed." : "Failed."}`}</p>
+      <p>{encounter[2][lang]}</p>
+      <p>{t.check(encounter[0], Math.floor(snapshot.stats[encounter[0]]), encounter[3])}</p>
+      <p role="status">{check && `${t.rolled} ${check.roll} + ${check.modifier} = ${check.roll + check.modifier}. ${check.passed ? t.passed : t.failed}`}</p>
       <div className="dungeon-actions">
         {!check ? <Button disabled={busy} onClick={() => {
           const result = resolveCheck(snapshot.stats[encounter[0]], encounter[3]);
           setCheck(result);
           if (result.passed) setCleared([...cleared, encounter[0]]);
-        }}>Roll d20</Button> : <Button autoFocus disabled={busy} onClick={() => { setCheck(undefined); setRoom(room + 1); }}>Continue</Button>}
-        <Button disabled={busy} onClick={() => finish("abort")}>Abandon run</Button>
+        }}>{t.roll}</Button> : <Button autoFocus disabled={busy} onClick={() => { setCheck(undefined); setRoom(room + 1); }}>{t.next}</Button>}
+        <Button disabled={busy} onClick={() => finish("abort")}>{t.abandon}</Button>
       </div>
     </> : <>
-      <p>{cleared.length} of {rooms.length} checks passed. {cleared.length >= 5 ? "You escaped with the ink heart." : "The ink heart slipped away."}</p>
-      {secondsLeft > 0 && <p>Runs settle after one minute. {secondsLeft}s remaining.</p>}
+      <p>{t.score(cleared.length)} {cleared.length >= 5 ? t.won : t.lost}</p>
+      {secondsLeft > 0 && <p>{t.wait(secondsLeft)}</p>}
       <div className="dungeon-actions">
-        <Button disabled={busy || secondsLeft > 0} onClick={() => finish(cleared.length >= 5 ? "win" : "loss")}>Finish run</Button>
-        <Button disabled={busy} onClick={() => finish("abort")}>Abandon run</Button>
+        <Button disabled={busy || secondsLeft > 0} onClick={() => finish(cleared.length >= 5 ? "win" : "loss")}>{t.finish}</Button>
+        <Button disabled={busy} onClick={() => finish("abort")}>{t.abandon}</Button>
       </div>
     </>}
   </article>;

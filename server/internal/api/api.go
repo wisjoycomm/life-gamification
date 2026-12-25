@@ -2,29 +2,39 @@ package api
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"errors"
 	wa "github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"io"
+	"life-gamification/server/internal/ai"
 	"life-gamification/server/internal/auth"
 	"life-gamification/server/internal/health"
+	"life-gamification/server/internal/push"
 	"life-gamification/server/internal/realtime"
+	"life-gamification/server/internal/steam"
 	"life-gamification/server/internal/store"
 	"mime"
-	"net"
 	"net/http"
 	"net/mail"
+	"net/netip"
 	"strings"
 	"time"
 )
 
 type server struct {
-	s      *store.Store
-	limits windows
-	rp     *wa.WebAuthn
-	hub    *realtime.Hub
-	strava *health.Strava
+	s       *store.Store
+	origin  string // the public address, when it is known
+	limits  windows
+	proxies []netip.Prefix
+	rp      *wa.WebAuthn
+	hub     *realtime.Hub
+	strava  *health.Strava
+	push    push.Sender
+	steam   *steam.Client // nil without a key
+	ai      *ai.Client    // nil without a key and a model
+	aiCalls quota
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
@@ -52,13 +62,21 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	if e != nil {
 		return nil, e
 	}
+	sender, e := newSender(context.Background(), s)
+	if e != nil {
+		return nil, e
+	}
 	a := &server{
 		s:      s,
+		origin: origin,
+		push:   sender,
 		limits: windows{hits: map[string][]time.Time{}},
 		rp:     rp,
-		hub: &realtime.Hub{
-			Auth: func(r *http.Request) (string, error) { return auth.User(s, r) },
-		},
+	}
+	a.hub = &realtime.Hub{
+		Auth:    func(r *http.Request) (string, error) { return auth.User(s, r) },
+		PartyOf: s.PartyOf,
+		Load:    a.roster,
 	}
 	for _, opt := range opts {
 		if opt != nil {
@@ -86,6 +104,16 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/vault/webauthn/{op}/{step}": a.biometrics,
 		"POST /api/v1/focus/{op}":                 a.session,
 		"POST /api/v1/hub/runs/{op}":              a.session,
+		"GET /api/v1/hub/raid":                    a.showRaid,
+		"POST /api/v1/hub/raid/{op}":              a.raid,
+		"GET /api/v1/party":                       a.showParty,
+		"POST /api/v1/party/{op}":                 a.party,
+		"GET /api/v1/push":                        a.pushKey,
+		"POST /api/v1/push/{op}":                  a.reminder,
+		"GET /api/v1/steam":                       a.showSteam,
+		"POST /api/v1/steam/{op}":                 a.changeSteam,
+		"GET /api/v1/ai":                          a.showAI,
+		"POST /api/v1/ai/{op}":                    a.askAI,
 		"GET /api/v1/reports":                     a.report,
 		"GET /api/v1/health/signals":              a.healthSignals,
 		"POST /api/v1/health/manual":              a.healthManual,
@@ -99,14 +127,14 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	}
 	// WebSocket upgrades require raw http.ResponseWriter (http.Hijacker), mounted directly on m.
 	m.HandleFunc("GET /ws/v1/party", func(w http.ResponseWriter, r *http.Request) {
-		ip, _, _ := net.SplitHostPort(r.RemoteAddr)
-		if !a.limits.allow("ws:"+ip, 30, time.Now()) {
+		if !a.limits.allow("ws:"+a.clientIP(r), 30, time.Now()) {
 			w.Header().Set("Retry-After", "60")
 			http.Error(w, "rate limited", http.StatusTooManyRequests)
 			return
 		}
 		a.hub.ServeHTTP(w, r)
 	})
+	m.HandleFunc("GET /api/v1/steam/callback", a.steamCallback)
 	m.HandleFunc("POST /api/v1/health/webhook", a.healthWebhook)
 	m.HandleFunc("POST /api/v1/health/webhook/{userId}", a.healthWebhook)
 	return http.NewCrossOriginProtection().Handler(m), nil
@@ -125,7 +153,7 @@ func (a *server) route(group string, n int, h handler) http.HandlerFunc {
 		}
 		key := id
 		if key == "" {
-			key, _, _ = net.SplitHostPort(r.RemoteAddr)
+			key = a.clientIP(r)
 		}
 		if err == nil && !a.limits.allow(group+":"+key, n, time.Now()) {
 			w.Header().Set("Retry-After", "60")

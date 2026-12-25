@@ -4,11 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"github.com/google/uuid"
 	"life-gamification/server/internal/engine"
 	"life-gamification/server/internal/store"
 	"net/http"
+	"slices"
 	"time"
 )
 
@@ -18,17 +18,19 @@ type timer struct {
 	Started time.Time
 	Minutes int
 }
-type totals struct{ Quests, FocusMinutes, Runs int }
+type totals struct {
+	Quests, FocusMinutes, Runs int
+	Other                      int `json:",omitempty"` // tempo changes, Rest Days, planted seeds and abandoned sessions
+}
 type player struct {
 	engine.Profile
-	History    map[string]totals `json:"history"`
-	Claimed    map[string]string `json:"claimed"`
+	// ponytail: the row holds every UTC day (about 100 bytes each); move old days to their own table when rows get large.
+	Days       map[string]*engine.Day `json:"days"`
+	History    map[string]totals      `json:"history"`
+	Claimed    map[string]string      `json:"claimed"`
 	Bio        biometric
 	Focus, Run *timer
 }
-
-// This catalog is server-owned. Test vector quest IDs are never accepted here.
-var quests = map[string]engine.Facts{"daily-walk": {StatKey: "END", XP: 25, Micro: true}, "daily-reading": {StatKey: "INT", XP: 25, Micro: true}, "daily-stretch": {StatKey: "DEX", XP: 25, Micro: true}}
 
 func (a *server) load(ctx context.Context, id string) (p player, e error) {
 	row, e := a.s.GetProfile(ctx, id)
@@ -40,13 +42,16 @@ func (a *server) load(ctx context.Context, id string) (p player, e error) {
 		if p.History == nil {
 			p.History = map[string]totals{}
 		}
+		if p.Days == nil {
+			p.Days = map[string]*engine.Day{}
+		}
 		return
 	}
 	if !errors.Is(e, store.ErrNotFound) {
 		return
 	}
 	now := time.Now().UTC()
-	p = player{Profile: engine.Profile{ID: id, Level: 1, PeakLevel: 1, Mana: 3, TempoMode: "normal", Difficulty: "casual", Stats: map[string]engine.Stat{}, UpdatedAt: now}, History: map[string]totals{}, Claimed: map[string]string{}}
+	p = player{Profile: engine.Profile{ID: id, Level: 1, PeakLevel: 1, Mana: 3, TempoMode: "normal", Difficulty: "casual", Stats: map[string]engine.Stat{}, UpdatedAt: now}, Days: map[string]*engine.Day{}, History: map[string]totals{}, Claimed: map[string]string{}}
 	for _, k := range []string{"STR", "END", "DEX", "INT", "WIS", "PROF", "CHA", "SOUL"} {
 		p.Stats[k] = engine.Stat{Value: 1, RankCeiling: 2, LastActiveAt: now, RustState: "active"}
 	}
@@ -74,18 +79,9 @@ func (a *server) state(w http.ResponseWriter, r *http.Request, id string) error 
 	if skills == nil {
 		skills = []json.RawMessage{}
 	}
-	now := time.Now().UTC()
-	y, week := now.ISOWeek()
-	focus := 0
-	for i := 0; i < (int(now.Weekday())+6)%7+1; i++ {
-		focus += p.History[now.AddDate(0, 0, -i).Format(time.DateOnly)].FocusMinutes
-	}
-	plan := obj{"weekKey": fmt.Sprintf("%04d-W%02d", y, week), "tempoMode": p.TempoMode, "restDaysUsed": 0, "restDaysMax": 2, "cheatDayUsed": false, "quotas": obj{"physicalSessions": engine.Quota{Target: 3}, "focusMinutes": engine.Quota{Done: focus, Target: 360}, "friendTouchpoints": engine.Quota{Target: 2}}}
-	available := []obj{}
-	for _, k := range []string{"daily-walk", "daily-reading", "daily-stretch"} {
-		available = append(available, obj{"id": k, "statKey": quests[k].StatKey, "completed": p.Claimed[k] == now.Format(time.DateOnly)})
-	}
-	reply(w, obj{"profile": p.Profile, "weeklyPlan": plan, "skills": skills, "quests": available, "buffs": []any{}})
+	// The profile is as of the last action. The client closes the days since then itself, like Settle.
+	plan := engine.WeeklyPlan{TempoMode: p.TempoMode, Quotas: engine.WeekQuotas(p.Days, utcDay(time.Now()))}
+	reply(w, obj{"profile": p.Profile, "days": p.Days, "weeklyPlan": plan, "skills": skills, "buffs": []any{}})
 	return nil
 }
 func uuid4(id string) bool {
@@ -93,16 +89,29 @@ func uuid4(id string) bool {
 	return e == nil && u.String() == id && u.Version() == 4 && u.Variant() == uuid.RFC4122
 }
 
-// ponytail: daily claims currently allow at most two 25-XP micro awards per axis.
-// Replay the full UTC day before introducing repeatable quests or larger rewards.
+// award applies a resolved intent. The stored day counters make the daily caps hold across requests.
 func award(p *player, i engine.Intent, f engine.Facts) error {
-	v, e := engine.Replay(p.Profile, engine.WeeklyPlan{}, []engine.Intent{i}, func(engine.Intent) (engine.Facts, error) { return f, nil }, time.Time{})
+	v, e := engine.Apply(engine.Settle(p.Profile, p.Days, i.OccurredAt), p.Days, i, f)
 	if e != nil {
 		return bad
 	}
 	p.Profile = v
 	return nil
 }
+
+const (
+	alreadyClaimed engine.Rejection = "already_claimed"
+	dailyLimit     engine.Rejection = "daily_limit"
+)
+
+type result struct {
+	ClientEventID string           `json:"clientEventId"`
+	Status        string           `json:"status"`
+	Reason        engine.Rejection `json:"reason,omitempty"`
+}
+
+// actions takes one intent or a batch and answers for each, in order. An intent that earns nothing is
+// rejected alone. A request that cannot be read gets a 400 and changes nothing.
 func (a *server) actions(w http.ResponseWriter, r *http.Request, id string) error {
 	b, e := body(r)
 	if e != nil {
@@ -118,50 +127,115 @@ func (a *server) actions(w http.ResponseWriter, r *http.Request, id string) erro
 	if e != nil || len(events) == 0 || len(events) > 64 {
 		return bad
 	}
-	ctx := r.Context()
-	p, e := a.load(ctx, id)
+	now := time.Now().UTC()
+	for n, i := range events {
+		if !uuid4(i.ClientEventID) || i.OccurredAt.IsZero() {
+			return bad
+		}
+		// A wrong device clock must not cost the player the reward: count the activity today.
+		if i.OccurredAt.After(now) || i.OccurredAt.Year() < 2020 {
+			events[n].OccurredAt = now
+		}
+	}
+	var out obj
+	for range 3 { // another device can save between our read and our write
+		out, e = a.apply(r.Context(), id, events, now)
+		if !errors.Is(e, store.ErrConflict) && !errors.Is(e, store.ErrDuplicate) {
+			break
+		}
+	}
 	if e != nil {
 		return e
 	}
-	rev := p.Revision
-	now := time.Now().UTC()
-	day := now.Format(time.DateOnly)
-	ids := []string{}
-	seen := map[string]bool{}
-	for _, i := range events {
-		f, ok := quests[i.QuestID]
-		if !ok || i.Kind != "quest_complete" || !uuid4(i.ClientEventID) || i.OccurredAt.IsZero() || i.OccurredAt.After(now.Add(time.Minute)) || i.SessionID != "" || i.SkillID != "" || i.DurationMinutes != 0 || (i.StatKey != "" && i.StatKey != f.StatKey) {
-			return bad
-		}
-		done, e := a.s.IntentProcessed(ctx, id, i.ClientEventID)
-		if e != nil {
-			return e
-		}
-		if done || seen[i.ClientEventID] {
-			continue
-		}
-		if p.Claimed[i.QuestID] == day {
-			return store.ErrConflict
-		}
-		i.OccurredAt = now
-		if e = award(&p, i, f); e != nil {
-			return e
-		}
-		p.Claimed[i.QuestID] = day
-		t := p.History[day]
-		t.Quests++
-		p.History[day] = t
-		ids = append(ids, i.ClientEventID)
-		seen[i.ClientEventID] = true
-	}
-	if len(ids) > 0 {
-		if e = a.save(ctx, &p, ids, rev, now); e != nil {
-			return e
+	for n, v := range out["results"].([]result) {
+		if events[n].Kind == "focus_complete" && v.Status == "confirmed" {
+			a.focused(r.Context(), id)
+			break
 		}
 	}
-	reply(w, obj{"status": "confirmed", "profile": p.Profile})
+	reply(w, out)
 	return nil
 }
+func (a *server) apply(ctx context.Context, id string, events []engine.Intent, now time.Time) (obj, error) {
+	p, e := a.load(ctx, id)
+	if e != nil {
+		return nil, e
+	}
+	rev := p.Revision
+	used := []string{}
+	results := []result{}
+	days := map[string]*engine.Day{}
+	for _, i := range events {
+		keys, e := a.applyOne(ctx, &p, used, i)
+		var reason engine.Rejection
+		if e != nil && !errors.As(e, &reason) {
+			return nil, e
+		}
+		status := "confirmed"
+		if reason != "" {
+			status = "rejected"
+		}
+		results = append(results, result{i.ClientEventID, status, reason})
+		used = append(used, keys...)
+		for shift := range 3 { // The day on the player's own calendar can be the one before or after the UTC day.
+			if day := utcDay(i.OccurredAt.AddDate(0, 0, shift-1)); p.Days[day] != nil {
+				days[day] = p.Days[day]
+			}
+		}
+	}
+	if len(used) > 0 {
+		if e = a.save(ctx, &p, used, rev, now); e != nil {
+			return nil, e
+		}
+	}
+	return obj{"results": results, "profile": p.Profile, "days": days}, nil
+}
+
+// applyOne returns the keys that must never pay out again: the event ID and, for a quest or a daily
+// check-in, its claim. Claims hold a colon, so they never equal an event ID (a UUID).
+func (a *server) applyOne(ctx context.Context, p *player, used []string, i engine.Intent) ([]string, error) {
+	taken := func(key string) (bool, error) {
+		if slices.Contains(used, key) {
+			return true, nil
+		}
+		return a.s.IntentProcessed(ctx, p.ID, key)
+	}
+	if done, e := taken(i.ClientEventID); done || e != nil {
+		return nil, e
+	}
+	f, e := engine.Resolve(engine.Settle(p.Profile, p.Days, i.OccurredAt), p.Days, i)
+	if e != nil {
+		return nil, e
+	}
+	keys, day := []string{i.ClientEventID}, utcDay(i.OccurredAt)
+	t := p.History[day]
+	switch i.Kind {
+	case "quest_complete":
+		keys = append(keys, "quest:"+i.QuestID)
+		t.Quests++
+	case "soul_step_meta":
+		keys = append(keys, "soul:"+day)
+	case "focus_complete":
+		t.FocusMinutes += i.DurationMinutes
+	case "tempo_change", "rest_day_activate", "seed_plant", "focus_abandon":
+		t.Other++
+	}
+	if done, e := taken(keys[len(keys)-1]); e != nil {
+		return nil, e
+	} else if done {
+		return nil, alreadyClaimed
+	}
+	// Far above what a person can do, so it only stops a script from filling the disk.
+	if t.Quests > 100 || t.FocusMinutes > 24*60 || t.Other > 100 {
+		return nil, dailyLimit
+	}
+	if e := award(p, i, f); e != nil {
+		return nil, e
+	}
+	p.History[day] = t
+	return keys, nil
+}
+func utcDay(t time.Time) string { return t.UTC().Format(time.DateOnly) }
 func (a *server) report(w http.ResponseWriter, r *http.Request, id string) error {
 	now := time.Now().UTC()
 	start := now

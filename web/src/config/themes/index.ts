@@ -1,3 +1,5 @@
+import type { LangText } from "../../core-engine/text";
+
 export const themes = [
   "warm-paper",
   "minimal-white",
@@ -13,8 +15,8 @@ export const THEME_STORAGE_KEY = "lifeos:theme";
 
 export type ThemeInfo = {
   id: Theme;
-  name: string;
-  subtitle: string;
+  name: LangText;
+  subtitle: LangText;
   mode: "light" | "dark";
   swatches: readonly [string, string, string, string];
 };
@@ -22,43 +24,43 @@ export type ThemeInfo = {
 export const themeCatalog: readonly ThemeInfo[] = [
   {
     id: "warm-paper",
-    name: "Warm Paper",
-    subtitle: "Default journal ink & parchment",
+    name: { en: "Warm Paper", vi: "Giấy ấm" },
+    subtitle: { en: "Default journal ink & parchment", vi: "Mặc định: mực và giấy của sổ tay" },
     mode: "light",
     swatches: ["#faf8f4", "#ffffff", "#1c1917", "#2d6a4f"],
   },
   {
     id: "minimal-white",
-    name: "Minimal White",
-    subtitle: "Crisp daylight & ocean blue",
+    name: { en: "Minimal White", vi: "Trắng tối giản" },
+    subtitle: { en: "Crisp daylight & ocean blue", vi: "Ánh ngày trong trẻo & xanh biển" },
     mode: "light",
     swatches: ["#ffffff", "#f1f5f9", "#0f172a", "#0284c7"],
   },
   {
     id: "sakura-parchment",
-    name: "Sakura Parchment",
-    subtitle: "Soft blossom cream & rose ink",
+    name: { en: "Sakura Parchment", vi: "Giấy anh đào" },
+    subtitle: { en: "Soft blossom cream & rose ink", vi: "Màu kem hoa nhạt & mực hồng" },
     mode: "light",
     swatches: ["#fdf7f5", "#f7ebe7", "#2c1d1f", "#c45b6e"],
   },
   {
     id: "forest-moss",
-    name: "Forest Moss",
-    subtitle: "Deep botanical dusk & emerald",
+    name: { en: "Forest Moss", vi: "Rêu rừng" },
+    subtitle: { en: "Deep botanical dusk & emerald", vi: "Hoàng hôn trong rừng & xanh ngọc" },
     mode: "dark",
     swatches: ["#0f1a16", "#172721", "#edf5ef", "#6ee7b7"],
   },
   {
     id: "tarot-arcana",
-    name: "Tarot Arcana",
-    subtitle: "Plum parchment & antique gold",
+    name: { en: "Tarot Arcana", vi: "Tarot huyền bí" },
+    subtitle: { en: "Plum parchment & antique gold", vi: "Giấy tím mận & vàng cổ" },
     mode: "dark",
     swatches: ["#130e1c", "#21172f", "#f9efdf", "#d4af37"],
   },
   {
     id: "solo-dark",
-    name: "Solo Dark",
-    subtitle: "Slate HUD & neon cyan",
+    name: { en: "Solo Dark", vi: "Solo bóng đêm" },
+    subtitle: { en: "Slate HUD & neon cyan", vi: "HUD xám đậm & xanh neon" },
     mode: "dark",
     swatches: ["#0b101b", "#121c2d", "#eef5ff", "#22d3ee"],
   },

@@ -50,7 +50,7 @@ func TestAPI(t *testing.T) {
 	if w.Code != 403 {
 		t.Fatal(w.Code)
 	}
-	event := fmt.Sprintf(`{"kind":"quest_complete","clientEventId":"04393f5a-f40d-4de4-8b2b-80d92ac6d02d","questId":"daily-walk","occurredAt":%q}`, time.Now().UTC().Format(time.RFC3339))
+	event := fmt.Sprintf(`{"kind":"quest_complete","clientEventId":"04393f5a-f40d-4de4-8b2b-80d92ac6d02d","questId":"2026-12-24:END:end-walk:0","proofType":"health_sync","occurredAt":%q}`, time.Now().UTC().Format(time.RFC3339))
 	send("POST", "actions", strings.Replace(event, "{", `{"xp":25,`, 1), 400)
 	send("POST", "actions", "["+event+",{}]", 400)
 	send("POST", "actions", event, 200)
@@ -58,7 +58,9 @@ func TestAPI(t *testing.T) {
 	if !strings.Contains(send("GET", "reports?period=weekly", "", 200).Body.String(), `"questsCompleted":1`) {
 		t.Fatal("duplicate award")
 	}
-	send("POST", "actions", strings.Replace(event, "04393", "14393", 1), 409)
+	if !strings.Contains(send("POST", "actions", strings.Replace(event, "04393", "14393", 1), 200).Body.String(), `"reason":"already_claimed"`) {
+		t.Fatal("the same quest paid out twice")
+	}
 	send("POST", "skills", `{"name":"Art","artifactUrls":["javascript:abc"]}`, 400)
 	send("POST", "skills", `{"name":"Art","artifactUrls":["https://example.com/work"]}`, 200)
 	box := `{"version":1,"scope":"cha_contacts","ivB64":"AAAAAAAAAAAAAAAA","ciphertextB64":"AAAAAAAAAAAAAAAAAAAAAA==","updatedAt":"2026-01-01T00:00:00Z"}`

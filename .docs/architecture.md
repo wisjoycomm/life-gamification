@@ -10,9 +10,9 @@
 ## 2. Dual-Engine Parity (`TypeScript` + `Go 1.27`)
 
 To achieve `0ms` client feel **and** strict Server Authority without running Node on the backend:
-1. **`web/src/core-engine/` (Pure TypeScript):** Zero DOM, React, or Node imports. Executes optimistic predictions in the browser (`applyAction`, `computeLevel`, `applyDecay`, `deriveCombatStats`, `reconcile`).
-2. **`server/internal/engine/` (Pure Go 1.27):** Exact authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `sessionId`, `tier`, `occurredAt`) — never from client-submitted stat totals.
-3. **Golden Parity Vectors (`spec/core-engine-vectors.json`):** Shared JSON fixture suite testing XP rounding, Progressive Overload, Daily Caps, Anti-Imbalance gates, Rank-Up locks, True Demotion, Comeback Pact, `PROF` Depth+Breadth weighting, and `CombatStats`. Both `vitest` and `go test` must pass 100% of identical vectors.
+1. **`web/src/core-engine/` (Pure TypeScript):** Zero DOM, React, or Node imports. Executes optimistic predictions in the browser (`toAction`, `applyAction`, `settle`, `computeLevel`, `deriveCombatStats`, `replay`).
+2. **`server/internal/engine/` (Pure Go 1.27):** Authoritative port of the same rules. Every stat-mutating request is recomputed server-side from **action intents** (`questId`, `proofType`, `score`, `durationMinutes`, `occurredAt`) — never from client-submitted XP or stat totals.
+3. **Golden Parity Vectors (`spec/core-engine-vectors.json`):** Shared JSON fixture suite testing XP rounding, Progressive Overload, Daily Caps, Anti-Imbalance gates, Rank-Up locks, True Demotion, Comeback Pact, `PROF` Depth+Breadth weighting, and `CombatStats`. Both `vitest` and `go test` must pass 100% of identical vectors. **`spec/intent-vectors.json`** does the same for the step before: how much XP each quest, Focus session and check-in is worth. **`spec/day-vectors.json`** does it for what idle days cost.
 
 ---
 
@@ -22,14 +22,38 @@ To achieve `0ms` client feel **and** strict Server Authority without running Nod
 User Taps Action
   ├──► [1] web/src/core-engine (0ms) ──► Zustand Memory Store ──► UI updates (<16ms)
   ├──► [2] pixi-engine EventBus ──────► Layer 1 FX Overlay wakes, animates, auto-sleeps
-  ├──► [3] Dexie IndexedDB ───────────► Persists snapshot + pending item in syncOutbox
-  └──► [4] Background syncWorker ─────► POST /api/v1/actions (idempotent clientEventId)
+  ├──► [3] Dexie IndexedDB ───────────► Persists snapshot + pending intent in syncOutbox
+  └──► [4] syncWorker (if signed in) ─► POST /api/v1/actions (batches of 64, idempotent clientEventId)
                                               │
                                               ▼
                                      Go Authoritative Engine
-                                      ├── confirmed  ──► mark synced
-                                      └── reconciled ──► rebase unconfirmed outbox onto server snapshot
+                                      ├── confirmed ──► leaves the outbox
+                                      └── rejected  ──► leaves the outbox, listed with its reason in Settings → Account
+                                              │
+                                              ▼
+                       new local state = server state + intents still in the outbox (`replay`)
 ```
+
+**Idle days** run on the same path. `settle` closes the days that ended before an intent, so both engines take the same loss in the same place. The screens show the character with the days since then closed as well (`look` in `web/src/store/store.ts`), and nothing of that is saved or sent.
+
+**An account is optional.** Without one, steps 1–3 run and nothing is ever sent. The outbox then keeps every intent, so an account made later can take over the character.
+
+**When it syncs** (`web/src/store/syncWorker.ts`): at start, after each action, when the tab is shown again and when the connection returns. A failed attempt changes nothing: the intents stay in the outbox, the next attempt follows after 2, 4, 8... seconds (at most a minute), and the label in the shell shows `Offline`, `Signed out` or `Sync problem` with the number waiting.
+
+**Signing in** (`web/src/store/account.ts`): the device connects at once when nothing would be lost. When both sides have progress, the player chooses: combine both (the account plus this device's unsent intents), use the account's character, or cancel. A character that belongs to another account can only be replaced.
+
+**Opening without a connection** (`web/src/app/sw.ts`): on the first visit the service worker stores the build's files and the start page. Pages come from the network first, so a new version shows on the next load. Without a network any address opens the start page, which holds every screen.
+
+**What an account holds:** stats, XP, level, Mana, Mystery Card items, tempo, Rest Days, the `PROF` portfolio, Hub runs, the co-op party and the devices that want a reminder. The daily quests, Cheat Day, focus garden, journal, vault and player name stay on the device. `web/src/store/backup.ts` saves and restores those; restoring a backup disconnects the account. The chosen language also stays on the device, and is not in a backup.
+
+**Live party** (`web/src/store/party.ts`, `server/internal/realtime/hub.go`): one WebSocket while the player is signed in and in a party. It carries only who is online, who is focusing and cheers. A finished session still counts through the outbox, so the Co-op streak survives a lost connection.
+
+**Daily reminder** (`web/src/store/reminder.ts`, `server/internal/api/push.go`): the server knows the time and wakes the service worker, the device knows the character and writes the text. So the message can be up to date, and the push service never sees it.
+
+**Limits to know:**
+- The server counts intents, never totals. A character whose intents were already sent to one account cannot be moved to a new account or a new server.
+- Two devices can deal the same quest. The first to sync is paid; the other shows it under "Not accepted by the server".
+- Update `web` and `server` together. An older server refuses fields it does not know, and the actions then wait on the device.
 
 ---
 
@@ -48,20 +72,23 @@ Loaded via `dynamic import()` only when opening `Status`, `Focus`, or `Hub`:
 1. **Status Octagon Stage (`web/src/ui/status/OctagonStage.tsx`, `octagon-renderer.ts`, `web/src/config/octagon-skins.ts`):** PixiJS v8 animated 8-axis radar with SVG fallback, 5 customizable skins (`tier-rpg`, `paper-ink`, `astral-gold`, `cyber-neon`, `sakura-bloom`), selectable radar/line/node styles, and `-1.0..5.0` framing with `5.1–6.0` breakout piercing.
 2. **Painterly 2.5D Living Focus Garden (`web/src/ui/focus/`):**
    - Procedural trees (`garden-pcg.ts`): 5 species (`oak`, `blossom`, `fruit`, `willow`, `pine`), 5 biomes (`hills`, `lake`, `zen`, `cliff`, `beach`), 6 rare mutations (`18%` chance: `twin_trunks`, `windswept`, `twisted_spiral`, `lantern_canopy`, `heart_arch`, `ancient_banyan`), and 6 animated tree wonders (`12%` chance: `bird_nest`, `fairy_house`, `fairy_lanterns`, `glow_mushrooms`, `wind_chime`, `owl_hollow`, driven by `wonder-loops.ts`).
-   - Painterly 2.5D renderer (`garden-renderer.ts`, `garden-shaders.ts`, `garden-textures.ts`, `grass-shader.ts`): custom WebGL atmospheric sky & tree-lighting shaders, procedural foliage/bark/cloud/grain texture atlas, GPU animated grass field mesh, real-time solar/lunar phase lighting, HiDPI crispness, shake/rustle physics, Zen Mode, procedural Web Audio pink-noise wind (`wind-audio.ts`), Strict Mode `visibilitychange` wilt check (`>25s` away or manual abandon → withered tree + `-0.1 WIS`), Co-op buddy tree indicators, and SVG fallback.
+   - Painterly 2.5D renderer. `garden-renderer.ts` mounts it and runs the frame loop on one shared `Garden` object (`garden-scene.ts`: layers and running values); each part of the picture has its own file: `garden-sky.ts`, `garden-hills.ts` (one function per biome), `garden-ground.ts`, `garden-forest.ts`, `garden-tree.ts`, `garden-wonders.ts`, `garden-motion.ts` (what moves in every frame), `garden-tray.ts` (buttons and popups), with `garden-palette.ts`, `garden-shapes.ts`, `garden-wonder-shapes.ts`, `garden-shaders.ts`, `garden-textures.ts` and `grass-shader.ts` below them. It has custom WebGL atmospheric sky & tree-lighting shaders, procedural foliage/bark/cloud/grain texture atlas, GPU animated grass field mesh, real-time solar/lunar phase lighting, HiDPI crispness, shake/rustle physics, Zen Mode, procedural Web Audio pink-noise wind (`wind-audio.ts`), Strict Mode `visibilitychange` wilt check (`>25s` away or manual abandon → withered tree + `-0.1 WIS`) with a Screen Wake Lock where the browser has one, Co-op buddy tree indicators, and SVG fallback.
 3. **Roblox-Style LifeOS Game Hub (`web/src/game-hub/` + `web/src/games/`):**
    - **Native PixiJS Cartridges (`src/games/<id>/`):** Registered via manifest; receive typed `GameHostContext` and emit `reportRunResult`. First cartridge: **`ink-dungeon`** (`1–2 min` D&D-style room encounters checking all 8 real-life stats).
    - **Sandboxed External Games (`<iframe>`):** `sandbox="allow-scripts"` with strict `postMessage` origin verification. Never receives auth cookies, Vault keys, or PII.
-   - **Server `runToken` Flow:** Client calls `POST /api/v1/hub/runs/start` (deducts Mana if applicable, returns signed `runToken`) → game runs locally at 60fps → `POST /api/v1/hub/runs/complete` verifies `runToken` + duration/cap bounds and grants Shards, Garden Seeds, Relics, Boss DMG, or Trial Pass.
+   - **Server `runToken` Flow:** Client calls `POST /api/v1/hub/runs/start` (takes a Hub Ticket, or else 1 Mana, and returns a signed `runToken`) → game runs locally at 60fps → `POST /api/v1/hub/runs/complete` verifies `runToken` + duration/cap bounds and grants Shards. Garden Seeds, Relics and a Trial Pass *(not built)*.
+   - **Weekly Boss Raid (`src/games/chronos-wyrm/`):** no `runToken`. The server plays each round itself (`server/internal/raid/`), stores the fight and tells the party (`server/internal/realtime/`). The client only asks (`web/src/store/raid.ts`) and shows the answer.
 4. **Local Dev Sandbox (`web/src/ui/dev/`):** Development-only `CheatPanel` + `dev-clock.ts` (hour/moon/loop-speed overrides, shake trigger, stat presets, tree catalog) toggled in Settings.
 
 ---
 
-## 5. External Telemetry Bridges (Health & Steam)
+## 5. Outside Services (Health, Steam & AI)
 
-All external integrations normalize into server-side signals so **zero OAuth client secrets or tokens ever reach the browser**:
+The server talks to every outside service itself, so **no key, OAuth client secret or token ever reaches the browser**:
 - **Health Ingestion (`server/internal/health/`):**
   - Unified `HealthSignal` (`steps`, `distanceMeters`, `activeMinutes`, `sleepMinutes`, `workoutType`, `recordedAt`, `source`).
-  - Phase 1/1.5: **Strava OAuth**, **Fitbit OAuth**, and **Signed User Webhook for iOS Apple Health Shortcuts** (allows iPhone PWA users to auto-sync Steps/Sleep/Workouts daily without a native App Store build).
+  - Phase 1/1.5: **Strava OAuth**, **Fitbit OAuth** *(not built)*, and **Signed User Webhook for iOS Apple Health Shortcuts** (allows iPhone PWA users to auto-sync Steps/Sleep/Workouts daily without a native App Store build).
   - Phase 2+: Native Capacitor bridge (`HealthKit` / `Google Health Connect`) posting to the exact same endpoint.
-- **Steam Bridge (`Phase 2`):** Server-side **Steam OpenID 2.0 + Steam Web API** (`STEAM_WEB_API_KEY` server-only) displaying achievements in Hub and feeding weekly playtime into `WIS` discipline budgets.
+- **Steam Bridge (`server/internal/steam/`):** The player signs in on Steam's own page (**OpenID 2.0**), and the server checks with Steam that it is true. It then asks the **Steam Web API** with its own key (`STEAM_WEB_API_KEY`, server-only) for the name, the playtime and the latest achievements: when the player opens the Hub, at most every 10 minutes. Steam only tells how long a game was played ever and in the last two weeks, so the server keeps the totals from the start of the week and compares. A background loop (`WatchSteam` in `server/internal/api/steam.go`) closes each week within minutes of its end, also when the player is away. Without a key the rest of the app works as before.
+- **AI (`server/internal/ai/`):** Claude writes Rank-Up Tests and marks their written answers, through [Anthropic's Go SDK](https://github.com/anthropics/anthropic-sdk-go). The server asks with its own key (`ANTHROPIC_API_KEY`) and the model it was told (`LIFEOS_AI_MODEL`). The reply has to follow a JSON schema, and the server checks the length of each text and the range of the marks before it passes them on. What the player wrote travels as data in the message, never among the instructions. In the app, `resolveHybridTrial` and `evaluateHybridRubric` (`web/src/core-engine/question-engine.ts`) ask through `web/src/store/ai.ts` and take the built-in questions and marks when anything goes wrong. To use another service, replace that one package.
+- **What lives on the server alone** (raid, Steam and what is left of the AI limit) reaches the screens through `web/src/store/remote.ts`: one request at a time, late answers are dropped, and a refused change loads the state again.

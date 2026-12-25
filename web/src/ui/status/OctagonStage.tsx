@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useLang } from "../../config/language";
 import {
   defaultOctagonConfig,
   getOctagonSkinInfo,
@@ -9,7 +10,7 @@ import {
   resolveValueHex,
 } from "../../config/octagon-skins";
 import { defaultTheme, getActiveTheme, themeCatalog } from "../../config/themes";
-import { MAX_STAT, type StatEntry, type StatKey } from "../../core-engine";
+import { MAX_STAT, type CombatStats, type StatEntry, type StatKey } from "../../core-engine";
 import { ButtonLink } from "../primitives";
 import {
   mountOctagonScene,
@@ -26,10 +27,26 @@ import { decimal, RADAR_ORDER, RADAR_RING_MAX, RADAR_RINGS, radarRadius, STAT_DE
 
 type AxisItem = StatEntry & { key: StatKey };
 
+const text = {
+  en: {
+    peak: "Genius Peak", breakout: "Breakout", ready: "Rank-Up Ready", rusty: "Rusty", warning: "Warning", active: "Active",
+    title: "Eight-axis stat radar", scale: "Scale -1.0 to 5.0 (genius breakout up to 6.0).", lowest: "Lowest", readyList: "Rank-up ready",
+    details: (stat: string) => `${stat} details`, close: "Close stat details",
+    value: "Value / Ceiling", max: "(Max)", next: "Next +0.1 XP", maxed: "Maxed", testNeeded: "Rank-Up Test needed", role: "Arena Role", test: "Rank-Up Test",
+  },
+  vi: {
+    peak: "Đỉnh thiên tài", breakout: "Bứt phá", ready: "Sẵn sàng Rank-Up", rusty: "Đang gỉ", warning: "Sắp gỉ", active: "Ổn định",
+    title: "Biểu đồ radar 8 chỉ số", scale: "Thang điểm từ -1.0 đến 5.0 (bứt phá thiên tài tới 6.0).", lowest: "Thấp nhất", readyList: "Sẵn sàng Rank-Up",
+    details: (stat: string) => `Chi tiết ${stat}`, close: "Đóng chi tiết chỉ số",
+    value: "Giá trị / Trần", max: "(Tối đa)", next: "XP để tăng 0.1", maxed: "Đã tối đa", testNeeded: "Cần bài thi Rank-Up", role: "Vai trò đấu trường", test: "Bài thi Rank-Up",
+  },
+};
+
 type Props = {
   axes: readonly AxisItem[];
   lowest: AxisItem;
   ready: readonly AxisItem[];
+  combat: CombatStats;
 };
 
 const LABELS: readonly [number, number][] = [
@@ -104,7 +121,9 @@ function subscribeTheme(callback: () => void) {
   };
 }
 
-export function OctagonStage({ axes, lowest, ready }: Props) {
+export function OctagonStage({ axes, lowest, ready, combat }: Props) {
+  const lang = useLang();
+  const t = text[lang];
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<OctagonController | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -199,27 +218,26 @@ export function OctagonStage({ axes, lowest, ready }: Props) {
   const selectedBadge = !selectedAxis
     ? null
     : selectedAxis.value >= MAX_STAT
-      ? { label: `Genius Peak ${decimal(MAX_STAT)} \u2726`, tone: "paper-indigo" }
+      ? { label: `${t.peak} ${decimal(MAX_STAT)} \u2726`, tone: "paper-indigo" }
       : selectedAxis.value > RADAR_RING_MAX
-        ? { label: "Breakout", tone: "paper-indigo" }
+        ? { label: t.breakout, tone: "paper-indigo" }
         : isSelectedReady
-          ? { label: "Rank-Up Ready", tone: "paper-indigo" }
+          ? { label: t.ready, tone: "paper-indigo" }
           : selectedAxis.rustState === "rusty"
-            ? { label: "Rusty", tone: "paper-ochre" }
+            ? { label: t.rusty, tone: "paper-ochre" }
             : selectedAxis.rustState === "warning"
-              ? { label: "Warning", tone: "paper-ochre" }
-              : { label: "Active", tone: "paper-sage" };
+              ? { label: t.warning, tone: "paper-ochre" }
+              : { label: t.active, tone: "paper-sage" };
 
   return (
     <>
       <div className="status-radar-stage" onClick={handleStageClick}>
         {!unavailable && <div className="status-radar-canvas" ref={hostRef} aria-hidden="true" />}
         <svg className="status-radar-labels" viewBox={`0 0 ${OCTAGON_W} ${OCTAGON_H}`} role="img" aria-labelledby="radar-title radar-desc">
-          <title id="radar-title">Eight-axis stat radar</title>
+          <title id="radar-title">{t.title}</title>
           <desc id="radar-desc">
-            Scale -1.0 to 5.0 (genius breakout up to 6.0).{" "}
-            {ordered.map(({ key, value }) => `${key} ${decimal(value)}`).join(", ")}. Lowest: {lowest.key}.
-            {ready.length > 0 && ` Rank-up ready: ${ready.map(({ key }) => key).join(", ")}.`}
+            {t.scale} {ordered.map(({ key, value }) => `${key} ${decimal(value)}`).join(", ")}. {t.lowest}: {lowest.key}.
+            {ready.length > 0 && ` ${t.readyList}: ${ready.map(({ key }) => key).join(", ")}.`}
           </desc>
           {unavailable && <FallbackSvg ordered={ordered} lowest={lowest} ready={ready} />}
           {ordered.map((axis, index) => {
@@ -258,44 +276,44 @@ export function OctagonStage({ axes, lowest, ready }: Props) {
         </svg>
       </div>
       {selectedAxis && selectedDetails && selectedBadge && (
-        <div className="radar-inspector" role="region" aria-label={`${selectedAxis.key} details`}>
+        <div className="radar-inspector" role="region" aria-label={t.details(selectedAxis.key)}>
           <div className="radar-inspector-head">
             <div className="radar-inspector-title">
               <span className="radar-inspector-dot" style={{ backgroundColor: selectedColor }} aria-hidden="true" />
-              <strong>{selectedAxis.key} &middot; {selectedDetails.name}</strong>
-              <span className="paper-pill">{selectedDetails.pillar}</span>
+              <strong>{selectedAxis.key} &middot; {selectedDetails.name[lang]}</strong>
+              <span className="paper-pill">{selectedDetails.pillar[lang]}</span>
               <span className={`paper-pill ${selectedBadge.tone}`}>{selectedBadge.label}</span>
             </div>
             <button
               type="button"
               className="radar-inspector-close"
-              aria-label="Close stat details"
+              aria-label={t.close}
               onClick={() => setSelectedKey(null)}
             >
               &times;
             </button>
           </div>
-          <p className="radar-inspector-summary">{selectedDetails.summary}</p>
+          <p className="radar-inspector-summary">{selectedDetails.summary[lang]}</p>
           <dl className="radar-inspector-metrics">
             <div>
-              <dt>Value / Ceiling</dt>
-              <dd>{decimal(selectedAxis.value)} / {decimal(selectedAxis.rankCeiling)}{selectedAxis.value >= MAX_STAT ? " (Max)" : ""}</dd>
+              <dt>{t.value}</dt>
+              <dd>{decimal(selectedAxis.value)} / {decimal(selectedAxis.rankCeiling)}{selectedAxis.value >= MAX_STAT ? ` ${t.max}` : ""}</dd>
             </div>
             <div>
-              <dt>Next +0.1 XP</dt>
-              <dd>{selectedAxis.value >= MAX_STAT ? "Maxed" : isSelectedReady ? "Rank-Up Test needed" : `${selectedAxis.xp} / ${statXpThreshold(selectedAxis.value)} XP`}</dd>
+              <dt>{t.next}</dt>
+              <dd>{selectedAxis.value >= MAX_STAT ? t.maxed : isSelectedReady ? t.testNeeded : `${selectedAxis.xp} / ${statXpThreshold(selectedAxis.value)} XP`}</dd>
             </div>
             <div>
-              <dt>Arena Role</dt>
-              <dd>{selectedDetails.combatLabel(selectedAxis.value)}</dd>
+              <dt>{t.role}</dt>
+              <dd>{selectedDetails.combatLabel(combat)[lang]}</dd>
             </div>
           </dl>
           <div className="radar-inspector-links">
             {selectedDetails.links.map((link) => (
-              <ButtonLink key={link.href + link.label} href={link.href} className="paper-button">{link.label} &rarr;</ButtonLink>
+              <ButtonLink key={link.href} href={link.href} className="paper-button">{link.label[lang]} &rarr;</ButtonLink>
             ))}
             {isSelectedReady && (
-              <ButtonLink href="#rankup" className="paper-button">Rank-Up Test &rarr;</ButtonLink>
+              <ButtonLink href="#rankup" className="paper-button">{t.test} &rarr;</ButtonLink>
             )}
           </div>
         </div>

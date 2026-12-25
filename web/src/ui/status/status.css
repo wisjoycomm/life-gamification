@@ -8,6 +8,8 @@
 .status-hero-meta .paper-button::after, .status-mystery .mystery-open::after, .status-vault .paper-button::after { position: absolute; inset: -8px -4px; content: ""; }
 .status-hero-meta { gap: 6px; }
 .status-local { color: var(--accent-sage); font: 700 10px/14px var(--font-metrics); }
+.status-local a[data-stopped] { color: var(--accent-ochre); }
+.status-local a:hover { text-decoration: underline; }
 .status-radar { min-height: 256px; padding: 10px 5px 5px; }
 .status-radar header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; margin: 0 10px; }
 .status-radar .ui-stat { color: var(--accent-indigo); font-size: 10px; font-weight: 700; }
@@ -50,6 +52,11 @@
 .status-gate progress::-moz-progress-bar { background: var(--bar); border-radius: 99px; }
 .status-bottleneck { display: grid; align-items: center; min-height: 34px; padding: 6px 9px; background: var(--accent-ochre-bg); color: var(--accent-ochre); border: 1px solid var(--accent-ochre-border); border-radius: 8px; font-size: 11px; font-weight: 700; }
 .status-extras { display: grid; gap: 16px; }
+.status-rust { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 10px; padding: 11px 15px; background: var(--accent-ochre-bg); border-color: var(--accent-ochre-border); color: var(--accent-ochre); font-size: 11px; line-height: 16px; }
+.status-rust h2 { color: var(--ink-primary); font: 700 13px/18px var(--font-body); }
+.status-rust p + p { margin-top: 3px; }
+.status-rust strong { color: var(--ink-primary); font-family: var(--font-metrics); }
+.status-rust .ui-button { min-inline-size: 0; padding-inline: 12px; font-size: 11px; white-space: nowrap; }
 .app-shell .status-mystery { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 8px; min-height: 82px; padding: 10px 13px; background: var(--accent-ochre-bg); border-width: 1.2px; border-color: var(--accent-ochre-border); }
 .status-mystery h2, .status-vault h2 { font: 700 13px/18px var(--font-body); }
 .status-mystery h2 { margin-top: 6px; }

@@ -1,3 +1,5 @@
+import type { LangText } from "../core-engine/text";
+
 export const octagonSkins = [
   "tier-rpg",
   "paper-ink",
@@ -14,29 +16,29 @@ export const OCTAGON_SKIN_EVENT = "lifeos:octagon-skin-change";
 
 export const radarStyles = ["octagon", "circle", "arcane", "minimal"] as const;
 export type RadarStyle = (typeof radarStyles)[number];
-export const radarStyleCatalog: readonly { id: RadarStyle; label: string }[] = [
-  { id: "octagon", label: "Octagon" },
-  { id: "circle", label: "Circle" },
-  { id: "arcane", label: "Arcane" },
-  { id: "minimal", label: "Minimal" },
+export const radarStyleCatalog: readonly { id: RadarStyle; label: LangText }[] = [
+  { id: "octagon", label: { en: "Octagon", vi: "Bát giác" } },
+  { id: "circle", label: { en: "Circle", vi: "Tròn" } },
+  { id: "arcane", label: { en: "Arcane", vi: "Huyền thuật" } },
+  { id: "minimal", label: { en: "Minimal", vi: "Tối giản" } },
 ];
 
 export const lineStyles = ["sharp", "smooth", "double", "glow"] as const;
 export type LineStyle = (typeof lineStyles)[number];
-export const lineStyleCatalog: readonly { id: LineStyle; label: string }[] = [
-  { id: "sharp", label: "Sharp" },
-  { id: "smooth", label: "Smooth" },
-  { id: "double", label: "Double" },
-  { id: "glow", label: "Glow" },
+export const lineStyleCatalog: readonly { id: LineStyle; label: LangText }[] = [
+  { id: "sharp", label: { en: "Sharp", vi: "Sắc" } },
+  { id: "smooth", label: { en: "Smooth", vi: "Mềm" } },
+  { id: "double", label: { en: "Double", vi: "Đôi" } },
+  { id: "glow", label: { en: "Glow", vi: "Phát sáng" } },
 ];
 
 export const nodeStyles = ["orb", "diamond", "star", "ring"] as const;
 export type NodeStyle = (typeof nodeStyles)[number];
-export const nodeStyleCatalog: readonly { id: NodeStyle; label: string }[] = [
-  { id: "orb", label: "Orb" },
-  { id: "diamond", label: "Diamond" },
-  { id: "star", label: "Star" },
-  { id: "ring", label: "Ring" },
+export const nodeStyleCatalog: readonly { id: NodeStyle; label: LangText }[] = [
+  { id: "orb", label: { en: "Orb", vi: "Cầu" } },
+  { id: "diamond", label: { en: "Diamond", vi: "Thoi" } },
+  { id: "star", label: { en: "Star", vi: "Sao" } },
+  { id: "ring", label: { en: "Ring", vi: "Vòng" } },
 ];
 
 export type OctagonConfig = {
@@ -57,18 +59,18 @@ export type ValueTier = {
   id: string;
   min: number;
   range: string;
-  label: string;
+  label: LangText;
   light: string;
   dark: string;
 };
 
 export const VALUE_TIERS: readonly ValueTier[] = [
-  { id: "foundation", min: 0, range: "0.0 \u2013 1.9", label: "Foundation", light: "#78716c", dark: "#94a3b8" },
-  { id: "active", min: 2, range: "2.0 \u2013 2.9", label: "Active", light: "#2d6a4f", dark: "#34d399" },
-  { id: "skilled", min: 3, range: "3.0 \u2013 3.9", label: "Skilled", light: "#2563eb", dark: "#60a5fa" },
-  { id: "master", min: 4, range: "4.0 \u2013 4.9", label: "Master", light: "#7c3aed", dark: "#a78bfa" },
-  { id: "breakout", min: 5, range: "5.0 \u2013 5.9", label: "Breakout", light: "#d97706", dark: "#fbbf24" },
-  { id: "mythic", min: 6, range: "6.0 \u2726", label: "Genius Peak", light: "#e11d48", dark: "#fb7185" },
+  { id: "foundation", min: 0, range: "0.0 \u2013 1.9", label: { en: "Foundation", vi: "Nền tảng" }, light: "#78716c", dark: "#94a3b8" },
+  { id: "active", min: 2, range: "2.0 \u2013 2.9", label: { en: "Active", vi: "Đang rèn" }, light: "#2d6a4f", dark: "#34d399" },
+  { id: "skilled", min: 3, range: "3.0 \u2013 3.9", label: { en: "Skilled", vi: "Thành thạo" }, light: "#2563eb", dark: "#60a5fa" },
+  { id: "master", min: 4, range: "4.0 \u2013 4.9", label: { en: "Master", vi: "Bậc thầy" }, light: "#7c3aed", dark: "#a78bfa" },
+  { id: "breakout", min: 5, range: "5.0 \u2013 5.9", label: { en: "Breakout", vi: "Bứt phá" }, light: "#d97706", dark: "#fbbf24" },
+  { id: "mythic", min: 6, range: "6.0 \u2726", label: { en: "Genius Peak", vi: "Đỉnh thiên tài" }, light: "#e11d48", dark: "#fb7185" },
 ];
 
 export function getValueTier(value: number): ValueTier {
@@ -83,8 +85,8 @@ export function getValueTier(value: number): ValueTier {
 
 export type OctagonSkinInfo = {
   id: OctagonSkin;
-  name: string;
-  subtitle: string;
+  name: LangText;
+  subtitle: LangText;
   byTier: boolean;
   useThemeAccent?: boolean;
   radar: RadarStyle;
@@ -102,8 +104,8 @@ export type OctagonSkinInfo = {
 export const octagonSkinCatalog: readonly OctagonSkinInfo[] = [
   {
     id: "tier-rpg",
-    name: "RPG Tiers",
-    subtitle: "Color by stat points (0.0 \u2013 6.0)",
+    name: { en: "RPG Tiers", vi: "Bậc RPG" },
+    subtitle: { en: "Color by stat points (0.0 \u2013 6.0)", vi: "Màu theo điểm chỉ số (0.0 \u2013 6.0)" },
     byTier: true,
     radar: "octagon",
     line: "sharp",
@@ -118,8 +120,8 @@ export const octagonSkinCatalog: readonly OctagonSkinInfo[] = [
   },
   {
     id: "paper-ink",
-    name: "Paper & Ink",
-    subtitle: "Follows active app theme accents",
+    name: { en: "Paper & Ink", vi: "Giấy & Mực" },
+    subtitle: { en: "Follows active app theme accents", vi: "Theo màu của giao diện đang dùng" },
     byTier: false,
     useThemeAccent: true,
     radar: "minimal",
@@ -135,8 +137,8 @@ export const octagonSkinCatalog: readonly OctagonSkinInfo[] = [
   },
   {
     id: "astral-gold",
-    name: "Celestial Gold",
-    subtitle: "Sunlit amber & warm radiant aura",
+    name: { en: "Celestial Gold", vi: "Vàng thiên thể" },
+    subtitle: { en: "Sunlit amber & warm radiant aura", vi: "Hổ phách rực nắng & hào quang ấm" },
     byTier: false,
     radar: "arcane",
     line: "smooth",
@@ -151,8 +153,8 @@ export const octagonSkinCatalog: readonly OctagonSkinInfo[] = [
   },
   {
     id: "cyber-neon",
-    name: "Arcane Neon",
-    subtitle: "Electric cyan & violet pulse",
+    name: { en: "Arcane Neon", vi: "Neon huyền thuật" },
+    subtitle: { en: "Electric cyan & violet pulse", vi: "Xanh điện & nhịp tím" },
     byTier: false,
     radar: "circle",
     line: "glow",
@@ -167,8 +169,8 @@ export const octagonSkinCatalog: readonly OctagonSkinInfo[] = [
   },
   {
     id: "sakura-bloom",
-    name: "Sakura Watercolor",
-    subtitle: "Soft blossom rose & plum ink",
+    name: { en: "Sakura Watercolor", vi: "Anh đào màu nước" },
+    subtitle: { en: "Soft blossom rose & plum ink", vi: "Hồng hoa nhạt & mực mận" },
     byTier: false,
     radar: "circle",
     line: "smooth",

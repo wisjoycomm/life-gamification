@@ -1,5 +1,10 @@
+import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
-import { focusRemaining, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
+import { initialState, newProfile } from "../core-engine";
+import { isMysterySeed } from "../ui/focus/garden-pcg";
+import { focusRemaining, leavingCosts, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
+import { weekOf } from "./plan";
+import { db, useStore } from "./store";
 
 test("focus pauses, grows with a note, and withers once after the strict limit", () => {
   const { select, toggle, observe, complete, abandon } = useFocusStore.getState();
@@ -20,7 +25,7 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   complete("first\nsecond");
   expect(useFocusStore.getState().history).toEqual([]);
   complete("  Shipped a patch.  ");
-  expect(useFocusStore.getState().history).toEqual([{ status: "grown", target: "PROF", note: "Shipped a patch." }]);
+  expect(useFocusStore.getState().history).toEqual([{ status: "grown", target: "PROF", note: "Shipped a patch.", minutes: 25 }]);
 
   const away = end + strictLimitMs + 2_000;
   toggle(away - 1_000);
@@ -28,11 +33,11 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   observe(away + strictLimitMs + 1, false);
   abandon(away + strictLimitMs + 2);
   expect(useFocusStore.getState().session).toBeNull();
-  expect(useFocusStore.getState().history.slice(1)).toEqual([{ status: "withered", wisDelta: -0.1 }]);
+  expect(useFocusStore.getState().history.slice(1)).toEqual([{ status: "withered", wisLost: 0 }]);
 
   toggle(away + strictLimitMs + 3);
   abandon(away + strictLimitMs + 4);
-  expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered", wisDelta: -0.1 });
+  expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered", wisLost: 0 });
   expect(useFocusStore.getState().history).toHaveLength(3);
 
   const pauseBase = away + strictLimitMs + 10_000;
@@ -97,4 +102,101 @@ test("trees accumulate session minutes across multiple sessions before maturing 
     selected,
   );
   expect(merged.activeTree.variantIndex).toBe(2);
+});
+
+test("a finished session awards Stat-XP once, respects the daily cap and counts for the week", async () => {
+  const start = Date.UTC(2026, 0, 7, 3);
+  await useStore.getState().setEngine(initialState(newProfile(new Date(start).toISOString())));
+  useFocusStore.setState({ session: null, awaySince: null });
+  useFocusStore.getState().select({ duration: 90, target: "INT" });
+  const rewards = [0, 1, 2].map((round) => {
+    const begin = start + round * 2 * 3_600_000, end = begin + 90 * 60_000;
+    useFocusStore.getState().toggle(begin);
+    useFocusStore.getState().observe(end, false);
+    useFocusStore.getState().complete("Done", end);
+    useFocusStore.getState().complete("Done", end); // No session left: ignored.
+    const outcome = useFocusStore.getState().history.at(-1);
+    return outcome?.status === "grown" ? outcome.reward : undefined;
+  });
+  // 360 at full rate, then 40 full + 200 at half, then the 600 raw cap.
+  expect(rewards).toEqual([{ xp: 360, locked: false }, { xp: 140, locked: false }, { xp: 0, locked: false }]);
+  expect(useStore.getState().engine?.profile.stats.INT).toMatchObject({ value: 1.5, xp: 0 });
+  expect(weekOf(useStore.getState().engine!, new Date(start)).focusMinutes).toEqual({ done: 270, target: 480 });
+  await expect.poll(async () => (await db.snapshot.get("main"))?.profile.stats.INT.value).toBe(1.5);
+});
+
+/** A character that can lose WIS, in a year where the rules about idle days count. */
+async function wise(at: number) {
+  const profile = newProfile(new Date(at).toISOString());
+  for (const stat of Object.values(profile.stats)) Object.assign(stat, { value: 3.4, rankCeiling: 4 });
+  await useStore.getState().setEngine(initialState({ ...profile, level: 3, peakLevel: 3 }));
+  useFocusStore.setState({ session: null, awaySince: null, history: [] });
+}
+const wis = () => useStore.getState().engine!.profile.stats.WIS.value;
+
+test("giving up costs 0.1 WIS once a day, and the screen knows it before", async () => {
+  const at = Date.UTC(2027, 0, 7, 3);
+  await wise(at);
+  const { toggle, abandon, observe } = useFocusStore.getState();
+  expect(leavingCosts(null, at)).toBe(false);
+  expect(leavingCosts(useStore.getState().engine, at)).toBe(true);
+  toggle(at);
+  abandon(at + 1000);
+  expect(leavingCosts(useStore.getState().engine, at)).toBe(false);
+  toggle(at + 2000);
+  observe(at + 3000, true);
+  observe(at + 3000 + strictLimitMs + 1, false);
+  expect(useFocusStore.getState().history).toEqual([{ status: "withered", wisLost: 0.1 }, { status: "withered", wisLost: 0 }]);
+  expect(wis()).toBe(3.3);
+});
+
+test("two open tabs report the same session once", async () => {
+  const at = Date.UTC(2027, 0, 7, 3), end = at + 25 * 60_000;
+  await wise(at);
+  const { select, toggle, observe, complete, abandon } = useFocusStore.getState();
+  select({ duration: 25, target: "INT" });
+  toggle(at);
+  toggle(at + 1000);
+  toggle(at + 2000);
+  const otherTab = useFocusStore.getState();
+  expect(otherTab.session?.id).toMatch(/^[0-9a-f-]{36}$/);
+  abandon(at + 3000);
+  useFocusStore.setState(otherTab);
+  abandon(at + 24 * 3_600_000);
+  expect(wis()).toBe(3.3);
+
+  toggle(at);
+  observe(end, false);
+  const ready = useFocusStore.getState();
+  complete("Done", end);
+  const { xp } = useStore.getState().engine!.profile.stats.INT;
+  useFocusStore.setState(ready);
+  complete("Done", end);
+  expect(xp).toBe(100);
+  expect(useStore.getState().engine!.profile.stats.INT.xp).toBe(xp);
+});
+
+test("a Mystery Seed changes the tree, keeps its minutes and is used up once", async () => {
+  const at = Date.UTC(2027, 0, 7, 3);
+  await wise(at);
+  const store = useFocusStore.getState();
+  const tree = () => useFocusStore.getState().activeTree;
+  store.selectVariant("oak", 1, 77);
+  store.setActiveTreeMinutes(60);
+  store.plantMysterySeed();
+  expect(tree()).toMatchObject({ seed: 77, variantIndex: 1 }); // There is no seed to plant.
+  const { engine, setEngine } = useStore.getState();
+  await setEngine({ ...engine!, profile: { ...engine!.profile, mysterySeeds: 2 } });
+  store.toggle(at);
+  store.plantMysterySeed();
+  expect(tree().seed).toBe(77); // Not while a session runs.
+  store.abandon(at + 1000);
+  store.plantMysterySeed();
+  expect(isMysterySeed(tree().seed)).toBe(true);
+  expect(tree()).toMatchObject({ species: "oak", grownMinutes: 60, variantIndex: undefined });
+  store.plantMysterySeed();
+  store.selectSpecies("pine");
+  store.rollTreeSeed();
+  expect(isMysterySeed(tree().seed)).toBe(true);
+  expect(useStore.getState().engine!.profile.mysterySeeds).toBe(1);
 });

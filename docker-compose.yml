@@ -1,8 +1,28 @@
+# The whole app: run `docker compose up -d --build`, then open http://localhost:3000
 services:
+  web:
+    build: ./web
+    ports:
+      # This computer only. Other devices need HTTPS: .docs/self-host-and-monetization.md, section 4.
+      - "127.0.0.1:${LIFEOS_PORT:-3000}:3000"
+    environment:
+      LIFEOS_API_URL: http://server:8080
+    depends_on:
+      server:
+        condition: service_healthy
+    restart: unless-stopped
+
   server:
     build: ./server
-    ports:
-      - "8080:8080"
+    environment:
+      # Docker's own address ranges. No port is published here, so only `web` can reach this server.
+      LIFEOS_TRUSTED_PROXIES: ${LIFEOS_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
+      # Optional: lets players link Steam.
+      STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
+      # Optional: AI for the Rank-Up Test. It needs both the key and the ID of a model, and every call costs money.
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      LIFEOS_AI_MODEL: ${LIFEOS_AI_MODEL:-}
+      LIFEOS_AI_DAILY_CALLS: ${LIFEOS_AI_DAILY_CALLS:-}
     volumes:
       - lifeos-data:/data
     restart: unless-stopped

@@ -1,9 +1,10 @@
 import { expect, it } from "vitest";
 import { MAX_STAT, STAT_KEYS, type Profile } from "../../core-engine";
-import { axisNeighbors, RADAR_ORDER, radarRadius, starterProfile, STAT_DETAILS, statXpThreshold, summarizeStats } from "./status-data";
+import { rustReport } from "./rust-report";
+import { axisNeighbors, RADAR_ORDER, radarRadius, sampleProfile, STAT_DETAILS, statXpThreshold, summarizeStats } from "./status-data";
 
 it("keeps engine axis order, tenths, bottleneck and the next anti-imbalance gate", () => {
-  const { axes, lowest, sum, ready, nextLevel, targetSum } = summarizeStats(starterProfile);
+  const { axes, lowest, sum, ready, nextLevel, targetSum } = summarizeStats(sampleProfile);
   expect(axes.map(({ key }) => key)).toEqual(["STR", "END", "DEX", "INT", "WIS", "PROF", "CHA", "SOUL"]);
   expect(lowest.key).toBe("CHA");
   expect(sum).toBe(20);
@@ -25,9 +26,9 @@ it("maps radar radius from -1.0 center to 5.0 outer ring with breakout up to 6.0
 
 it("does not mark stats at max ceiling 6 as rank-up ready", () => {
   const maxed: Profile = {
-    ...starterProfile,
+    ...sampleProfile,
     stats: Object.fromEntries(
-      STAT_KEYS.map((key) => [key, { ...starterProfile.stats[key], value: 6, rankCeiling: MAX_STAT, rankLocked: true }]),
+      STAT_KEYS.map((key) => [key, { ...sampleProfile.stats[key], value: 6, rankCeiling: MAX_STAT, rankLocked: true }]),
     ) as Profile["stats"],
   };
   expect(summarizeStats(maxed).ready).toEqual([]);
@@ -49,7 +50,23 @@ it("computes XP thresholds per band and provides details for all 8 stats", () =>
   expect(statXpThreshold(3.5)).toBe(150);
   expect(statXpThreshold(5.2)).toBe(200);
   for (const key of STAT_KEYS) {
-    expect(STAT_DETAILS[key].name.length).toBeGreaterThan(0);
+    expect(STAT_DETAILS[key].name.en.length).toBeGreaterThan(0);
     expect(STAT_DETAILS[key].links.length).toBeGreaterThan(0);
   }
+});
+
+it("shows what each stat is worth in a fight", () => {
+  const { combat } = summarizeStats(sampleProfile);
+  expect(STAT_KEYS.map((key) => STAT_DETAILS[key].combatLabel(combat).en)).toEqual(["Phys ATK 250", "Max HP 280", "Evasion 22%",
+    "Magic ATK 300", "Resist 24%", "Crit 29%", "Party Aura 1.7%", "Ultimate Gauge +35%"]);
+});
+
+it("tells what idle days took and what goes next", () => {
+  const after = structuredClone(sampleProfile);
+  expect(rustReport(sampleProfile, after)).toEqual({ changes: [], soon: [] });
+  const before = structuredClone(sampleProfile);
+  before.stats.END.xp = 40;
+  Object.assign(after.stats.STR, { value: 2.3, rustState: "rusty" });
+  after.stats.DEX.rustState = "warning";
+  expect(rustReport(before, after)).toEqual({ changes: ["STR 2.5 \u2192 2.3", "END -40 XP"], soon: ["DEX"] });
 });
