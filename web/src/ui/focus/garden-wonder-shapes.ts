@@ -11,22 +11,8 @@ function rotateAround(px: number, py: number, ox: number, oy: number, angle: num
   return [ox + dx * cos - dy * sin, oy + dx * sin + dy * cos];
 }
 
-export function wonderWorldPoint(
-  attach: TreeWonder["attach"],
-  lx: number,
-  ly: number,
-  pivotX: number,
-  pivotY: number,
-  trunkRot: number,
-  crownRot: number,
-): [number, number] {
-  let px = lx;
-  let py = ly;
-  if (attach === "crown") {
-    [px, py] = rotateAround(px, py, pivotX, pivotY, crownRot);
-  }
-  return rotateAround(px, py, 0, 0, trunkRot);
-}
+/** Where a point of the tree is while the wind bends it. */
+export const wonderWorldPoint = (x: number, y: number, trunkRot: number) => rotateAround(x, y, 0, 0, trunkRot);
 
 function drawTinyBird(
   g: Graphics,
@@ -90,15 +76,12 @@ export function drawAnimatedTreeWonder(
   windVal: number,
   gustVal: number,
   seedOffset: number,
-  pivotX: number,
-  pivotY: number,
   trunkRot: number,
-  crownRot: number,
 ) {
   const s = wonder.scale * pop;
   const x = wonder.x;
   const y = wonder.y;
-  const [wx, wy] = wonderWorldPoint(wonder.attach, x, y, pivotX, pivotY, trunkRot, crownRot);
+  const [wx, wy] = wonderWorldPoint(x, y, trunkRot);
 
   if (wonder.kind === "glow_mushrooms") {
     const loop = evalGlowMushroomsCycle(timeSec, seedOffset);
@@ -406,7 +389,7 @@ export function drawAnimatedTreeWonder(
     anchorG.moveTo(bMidX, bMidY).lineTo(slipTopX, slipTopY).stroke({ color: 0xd6d3d1, width: 0.7 * s, alpha: 0.9 });
     anchorG.moveTo(slipTopX, slipTopY).lineTo(slipBotX, slipBotY).stroke({ color: wonder.accent, width: Math.max(1.6, 2.2 * s), alpha: 0.92 });
     if (loop.ringPulse > 0.05) {
-      const [ringX, ringY] = wonderWorldPoint(wonder.attach, bx, by + 2.2 * s, pivotX, pivotY, trunkRot, crownRot);
+      const [ringX, ringY] = wonderWorldPoint(bx, by + 2.2 * s, trunkRot);
       actorG
         .circle(ringX, ringY, (4.2 + loop.ringPulse * 11) * s)
         .stroke({ color: wonder.color, width: 0.85 * s, alpha: (1 - loop.ringPulse) * 0.45 });

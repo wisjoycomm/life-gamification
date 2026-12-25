@@ -11,22 +11,22 @@ export type FocusTarget = "INT" | "PROF";
 export const strictLimitMs = 25_000;
 export const focusNoteLimit = 240;
 
+/** A finished session that fed a tree. */
+export type TreeSession = { at: number; minutes: number; note: string };
+
 export type ActiveTree = {
   seed: number;
   species: TreeSpecies;
   variantIndex?: number;
   grownMinutes: number;
   targetMinutes: number;
+  /** Oldest first. Trees planted before the app kept this list have none, or only the later sessions. */
+  sessions?: TreeSession[];
+  /** The last session was given up. The minutes stay, and the next session brings the tree back. */
+  withered?: true;
 };
 
-export type MatureTreeRecord = {
-  seed: number;
-  species: TreeSpecies;
-  variantIndex?: number;
-  grownMinutes: number;
-  targetMinutes: number;
-  completedAt: number;
-};
+export type MatureTreeRecord = Omit<ActiveTree, "withered"> & { completedAt: number };
 
 type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number } | { status: "ready" }) & {
   /** Names the one action that ends this session, so two open tabs cannot report it twice. Older sessions have none. */
@@ -50,9 +50,9 @@ type FocusData = {
 
 interface FocusStore extends FocusData {
   select: (selection: Partial<Pick<FocusData, "duration" | "target">>) => void;
+  /** Changes the seed in the ground. A tree with roots stays what it is, and the choice is for the next one. */
   selectSpecies: (choice: TreeSpecies | "auto") => void;
   selectVariant: (species: TreeSpecies, variantIndex: number, seed?: number) => void;
-  rollTreeSeed: () => void;
   /** Uses up a Mystery Seed: the tree keeps its minutes and gets a form and colors that nothing else gives. */
   plantMysterySeed: () => void;
   setActiveTreeMinutes: (minutes: number) => void;
@@ -62,16 +62,16 @@ interface FocusStore extends FocusData {
   complete: (note: string, now?: number) => void;
 }
 
-function createActiveTree(species?: TreeSpecies, seed?: number): ActiveTree {
-  const resolved = species ?? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id;
-  const resolvedSeed = seed ?? Math.floor(Math.random() * 0x7fffffff) + 1;
-  return {
-    seed: resolvedSeed,
-    species: resolved,
-    grownMinutes: 0,
-    targetMinutes: getSpeciesGrowthMinutes(resolved),
-  };
+const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id : choice;
+
+/** `minutes` come from the tree before it. They never fill a whole tree. */
+function createActiveTree(species: TreeSpecies, seed = Math.floor(Math.random() * 0x7fffffff) + 1, minutes = 0): ActiveTree {
+  const targetMinutes = getSpeciesGrowthMinutes(species);
+  return { seed, species, grownMinutes: Math.min(minutes, targetMinutes - 1), targetMinutes, sessions: [] };
 }
+
+/** Whether a session of its own has fed the tree. From then on it keeps its species until it is grown. */
+export const isRooted = ({ sessions, grownMinutes }: ActiveTree) => sessions ? sessions.length > 0 : grownMinutes > 0;
 
 export function focusRemaining({ session, duration }: Pick<FocusData, "session" | "duration">, now: number): number {
   if (session?.status === "running") return Math.max(0, session.endsAt - now);
@@ -100,7 +100,10 @@ function wither(state: FocusData, now: number) {
   const wis = () => useStore.getState().engine?.profile.stats.WIS.value ?? 0;
   const before = wis();
   act({ kind: "focus_abandon" }, new Date(now), state.session?.id);
-  return settle(state, { status: "withered", wisLost: Math.round((before - wis()) * 10) / 10 });
+  return {
+    ...settle(state, { status: "withered", wisLost: Math.round((before - wis()) * 10) / 10 }),
+    activeTree: { ...state.activeTree, withered: true as const },
+  };
 }
 
 function advance(state: FocusData, now: number) {
@@ -146,6 +149,8 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
         variantIndex: typeof rawActive.variantIndex === "number" ? rawActive.variantIndex : undefined,
         grownMinutes: Math.max(0, Math.min(targetMinutes, Number(rawActive.grownMinutes) || 0)),
         targetMinutes,
+        sessions: Array.isArray(rawActive.sessions) ? rawActive.sessions : undefined,
+        withered: rawActive.withered,
       }
     : currentState.activeTree;
   return {
@@ -171,22 +176,12 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   justMatured: null,
   select: (selection) => { if (!get().session) set(selection); },
   selectSpecies: (choice) => {
-    const state = get();
-    if (state.session) return;
-    const nextSpecies: TreeSpecies = choice === "auto"
-      ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id
-      : choice;
-    const nextTarget = getSpeciesGrowthMinutes(nextSpecies);
-    set({
+    const { session, activeTree } = get();
+    if (session) return;
+    set(isRooted(activeTree) ? { preferredSpecies: choice } : {
       preferredSpecies: choice,
       justMatured: null,
-      activeTree: {
-        ...state.activeTree,
-        species: nextSpecies,
-        variantIndex: undefined,
-        targetMinutes: nextTarget,
-        grownMinutes: Math.min(state.activeTree.grownMinutes, Math.max(0, nextTarget - 1)),
-      },
+      activeTree: createActiveTree(pickSpecies(choice), activeTree.seed, activeTree.grownMinutes),
     });
   },
   selectVariant: (species, variantIndex, seed) => {
@@ -206,43 +201,13 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
       },
     });
   },
-  rollTreeSeed: () => {
-    const state = get();
-    if (state.session) return;
-    // A tree from a Mystery Seed stays one.
-    const nextSeed = isMysterySeed(state.activeTree.seed) ? rollMysterySeed() : Math.floor(Math.random() * 0x7fffffff) + 1;
-    if (state.justMatured) {
-      const nextSpecies = state.preferredSpecies === "auto"
-        ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id
-        : state.preferredSpecies;
-      set({
-        justMatured: null,
-        activeTree: createActiveTree(nextSpecies, nextSeed),
-      });
-      return;
-    }
-    const nextSpecies = state.activeTree.grownMinutes === 0 && state.preferredSpecies === "auto"
-      ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id
-      : state.activeTree.species;
-    const nextTarget = getSpeciesGrowthMinutes(nextSpecies);
-    set({
-      activeTree: {
-        ...state.activeTree,
-        seed: nextSeed,
-        species: nextSpecies,
-        variantIndex: undefined,
-        targetMinutes: nextTarget,
-        grownMinutes: Math.min(state.activeTree.grownMinutes, Math.max(0, nextTarget - 1)),
-      },
-    });
-  },
   plantMysterySeed: () => {
     const { session, activeTree } = get();
     const seeds = () => useStore.getState().engine?.profile.mysterySeeds ?? 0;
     const before = seeds();
     if (session || isMysterySeed(activeTree.seed)) return;
     act({ kind: "seed_plant" });
-    if (seeds() < before) set({ justMatured: null, activeTree: { ...activeTree, seed: rollMysterySeed(), variantIndex: undefined } });
+    if (seeds() < before) set({ justMatured: null, activeTree: { ...activeTree, seed: rollMysterySeed(), variantIndex: undefined, withered: undefined } });
   },
   setActiveTreeMinutes: (minutes) => {
     const state = get();
@@ -264,7 +229,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
         ...(session?.status === "running" ? { status: "paused", remaining } : { status: "running", endsAt: now + remaining }),
       },
       awaySince: null,
-      justMatured: session ? state.justMatured : null,
+      ...(session ? {} : { justMatured: null, activeTree: { ...state.activeTree, withered: undefined } }),
     });
   },
   observe: (now, away) => {
@@ -288,32 +253,21 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
       status: "grown", target: state.target, note, minutes: state.duration,
       reward: rewardSession(state.target, state.duration, now, state.session.id),
     };
-    const nextMinutes = state.activeTree.grownMinutes + state.duration;
-    if (nextMinutes >= state.activeTree.targetMinutes) {
-      const matured: MatureTreeRecord = {
-        seed: state.activeTree.seed,
-        species: state.activeTree.species,
-        variantIndex: state.activeTree.variantIndex,
-        grownMinutes: state.activeTree.targetMinutes,
-        targetMinutes: state.activeTree.targetMinutes,
-        completedAt: now,
-      };
-      const nextSpecies = state.preferredSpecies === "auto"
-        ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id
-        : state.preferredSpecies;
+    const { seed, species, variantIndex, targetMinutes, sessions = [] } = state.activeTree;
+    const minutes = state.activeTree.grownMinutes + state.duration;
+    const fed = { seed, species, variantIndex, targetMinutes, sessions: [...sessions, { at: now, minutes: state.duration, note }] };
+    if (minutes >= targetMinutes) {
+      const matured: MatureTreeRecord = { ...fed, grownMinutes: targetMinutes, completedAt: now };
       set({
         ...settle(state, outcome),
         forest: [...state.forest, matured],
         justMatured: matured,
-        activeTree: createActiveTree(nextSpecies),
+        // What the grown tree did not need feeds the next seed.
+        activeTree: createActiveTree(pickSpecies(state.preferredSpecies), undefined, minutes - targetMinutes),
       });
       return;
     }
-    set({
-      ...settle(state, outcome),
-      justMatured: null,
-      activeTree: { ...state.activeTree, grownMinutes: nextMinutes },
-    });
+    set({ ...settle(state, outcome), justMatured: null, activeTree: { ...fed, grownMinutes: minutes } });
   },
 }), {
   name: "lifeos-focus",

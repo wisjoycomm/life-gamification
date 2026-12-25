@@ -1,27 +1,36 @@
-import type { Application, Container, Graphics, Sprite } from "pixi.js";
+import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { Lang } from "../../core-engine/text";
 import { clamp, readThemePalette } from "./garden-palette";
 import { computeCelestial, GARDEN_BIOMES, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
 import { createGrassFieldMesh, type GrassFieldMeshHandle } from "./grass-shader";
+import { createLeafStamps } from "./leaf-stamps";
+import { createTreeArt } from "./tree-art";
+import { createTreeStill } from "./tree-still";
 import type { FallingBody } from "./wonder-loops";
+
+/** A grown tree in the forest behind the one of the session. */
+export type ForestTree = { seed: number; species: TreeSpecies; variantIndex?: number };
 
 export type GardenState = {
   lang: Lang;
   progress: number;
-  grown: number;
-  grownSeeds: readonly number[];
-  grownSpecies?: readonly TreeSpecies[];
+  /** The grown trees, the oldest first. */
+  forest: readonly ForestTree[];
   seed: number;
-  species: TreeSpecies | "auto";
+  species: TreeSpecies;
   preferredSpecies?: TreeSpecies | "auto";
+  /** The tree already lives from sessions of its own, so another seed is for the tree after it. */
+  rooted?: boolean;
   variantIndex?: number;
   biome: GardenBiome;
   withered: boolean;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
+  /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
+  closeUp?: boolean;
   windActive?: boolean;
   target: "INT" | "PROF";
   hourOverride?: number | null;
@@ -33,7 +42,6 @@ export type GardenState = {
 export type GardenSceneCallbacks = {
   onUnavailable?: () => void;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
-  onRollSeed?: () => void;
   onSelectBiome?: (biome: GardenBiome) => void;
   onPopupChange?: (open: boolean) => void;
 };
@@ -46,25 +54,13 @@ export const HERO_Y = 183;
 
 type CloudState = { g: Graphics; sprite: Sprite | null; x: number; y: number; speed: number; scale: number; lobes: number; idx: number };
 
-type CanopySpriteEntry = {
-  sprite: Sprite;
-  baseColor: number;
-  baseAlpha: number;
-  baseScaleX: number;
-  baseScaleY: number;
-  baseX: number;
-  baseY: number;
-  baseRot: number;
-  appearM: number;
-  isBlossom: boolean;
-  shedRecovery: number;
-  regrowDelay: number;
-};
-
-type Companion = { root: Container; swayOffset: number; swayAmp: number };
+/** A tree of the forest. Its picture is made once, by `draw`, and then kept under `key`. */
+type Companion = { sprite: Sprite; key: string; draw: () => Texture; swayOffset: number; swayAmp: number };
 
 type Mote = { g: Graphics; x: number; y: number; vy: number; phase: number; amp: number; scale: number };
 
+/** So many leaves drift by themselves. The others come off when a dry tree is shaken. */
+export const LOOSE_LEAVES = 8;
 type LeafParticle = { g: Graphics; x: number; y: number; vx: number; vy: number; spin: number; active: boolean; life: number };
 
 type Bird = { g: Graphics; x: number; y: number; speed: number; phase: number; scale: number };
@@ -73,7 +69,7 @@ export type HitRect = { x: number; y: number; w: number; h: number };
 
 type Pixi = Pick<
   typeof import("pixi.js"),
-  "Container" | "Filter" | "Geometry" | "Graphics" | "Matrix" | "Mesh" | "Shader" | "Sprite" | "Text" | "Texture" | "defaultFilterVert"
+  "Container" | "Filter" | "Geometry" | "Graphics" | "Mesh" | "Rectangle" | "Shader" | "Sprite" | "Text" | "Texture" | "defaultFilterVert"
 >;
 
 export function currentHour(state: GardenState): number {
@@ -85,12 +81,12 @@ export function currentHour(state: GardenState): number {
 }
 
 export function targetMaturity(state: GardenState): number {
-  if (state.withered) return 0.55;
-  return clamp(state.progress, 0, 1);
+  // A seed whose first session was given up shows the shoot that died.
+  return clamp(state.progress, state.withered ? 0.06 : 0, 1);
 }
 
 export function targetGhostAlpha(state: GardenState): number {
-  return !state.hasSession && !state.withered && state.progress < 0.04 ? 0.18 : 0;
+  return !state.hasSession && !state.withered && state.progress < 0.04 ? 0.2 : 0;
 }
 
 /** What changes while the garden runs. It exists before PixiJS is loaded, so an early update or tap is not lost. */
@@ -100,7 +96,7 @@ export function startingValues(state: GardenState) {
     state,
     palette: readThemePalette(),
     cachedTreeKey: "",
-    cachedTree: generateProceduralTree(state.seed, { species: state.species === "auto" ? undefined : state.species, variantIndex: state.variantIndex }),
+    cachedTree: generateProceduralTree(state.seed, { species: state.species, variantIndex: state.variantIndex }),
     cachedMeadow: generateMeadowLayout(state.seed),
 
     // Growth, 0 to 1: `visualM` moves to `targetM`.
@@ -108,6 +104,7 @@ export function startingValues(state: GardenState) {
     targetM: visualM,
     lastDrawnM: -1,
     lastDrawnStateKey: "",
+    lastForest: null as readonly ForestTree[] | null,
     lastHasSession: state.hasSession,
     lastZenMode: Boolean(state.zenMode),
     lastWindActive: Boolean(state.windActive),
@@ -129,35 +126,33 @@ export function startingValues(state: GardenState) {
     currentHorizonColor: 0xe4d6bc,
     currentHorizonStrength: 0.16,
     currentSkyStops: [0x0f172a, 0x1e293b, 0x334155, 0x475569] as readonly [number, number, number, number],
-    currentCrownPivotX: 0,
-    currentCrownPivotY: -12,
     currentBarkShadow: 0x452b20,
     currentBarkHi: 0x7c533e,
-    currentTreeScale: 1,
     currentNightFactor: 0,
     currentNightShade: 0,
     currentMistShift: 0,
     currentWindVal: 0,
 
     clouds: [] as CloudState[],
-    canopyLeafSprites: [] as CanopySpriteEntry[],
     grassGraphics: [] as Graphics[],
     companions: [] as Companion[],
+    forestPictures: new Map<string, Texture>(),
+    ghostSpecies: null as TreeSpecies | null,
     dynamicFalls: [] as FallingBody[],
     /** Fruit and flowers that were shaken off: index and seconds until they are back. */
     knockedAdornments: new Map<number, number>(),
-    refreshPreMatureAdornments: false,
+    /** Whether the flowers and fruit must be drawn again. On a grown tree they are in every frame. */
+    refreshAdornments: false,
 
     // The size on the page, and the buttons and the popup on it.
     viewW: W,
     viewH: H,
     activePopup: "none" as "none" | "seed" | "biome",
-    hoveredTarget: null as TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "reroll" | "close" | null,
+    hoveredTarget: null as TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "close" | null,
     triggerSeedRect: null as HitRect | null,
     triggerBiomeRect: null as HitRect | null,
     popupRect: null as HitRect | null,
     closeRect: null as HitRect | null,
-    rerollRect: null as HitRect | null,
     slotRects: [] as ({ id: TreeSpecies | "auto" } & HitRect)[],
     biomeRects: [] as ({ id: GardenBiome } & HitRect)[],
   };
@@ -165,7 +160,7 @@ export function startingValues(state: GardenState) {
 
 /** Every layer of the picture, in the order in which they lie on each other. The names that end in G are drawings. */
 export function buildLayers(
-  { Container, Filter, Geometry, Graphics, Matrix, Mesh, Shader, Sprite, Text, Texture, defaultFilterVert }: Pixi,
+  { Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert }: Pixi,
   stage: Container,
   state: GardenState,
   resolution: number,
@@ -195,8 +190,6 @@ export function buildLayers(
   const farHillsG = new Graphics();
   const horizonMistG = new Graphics();
   const farForestLayer = new Container();
-  const farForestG = new Graphics();
-  farForestLayer.addChild(farForestG);
   const midHillsG = new Graphics();
   const waterFxG = new Graphics();
   const companionsLayer = new Container();
@@ -219,48 +212,27 @@ export function buildLayers(
 
   const heroTree = new Container();
   heroTree.position.set(HERO_X, HERO_Y);
-  const ghostLayer = new Container();
-  const ghostG = new Graphics();
-  ghostLayer.addChild(ghostG);
-  ghostLayer.alpha = targetGhostAlpha(state);
+  const stamps = createLeafStamps({ Texture });
+  const art = createTreeArt({ Container, Graphics, Sprite }, stamps);
+  // Stands outside the scene. The forest takes its pictures of it.
+  const still = createTreeStill({ Container, Graphics, Rectangle, Sprite }, stamps);
+  const ghost = new Sprite();
+  ghost.alpha = targetGhostAlpha(state);
   const heroShadow = new Graphics();
+  const soilG = new Graphics();
 
   const treeBody = new Container();
-  const trunkBaseG = new Graphics();
   const wondersGroundG = new Graphics();
   const wondersTrunkG = new Graphics();
-  const crownRig = new Container();
-  const canopyBack = new Container();
-  const canopyBackG = new Graphics();
-  canopyBack.addChild(canopyBackG);
-  const canopyMid = new Container();
-  const canopyMidG = new Graphics();
-  canopyMid.addChild(canopyMidG);
-  const boughsG = new Graphics();
-  const twigsLayer = new Container();
-  const twigsG = new Graphics();
-  const tendrilsLayer = new Container();
-  const tendrilsG = new Graphics();
-  tendrilsLayer.addChild(tendrilsG);
-  twigsLayer.addChild(twigsG);
-  const canopyFront = new Container();
-  const canopyFrontG = new Graphics();
-  canopyFront.addChild(canopyFrontG);
-  const canopySun = new Container();
-  const canopySunG = new Graphics();
-  canopySun.addChild(canopySunG);
-  const blossoms = new Container();
   const blossomsG = new Graphics();
-  blossoms.addChild(blossomsG);
   const wondersCrownG = new Graphics();
   const rootForegroundG = new Graphics();
   const sparklesG = new Graphics();
   const wonderActorsG = new Graphics();
 
-  crownRig.addChild(canopyMid, tendrilsLayer, canopyFront, canopySun, blossoms, wondersCrownG);
-  treeBody.addChild(canopyBack, trunkBaseG, boughsG, twigsLayer, wondersGroundG, wondersTrunkG, crownRig);
+  treeBody.addChild(art.back, art.wood, wondersGroundG, wondersTrunkG, art.sprouts, art.crown, blossomsG, wondersCrownG);
   if (treeLighting) treeBody.filters = [treeLighting.filter];
-  heroTree.addChild(heroShadow, ghostLayer, treeBody, rootForegroundG, sparklesG, wonderActorsG);
+  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -297,12 +269,14 @@ export function buildLayers(
       fill: 0x57534e,
     },
   });
-  const rerollText = new Text({
+  const seedNoteText = new Text({
     style: {
-      fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+      fontFamily: "system-ui, -apple-system, sans-serif",
       fontSize: 10,
-      fontWeight: "700",
-      fill: 0x1c1917,
+      lineHeight: 13,
+      fill: 0x57534e,
+      align: "center",
+      wordWrap: true,
     },
   });
   const seedSlotTexts = ["auto", ...TREE_SPECIES].map(() => ({
@@ -331,7 +305,7 @@ export function buildLayers(
       fill: 0x1c1917,
     },
   }));
-  seedTrayLayer.addChild(trayBgG, popupHeaderText, closeText, rerollText);
+  seedTrayLayer.addChild(trayBgG, popupHeaderText, closeText, seedNoteText);
   for (const st of seedSlotTexts) seedTrayLayer.addChild(st.title, st.sub);
   for (const bt of biomeSlotTexts) seedTrayLayer.addChild(bt);
   stage.addChild(seedTrayLayer);
@@ -356,10 +330,9 @@ export function buildLayers(
     };
   });
 
-  const leaves: LeafParticle[] = Array.from({ length: 14 }, (_, i) => {
+  const leaves: LeafParticle[] = Array.from({ length: LOOSE_LEAVES + 6 }, (_, i) => {
     const g = new Graphics();
     particlesLayer.addChild(g);
-    const ambient = i < 8;
     return {
       g,
       x: 40 + i * 32,
@@ -367,20 +340,19 @@ export function buildLayers(
       vx: 11 + (i % 3) * 5,
       vy: 12 + (i % 4) * 3.5,
       spin: i * 0.7,
-      active: ambient,
-      life: ambient ? 1 : 0,
+      active: false,
+      life: 0,
     };
   });
 
   return {
-    pixi: { Container, Graphics, Matrix, Sprite },
-    scene, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
-    farHillsG, horizonMistG, farForestLayer, farForestG, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
-    backGrassG, heroTree, ghostLayer, ghostG, heroShadow, treeBody, trunkBaseG, wondersGroundG, wondersTrunkG, crownRig,
-    canopyBack, canopyBackG, canopyMid, canopyMidG, boughsG, twigsLayer, twigsG, tendrilsLayer, tendrilsG, canopyFront,
-    canopyFrontG, canopySun, canopySunG, blossoms, blossomsG, wondersCrownG, rootForegroundG, sparklesG, wonderActorsG,
+    pixi: { Graphics, Sprite, Texture },
+    scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
+    farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
+    backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
+    rootForegroundG, sparklesG, wonderActorsG,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
-    seedTrayLayer, trayBgG, popupHeaderText, closeText, rerollText, seedSlotTexts, biomeSlotTexts, birds, motes, leaves,
+    seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts, birds, motes, leaves,
   };
 }
 

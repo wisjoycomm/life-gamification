@@ -1,5 +1,5 @@
 import type { Sprite } from "pixi.js";
-import { rebuildCompanions } from "./garden-forest";
+import { growForest, placeForest } from "./garden-forest";
 import { drawGround } from "./garden-ground";
 import { drawHills } from "./garden-hills";
 import {
@@ -16,11 +16,12 @@ import {
   swayTree,
 } from "./garden-motion";
 import { clamp, PALETTES, readThemePalette } from "./garden-palette";
-import { computeCelestial, computeMoonPhase, generateMeadowLayout, generateProceduralTree, type CelestialState } from "./garden-pcg";
+import { COLOR_SHOWS, computeCelestial, computeMoonPhase, generateMeadowLayout, generateProceduralTree, type CelestialState } from "./garden-pcg";
 import {
   buildLayers,
   currentHour,
   H,
+  HERO_X,
   HERO_Y,
   startingValues,
   targetGhostAlpha,
@@ -34,6 +35,7 @@ import { drawSky } from "./garden-sky";
 import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
 import { drawAnimatedWonders } from "./garden-wonders";
+import { crownSize } from "./tree-crown";
 
 export type GardenController = {
   update: (next: GardenState) => void;
@@ -79,7 +81,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
   };
 
   async function init() {
-    const { Application, Container, Filter, Geometry, Graphics, Matrix, Mesh, Shader, Sprite, Text, Texture, defaultFilterVert } = await import("pixi.js");
+    const { Application, Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert } = await import("pixi.js");
     await import("pixi.js/unsafe-eval");
     if (disposed) return;
 
@@ -110,7 +112,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     // The same object as `live`, now with the layers.
     const mounted: Garden = Object.assign(
       live,
-      buildLayers({ Container, Filter, Geometry, Graphics, Matrix, Mesh, Shader, Sprite, Text, Texture, defaultFilterVert }, app.stage, live.state, resolution),
+      buildLayers({ Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert }, app.stage, live.state, resolution),
       {
         app,
         host,
@@ -164,8 +166,11 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       app.ticker.remove(tick);
-      for (const entry of mounted.canopyLeafSprites) entry.sprite.destroy();
-      mounted.canopyLeafSprites = [];
+      for (const picture of mounted.forestPictures.values()) picture.destroy(true);
+      if (mounted.ghostSpecies) mounted.ghost.texture.destroy(true);
+      mounted.still.destroy();
+      mounted.art.destroy();
+      mounted.stamps.destroy();
       mounted.backGrassField?.destroy();
       mounted.frontGrassField?.destroy();
       mounted.skyMesh?.destroy();
@@ -191,7 +196,12 @@ function fitScene(garden: Garden) {
   garden.viewW = w;
   garden.viewH = h;
   app.renderer.resize(w, h, resolution);
-  if (garden.state.zenMode) {
+  if (garden.state.zenMode && garden.state.closeUp) {
+    const { reach, top } = crownSize(garden.cachedTree);
+    const scale = Math.max(w / 490, Math.min((h * 0.78) / top, (w * 0.46) / reach));
+    scene.scale.set(scale);
+    scene.position.set(w / 2 - HERO_X * scale, h * 0.86 - HERO_Y * scale);
+  } else if (garden.state.zenMode) {
     const minWidthCover = w / 420;
     const scale = Math.max(minWidthCover, w < h ? (w / W) * 1.12 : Math.min((h * 0.72) / H, w / W));
     scene.scale.set(scale);
@@ -213,15 +223,12 @@ function ensurePCGForSeed(garden: Garden) {
   const nextKey = `${garden.state.seed}|${garden.state.species}|${garden.state.variantIndex ?? "auto"}`;
   if (garden.cachedTreeKey !== nextKey) {
     garden.cachedTreeKey = nextKey;
-    garden.cachedTree = generateProceduralTree(garden.state.seed, {
-      species: garden.state.species === "auto" ? undefined : garden.state.species,
-      variantIndex: garden.state.variantIndex,
-    });
+    garden.cachedTree = generateProceduralTree(garden.state.seed, { species: garden.state.species, variantIndex: garden.state.variantIndex });
     garden.cachedMeadow = generateMeadowLayout(garden.state.seed);
     garden.shakeStress = 0;
     garden.dynamicFalls = [];
     knockedAdornments.clear();
-    garden.refreshPreMatureAdornments = false;
+    if (garden.state.closeUp) fitScene(garden);
 
     for (const c of garden.clouds) {
       c.g.destroy();
@@ -263,8 +270,9 @@ function syncStaticAndState(garden: Garden) {
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
   const biome = garden.state.biome ?? "hills";
-  const stateKey = `${garden.state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${garden.state.grown}|${garden.state.grownSeeds.join(",")}|${(garden.state.grownSpecies ?? []).join(",")}`;
-  if (stateKey !== garden.lastDrawnStateKey) {
+  const stateKey = `${garden.state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}`;
+  if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
+    garden.lastForest = garden.state.forest;
     garden.palette = nextPalette;
     if (garden.lastWindActive !== Boolean(garden.state.windActive)) {
       const turnedOn = !garden.lastWindActive && Boolean(garden.state.windActive);
@@ -280,7 +288,7 @@ function syncStaticAndState(garden: Garden) {
     }
     const celestial = computeCelestial(garden.sampledHour);
     drawSkyAndBackdrop(garden, celestial);
-    rebuildCompanions(garden, celestial);
+    placeForest(garden, celestial);
     drawGhostPreview(garden);
     drawParticlesStyle(garden);
     drawSeedTray(garden);
@@ -315,8 +323,9 @@ function stepAnimation(garden: Garden, dt: number) {
 
   const left = garden.targetM - garden.visualM;
   garden.visualM = Math.abs(left) > 0.002 ? garden.visualM + left * Math.min(1, dt * 2.6) : garden.targetM;
-  garden.ghostLayer.alpha += (targetGhostAlpha(garden.state) - garden.ghostLayer.alpha) * Math.min(1, dt * 2.2);
+  garden.ghost.alpha += (targetGhostAlpha(garden.state) - garden.ghost.alpha) * Math.min(1, dt * 2.2);
   syncStaticAndState(garden);
+  growForest(garden, dt);
 
   moveSky(garden, dt);
   const breezeWave = swayTree(garden, dt, speedMul);

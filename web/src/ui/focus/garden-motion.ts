@@ -1,10 +1,12 @@
 import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
-import { computeCelestial, mulberry32 } from "./garden-pcg";
-import { H, HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
+import { COLOR_SHOWS, computeCelestial, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
+import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene";
 import { drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
-import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody, type FallingLeafShape } from "./wonder-loops";
+import { ease } from "./tree-crown";
+import { fallingShapeOf } from "./tree-still";
+import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
 
@@ -22,22 +24,13 @@ export function drawParticlesStyle(garden: Garden) {
       .fill({ color: col, alpha: 0.9 });
   }
 
-  const isSakura = garden.cachedTree.species === "blossom";
-  const leafCol = garden.state.withered ? WITHERED_COLORS.leaf : isSakura ? garden.cachedTree.colors.adornmentSecondary : garden.cachedTree.colors.foliage[2];
-  const altCol = garden.state.withered ? WITHERED_COLORS.leafDark : garden.cachedTree.colors.adornmentPrimary;
+  // Leaves in the air must not tell the color of a tree that is still a seed.
+  const tree = garden.cachedTree, known = garden.visualM >= COLOR_SHOWS, shape = known ? fallingShapeOf(tree) : "oak";
+  const [leafCol, altCol] = garden.state.withered ? [WITHERED_COLORS.leaf, WITHERED_COLORS.leafDark]
+    : known ? [tree.colors.foliage[2], tree.colors.foliage[3]] : [p.foliageMid, p.foliageLight];
   leaves.forEach((l, idx) => {
     l.g.clear();
-    drawFallingLeafShape(
-      l.g,
-      isSakura ? "petal" : garden.cachedTree.species,
-      0,
-      0,
-      2.8,
-      0,
-      idx % 3 === 0 ? altCol : leafCol,
-      altCol,
-      0.88,
-    );
+    drawFallingLeafShape(l.g, shape, 0, 0, 2.8, 0, idx % 3 === 0 ? altCol : leafCol, altCol, 0.88);
   });
 
   butterflyG.clear();
@@ -63,37 +56,29 @@ export function drawParticlesStyle(garden: Garden) {
 
 /** A tap on the tree shakes leaves, petals and fruit loose. */
 export function dropFromShake(garden: Garden) {
-  const { scene, treeBody, crownRig, knockedAdornments, leaves } = garden;
+  const { scene, art, treeBody, knockedAdornments, leaves } = garden;
   if (garden.pendingRustle) {
     const origin = garden.pendingRustle;
     garden.pendingRustle = null;
     garden.shakeStress = clamp(garden.shakeStress + 0.52, 0, 2.4);
 
-    if (!garden.state.withered && garden.canopyLeafSprites.length > 0 && garden.visualM >= 0.2) {
+    if (!garden.state.withered && art.leaves.length > 0 && garden.visualM >= 0.16) {
       const tapLocalX = origin.screenSpace
         ? (origin.normX * garden.viewW - scene.position.x) / Math.max(0.01, scene.scale.x) - HERO_X
         : 0;
       const tapLocalY = origin.screenSpace
         ? (origin.normY * garden.viewH - scene.position.y) / Math.max(0.01, scene.scale.y) - HERO_Y
-        : -52 * garden.currentTreeScale;
+        : -52 * art.scale;
       const tapRng = mulberry32(
         ((Math.round(garden.elapsed * 1000) ^ garden.cachedTree.seed ^ Math.round(tapLocalX * 17 + tapLocalY * 31)) >>> 0) || 1,
       );
 
       // Whole-canopy leaf & petal shedding: closer clusters drop much more densely, distant branches still shed lightly
       const leafMatches: Array<{ idx: number; prox: number; wx: number; wy: number }> = [];
-      for (let i = 0; i < garden.canopyLeafSprites.length; i++) {
-        const entry = garden.canopyLeafSprites[i];
-        if (entry.shedRecovery <= 0.25 || garden.visualM < entry.appearM) continue;
-        const [wx, wy] = wonderWorldPoint(
-          "crown",
-          entry.baseX,
-          entry.baseY,
-          garden.currentCrownPivotX,
-          garden.currentCrownPivotY,
-          treeBody.rotation,
-          crownRig.rotation,
-        );
+      for (let i = 0; i < art.leaves.length; i++) {
+        const leaf = art.leaves[i];
+        if (leaf.left <= 0.25) continue;
+        const [wx, wy] = wonderWorldPoint(leaf.x, leaf.y, treeBody.rotation);
         const dist = Math.hypot(wx - tapLocalX, wy - tapLocalY);
         const prox = Math.exp(-(dist * dist) / (2 * 30 * 30));
         const chance = evalShakeDropChance(dist, garden.shakeStress, "leaf");
@@ -107,29 +92,23 @@ export function dropFromShake(garden: Garden) {
       }
       for (let k = 0; k < leafMatches.length; k++) {
         const hit = leafMatches[k];
-        const entry = garden.canopyLeafSprites[hit.idx];
-        entry.shedRecovery = Math.max(0.12, entry.shedRecovery - (0.28 + 0.45 * hit.prox));
-        entry.regrowDelay = 4 + ((hit.idx * 3) % 5);
+        const leaf = art.leaves[hit.idx];
+        leaf.left = Math.max(0.12, leaf.left - (0.28 + 0.45 * hit.prox));
+        leaf.wait = 4 + ((hit.idx * 3) % 5);
         if (garden.dynamicFalls.length >= 110) garden.dynamicFalls.shift();
-        const liveTint = typeof entry.sprite.tint === "number" ? entry.sprite.tint : entry.baseColor;
-        const leafCol = entry.isBlossom
-          ? tintTreeColor(garden.cachedTree.colors.adornmentPrimary, garden.currentNightShade, garden.currentMistShift)
-          : liveTint;
-        const veinCol = lerpColor(leafCol, 0xfffbeb, 0.28);
-        const leafShape: FallingLeafShape = entry.isBlossom ? "petal" : garden.cachedTree.species;
         garden.dynamicFalls.push({
-          kind: entry.isBlossom ? "flower" : "leaf",
-          shape: leafShape,
+          kind: "leaf",
+          shape: fallingShapeOf(garden.cachedTree),
           x: hit.wx + (tapRng() - 0.5) * 3,
           y: hit.wy + (tapRng() - 0.5) * 3,
           vx: clamp((hit.wx - tapLocalX) * 0.14, -14, 14) + garden.currentWindVal * 32 + (tapRng() - 0.5) * 8,
           vy: -3 + tapRng() * 6,
-          rot: entry.baseRot,
+          rot: leaf.rot,
           vrot: (hit.idx % 2 === 0 ? 1 : -1) * (1.8 + (k % 4) * 0.45),
           groundY: 2.5 + ((hit.idx * 7) % 10) * 1.1,
-          size: (2.3 + (hit.idx % 3) * 0.45) * garden.currentTreeScale,
-          primary: leafCol,
-          secondary: veinCol,
+          size: (2.3 + (hit.idx % 3) * 0.45) * art.scale,
+          primary: leaf.sprite.tint,
+          secondary: lerpColor(leaf.sprite.tint, 0xfffbeb, 0.28),
           center: 0xfffbeb,
           phase: hit.idx * 1.13,
           age: 0,
@@ -140,7 +119,7 @@ export function dropFromShake(garden: Garden) {
       }
 
       // Whole-canopy flower & fruit detachment right from exact branch coordinates
-      if (garden.visualM >= 0.45 && garden.cachedTree.adornments.length > 0) {
+      if (garden.cachedTree.adornments.length > 0) {
         const postMatureNow = garden.visualM >= 0.995;
         const curLoopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
           ? garden.state.loopTimeOverride
@@ -162,7 +141,7 @@ export function dropFromShake(garden: Garden) {
         for (let i = 0; i < garden.cachedTree.adornments.length; i++) {
           const ad = garden.cachedTree.adornments[i];
           if (knockedAdornments.has(i) || garden.visualM < ad.appearM) continue;
-          let liveScale = clamp((garden.visualM - ad.appearM) / 0.16, 0.25, 1);
+          let liveScale = ease(ad.appearM, ad.appearM + 0.07, garden.visualM);
           let liveRot = ad.rot;
           let budMix = 0;
           if (postMatureNow) {
@@ -172,15 +151,8 @@ export function dropFromShake(garden: Garden) {
             liveRot = ad.rot + lc.rotOffset;
             budMix = lc.budMix;
           }
-          const [wx, wy] = wonderWorldPoint(
-            "crown",
-            ad.x * garden.currentTreeScale,
-            ad.y * garden.currentTreeScale,
-            garden.currentCrownPivotX,
-            garden.currentCrownPivotY,
-            treeBody.rotation,
-            crownRig.rotation,
-          );
+          const place = art.placeOf(garden.cachedTree, ad);
+          const [wx, wy] = wonderWorldPoint(place.x, place.y, treeBody.rotation);
           const dist = Math.hypot(wx - tapLocalX, wy - tapLocalY);
           const prox = Math.exp(-(dist * dist) / (2 * 26 * 26));
           const cand: AdCandidate = { i, dist, prox, wx, wy, scale: liveScale, rot: liveRot, budMix };
@@ -221,7 +193,7 @@ export function dropFromShake(garden: Garden) {
             rot: chosen.rot,
             vrot: swayDir * (ad.kind === "fruit" ? 1.1 : 2.6),
             groundY: 2.5 + ((chosen.i * 5) % 9) * 1.1,
-            size: Math.max(1.8, ad.r * garden.currentTreeScale * chosen.scale),
+            size: Math.max(1.8, ad.r * art.scale * chosen.scale),
             primary: colA,
             secondary: colB,
             center: colC,
@@ -233,11 +205,11 @@ export function dropFromShake(garden: Garden) {
           });
         }
       }
-    } else {
+    } else if (garden.visualM >= COLOR_SHOWS) {
       const tapSceneX = origin.normX * W;
       const tapSceneY = origin.normY * H;
       let spawned = 0;
-      for (let i = 8; i < leaves.length && spawned < 6; i++) {
+      for (let i = LOOSE_LEAVES; i < leaves.length && spawned < 6; i++) {
         const leaf = leaves[i];
         if (!leaf.active) {
           leaf.active = true;
@@ -255,22 +227,17 @@ export function dropFromShake(garden: Garden) {
 
 /** Lost leaves and fruit come back. */
 export function regrow(garden: Garden, loopDt: number) {
-  const { knockedAdornments } = garden;
-  // Canopy regrowth & knocked fruit/flower recovery scaled by loop speed
-  for (let i = 0; i < garden.canopyLeafSprites.length; i++) {
-    const entry = garden.canopyLeafSprites[i];
-    if (entry.regrowDelay > 0) {
-      entry.regrowDelay = Math.max(0, entry.regrowDelay - loopDt);
-    } else if (entry.shedRecovery < 1) {
-      entry.shedRecovery = Math.min(1, entry.shedRecovery + loopDt / 22);
-    }
+  const { art, knockedAdornments } = garden;
+  for (const leaf of art.leaves) {
+    if (leaf.wait > 0) leaf.wait = Math.max(0, leaf.wait - loopDt);
+    else if (leaf.left < 1) leaf.left = Math.min(1, leaf.left + loopDt / 22);
   }
   if (knockedAdornments.size > 0) {
     for (const [adIdx, rem] of knockedAdornments) {
       const nextRem = rem - loopDt;
       if (nextRem <= 0) {
         knockedAdornments.delete(adIdx);
-        garden.refreshPreMatureAdornments = true;
+        garden.refreshAdornments = true;
       } else {
         knockedAdornments.set(adIdx, nextRem);
       }
@@ -327,29 +294,28 @@ export function moveSky(garden: Garden, dt: number) {
 
 /** Returns the strength of the breeze, for all that sways with the tree. */
 export function swayTree(garden: Garden, dt: number, speedMul: number) {
-  const { treeBody, crownRig, twigsLayer, tendrilsLayer, canopyBack, canopyMid, canopyFront, canopySun, blossoms } = garden;
+  const { treeBody, art } = garden;
   const windActive = Boolean(garden.state.windActive);
   const motionScale = motionScaleOf(garden);
 
-  // Cohesive skeleton sway: unified hierarchy pivot so branches, twigs, and leaves stay 100% connected
+  // The whole tree bends from its foot, so that branches and leaves stay together.
   const windBoost = windActive ? 1.65 : garden.state.zenMode ? 0.78 : 1.05;
   const breezeWave = (0.82 + 0.48 * Math.sin(garden.elapsed * 0.58)) * windBoost * motionScale;
   const wind = (Math.sin(garden.elapsed * 1.45) * 0.036 + Math.sin(garden.elapsed * 2.8) * 0.014) * breezeWave + Math.sin(garden.elapsed * 11) * garden.gust * 0.05;
   garden.currentWindVal = wind;
   treeBody.rotation = wind * 0.34;
-  crownRig.rotation = 0;
-  twigsLayer.rotation = 0;
-  tendrilsLayer.rotation = 0;
-  canopyBack.rotation = 0;
-  canopyMid.rotation = 0;
-  canopyFront.rotation = 0;
-  canopySun.rotation = 0;
-  blossoms.rotation = 0;
 
-  // Local per-cluster rustle around each sprite's own anchor without detaching from branches
-  for (let i = 0; i < garden.canopyLeafSprites.length; i++) {
-    const entry = garden.canopyLeafSprites[i];
-    entry.sprite.rotation = entry.baseRot + Math.sin(garden.elapsed * 2.9 + i * 0.91) * (0.04 + Math.abs(wind) * 0.75);
+  // On top of that each clump nods, its leaves tremble, and the twigs of a willow swing behind the wind.
+  const nod = (0.3 + garden.gust * 0.7) * breezeWave;
+  art.clumps.forEach(({ view, x, y, r }, i) => {
+    const swing = Math.sin(garden.elapsed * 1.7 + i * 1.9) * nod;
+    view.position.set(x + swing, y + Math.cos(garden.elapsed * 1.3 + i * 2.3) * nod * 0.5);
+    view.rotation = swing / Math.max(12, r);
+  });
+  const tremble = 0.03 + Math.abs(wind) * 0.6;
+  art.leaves.forEach(({ sprite, rot }, i) => { sprite.rotation = rot + Math.sin(garden.elapsed * 2.9 + i * 0.91) * tremble; });
+  for (const { sprite, phase, length } of art.strands) {
+    sprite.rotation = -wind * 1.5 - Math.sin(garden.elapsed * 2.1 + phase) * (2.4 + garden.gust * 5) / Math.max(24, length);
   }
 
   const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
@@ -403,7 +369,7 @@ export function swayForestAndGrass(garden: Garden, breezeWave: number) {
 
   farForestLayer.x = Math.sin(garden.elapsed * 0.85) * 0.7 * motionScale;
   for (const comp of garden.companions) {
-    comp.root.rotation = Math.sin(garden.elapsed * 1.15 + comp.swayOffset) * comp.swayAmp * breezeWave + Math.sin(garden.elapsed * 9 + comp.swayOffset) * garden.gust * 0.04;
+    comp.sprite.rotation = Math.sin(garden.elapsed * 1.15 + comp.swayOffset) * comp.swayAmp * breezeWave + Math.sin(garden.elapsed * 9 + comp.swayOffset) * garden.gust * comp.swayAmp;
   }
 
   // Pinned-root vertex-shader wind bend (only stems & tips sway; roots stay fixed on ground)
@@ -501,35 +467,30 @@ export function moveParticles(garden: Garden, dt: number) {
     m.g.alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(garden.elapsed * 2.2 + m.phase));
   }
 
-  const leafWindMul = garden.state.windActive ? 1.85 : garden.state.zenMode ? 0.55 : 1.0;
-  leaves.forEach((l, idx) => {
-    if (idx >= 6 && idx < 8) {
-      l.active = Boolean(garden.state.windActive);
+  // The larger the crown, the more leaves come off. A seed has none to lose: only a strong wind brings some along.
+  const { clumps } = garden.art, windActive = Boolean(garden.state.windActive), wind = windActive ? 1.85 : garden.state.zenMode ? 0.55 : 1;
+  const count = windActive ? LOOSE_LEAVES : garden.visualM < COLOR_SHOWS ? 0 : Math.ceil(6 * garden.visualM);
+  leaves.forEach((l, i) => {
+    const loose = i < LOOSE_LEAVES;
+    if (!l.active && i < count && garden.elapsed > i * 1.4) {
+      l.active = true;
+      const clump = clumps[Math.floor(garden.elapsed * 7 + i * 5) % Math.max(1, clumps.length)];
+      [l.x, l.y] = !clump || windActive && i % 2 === 1 ? [-10 + ((i * 37) % 140), 48 + (i % 4) * 18] : [HERO_X + clump.x + clump.r * Math.sin(garden.elapsed + i), HERO_Y + clump.y];
     }
-    if (!l.active) {
-      l.g.visible = false;
-      return;
+    l.g.visible = l.active;
+    if (!l.active) return;
+    const flies = l.y < HERO_Y + 5 + ((i * 7) % 5) * 5;
+    if (flies) {
+      l.x += (l.vx * wind + Math.sin(garden.elapsed * 2.4 + l.spin) * 14) * dt;
+      l.y += l.vy * dt;
+      l.g.rotation = garden.elapsed * 2.2 + l.spin;
     }
-    l.g.visible = true;
-    l.x += (l.vx * leafWindMul + Math.sin(garden.elapsed * 2.4 + l.spin) * 14) * dt;
-    l.y += l.vy * dt;
     l.g.position.set(l.x, l.y);
-    l.g.rotation = garden.elapsed * 2.2 + l.spin;
-
-    if (idx < 8) {
-      l.g.alpha = garden.state.withered ? 0.55 : garden.state.windActive ? 0.85 : 0.72;
-      if (l.y > 220 || l.x > W + 30) {
-        l.x = garden.state.windActive ? -10 + ((idx * 37) % 140) : 70 + ((idx * 41 + Math.round(garden.elapsed * 10)) % 180);
-        l.y = 48 + (idx % 4) * 18;
-      }
-    } else {
-      l.life -= dt * 0.45;
-      l.g.alpha = Math.max(0, l.life);
-      if (l.life <= 0 || l.y > 215) {
-        l.active = false;
-        l.g.visible = false;
-      }
-    }
+    // On the ground it fades, and the next one comes off.
+    const stays = flies && i < count && l.x < W + 30;
+    l.life = clamp(l.life + (stays ? dt : -0.45 * dt), 0, 1);
+    l.g.alpha = l.life * (!loose ? 1 : garden.state.withered ? 0.55 : windActive ? 0.85 : 0.72);
+    l.active = stays || l.life > 0;
   });
 }
 
@@ -537,21 +498,23 @@ export function drawRaritySparkles(garden: Garden, dt: number) {
   const { sparklesG } = garden;
   if (garden.seedBurst > 0) garden.seedBurst = Math.max(0, garden.seedBurst - dt * 1.8);
   sparklesG.clear();
-  if (!garden.state.withered && (garden.cachedTree.rarity !== null || garden.seedBurst > 0)) {
-    const tScale = 0.34 + Math.pow(clamp((garden.visualM - 0.04) / 0.96, 0, 1), 0.72) * 0.68;
+  // A rare form sparkles when it shows itself. A Mystery Seed is known to be one from the start.
+  const rarity = shownRarity(garden.cachedTree, garden.visualM)?.rarity ?? (isMysterySeed(garden.cachedTree.seed) ? "Epic" : null);
+  if (!garden.state.withered && (rarity !== null || garden.seedBurst > 0)) {
+    const { scale: tScale, reach } = garden.art;
     if (garden.seedBurst > 0) {
       const burstR = 8 + (1 - garden.seedBurst) * 26;
       sparklesG.circle(0, -3, burstR).stroke({
-        color: garden.cachedTree.rarity ? 0xf59e0b : garden.palette.foliageLight,
+        color: garden.palette.foliageLight,
         width: 1.5,
         alpha: garden.seedBurst * 0.72,
       });
     }
-    if (garden.cachedTree.rarity !== null) {
-      const sparkleCount = garden.cachedTree.rarity === "Mythic" ? 14 : garden.cachedTree.rarity === "Epic" ? 10 : 6;
-      const sparkleColors = garden.cachedTree.rarity === "Mythic"
+    if (rarity !== null) {
+      const sparkleCount = rarity === "Mythic" ? 14 : rarity === "Epic" ? 10 : 6;
+      const sparkleColors = rarity === "Mythic"
         ? [0xfef08a, 0xfda4af, 0xffffff, 0xa7f3d0]
-        : garden.cachedTree.rarity === "Epic"
+        : rarity === "Epic"
           ? [0xe9d5ff, 0xfef08a, 0x67e8f9]
           : [0xfef08a, 0xfffbeb, 0xfde68a];
       for (let i = 0; i < sparkleCount; i++) {
@@ -571,7 +534,7 @@ export function drawRaritySparkles(garden: Garden, dt: number) {
             sx = wonderAnchor.x * tScale + Math.sin(garden.elapsed * 1.4 + phase) * 8;
             sy = wonderAnchor.y * tScale - 4 + Math.cos(garden.elapsed * 1.7 + phase) * 6 - pulse * 3.5;
           } else {
-            sx = Math.sin(phase * 1.7 + garden.elapsed * 0.35) * 48 * tScale;
+            sx = Math.sin(phase * 1.7 + garden.elapsed * 0.35) * reach * 0.9;
             sy = (-26 - ((i * 17) % 72)) * tScale + Math.cos(garden.elapsed * 1.2 + phase) * 5 - pulse * 3.5;
           }
         }

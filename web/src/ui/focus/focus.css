@@ -27,7 +27,7 @@
   white-space: nowrap;
 }
 .focus-skin-link::after { position: absolute; inset: -8px -4px; content: ""; }
-.focus-live, .focus-badges span {
+.focus-live, .focus-badges > * {
   border: 1px solid var(--accent-sage-border);
   border-radius: 14px;
   background: var(--accent-sage-bg);
@@ -82,6 +82,25 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+/* The garden draws these choices itself. Whoever uses the keyboard sees them here. */
+.focus-sr:focus-within {
+  z-index: 3;
+  inset: 10px 10px auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  width: auto;
+  height: auto;
+  padding: 10px;
+  clip-path: none;
+  white-space: normal;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-card);
+}
+.focus-sr button { padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--bg-well); color: var(--ink-primary); font: 600 12px/1.2 var(--font-body); }
+.focus-sr button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-card); }
+.focus-sr button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 .focus-hill { fill: color-mix(in srgb, var(--bg-well) 55%, #cfc8ad); stroke: var(--border-hairline); }
 .focus-aura { fill: var(--bg-paper); stroke: var(--border-hairline); stroke-width: 1.5; }
 :root:not([data-theme]) .focus-hill, :root[data-theme="warm-paper"] .focus-hill { fill: #e4dec9; stroke: #d5cdba; }
@@ -91,9 +110,9 @@
 .focus-crown { fill: var(--accent-sage); stroke: var(--ink-primary); }
 .focus-wilt { fill: var(--accent-ochre); opacity: 0.65; }
 .focus-badges { position: relative; justify-content: space-between; align-items: center; gap: 8px; pointer-events: none; }
-.focus-badge-group { display: flex; align-items: center; gap: 6px; }
-.focus-badges span { padding: 4px 6px; font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
-.focus-badge-group > span:first-child { background: var(--bg-card); border-color: var(--border-hairline); color: var(--ink-secondary); }
+.focus-badges > * { padding: 4px 8px; font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
+.focus-badges a { position: relative; border-color: var(--ink-primary); background: var(--bg-card); color: var(--ink-primary); pointer-events: auto; }
+.focus-badges a::after { position: absolute; inset: -9px -8px; content: ""; }
 .focus-zen-hint {
   position: relative;
   align-self: flex-start;
@@ -239,6 +258,8 @@
   color: var(--ink-secondary);
   font: 700 10px/13px var(--font-metrics);
 }
+.focus-tree-track { position: relative; }
+.focus-tree-track i { position: absolute; inset-block: -2px; inline-size: 2px; margin-inline-start: -1px; border-radius: 1px; background: var(--ink-muted); }
 .focus-tree-bar {
   display: block;
   inline-size: 100%;
