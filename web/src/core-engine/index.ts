@@ -70,10 +70,13 @@ export function computeProf(masteries: readonly number[]) {
   const breadth = Math.min(800, rest.reduce((s,m) => s+3*m, 0));
   return Math.min(MAX_STAT, Math.round((1000 + 55*a + 25*b + 12*c + breadth)/100)/10);
 }
+/** What the stats are worth in a fight. `ultimatePct` is how much of the Ultimate gauge fills in a round. */
 export function deriveCombatStats(s: Stats) {
-  return { hp: tenths(s.END.value), physAtk: s.STR.value, magicAtk: s.INT.value, critPct: s.PROF.value,
-    evasionPct: s.DEX.value, resist: s.WIS.value, auraPct: s.CHA.value };
+  const of = (key: StatKey) => tenths(s[key].value);
+  return { hp: 10 * of('END'), physAtk: 10 * of('STR'), magicAtk: 10 * of('INT'), critPct: of('PROF'),
+    evasionPct: of('DEX'), resist: of('WIS'), auraPct: of('CHA') / 10, ultimatePct: 10 + of('SOUL') };
 }
+export type CombatStats = ReturnType<typeof deriveCombatStats>;
 const PACT = 3 * DAY;
 const pactStart = (p: Pick<Profile, 'comebackPact'>) => p.comebackPact?.active ? Date.parse(p.comebackPact.expiresAt) - PACT : Infinity;
 /** Whether the player has done nothing since the Comeback Pact was made. Its three days start with the first activity. */

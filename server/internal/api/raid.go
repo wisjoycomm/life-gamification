@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
 	"math/rand/v2"
 	"net/http"
 	"time"
@@ -169,18 +168,16 @@ func (a *server) beginFight(ctx context.Context, s *standing, now time.Time) err
 	if s.boss.HP == 0 || s.left == 0 {
 		return store.ErrConflict
 	}
-	friends, stats := 0, map[string]int{}
+	friends := 0
 	for id, f := range s.fought {
 		if id != s.player.ID && f.Damage > 0 {
 			friends++
 		}
 	}
-	for k, v := range engine.Settle(s.player.Profile, s.player.Days, now).Stats { // as rusty as the screens show
-		stats[k] = int(math.Round(v.Value * 10))
-	}
+	hero := engine.Settle(s.player.Profile, s.player.Days, now) // as rusty as the screens show
 	mine := s.fought[s.player.ID]
 	mine.Fights++
-	e := a.saveFight(ctx, s, mine, raid.Start(stats, s.boss.Level, friends, dice), 0)
+	e := a.saveFight(ctx, s, mine, raid.Start(hero.CombatStats(), s.boss.Level, friends, dice), 0)
 	if e == nil && len(s.fought) == 0 { // The first fight of a week tidies up.
 		e = a.s.ForgetRaids(ctx, s.boss.Party, utcDay(raid.After(s.boss.Week, -1)))
 	}

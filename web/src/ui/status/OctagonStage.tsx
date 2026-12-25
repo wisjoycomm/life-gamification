@@ -10,7 +10,7 @@ import {
   resolveValueHex,
 } from "../../config/octagon-skins";
 import { defaultTheme, getActiveTheme, themeCatalog } from "../../config/themes";
-import { MAX_STAT, type StatEntry, type StatKey } from "../../core-engine";
+import { MAX_STAT, type CombatStats, type StatEntry, type StatKey } from "../../core-engine";
 import { ButtonLink } from "../primitives";
 import {
   mountOctagonScene,
@@ -46,6 +46,7 @@ type Props = {
   axes: readonly AxisItem[];
   lowest: AxisItem;
   ready: readonly AxisItem[];
+  combat: CombatStats;
 };
 
 const LABELS: readonly [number, number][] = [
@@ -120,7 +121,7 @@ function subscribeTheme(callback: () => void) {
   };
 }
 
-export function OctagonStage({ axes, lowest, ready }: Props) {
+export function OctagonStage({ axes, lowest, ready, combat }: Props) {
   const lang = useLang();
   const t = text[lang];
   const hostRef = useRef<HTMLDivElement>(null);
@@ -304,7 +305,7 @@ export function OctagonStage({ axes, lowest, ready }: Props) {
             </div>
             <div>
               <dt>{t.role}</dt>
-              <dd>{selectedDetails.combatLabel(selectedAxis.value)[lang]}</dd>
+              <dd>{selectedDetails.combatLabel(combat)[lang]}</dd>
             </div>
           </dl>
           <div className="radar-inspector-links">

@@ -1,4 +1,4 @@
-import { initialState, MAX_STAT, newProfile, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
+import { deriveCombatStats, initialState, MAX_STAT, newProfile, STAT_KEYS, type CombatStats, type Profile, type StatKey } from "../../core-engine";
 import type { LangText } from "../../core-engine/text";
 
 export const RADAR_MIN = -1;
@@ -44,7 +44,7 @@ export function summarizeStats(profile: Profile) {
   const sum = axes.reduce((total, axis) => total + Math.round(axis.value * 10), 0) / 10;
   const ready = axes.filter((axis) => axis.rankLocked && axis.rankCeiling < MAX_STAT);
   const nextLevel = profile.level + 1;
-  return { axes, lowest, sum, ready, nextLevel, targetSum: 18 + (nextLevel - 2) * 8 };
+  return { axes, lowest, sum, ready, nextLevel, targetSum: 18 + (nextLevel - 2) * 8, combat: deriveCombatStats(profile.stats) };
 }
 
 export const decimal = (value: number) => value.toFixed(1);
@@ -65,7 +65,7 @@ export const STAT_DETAILS: Record<StatKey, {
   name: LangText;
   pillar: LangText;
   summary: LangText;
-  combatLabel: (value: number) => LangText;
+  combatLabel: (combat: CombatStats) => LangText;
   links: readonly { label: LangText; href: string }[];
 }> = {
   END: {
@@ -75,7 +75,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Cardio stamina, sleep recovery, hydration & clean nutrition.",
       vi: "Sức bền tim mạch, giấc ngủ hồi phục, uống đủ nước và ăn uống lành mạnh.",
     },
-    combatLabel: (v) => ({ en: `Max HP ${Math.round(v * 10)}`, vi: `HP tối đa ${Math.round(v * 10)}` }),
+    combatLabel: ({ hp }) => ({ en: `Max HP ${hp}`, vi: `HP tối đa ${hp}` }),
     links: [planLink],
   },
   STR: {
@@ -85,7 +85,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Resistance training, calisthenics, core & explosive power.",
       vi: "Tập kháng lực, tập với trọng lượng cơ thể, cơ lõi và sức bật.",
     },
-    combatLabel: (v) => ({ en: `Phys ATK ${decimal(v)}`, vi: `Công vật lý ${decimal(v)}` }),
+    combatLabel: ({ physAtk }) => ({ en: `Phys ATK ${physAtk}`, vi: `Công vật lý ${physAtk}` }),
     links: [planLink],
   },
   DEX: {
@@ -95,7 +95,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Mobility, stretching, yoga, agility & reflex coordination.",
       vi: "Độ linh hoạt, giãn cơ, yoga, sự nhanh nhẹn và phản xạ.",
     },
-    combatLabel: (v) => ({ en: `Evasion ${decimal(v)}%`, vi: `Né tránh ${decimal(v)}%` }),
+    combatLabel: ({ evasionPct }) => ({ en: `Evasion ${evasionPct}%`, vi: `Né tránh ${evasionPct}%` }),
     links: [planLink],
   },
   INT: {
@@ -105,7 +105,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Deep work, reading, learning, logic & problem solving.",
       vi: "Làm việc sâu, đọc, học, tư duy logic và giải quyết vấn đề.",
     },
-    combatLabel: (v) => ({ en: `Magic ATK ${decimal(v)}`, vi: `Công phép ${decimal(v)}` }),
+    combatLabel: ({ magicAtk }) => ({ en: `Magic ATK ${magicAtk}`, vi: `Công phép ${magicAtk}` }),
     links: [focusLink, { label: { en: "Game Hub", vi: "Game Hub" }, href: "#hub" }],
   },
   WIS: {
@@ -115,7 +115,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Self-control, strict focus completion, vows & reflection.",
       vi: "Tự chủ, hoàn thành phiên tập trung nghiêm ngặt, giữ lời hứa và phản tư.",
     },
-    combatLabel: (v) => ({ en: `Resist ${decimal(v)}`, vi: `Kháng phép ${decimal(v)}` }),
+    combatLabel: ({ resist }) => ({ en: `Resist ${resist}%`, vi: `Kháng phép ${resist}%` }),
     links: [focusLink, planLink],
   },
   PROF: {
@@ -125,7 +125,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Deliberate practice across your Skill Portfolio & shipped artifacts.",
       vi: "Luyện tập có chủ đích theo Hồ sơ kỹ năng và những sản phẩm đã hoàn thành.",
     },
-    combatLabel: (v) => ({ en: `Crit ${decimal(v)}%`, vi: `Chí mạng ${decimal(v)}%` }),
+    combatLabel: ({ critPct }) => ({ en: `Crit ${critPct}%`, vi: `Chí mạng ${critPct}%` }),
     links: [{ label: { en: "PROF Portfolio", vi: "Hồ sơ PROF" }, href: "#prof" }, focusLink],
   },
   CHA: {
@@ -135,7 +135,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Real-world relationships, co-op focus & party presence.",
       vi: "Quan hệ ngoài đời, tập trung cùng bạn bè và sự có mặt trong nhóm.",
     },
-    combatLabel: (v) => ({ en: `Party Aura ${decimal(v)}%`, vi: `Hào quang nhóm ${decimal(v)}%` }),
+    combatLabel: ({ auraPct }) => ({ en: `Party Aura ${decimal(auraPct)}%`, vi: `Hào quang nhóm ${decimal(auraPct)}%` }),
     links: [{ label: { en: "Friends", vi: "Bạn bè" }, href: "#friends" }],
   },
   SOUL: {
@@ -145,7 +145,7 @@ export const STAT_DETAILS: Record<StatKey, {
       en: "Way of Life principles, Life Goals & Bucket List dreams.",
       vi: "Nguyên tắc sống, mục tiêu cuộc đời và ước mơ trong Bucket List.",
     },
-    combatLabel: () => ({ en: "Ultimate Gauge", vi: "Thanh tuyệt kỹ" }),
+    combatLabel: ({ ultimatePct }) => ({ en: `Ultimate Gauge +${ultimatePct}%`, vi: `Thanh tuyệt kỹ +${ultimatePct}%` }),
     links: [{ label: { en: "SOUL Chronicle", vi: "Nhật ký SOUL" }, href: "#soul" }],
   },
 };

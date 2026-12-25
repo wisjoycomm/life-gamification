@@ -460,6 +460,11 @@ func (p *Profile) rust(plan WeeklyPlan, end, closed time.Time) {
 		p.Level = level
 	}
 }
+
+// CombatStats is what the stats are worth in a fight. "ultimatePct" is how much of the Ultimate gauge fills in a round.
+// Keep it in step with deriveCombatStats in web/src/core-engine/index.ts.
 func (p Profile) CombatStats() map[string]float64 {
-	return map[string]float64{"hp": float64(tenths(p.Stats["END"].Value)), "physAtk": p.Stats["STR"].Value, "magicAtk": p.Stats["INT"].Value, "critPct": p.Stats["PROF"].Value, "evasionPct": p.Stats["DEX"].Value, "resist": p.Stats["WIS"].Value, "auraPct": p.Stats["CHA"].Value}
+	of := func(key string) float64 { return float64(tenths(p.Stats[key].Value)) }
+	return map[string]float64{"hp": 10 * of("END"), "physAtk": 10 * of("STR"), "magicAtk": 10 * of("INT"), "critPct": of("PROF"),
+		"evasionPct": of("DEX"), "resist": of("WIS"), "auraPct": of("CHA") / 10, "ultimatePct": 10 + of("SOUL")}
 }

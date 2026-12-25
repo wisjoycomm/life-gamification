@@ -53,5 +53,5 @@ Each case of `day-vectors.json` tests `settle` (`web/src/core-engine/index.ts`) 
 Run from the repository root. This checks file shape, not engine behavior:
 
 ```sh
-node -e "const a=require('node:assert/strict'),v=require('./spec/core-engine-vectors.json'); a.ok(v.length); a.equal(new Set(v.map(x=>x.id)).size,v.length); for(const x of v){a.deepEqual(Object.keys(x.expected.stats).sort(),'CHA DEX END INT PROF SOUL STR WIS'.split(' ')); a.equal(Object.keys(x.expected.combatStats).length,7); a.ok(Array.isArray(x.intents))}"
+node -e "const a=require('node:assert/strict'),v=require('./spec/core-engine-vectors.json'); a.ok(v.length); a.equal(new Set(v.map(x=>x.id)).size,v.length); for(const x of v){a.deepEqual(Object.keys(x.expected.stats).sort(),'CHA DEX END INT PROF SOUL STR WIS'.split(' ')); a.equal(Object.keys(x.expected.combatStats).length,8); a.ok(Array.isArray(x.intents))}"
 ```

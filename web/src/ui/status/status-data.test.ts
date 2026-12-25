@@ -55,6 +55,12 @@ it("computes XP thresholds per band and provides details for all 8 stats", () =>
   }
 });
 
+it("shows what each stat is worth in a fight", () => {
+  const { combat } = summarizeStats(sampleProfile);
+  expect(STAT_KEYS.map((key) => STAT_DETAILS[key].combatLabel(combat).en)).toEqual(["Phys ATK 250", "Max HP 280", "Evasion 22%",
+    "Magic ATK 300", "Resist 24%", "Crit 29%", "Party Aura 1.7%", "Ultimate Gauge +35%"]);
+});
+
 it("tells what idle days took and what goes next", () => {
   const after = structuredClone(sampleProfile);
   expect(rustReport(sampleProfile, after)).toEqual({ changes: [], soon: [] });

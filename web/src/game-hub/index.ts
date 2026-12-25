@@ -1,4 +1,4 @@
-import { deriveCombatStats, type Profile, type StatKey, STAT_KEYS } from "../core-engine";
+import { deriveCombatStats, type CombatStats, type Profile, type StatKey, STAT_KEYS } from "../core-engine";
 
 export type ThemeId = string;
 export type StatBlock8 = Record<StatKey, number>;
@@ -6,7 +6,7 @@ export type StatBlock8 = Record<StatKey, number>;
 export interface GameHostSnapshot {
   playerLevel: number;
   stats: StatBlock8;
-  combatStats: { hp: number; physAtk: number; magicAtk: number; critPct: number; evasionPct: number; resist: number; auraPct: number };
+  combatStats: CombatStats;
   mana: number;
   shards: number;
   themeId: ThemeId;

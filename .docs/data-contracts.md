@@ -140,11 +140,19 @@ export interface DayCounter {
 export interface GameHostSnapshot {
   playerLevel: number;
   stats: StatBlock8;     // Read-only real-life 8 stats
-  combatStats: { hp: number; physAtk: number; magicAtk: number; critPct: number; evasionPct: number; resist: number; auraPct: number };
+  combatStats: CombatStats;
   mana: number;
   shards: number;
   themeId: ThemeId;
   runToken: string;      // Signed server token authorizing this run
+}
+
+/** What the 8 stats are worth in a fight. At 1.0 each: 100, 100, 100, 10, 10, 10, 1 and 20. */
+export interface CombatStats {
+  hp: number; physAtk: number; magicAtk: number;           // 100 × END, STR, INT
+  critPct: number; evasionPct: number; resist: number;     // 10 × PROF, DEX, WIS
+  auraPct: number;       // CHA: extra damage for each friend who fights along
+  ultimatePct: number;   // 10 + 10 × SOUL: how much of the Ultimate gauge fills in a round
 }
 
 export interface GameRunResult {
@@ -198,10 +206,10 @@ export interface RaidState {
 
 export interface RaidFight {
   level: number;              // Of the wyrm
-  stats: Record<StatKey, number>; // In tenths, as they were at the start
-  aura: number;               // Extra damage by CHA, in tenths of a percent
+  combat: CombatStats;        // Of the player, as they were at the start
+  friends: number;            // Who had hit the wyrm by then
   round: number;              // The one to play now, 1 to 8
-  hp: number; maxHp: number;  // Of the player
+  hp: number;                 // Of the player, at first combat.hp
   gauge: number;              // 0 to 100. The Ultimate needs 100
   damage: number;             // Dealt in this fight
   next?: 'claw' | 'breath' | 'scales' | 'ward' | 'open'; // What the wyrm does in this round

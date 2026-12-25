@@ -39,7 +39,7 @@ const text = {
   },
 };
 
-function Radar({ axes, lowest, ready, sum }: Summary) {
+function Radar({ axes, lowest, ready, sum, combat }: Summary) {
   const t = text[useLang()];
   return (
     <Card className="status-radar">
@@ -49,7 +49,7 @@ function Radar({ axes, lowest, ready, sum }: Summary) {
           {ready.length > 0 && <> &middot; <a href="#rankup">*{t.rankUpReady(ready.map(({ key }) => key).join(", "))}</a></>}
         </StatValue>
       </header>
-      <OctagonStage axes={axes} lowest={lowest} ready={ready} />
+      <OctagonStage axes={axes} lowest={lowest} ready={ready} combat={combat} />
     </Card>
   );
 }

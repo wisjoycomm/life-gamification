@@ -4,6 +4,7 @@ package raid
 
 import (
 	"errors"
+	"math"
 	"time"
 )
 
@@ -49,19 +50,18 @@ const (
 // ErrMove means that this move is not possible now.
 var ErrMove = errors.New("raid: move not possible")
 
-// Fight is one player's turn against the wyrm. The stats are in tenths and stay as they were at the start.
+// Fight is one player's turn against the wyrm.
 type Fight struct {
-	Level  int            `json:"level"` // of the wyrm
-	Stats  map[string]int `json:"stats"`
-	Aura   int            `json:"aura"`  // from friends who have fought this week, in tenths of a percent
-	Round  int            `json:"round"` // the one to play now, from 1
-	HP     int            `json:"hp"`
-	MaxHP  int            `json:"maxHp"`
-	Gauge  int            `json:"gauge"`  // of the Ultimate, up to 100
-	Damage int            `json:"damage"` // dealt so far
-	Next   Stance         `json:"next,omitempty"`
-	Last   *Exchange      `json:"last,omitempty"`
-	Result Result         `json:"result,omitempty"`
+	Level   int                `json:"level"`   // of the wyrm
+	Combat  map[string]float64 `json:"combat"`  // engine.CombatStats of the player when the fight began
+	Friends int                `json:"friends"` // who had hit the wyrm by then
+	Round   int                `json:"round"`   // the one to play now, from 1
+	HP      int                `json:"hp"`
+	Gauge   int                `json:"gauge"`  // of the Ultimate, up to 100
+	Damage  int                `json:"damage"` // dealt so far
+	Next    Stance             `json:"next,omitempty"`
+	Last    *Exchange          `json:"last,omitempty"`
+	Result  Result             `json:"result,omitempty"`
 }
 
 // Exchange is what happened in the last round.
@@ -77,10 +77,9 @@ type Exchange struct {
 // Dice returns a number from 1 to n.
 type Dice func(n int) int
 
-// Start begins a fight. friends counts the other members who have fought this week.
-func Start(stats map[string]int, level, friends int, dice Dice) Fight {
-	hp := 10 * stats["END"]
-	return Fight{Level: level, Stats: stats, Aura: stats["CHA"] * friends, Round: 1, HP: hp, MaxHP: hp, Next: stances[dice(len(stances))-1]}
+// Start begins a fight.
+func Start(combat map[string]float64, level, friends int, dice Dice) Fight {
+	return Fight{Level: level, Combat: combat, Friends: friends, Round: 1, HP: int(combat["hp"]), Next: stances[dice(len(stances))-1]}
 }
 
 // Play resolves one round against a wyrm with bossHP left. Last.Damage is what it loses.
@@ -89,36 +88,37 @@ func (f Fight) Play(m Move, bossHP int, dice Dice) (Fight, error) {
 		return f, ErrMove
 	}
 	last := Exchange{Move: m, Stance: f.Next}
-	if m == Guard {
-		f.Gauge += 2 * f.fill()
-	} else {
-		power, percent := f.Stats["STR"], 100
-		switch m {
-		case Strike:
-			if f.Next == Scales {
-				percent = 50
-			}
-		case Spell:
-			power = f.Stats["INT"]
-			if f.Next == Ward {
-				percent = 50
-			}
-		case Ultimate:
-			power, percent = max(power, f.Stats["INT"]), 300
-			f.Gauge = -f.fill() // It starts to fill in the next round.
-		default:
-			return f, ErrMove
+	lucky := func(percent string) bool { return float64(dice(100)) <= f.Combat[percent] }
+	power, fill := f.Combat["physAtk"], int(f.Combat["ultimatePct"])
+	switch m {
+	case Strike:
+		if f.Next == Scales {
+			power /= 2
 		}
-		if f.Next == Open {
-			percent = percent * 3 / 2
+	case Spell:
+		power = f.Combat["magicAtk"]
+		if f.Next == Ward {
+			power /= 2
 		}
-		if last.Critical = dice(20) > 20-f.Stats["PROF"]/5; last.Critical {
-			percent *= 2
-		}
-		last.Damage = power * (10 + dice(20)) * percent * (1000 + f.Aura) / 200_000
-		f.Gauge += f.fill()
+	case Guard:
+		power, fill = 0, 2*fill
+	case Ultimate:
+		power, fill = 3*max(power, f.Combat["magicAtk"]), 0
+		f.Gauge = 0
+	default:
+		return f, ErrMove
 	}
-	f.Gauge = min(f.Gauge, fullGauge)
+	f.Gauge = min(f.Gauge+fill, fullGauge)
+	if power > 0 {
+		if f.Next == Open {
+			power *= 1.5
+		}
+		if last.Critical = lucky("critPct"); last.Critical {
+			power *= 2
+		}
+		power *= 1 + f.Combat["auraPct"]*float64(f.Friends)/100
+		last.Damage = vary(power, dice)
+	}
 	last.Damage = min(last.Damage, bossHP)
 	f.Damage += last.Damage
 	if last.Damage == bossHP {
@@ -126,15 +126,16 @@ func (f Fight) Play(m Move, bossHP int, dice Dice) (Fight, error) {
 		return f, nil
 	}
 	if f.Next == Claw || f.Next == Breath {
-		last.Dodged = f.Next == Claw && dice(20) <= f.Stats["DEX"]/5
+		last.Dodged = f.Next == Claw && lucky("evasionPct")
 		if !last.Dodged {
-			last.Taken = (20 + 12*f.Level) * (10 + dice(20)) / 20
+			power := float64(20 + 12*f.Level)
 			if f.Next == Breath {
-				last.Taken = last.Taken * (100 - f.Stats["WIS"]) / 100
+				power *= 1 - f.Combat["resist"]/100
 			}
 			if m == Guard {
-				last.Taken /= 4
+				power /= 4
 			}
+			last.Taken = vary(power, dice)
 		}
 		f.HP = max(0, f.HP-last.Taken)
 	}
@@ -151,8 +152,8 @@ func (f Fight) Play(m Move, bossHP int, dice Dice) (Fight, error) {
 	return f, nil
 }
 
-// fill is what the gauge gains in a round.
-func (f Fight) fill() int { return 10 + f.Stats["SOUL"] }
+// vary turns power into a hit between half and one and a half times as strong.
+func vary(power float64, dice Dice) int { return int(math.Round(power * float64(10+dice(20)) / 20)) }
 
 // Week returns the Monday (UTC) on which the raid of that moment began.
 func Week(at time.Time) string {
