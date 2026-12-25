@@ -236,8 +236,8 @@ func TestPartiesAndReminders(t *testing.T) {
 			for _, id := range []string{"an", "lan", "tuan"} {
 				must(s.CreateUser(ctx, User{ID: id, Email: id, CreatedAt: now}))
 			}
-			member := func(id string) PartyMember {
-				return PartyMember{UserID: id, ID: "public-" + id, Name: id, JoinedAt: now}
+			member := func(id string) PartyMember { // The IDs sort the other way round: only joining gives the order.
+				return PartyMember{UserID: id, ID: string(rune('z'-len(id))) + id, Name: id, JoinedAt: now}
 			}
 
 			if left, err := s.CreateParty(ctx, "one", member("an")); err != nil || left != "" {

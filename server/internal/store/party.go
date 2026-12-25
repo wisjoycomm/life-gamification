@@ -54,7 +54,8 @@ func (s *Store) enterParty(ctx context.Context, code string, m PartyMember, allo
 			return err
 		}
 		var members int
-		if err := tx.QueryRowContext(ctx, s.q(`SELECT COUNT(*) FROM party_members WHERE party = ?`), code).Scan(&members); err != nil {
+		var last int64
+		if err := tx.QueryRowContext(ctx, s.q(`SELECT COUNT(*), COALESCE(MAX(joined_at), 0) FROM party_members WHERE party = ?`), code).Scan(&members, &last); err != nil {
 			return err
 		}
 		if err := allow(members); err != nil {
@@ -64,7 +65,7 @@ func (s *Store) enterParty(ctx context.Context, code string, m PartyMember, allo
 			return err
 		}
 		_, err = tx.ExecContext(ctx, s.q(`INSERT INTO party_members (user_id, party, member_id, name, joined_at) VALUES (?, ?, ?, ?, ?)`),
-			m.UserID, code, m.ID, m.Name, m.JoinedAt.UnixMilli())
+			m.UserID, code, m.ID, m.Name, max(m.JoinedAt.UnixMilli(), last+1)) // Two who join in the same millisecond keep their order.
 		return wrap(err)
 	})
 	if err != nil {
