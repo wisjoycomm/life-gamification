@@ -13,8 +13,8 @@ if (values.help) {
   console.log(`node look-for-broken-layout-on-every-screen.mjs [--url http://127.0.0.1:3000] [--shots <folder>]
 
 Opens every screen of the running web app in English and in Vietnamese, on four screen sizes. Prints text that
-leaves its box or the screen, is cut off, lies on other text or is split inside a word, and errors in the browser
-console. Exits with 1 when it prints any. Takes about a minute.
+leaves its box or the screen, is cut off, lies on other text or is split inside a word, a canvas on which a finger
+cannot scroll the page, and errors in the browser console. Exits with 1 when it prints any. Takes about a minute.
 
 It sees each screen only as it first opens, as a new player without an account: no filled forms, results or messages.
 Of the dialogs it opens one: a tree of the collection.
@@ -47,6 +47,10 @@ function findProblems() {
   const screenWidth = document.documentElement.clientWidth;
   const pageWidth = document.documentElement.scrollWidth;
   if (pageWidth > screenWidth + 1) found.add(`the page is ${pageWidth}px wide on a ${screenWidth}px screen`);
+  for (const canvas of document.querySelectorAll('canvas')) {
+    const { pointerEvents, touchAction } = getComputedStyle(canvas);
+    if (pointerEvents !== 'none' && touchAction === 'none') found.add('a finger on the canvas cannot scroll the page: PixiJS sets touch-action to none');
+  }
 
   const lines = [];
   // An open dialog lies on everything else.

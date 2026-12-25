@@ -1,6 +1,6 @@
 # Look for broken layout on every screen
 
-The same text can be much longer in the other language, and a small phone has little room.
+The same text can be much longer in the other language, and a small phone has little room. It also finds a canvas on which a finger cannot scroll the page.
 
 1. Build the app and start it in the background. The account server is not needed.
    ```bash
