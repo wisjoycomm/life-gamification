@@ -40,7 +40,7 @@ The app is in English and Vietnamese (`languages` in [`core-engine/text.ts`](../
 - **The same in both:** names such as `Focus Garden`, `Rank-Up` and `SOUL`, the stat codes, the dev tools, and every value that is stored or sent to the server. Quests and seeds are stored by ID, so they change with the language. Principles, goals and dreams made from a template are the player's own text and stay as they were saved.
 
 ### Optional Switchable Skins
-Catalogued in [`web/src/config/themes/index.ts`](../web/src/config/themes/index.ts#L24-L67) and mirrored to Focus Garden palettes in [`web/src/ui/focus/garden-renderer.ts`](../web/src/ui/focus/garden-renderer.ts#L128):
+Catalogued in [`web/src/config/themes/index.ts`](../web/src/config/themes/index.ts#L24-L67) and mirrored to Focus Garden palettes in [`web/src/ui/focus/garden-palette.ts`](../web/src/ui/focus/garden-palette.ts#L37):
 1. `warm-paper` — *Warm Paper* *(Default light)*
 2. `minimal-white` — *Minimal White* (`#FFFFFF` canvas, `#0F172A` ink, `#0284C7` accent)
 3. `sakura-parchment` — *Sakura Parchment* (`#FDF7F5` blossom cream, `#2C1D1F` ink, `#C45B6E` rose accent)
