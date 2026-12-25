@@ -1,4 +1,5 @@
 import { STAT_KEYS, type StatKey } from "./index";
+import { fnvHash } from "./quest-generator";
 import {
   evaluateQuizAttempt,
   evaluateRubricAnswer,
@@ -501,14 +502,11 @@ function toAssessmentQuestion(statKey: StatKey, kind: "mcq" | "rubric", idx: num
   const bank = QUESTION_BANK[statKey];
   if (kind === "mcq") {
     const raw = bank.mcq[idx % bank.mcq.length];
-    return {
-      id: `${prefix}:${statKey}:mcq:${idx}`,
-      statKey,
-      kind: "mcq",
-      prompt: raw.prompt,
-      options: raw.options,
-      optionScores: raw.options?.map((o) => o.score),
-    };
+    const id = `${prefix}:${statKey}:mcq:${idx}`;
+    // The bank names the best answer first. On screen another one can stand first, but always the same one for one ID.
+    const first = fnvHash(id) % (raw.options?.length || 1);
+    const options = raw.options && [...raw.options.slice(first), ...raw.options.slice(0, first)];
+    return { id, statKey, kind: "mcq", prompt: raw.prompt, options, optionScores: options?.map((o) => o.score) };
   }
   const raw = bank.rubric[idx % bank.rubric.length];
   return {

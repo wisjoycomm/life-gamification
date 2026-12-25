@@ -19,6 +19,19 @@ test("generateRankUpTrial produces 2 MCQ + 1 rubric prompt for every primary sta
   }
 });
 
+test("the best answer can stand anywhere, and one test always looks the same", () => {
+  const tests = [0, 1, 2, 3].flatMap((seed) => [...STAT_KEYS.map((key) => generateRankUpTrial(key, 3, seed)), generateCalibrationQuiz(seed)]);
+  const choices = tests.flatMap(({ questions }) => questions).flatMap(({ options }) => (options ? [options] : []));
+  const places = choices.map((options) => options.findIndex(({ score }) => score === 1));
+  for (const place of [0, 1, 2]) {
+    const share = places.filter((at) => at === place).length / places.length;
+    expect(share, `place ${place}`).toBeGreaterThan(0.2);
+    expect(share, `place ${place}`).toBeLessThan(0.5);
+  }
+  for (const { questions } of tests) for (const q of questions) expect(q.optionScores).toEqual(q.options?.map(({ score }) => score));
+  expect(generateRankUpTrial("INT", 3, 1)).toEqual(generateRankUpTrial("INT", 3, 1));
+});
+
 test("generateCalibrationQuiz and evaluateCalibrationQuiz cover all 8 axes and rank bottom 3", () => {
   const quiz = generateCalibrationQuiz(1);
   expect(quiz.questions.map((q) => q.statKey)).toEqual([...STAT_KEYS]);

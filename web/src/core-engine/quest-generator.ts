@@ -428,7 +428,7 @@ const REASON = {
   balance: { en: "Balance", vi: "Cân bằng" },
 } satisfies Record<string, LangText>;
 
-function fnvHash(seed: string): number {
+export function fnvHash(seed: string): number {
   let h = 2166136261;
   for (let i = 0; i < seed.length; i++) {
     h ^= seed.charCodeAt(i);
