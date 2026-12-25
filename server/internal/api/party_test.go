@@ -40,13 +40,13 @@ func (p partyReply) names() (out string) {
 }
 
 // friends serves one database to several players. Each call of register adds one.
-func friends(t *testing.T) (s *store.Store, url string, register func() person) {
+func friends(t *testing.T, opts ...Option) (s *store.Store, url string, register func() person) {
 	t.Helper()
 	s, e := store.Open(t.Context(), store.SQLite, ":memory:")
 	if e != nil {
 		t.Fatal(e)
 	}
-	h, e := New(s, "https://life.example")
+	h, e := New(s, "https://life.example", opts...)
 	if e != nil {
 		t.Fatal(e)
 	}

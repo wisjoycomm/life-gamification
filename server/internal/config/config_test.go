@@ -10,6 +10,7 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("STRAVA_CLIENT_SECRET", "")
 	t.Setenv("STRAVA_REDIRECT_URL", "")
 	t.Setenv("STRAVA_STATE_KEY", "")
+	t.Setenv("STEAM_WEB_API_KEY", "")
 	c := Load()
 	if c.Addr != ":8080" {
 		t.Fatalf("Addr = %q, want :8080", c.Addr)
@@ -23,6 +24,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.StravaClientID != "" || c.StravaClientSecret != "" || c.StravaRedirectURL != "" || c.StravaStateKey != "" {
 		t.Fatalf("expected empty Strava config by default, got %+v", c)
 	}
+	if c.SteamKey != "" {
+		t.Fatalf("Steam must be off by default, got %+v", c)
+	}
 }
 
 func TestLoadFromEnv(t *testing.T) {
@@ -33,8 +37,9 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("STRAVA_CLIENT_SECRET", "csec")
 	t.Setenv("STRAVA_REDIRECT_URL", "https://life.example/cb")
 	t.Setenv("STRAVA_STATE_KEY", "skey")
+	t.Setenv("STEAM_WEB_API_KEY", "steam")
 	c := Load()
-	if c.Addr != ":9000" || c.DBPath != "x.db" || c.TrustedProxies != "10.0.0.0/8" || c.StravaClientID != "cid" || c.StravaClientSecret != "csec" || c.StravaRedirectURL != "https://life.example/cb" || c.StravaStateKey != "skey" {
+	if c.Addr != ":9000" || c.DBPath != "x.db" || c.TrustedProxies != "10.0.0.0/8" || c.StravaClientID != "cid" || c.StravaClientSecret != "csec" || c.StravaRedirectURL != "https://life.example/cb" || c.StravaStateKey != "skey" || c.SteamKey != "steam" {
 		t.Fatalf("got %+v", c)
 	}
 }

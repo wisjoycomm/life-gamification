@@ -17,6 +17,8 @@ type Config struct {
 	StravaClientSecret string
 	StravaRedirectURL  string
 	StravaStateKey     string
+	// Optional key for Steam's Web API (server-only). Without it nobody can link a Steam account.
+	SteamKey string
 }
 
 // Load reads server settings from environment variables, falling back to defaults when unset.
@@ -29,6 +31,7 @@ func Load() Config {
 		StravaClientSecret: os.Getenv("STRAVA_CLIENT_SECRET"),
 		StravaRedirectURL:  os.Getenv("STRAVA_REDIRECT_URL"),
 		StravaStateKey:     os.Getenv("STRAVA_STATE_KEY"),
+		SteamKey:           os.Getenv("STEAM_WEB_API_KEY"),
 	}
 }
 

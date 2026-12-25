@@ -6,11 +6,13 @@ import (
 	"fmt"
 	"life-gamification/server/internal/api"
 	"life-gamification/server/internal/health"
+	"life-gamification/server/internal/steam"
 	"life-gamification/server/internal/store"
 	"log"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 	_ "time/tzdata" // for reminders: the Docker image has no time zones
@@ -19,7 +21,7 @@ import (
 )
 
 func main() {
-	origin := flag.String("webauthn-origin", "", "trusted HTTPS public origin for biometric vault unlock")
+	origin := flag.String("webauthn-origin", "", "public https address of the app, for signing in to Steam and for biometric vault unlock")
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // A second signal ends the process at once.
@@ -49,15 +51,22 @@ func run(ctx context.Context, cfg config.Config, origin string) error {
 			StateKey:     []byte(cfg.StravaStateKey),
 		}))
 	}
+	players := steam.Client{Key: cfg.SteamKey}
+	if players.Key != "" {
+		opts = append(opts, api.WithSteam(players))
+	}
 	h, err := api.New(s, origin, opts...)
 	if err != nil {
 		return err
 	}
 
 	ctx, stop := context.WithCancel(ctx)
-	reminders := make(chan struct{})
-	go func() { defer close(reminders); api.Remind(ctx, s) }()
-	defer func() { stop(); <-reminders }() // before the database closes
+	var background sync.WaitGroup
+	background.Go(func() { api.Remind(ctx, s) })
+	if players.Key != "" {
+		background.Go(func() { api.WatchSteam(ctx, s, players) })
+	}
+	defer func() { stop(); background.Wait() }() // before the database closes
 
 	log.Printf("listening on %s (db %s)", cfg.Addr, cfg.DBPath)
 	srv := http.Server{Addr: cfg.Addr, Handler: h, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 15 * time.Second, WriteTimeout: 30 * time.Second, IdleTimeout: time.Minute}

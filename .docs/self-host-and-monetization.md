@@ -60,6 +60,7 @@ The browser only talks to the web server, which passes `/api/v1/*` and `/ws/v1/*
 | `LIFEOS_API_URL` | `web` | Address of the Go server as the web server reaches it. It is read when a request arrives, so a change needs a restart but no new build. `next dev` uses `http://127.0.0.1:8080` by default; `next start` has no default. |
 | `LIFEOS_TRUSTED_PROXIES` | `server` | Addresses or CIDR ranges, separated by commas, whose `X-Forwarded-For` header is believed. Name the web server here, as the Go server sees it. Default: none; `docker-compose.yml` names Docker's own address ranges. |
 | `LIFEOS_ADDR` · `LIFEOS_DB_PATH` | `server` | Listen address (`:8080`) and database file (`/data/lifeos.db`). |
+| `STEAM_WEB_API_KEY` | `server` | Key for Steam, see [below](#steam). Default: none, then nobody can link a Steam account. |
 
 ### Use it from other devices
 Browsers allow signing in, installing and offline use only at an `https://` address or on `localhost`. So `docker-compose.yml` opens its port for this computer only, and other devices come in through an HTTPS proxy. With [Caddy](https://caddyserver.com/docs/quick-starts/https) on the same computer and a domain that points to it:
@@ -72,6 +73,11 @@ With another proxy, make sure that it keeps the `Host` header, passes WebSocket 
 
 ### Reminders
 There is nothing to set up: the server makes its own key and keeps it in the database. It must be allowed to reach the push services of the browsers over HTTPS: `fcm.googleapis.com`, `*.push.services.mozilla.com`, `*.push.apple.com` and `*.notify.windows.com`. As the contact for these services it names the address of the app, never an email address.
+
+### Steam
+Players can link Steam once the server has a key. Get one at <https://steamcommunity.com/dev/apikey>, keep it secret, and start the app again with the variable `STEAM_WEB_API_KEY`; `docker-compose.yml` passes it on. The server must be allowed to reach `steamcommunity.com` and `api.steampowered.com` over HTTPS. One look asks Steam up to 7 times, and [Steam's terms](https://steamcommunity.com/dev/apiterms) allow 100,000 calls a day.
+
+Better start the server with its public address too, `-webauthn-origin https://life.example.com`. Then a sign-in counts only when it was made for this address. In `docker-compose.yml` that is `command: ["-webauthn-origin", "https://life.example.com"]` under `server`.
 
 ### Back up
 Back up the server database. Devices send what the player did, not totals, and forget it once the server has it, so they cannot refill an empty database. Stop the server first: while it runs, the latest changes are in a second file, `lifeos.db-wal`.

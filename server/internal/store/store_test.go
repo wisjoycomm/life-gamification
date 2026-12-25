@@ -33,7 +33,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"steam_links", "raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()
@@ -378,6 +378,52 @@ func TestRaids(t *testing.T) {
 			must(s.ForgetRaids(ctx, "two", "2027-01-04"))
 			if last, err := s.LastRaid(ctx, "one"); err != nil || last.Level != 2 {
 				t.Fatal(last, err)
+			}
+		})
+	}
+}
+
+func TestSteamLinks(t *testing.T) {
+	ctx := context.Background()
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, PasswordHash: "x", CreatedAt: time.Now()}))
+			}
+			if _, err := s.SteamLink(ctx, "an"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			link := SteamLink{"an", "1", "2026-12-14", "a"}
+			must(s.LinkSteam(ctx, link))
+			must(s.LinkSteam(ctx, SteamLink{"lan", "2", "2026-12-21", "x"}))
+			if old, err := s.OldSteamLinks(ctx, "2026-12-21"); err != nil || len(old) != 1 || old[0] != link {
+				t.Fatal(old, err)
+			}
+			link.Week, link.Data = "2026-12-21", "b"
+			must(s.SaveSteam(ctx, link, "a"))
+			if err := s.SaveSteam(ctx, SteamLink{"an", "1", "2026-12-21", "c"}, "a"); !errors.Is(err, ErrConflict) {
+				t.Fatalf("saved over newer data: %v", err)
+			}
+			if old, err := s.OldSteamLinks(ctx, "2026-12-21"); err != nil || len(old) != 0 {
+				t.Fatal(old, err)
+			}
+			// Another account takes the place of the first. News of the first one that come late are dropped.
+			must(s.LinkSteam(ctx, SteamLink{"an", "3", "2026-12-21", "b"}))
+			if err := s.SaveSteam(ctx, link, "b"); !errors.Is(err, ErrConflict) {
+				t.Fatalf("saved for another account: %v", err)
+			}
+			must(s.UnlinkSteam(ctx, "an"))
+			if _, err := s.SteamLink(ctx, "an"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			if l, err := s.SteamLink(ctx, "lan"); err != nil || l.SteamID != "2" {
+				t.Fatal(l, err)
 			}
 		})
 	}

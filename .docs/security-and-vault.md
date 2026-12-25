@@ -17,7 +17,8 @@
 3. **What Others Can See:**
    - **Co-op party:** Anyone with the invite link can join. Members see each other's chosen name, who is online, the start and the stat (`INT` or `PROF`) of a running Focus session, and who finished one today. Account IDs and email addresses are never sent. The code in the link is random (at least 128 bits) and stays the same; a new link needs a new party.
    - **Daily reminder:** The push service of the browser (Google, Mozilla, Apple or Microsoft) learns the address of the app and when a reminder comes. The message itself is empty, and the device writes the text. The server sends only to these known services, so a saved address cannot make it call another host.
-   - The database holds the party names, the push address, time and time zone of each device, and the key that signs reminders. So does every copy of it.
+   - **Steam:** The player signs in on Steam's own page, so LifeOS never sees the password. It gets the ID of the account and reads only what the profile shows to everyone. A cookie ties the sign-in to the browser that began it (`__Host-steam`, `HttpOnly`, `SameSite=Lax`, 15 minutes), and the server asks Steam whether the sign-in is real, which Steam confirms only once. Steam learns the address of the app and which accounts this server asks about. A server that was not told its public address (`-webauthn-origin`) cannot rule out that somebody links an account whose owner signed in on another site of theirs; they would still see only the public profile. The key for Steam stays on the server and is kept out of its log.
+   - The database holds the ID and name of a linked Steam account, this week's playtime and the latest achievements until the player unlinks it. It also holds the party names, the push address, time and time zone of each device, and the key that signs reminders. So does every copy of it.
 
 ---
 

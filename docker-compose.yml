@@ -17,6 +17,8 @@ services:
     environment:
       # Docker's own address ranges. No port is published here, so only `web` can reach this server.
       LIFEOS_TRUSTED_PROXIES: ${LIFEOS_TRUSTED_PROXIES:-172.16.0.0/12,192.168.0.0/16}
+      # Optional: lets players link Steam.
+      STEAM_WEB_API_KEY: ${STEAM_WEB_API_KEY:-}
     volumes:
       - lifeos-data:/data
     restart: unless-stopped

@@ -12,6 +12,7 @@ import (
 	"life-gamification/server/internal/health"
 	"life-gamification/server/internal/push"
 	"life-gamification/server/internal/realtime"
+	"life-gamification/server/internal/steam"
 	"life-gamification/server/internal/store"
 	"mime"
 	"net/http"
@@ -23,12 +24,14 @@ import (
 
 type server struct {
 	s       *store.Store
+	origin  string // the public address, when it is known
 	limits  windows
 	proxies []netip.Prefix
 	rp      *wa.WebAuthn
 	hub     *realtime.Hub
 	strava  *health.Strava
 	push    push.Sender
+	steam   *steam.Client // nil without a key
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
@@ -62,6 +65,7 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 	}
 	a := &server{
 		s:      s,
+		origin: origin,
 		push:   sender,
 		limits: windows{hits: map[string][]time.Time{}},
 		rp:     rp,
@@ -103,6 +107,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/party/{op}":                 a.party,
 		"GET /api/v1/push":                        a.pushKey,
 		"POST /api/v1/push/{op}":                  a.reminder,
+		"GET /api/v1/steam":                       a.showSteam,
+		"POST /api/v1/steam/{op}":                 a.changeSteam,
 		"GET /api/v1/reports":                     a.report,
 		"GET /api/v1/health/signals":              a.healthSignals,
 		"POST /api/v1/health/manual":              a.healthManual,
@@ -123,6 +129,7 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		}
 		a.hub.ServeHTTP(w, r)
 	})
+	m.HandleFunc("GET /api/v1/steam/callback", a.steamCallback)
 	m.HandleFunc("POST /api/v1/health/webhook", a.healthWebhook)
 	m.HandleFunc("POST /api/v1/health/webhook/{userId}", a.healthWebhook)
 	return http.NewCrossOriginProtection().Handler(m), nil

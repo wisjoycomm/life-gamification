@@ -223,6 +223,30 @@ export type RaidMove = 'strike' | 'spell' | 'guard' | 'ultimate';
 - `start` goes on with a running fight. `409`: no fight is left, the wyrm is beaten, or another round is due. `404`: no party, no fight or no chest. `400`: the move does not exist or the gauge is not full.
 - After each round everyone in the party gets a new `Party`. A fight that still runs on Monday is lost, and what it did counts.
 
+### Steam (`/api/v1/steam`)
+The playtime of a linked account, held against the player's own weekly limit. The rules: [game design, section 12](./game-design.md#12-weekly-limit-for-steam--done). Each route but `connect` answers with a `SteamState`:
+```ts
+export interface SteamState {
+  available: boolean;         // False: this server has no key for Steam
+  account: { name: string; hidden: boolean } | null; // hidden: Steam does not show the playtime
+  now: string;
+  ends: string;               // The next Monday
+  xp: number;                 // WIS for a week within the limit
+  // Only with an account:
+  since?: string | null;      // When the count began: Monday, or later in the week of linking
+  looked?: string | null;     // When Steam last told how things stand
+  minutes?: number;           // Since then, in all games
+  games?: { name: string; minutes: number }[]; // The three longest
+  limit?: number;             // Hours for this week. 0: none
+  next?: number;              // Hours for each week from next Monday on
+  last?: { minutes: number; limit: number; kept: boolean; paid: boolean } | null; // The week before, if it had a limit
+  achievements?: { game: string; name: string; at: string }[]; // The latest three
+}
+```
+- `GET` asks Steam when what the server knows is older than 10 minutes, at most 4 times a minute. When Steam does not answer, it shows what it knows. `503`: the week is over and Steam has not told yet how it ended. `lang=vi` gives the names of achievements in Vietnamese where a game has them.
+- `connect` answers `{ url }`, the sign-in page of Steam, and sets the cookie `__Host-steam` for 15 minutes. Steam sends the player to `callback`, which ends at `/#hub`, or at `/?steam=failed#hub` when the sign-in does not count.
+- `limit` takes `{ hours }`, a whole number from 0 to 40. `collect` pays once per week, so a repeated request does no harm. `404`: no linked account, or nothing to collect.
+
 ### Reminders (`/api/v1/push`)
 The server only wakes a device up, with an empty [Web Push](https://www.rfc-editor.org/rfc/rfc8030) message signed with its own key ([VAPID](https://www.rfc-editor.org/rfc/rfc8292)). The service worker then writes the text from the character on that device (`web/src/store/reminder-text.ts`).
 - `save` takes `{ endpoint, time, zone }`: the address the browser gave, `"HH:MM"` and an IANA time zone. The app saves again each time it opens, so the server knows that the player is still there. `400` for a push service it does not know (allowed: Chrome, Firefox, Safari and Edge), `409` beyond 20 devices.
@@ -232,7 +256,7 @@ The server only wakes a device up, with an empty [Web Push](https://www.rfc-edit
 
 ## 2. Go REST & WebSocket API Routes (`/api/v1`)
 
-The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub`, `party` and `push`. No screen calls the other routes yet.
+The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub`, `party`, `steam` and `push`. No screen calls the other routes yet.
 
 | Method & Path | Purpose | Auth / Notes |
 |---|---|---|
@@ -246,6 +270,8 @@ The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` 
 | `GET / POST /api/v1/skills` | Manage unlimited `PROF` portfolio skills | Validates `https://` artifact URLs |
 | `POST /api/v1/hub/runs/start` · `complete` | Issue & verify Game Hub `runToken` | Takes a Hub Ticket, or else 1 Mana, and awards Shards |
 | `GET /api/v1/hub/raid` · `POST /api/v1/hub/raid/start` · `turn` · `claim` | See this week's Boss Raid, begin a fight, play a round of it with `{ move, round }`, open the chest of a win | Auth required. Answers `RaidState` |
+| `GET /api/v1/steam?lang=en\|vi` · `POST /api/v1/steam/limit` · `collect` · `unlink` | See this week on Steam, set the weekly limit, collect the XP for last week, forget the account | Auth required. Answers `SteamState` |
+| `POST /api/v1/steam/connect` · `GET /api/v1/steam/callback` | Sign in on Steam's own page and come back (OpenID 2.0) | Auth required. `503` without a key |
 | `GET /api/v1/health/signals` · `POST /api/v1/health/manual` | List & manually submit `HealthSignal` rows | Auth required; server forces `source: "manual"` |
 | `POST /api/v1/health/webhook/secret` · `POST /api/v1/health/webhook/{userId}` | Issue per-user HMAC secret & ingest iOS Shortcut telemetry | HMAC-SHA256 verified (`X-Signature`, `X-User-ID` or `{userId}`) |
 | `GET /api/v1/health/strava/connect` · `callback` · `POST /api/v1/health/strava/sync` | Server-side Strava OAuth & deduplicated activity sync | Auth required; OAuth tokens stay server-only |

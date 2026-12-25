@@ -32,7 +32,7 @@ Claimed gains (article's own benchmarks, not ours): 81% less CPU for a `route.go
 - `web/` is a client-side app shell: Next 16.5 (`web/package.json`), Zustand, Dexie, PixiJS, Serwist PWA.
 - `web/src/` has **no `route.ts`** and no Server Actions. The only server-side code is `web/src/proxy.ts`, which sets one CSP header and passes `/api/v1/*` on to `server/`.
 - `web/` calls the backend with same-origin `fetch("/api/v1/...")` (`web/src/store/syncWorker.ts:48`, `web/src/game-hub/index.ts:96`, `web/src/vault/biometric.ts:8`).
-- `server/` is already Go 1.27 (`server/go.mod`): `net/http` mux with auth, actions, hub, health webhook, WebSocket party hub (`server/internal/api/api.go:80-127`), SQLite/Postgres store, authoritative engine. Ships as a static binary in Docker (`server/Dockerfile`, `docker-compose.yml`).
+- `server/` is already Go 1.27 (`server/go.mod`): `net/http` mux with auth, actions, hub, health webhook, WebSocket party hub (`server/internal/api/api.go:84-134`), SQLite/Postgres store, authoritative engine. Ships as a static binary in Docker (`server/Dockerfile`, `docker-compose.yml`).
 - `web` build uses **Webpack**: `"build": "next build --webpack"` (`web/package.json`). Likely because `@serwist/next` hooks into Webpack (not checked in Serwist docs).
 - How `/api/v1/*` reaches `server/`: `web/src/proxy.ts` passes it on to `LIFEOS_API_URL` (added after this check, 2026-12-24). `/ws/*` is not passed on.
 
