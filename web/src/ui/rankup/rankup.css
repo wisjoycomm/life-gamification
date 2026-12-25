@@ -41,7 +41,8 @@
 .rankup-trial .paper-secondary:not(:disabled) { color: var(--ink-primary); background: var(--bg-well); border-color: var(--border-hairline); }
 .rankup-ai { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
 .rankup-question { display: grid; gap: 8px; margin: 0; padding: 12px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-paper); }
-.rankup-question legend { font: 600 12.5px/18px var(--font-body); padding-inline: 2px; color: var(--ink-primary); }
+/* Floated, it stands inside the frame. A legend of several lines would have the border run through its middle. */
+.rankup-question legend { float: left; font: 600 12.5px/18px var(--font-body); padding-inline: 2px; color: var(--ink-primary); }
 .rankup-options { display: grid; gap: 6px; }
 .rankup-option { display: flex; align-items: flex-start; gap: 8px; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--border-hairline); background: var(--bg-card); font: 500 12px/17px var(--font-body); cursor: pointer; }
 .rankup-option input { margin-top: 3px; flex-shrink: 0; }
