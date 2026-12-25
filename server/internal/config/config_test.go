@@ -11,6 +11,9 @@ func TestLoadDefaults(t *testing.T) {
 	t.Setenv("STRAVA_REDIRECT_URL", "")
 	t.Setenv("STRAVA_STATE_KEY", "")
 	t.Setenv("STEAM_WEB_API_KEY", "")
+	t.Setenv("ANTHROPIC_API_KEY", "")
+	t.Setenv("LIFEOS_AI_MODEL", "")
+	t.Setenv("LIFEOS_AI_DAILY_CALLS", "")
 	c := Load()
 	if c.Addr != ":8080" {
 		t.Fatalf("Addr = %q, want :8080", c.Addr)
@@ -27,6 +30,9 @@ func TestLoadDefaults(t *testing.T) {
 	if c.SteamKey != "" {
 		t.Fatalf("Steam must be off by default, got %+v", c)
 	}
+	if c.AIKey != "" || c.AIModel != "" || c.AIDailyCalls != "200" {
+		t.Fatalf("AI must be off by default and have a limit, got %+v", c)
+	}
 }
 
 func TestLoadFromEnv(t *testing.T) {
@@ -38,8 +44,11 @@ func TestLoadFromEnv(t *testing.T) {
 	t.Setenv("STRAVA_REDIRECT_URL", "https://life.example/cb")
 	t.Setenv("STRAVA_STATE_KEY", "skey")
 	t.Setenv("STEAM_WEB_API_KEY", "steam")
+	t.Setenv("ANTHROPIC_API_KEY", "ai")
+	t.Setenv("LIFEOS_AI_MODEL", "model")
+	t.Setenv("LIFEOS_AI_DAILY_CALLS", "5")
 	c := Load()
-	if c.Addr != ":9000" || c.DBPath != "x.db" || c.TrustedProxies != "10.0.0.0/8" || c.StravaClientID != "cid" || c.StravaClientSecret != "csec" || c.StravaRedirectURL != "https://life.example/cb" || c.StravaStateKey != "skey" || c.SteamKey != "steam" {
+	if c.Addr != ":9000" || c.DBPath != "x.db" || c.TrustedProxies != "10.0.0.0/8" || c.StravaClientID != "cid" || c.StravaClientSecret != "csec" || c.StravaRedirectURL != "https://life.example/cb" || c.StravaStateKey != "skey" || c.SteamKey != "steam" || c.AIKey != "ai" || c.AIModel != "model" || c.AIDailyCalls != "5" {
 		t.Fatalf("got %+v", c)
 	}
 }

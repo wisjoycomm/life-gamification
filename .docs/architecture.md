@@ -82,12 +82,13 @@ Loaded via `dynamic import()` only when opening `Status`, `Focus`, or `Hub`:
 
 ---
 
-## 5. External Telemetry Bridges (Health & Steam)
+## 5. Outside Services (Health, Steam & AI)
 
-All external integrations normalize into server-side signals so **zero OAuth client secrets or tokens ever reach the browser**:
+The server talks to every outside service itself, so **no key, OAuth client secret or token ever reaches the browser**:
 - **Health Ingestion (`server/internal/health/`):**
   - Unified `HealthSignal` (`steps`, `distanceMeters`, `activeMinutes`, `sleepMinutes`, `workoutType`, `recordedAt`, `source`).
   - Phase 1/1.5: **Strava OAuth**, **Fitbit OAuth** *(not built)*, and **Signed User Webhook for iOS Apple Health Shortcuts** (allows iPhone PWA users to auto-sync Steps/Sleep/Workouts daily without a native App Store build).
   - Phase 2+: Native Capacitor bridge (`HealthKit` / `Google Health Connect`) posting to the exact same endpoint.
 - **Steam Bridge (`server/internal/steam/`):** The player signs in on Steam's own page (**OpenID 2.0**), and the server checks with Steam that it is true. It then asks the **Steam Web API** with its own key (`STEAM_WEB_API_KEY`, server-only) for the name, the playtime and the latest achievements: when the player opens the Hub, at most every 10 minutes. Steam only tells how long a game was played ever and in the last two weeks, so the server keeps the totals from the start of the week and compares. A background loop (`WatchSteam` in `server/internal/api/steam.go`) closes each week within minutes of its end, also when the player is away. Without a key the rest of the app works as before.
-- **What lives on the server alone** (raid and Steam) reaches the screens through `web/src/store/remote.ts`: one request at a time, late answers are dropped, and a refused change loads the state again.
+- **AI (`server/internal/ai/`):** Claude writes Rank-Up Tests and marks their written answers, through [Anthropic's Go SDK](https://github.com/anthropics/anthropic-sdk-go). The server asks with its own key (`ANTHROPIC_API_KEY`) and the model it was told (`LIFEOS_AI_MODEL`). The reply has to follow a JSON schema, and the server checks the length of each text and the range of the marks before it passes them on. What the player wrote travels as data in the message, never among the instructions. In the app, `resolveHybridTrial` and `evaluateHybridRubric` (`web/src/core-engine/question-engine.ts`) ask through `web/src/store/ai.ts` and take the built-in questions and marks when anything goes wrong. To use another service, replace that one package.
+- **What lives on the server alone** (raid, Steam and what is left of the AI limit) reaches the screens through `web/src/store/remote.ts`: one request at a time, late answers are dropped, and a refused change loads the state again.

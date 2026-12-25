@@ -61,6 +61,8 @@ The browser only talks to the web server, which passes `/api/v1/*` and `/ws/v1/*
 | `LIFEOS_TRUSTED_PROXIES` | `server` | Addresses or CIDR ranges, separated by commas, whose `X-Forwarded-For` header is believed. Name the web server here, as the Go server sees it. Default: none; `docker-compose.yml` names Docker's own address ranges. |
 | `LIFEOS_ADDR` · `LIFEOS_DB_PATH` | `server` | Listen address (`:8080`) and database file (`/data/lifeos.db`). |
 | `STEAM_WEB_API_KEY` | `server` | Key for Steam, see [below](#steam). Default: none, then nobody can link a Steam account. |
+| `ANTHROPIC_API_KEY` · `LIFEOS_AI_MODEL` | `server` | Key for the Claude API and the ID of the model to ask, see [below](#ai). Default: none, then the Rank-Up Test works without AI. |
+| `LIFEOS_AI_DAILY_CALLS` | `server` | How often all players together may ask AI in one day (UTC). Default: `200`. |
 
 ### Use it from other devices
 Browsers allow signing in, installing and offline use only at an `https://` address or on `localhost`. So `docker-compose.yml` opens its port for this computer only, and other devices come in through an HTTPS proxy. With [Caddy](https://caddyserver.com/docs/quick-starts/https) on the same computer and a domain that points to it:
@@ -78,6 +80,15 @@ There is nothing to set up: the server makes its own key and keeps it in the dat
 Players can link Steam once the server has a key. Get one at <https://steamcommunity.com/dev/apikey>, keep it secret, and start the app again with the variable `STEAM_WEB_API_KEY`; `docker-compose.yml` passes it on. The server must be allowed to reach `steamcommunity.com` and `api.steampowered.com` over HTTPS. One look asks Steam up to 7 times, and [Steam's terms](https://steamcommunity.com/dev/apiterms) allow 100,000 calls a day.
 
 Better start the server with its public address too, `-webauthn-origin https://life.example.com`. Then a sign-in counts only when it was made for this address. In `docker-compose.yml` that is `command: ["-webauthn-origin", "https://life.example.com"]` under `server`.
+
+### AI
+Claude can write new Rank-Up Tests and mark written answers. It is off until the server has a key **and** a model, and then until a player turns it on in Settings. [What is sent and what never is](./security-and-vault.md#1-non-negotiable-security-principles).
+
+1. Create a key at <https://platform.claude.com/keys/api-keys> and keep it secret. Look at the [spend limit](https://platform.claude.com/spending/spend-limits) of your account there too: you pay for every call.
+2. Choose a model from [Anthropic's list](https://platform.claude.com/docs/en/about-claude/models/overview), which also shows the prices. It must support [structured outputs](https://platform.claude.com/docs/en/build-with-claude/structured-outputs) and [effort](https://platform.claude.com/docs/en/build-with-claude/effort). Some models are only for accounts that let Anthropic keep the texts for 30 days ([which](https://platform.claude.com/docs/en/manage-claude/api-and-data-retention#model-specific-data-retention-requirements)).
+3. Start the app again with `ANTHROPIC_API_KEY` and `LIFEOS_AI_MODEL`; `docker-compose.yml` passes them on. The server must be allowed to reach `api.anthropic.com` over HTTPS.
+
+Each player can ask 20 times a day, and all together as often as `LIFEOS_AI_DAILY_CALLS` says. Anybody who can reach the app can make an account, so this second limit is what keeps the bill down. Both are counted in memory: a restart begins the day again. When AI does not work, the server's log says why, for example `401` for a wrong key or `404` for a model that your account cannot use.
 
 ### Back up
 Back up the server database. Devices send what the player did, not totals, and forget it once the server has it, so they cannot refill an empty database. Stop the server first: while it runs, the latest changes are in a second file, `lifeos.db-wal`.

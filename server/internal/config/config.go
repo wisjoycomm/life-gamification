@@ -19,6 +19,10 @@ type Config struct {
 	StravaStateKey     string
 	// Optional key for Steam's Web API (server-only). Without it nobody can link a Steam account.
 	SteamKey string
+	// Optional key for the Claude API (server-only) and the ID of the model to ask. Without both there is no AI.
+	AIKey, AIModel string
+	// AIDailyCalls is how often all players together may ask the model in one day (UTC).
+	AIDailyCalls string
 }
 
 // Load reads server settings from environment variables, falling back to defaults when unset.
@@ -32,6 +36,9 @@ func Load() Config {
 		StravaRedirectURL:  os.Getenv("STRAVA_REDIRECT_URL"),
 		StravaStateKey:     os.Getenv("STRAVA_STATE_KEY"),
 		SteamKey:           os.Getenv("STEAM_WEB_API_KEY"),
+		AIKey:              os.Getenv("ANTHROPIC_API_KEY"),
+		AIModel:            os.Getenv("LIFEOS_AI_MODEL"),
+		AIDailyCalls:       getenv("LIFEOS_AI_DAILY_CALLS", "200"),
 	}
 }
 

@@ -8,6 +8,7 @@ import (
 	wa "github.com/go-webauthn/webauthn/webauthn"
 	"github.com/google/uuid"
 	"io"
+	"life-gamification/server/internal/ai"
 	"life-gamification/server/internal/auth"
 	"life-gamification/server/internal/health"
 	"life-gamification/server/internal/push"
@@ -32,6 +33,8 @@ type server struct {
 	strava  *health.Strava
 	push    push.Sender
 	steam   *steam.Client // nil without a key
+	ai      *ai.Client    // nil without a key and a model
+	aiCalls quota
 }
 type handler func(http.ResponseWriter, *http.Request, string) error
 
@@ -109,6 +112,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/push/{op}":                  a.reminder,
 		"GET /api/v1/steam":                       a.showSteam,
 		"POST /api/v1/steam/{op}":                 a.changeSteam,
+		"GET /api/v1/ai":                          a.showAI,
+		"POST /api/v1/ai/{op}":                    a.askAI,
 		"GET /api/v1/reports":                     a.report,
 		"GET /api/v1/health/signals":              a.healthSignals,
 		"POST /api/v1/health/manual":              a.healthManual,

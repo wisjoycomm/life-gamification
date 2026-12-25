@@ -247,6 +247,19 @@ export interface SteamState {
 - `connect` answers `{ url }`, the sign-in page of Steam, and sets the cookie `__Host-steam` for 15 minutes. Steam sends the player to `callback`, which ends at `/#hub`, or at `/?steam=failed#hub` when the sign-in does not count.
 - `limit` takes `{ hours }`, a whole number from 0 to 40. `collect` pays once per week, so a repeated request does no harm. `404`: no linked account, or nothing to collect.
 
+### AI for the Rank-Up Test (`/api/v1/ai`)
+AI writes a test and marks its one written answer. What it gets to see and what it never does: [security](./security-and-vault.md#1-non-negotiable-security-principles). The key, the model and the cost: [self-host guide](./self-host-and-monetization.md#ai).
+- `GET` answers `{ available, left, limit }`: whether this server has AI, and how many of today's calls this player has left. A day begins at 00:00 UTC.
+- `test` takes `{ stat, level, lang }`, with a `level` from 1 to 6 and `lang` `en` or `vi`. It answers two choices, whose options stand in a random order, and one question to answer in writing:
+```ts
+{ questions: (
+  | { kind: 'mcq'; prompt: string; options: { label: string; score: 1 | 0.5 | 0 }[] }
+  | { kind: 'rubric'; prompt: string; hint: string }
+)[] }
+```
+- `marks` takes `{ stat, question, answer, lang }`, at most 600 characters of question and 2,000 of answer. It answers `{ specificity, insight, nextStep, feedback }` on the scale of the app's own marks (40, 30 and 30 at most). `400` for `CHA` and `SOUL`: those answers stay on the device.
+- `429`: no call is left today. `503`: this server has no AI, or no usable reply came within 25 seconds. The app then goes on with its own questions and marks. A call that fails counts as well, because it can cost money too.
+
 ### Reminders (`/api/v1/push`)
 The server only wakes a device up, with an empty [Web Push](https://www.rfc-editor.org/rfc/rfc8030) message signed with its own key ([VAPID](https://www.rfc-editor.org/rfc/rfc8292)). The service worker then writes the text from the character on that device (`web/src/store/reminder-text.ts`).
 - `save` takes `{ endpoint, time, zone }`: the address the browser gave, `"HH:MM"` and an IANA time zone. The app saves again each time it opens, so the server knows that the player is still there. `400` for a push service it does not know (allowed: Chrome, Firefox, Safari and Edge), `409` beyond 20 devices.
@@ -256,7 +269,7 @@ The server only wakes a device up, with an empty [Web Push](https://www.rfc-edit
 
 ## 2. Go REST & WebSocket API Routes (`/api/v1`)
 
-The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub`, `party`, `steam` and `push`. No screen calls the other routes yet.
+The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub`, `party`, `steam`, `ai` and `push`. No screen calls the other routes yet.
 
 | Method & Path | Purpose | Auth / Notes |
 |---|---|---|
@@ -272,6 +285,7 @@ The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` 
 | `GET /api/v1/hub/raid` · `POST /api/v1/hub/raid/start` · `turn` · `claim` | See this week's Boss Raid, begin a fight, play a round of it with `{ move, round }`, open the chest of a win | Auth required. Answers `RaidState` |
 | `GET /api/v1/steam?lang=en\|vi` · `POST /api/v1/steam/limit` · `collect` · `unlink` | See this week on Steam, set the weekly limit, collect the XP for last week, forget the account | Auth required. Answers `SteamState` |
 | `POST /api/v1/steam/connect` · `GET /api/v1/steam/callback` | Sign in on Steam's own page and come back (OpenID 2.0) | Auth required. `503` without a key |
+| `GET /api/v1/ai` · `POST /api/v1/ai/test` · `marks` | See what AI can do today, have a Rank-Up Test written, have a written answer marked | Auth required. 20 calls a day for each player, and a limit for the whole server |
 | `GET /api/v1/health/signals` · `POST /api/v1/health/manual` | List & manually submit `HealthSignal` rows | Auth required; server forces `source: "manual"` |
 | `POST /api/v1/health/webhook/secret` · `POST /api/v1/health/webhook/{userId}` | Issue per-user HMAC secret & ingest iOS Shortcut telemetry | HMAC-SHA256 verified (`X-Signature`, `X-User-ID` or `{userId}`) |
 | `GET /api/v1/health/strava/connect` · `callback` · `POST /api/v1/health/strava/sync` | Server-side Strava OAuth & deduplicated activity sync | Auth required; OAuth tokens stay server-only |

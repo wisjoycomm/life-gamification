@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"life-gamification/server/internal/ai"
 	"life-gamification/server/internal/api"
 	"life-gamification/server/internal/health"
 	"life-gamification/server/internal/steam"
@@ -12,6 +13,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -54,6 +56,15 @@ func run(ctx context.Context, cfg config.Config, origin string) error {
 	players := steam.Client{Key: cfg.SteamKey}
 	if players.Key != "" {
 		opts = append(opts, api.WithSteam(players))
+	}
+	if cfg.AIKey != "" && cfg.AIModel != "" {
+		calls, err := strconv.Atoi(cfg.AIDailyCalls)
+		if err != nil {
+			return fmt.Errorf("LIFEOS_AI_DAILY_CALLS: %w", err)
+		}
+		opts = append(opts, api.WithAI(ai.New(cfg.AIKey, cfg.AIModel), calls))
+	} else if cfg.AIModel != "" {
+		log.Print("LIFEOS_AI_MODEL is set, but ANTHROPIC_API_KEY is not: there is no AI")
 	}
 	h, err := api.New(s, origin, opts...)
 	if err != nil {
