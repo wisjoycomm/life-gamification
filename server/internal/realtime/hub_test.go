@@ -231,8 +231,9 @@ func TestHubRefusesOtherSitesAndFloods(t *testing.T) {
 
 	c = newClub(t, "alice")
 	first := c.enter("alice")
+	c.next(first) // The hub counts a device only after it has answered the upgrade, and then sends it the party.
 	for range maxDevices - 1 {
-		c.enter("alice")
+		c.next(c.enter("alice"))
 	}
 	if code := c.ends(c.enter("alice")); code != websocket.StatusTryAgainLater {
 		t.Errorf("one device too many: close %d", code)
