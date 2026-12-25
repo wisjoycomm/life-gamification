@@ -19,7 +19,7 @@ type sent struct {
 	Type, Code, Me, From, Name string
 	Now                        time.Time
 	Members                    []person
-	Boss                       boss
+	Boss                       Boss
 }
 
 // club is a hub whose database is a list of names. A name is the account, its upper case the public ID.
@@ -30,10 +30,11 @@ type club struct {
 	mu  sync.Mutex
 	in  []string
 	out map[string]bool // signed out
+	hp  int             // of the boss
 }
 
 func newClub(t *testing.T, members ...string) *club {
-	c := &club{t: t, in: members, out: map[string]bool{}}
+	c := &club{t: t, in: members, out: map[string]bool{}, hp: 1000}
 	c.Hub = &Hub{
 		Auth: func(r *http.Request) (string, error) {
 			c.mu.Lock()
@@ -55,8 +56,9 @@ func newClub(t *testing.T, members ...string) *club {
 			c.mu.Lock()
 			defer c.mu.Unlock()
 			for _, u := range c.in {
-				r.Members = append(r.Members, Member{User: u, ID: strings.ToUpper(u), Name: "name of " + u})
+				r.Members = append(r.Members, Member{User: u, ID: strings.ToUpper(u), Name: "name of " + u, Damage: 1000 - c.hp})
 			}
+			r.Boss = Boss{Level: 2, HP: c.hp, MaxHP: 1000}
 			return r, nil
 		},
 	}
@@ -137,7 +139,7 @@ func TestHub(t *testing.T) {
 		t.Fatalf("without a party: %d", status)
 	}
 	a := c.enter("alice")
-	if s := c.next(a); s.Type != "party" || s.Code != "p1" || s.Me != "ALICE" || len(s.Members) != 2 || online(s) != "ALICE" || s.Boss.HP != DefaultBossHP {
+	if s := c.next(a); s.Type != "party" || s.Code != "p1" || s.Me != "ALICE" || len(s.Members) != 2 || online(s) != "ALICE" || s.Boss != (Boss{Level: 2, HP: 1000, MaxHP: 1000}) {
 		t.Fatalf("first member online: %+v", s)
 	}
 	b := c.enter("bob")
@@ -166,14 +168,13 @@ func TestHub(t *testing.T) {
 		t.Fatalf("cheer: %+v", s)
 	}
 
-	c.Damage(t.Context(), "p1", 400)
-	c.Damage(t.Context(), "p1", 5000)
+	c.mu.Lock()
+	c.hp = 600
+	c.mu.Unlock()
+	c.Publish(t.Context(), "p1")
 	for _, conn := range []*websocket.Conn{a, b} {
-		if s := c.next(conn); s.Boss.HP != 600 || s.Boss.Defeated {
+		if s := c.next(conn); s.Boss.HP != 600 || s.Members[0].Damage != 400 {
 			t.Fatalf("the cheer reached someone else or came twice, or the boss is wrong: %+v", s)
-		}
-		if s := c.next(conn); s.Boss.HP != 0 || !s.Boss.Defeated {
-			t.Fatalf("boss: %+v", s)
 		}
 	}
 

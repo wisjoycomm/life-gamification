@@ -1,5 +1,5 @@
 // Package realtime runs the party WebSocket hub (GET /ws/v1/party): who is online and
-// in a Focus session, Cheers and shared Boss Raid HP, sent to everyone in a party.
+// in a Focus session, Cheers and the shared Boss Raid, sent to everyone in a party.
 package realtime
 
 import (
@@ -17,8 +17,6 @@ import (
 	"github.com/coder/websocket"
 )
 
-const DefaultBossHP = 1000
-
 // A person never gets near these; they stop a script from filling the memory.
 const (
 	maxDevices  = 8  // open connections of one player
@@ -31,16 +29,27 @@ type Member struct {
 	ID    string
 	Name  string
 	Today bool // finished a Focus session on this UTC day
+	// Damage is what the player did to the Boss this week.
+	Damage int
+}
+
+// Boss is the wyrm that a party fights this week.
+type Boss struct {
+	Level int       `json:"level"`
+	HP    int       `json:"hp"`
+	MaxHP int       `json:"maxHp"`
+	Ends  time.Time `json:"ends"`
 }
 
 // Roster is a party as the database knows it.
 type Roster struct {
 	Streak  int // days in a row on which at least two members finished a Focus session
 	Members []Member
+	Boss    Boss
 }
 
 // Hub is an http.Handler. Its owner fills in how to reach the database.
-// ponytail: who is connected and the boss live in memory on one process, and one party loads at a time.
+// ponytail: who is connected lives in memory on one process, and one party loads at a time.
 // Add a pub/sub (Postgres LISTEN/NOTIFY) when running more than one server.
 type Hub struct {
 	Auth    func(*http.Request) (user string, err error)                    // an error answers 401
@@ -56,7 +65,6 @@ type Hub struct {
 type party struct {
 	clients map[*client]struct{}
 	roster  Roster // as last sent
-	hp      int
 }
 
 type client struct {
@@ -75,7 +83,7 @@ type View struct {
 	Now     time.Time `json:"now"` // device clocks differ, so the client measures Since from here
 	Streak  int       `json:"streak"`
 	Members []person  `json:"members"`
-	Boss    boss      `json:"boss"`
+	Boss    Boss      `json:"boss"`
 }
 type person struct {
 	ID     string     `json:"id"`
@@ -84,11 +92,7 @@ type person struct {
 	Today  bool       `json:"today"`
 	Since  *time.Time `json:"since,omitempty"` // in a Focus session since then
 	Target string     `json:"target,omitempty"`
-}
-type boss struct {
-	HP       int  `json:"hp"`
-	MaxHP    int  `json:"maxHp"`
-	Defeated bool `json:"defeated"`
+	Damage int        `json:"damage"`
 }
 
 // message is what a client may send.
@@ -193,7 +197,7 @@ func (h *Hub) serve(ctx context.Context, c *websocket.Conn, r *http.Request, cod
 			if err != nil {
 				return
 			}
-			if now := time.Now().UTC().YearDay(); now != day { // Today and the streak have changed.
+			if now := time.Now().UTC().YearDay(); now != day { // Today, the streak and on Mondays the raid have changed.
 				day = now
 				h.Publish(ctx, code)
 			}
@@ -246,23 +250,6 @@ func (h *Hub) handle(ctx context.Context, code string, cl *client, in message) b
 	return true
 }
 
-// Damage lowers a party's Boss HP (clamped at 0) and sends everyone the new state.
-// Only server code calls it (e.g. after a verified Game Hub run), never clients.
-func (h *Hub) Damage(ctx context.Context, code string, n int) {
-	if n <= 0 {
-		return
-	}
-	h.mu.Lock()
-	p := h.parties[code]
-	if p != nil {
-		p.hp = max(p.hp-n, 0)
-	}
-	h.mu.Unlock()
-	if p != nil {
-		h.Publish(ctx, code)
-	}
-}
-
 // join is false when the player already has too many open connections.
 func (h *Hub) join(code string, cl *client) bool {
 	h.mu.Lock()
@@ -272,7 +259,7 @@ func (h *Hub) join(code string, cl *client) bool {
 	}
 	p := h.parties[code]
 	if p == nil {
-		p = &party{clients: map[*client]struct{}{}, hp: DefaultBossHP}
+		p = &party{clients: map[*client]struct{}{}}
 		h.parties[code] = p
 	}
 	devices := 0
@@ -312,7 +299,7 @@ func (h *Hub) drop(code string, p *party, cl *client) bool {
 }
 
 // Publish reads a party from the database and sends it to everyone who is connected to it. Whoever is no
-// longer a member is cut off. Call it after every change of the members or of what they finished today.
+// longer a member is cut off. Call it after every change of the members, of what they finished today or of the raid.
 func (h *Hub) Publish(ctx context.Context, code string) {
 	h.loading.Lock()
 	defer h.loading.Unlock()
@@ -354,16 +341,13 @@ func (h *Hub) View(ctx context.Context, code, user string) (View, error) {
 
 // view adds what only memory knows to a roster; caller holds h.mu.
 func (h *Hub) view(code string, roster Roster, user string) View {
-	v := View{Type: "party", Code: code, Now: time.Now().UTC(), Streak: roster.Streak, Members: []person{}, Boss: boss{DefaultBossHP, DefaultBossHP, false}}
+	v := View{Type: "party", Code: code, Now: time.Now().UTC(), Streak: roster.Streak, Members: []person{}, Boss: roster.Boss}
 	p := h.parties[code]
-	if p != nil {
-		v.Boss = boss{p.hp, DefaultBossHP, p.hp == 0}
-	}
 	for _, m := range roster.Members {
 		if m.User == user {
 			v.Me = m.ID
 		}
-		who := person{ID: m.ID, Name: m.Name, Today: m.Today}
+		who := person{ID: m.ID, Name: m.Name, Today: m.Today, Damage: m.Damage}
 		if p != nil {
 			for cl := range p.clients {
 				if cl.user != m.User {

@@ -97,6 +97,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/vault/webauthn/{op}/{step}": a.biometrics,
 		"POST /api/v1/focus/{op}":                 a.session,
 		"POST /api/v1/hub/runs/{op}":              a.session,
+		"GET /api/v1/hub/raid":                    a.showRaid,
+		"POST /api/v1/hub/raid/{op}":              a.raid,
 		"GET /api/v1/party":                       a.showParty,
 		"POST /api/v1/party/{op}":                 a.party,
 		"GET /api/v1/push":                        a.pushKey,

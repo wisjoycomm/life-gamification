@@ -33,7 +33,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()
@@ -299,6 +299,86 @@ func TestPartiesAndReminders(t *testing.T) {
 			due(d.NextAt)
 			must(s.DeletePushDevice(ctx, "e"))
 			due(now.AddDate(1, 0, 0))
+		})
+	}
+}
+
+func TestRaids(t *testing.T) {
+	for name, s := range backends(t) {
+		t.Run(name, func(t *testing.T) {
+			ctx, now := t.Context(), time.UnixMilli(1_800_000_000_000).UTC()
+			must := func(err error) {
+				t.Helper()
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			for _, id := range []string{"an", "lan"} {
+				must(s.CreateUser(ctx, User{ID: id, Email: id, CreatedAt: now}))
+			}
+			_, err := s.CreateParty(ctx, "one", PartyMember{UserID: "an", ID: "public-an", Name: "An", JoinedAt: now})
+			must(err)
+			if _, err := s.LastRaid(ctx, "one"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+
+			r := Raid{Party: "one", Week: "2026-12-21", Level: 1, MaxHP: 100, HP: 100}
+			must(s.SaveFight(ctx, r, "an", "", Fighter{0, 1, "a"}, 0))
+			must(s.SaveFight(ctx, r, "an", "a", Fighter{30, 1, "b"}, 30))
+			must(s.SaveFight(ctx, Raid{r.Party, r.Week, 1, 100, 70}, "lan", "", Fighter{20, 1, "c"}, 20))
+			// Neither a hit on an old state of the wyrm nor one in an old state of the fight counts.
+			for _, c := range []struct {
+				hp     int
+				before string
+			}{{70, "b"}, {50, "a"}, {50, ""}} {
+				if err := s.SaveFight(ctx, Raid{r.Party, r.Week, 1, 100, c.hp}, "an", c.before, Fighter{50, 2, "d"}, 50); !errors.Is(err, ErrConflict) {
+					t.Fatalf("%+v: %v", c, err)
+				}
+			}
+			fighters, err := s.Fighters(ctx, "one", r.Week)
+			last, err2 := s.LastRaid(ctx, "one")
+			if err != nil || err2 != nil || len(fighters) != 2 || fighters["an"] != (Fighter{30, 1, "b"}) || last != (Raid{"one", r.Week, 1, 100, 50}) {
+				t.Fatal(fighters, err, last, err2)
+			}
+
+			won := func(user, after, want string) {
+				t.Helper()
+				if week, err := s.WonRaid(ctx, user, after); err != nil || week != want {
+					t.Fatalf("won %q %v, want %q", week, err, want)
+				}
+			}
+			won("an", "", "")
+			must(s.SaveFight(ctx, last, "lan", "c", Fighter{70, 1, "e"}, 50))
+			won("an", "", r.Week)
+			won("an", r.Week, "")
+
+			// The other party's fights count too, but someone who only watched has won nothing.
+			must(s.SaveFight(ctx, Raid{"two", r.Week, 1, 100, 100}, "an", "", Fighter{0, 2, "f"}, 100))
+			if n, err := s.RaidFights(ctx, "an", r.Week); err != nil || n != 3 {
+				t.Fatal(n, err)
+			}
+			must(s.SaveFight(ctx, Raid{"one", "2026-12-28", 2, 200, 200}, "lan", "", Fighter{0, 1, "g"}, 200))
+			won("an", r.Week, "")
+			won("lan", r.Week, "")
+			won("lan", "", r.Week)
+
+			// Party "two" has no members, so its old raid goes as well. The new raid of "one" stays.
+			must(s.ForgetRaids(ctx, "one", "2026-12-28"))
+			won("an", "", "")
+			if last, err := s.LastRaid(ctx, "one"); err != nil || last.Week != "2026-12-28" {
+				t.Fatal(last, err)
+			}
+			if _, err := s.LastRaid(ctx, "two"); !errors.Is(err, ErrNotFound) {
+				t.Fatal(err)
+			}
+			if n, err := s.RaidFights(ctx, "an", r.Week); err != nil || n != 0 {
+				t.Fatal(n, err)
+			}
+			// A party that still has members keeps its raid when another one tidies up.
+			must(s.ForgetRaids(ctx, "two", "2027-01-04"))
+			if last, err := s.LastRaid(ctx, "one"); err != nil || last.Level != 2 {
+				t.Fatal(last, err)
+			}
 		})
 	}
 }

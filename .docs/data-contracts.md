@@ -153,10 +153,10 @@ export interface GameRunResult {
   outcome: 'win' | 'loss' | 'abort';
   score: number;
   durationMs: number;
-  bossDamageDealt?: number;
   statChecksPassed?: StatKey[];
 }
 ```
+A game reports how a run went, and the server pays for it. No game can report damage to the raid boss: the raid runs on the server.
 
 ### Co-op Party (`/api/v1/party`, `/ws/v1/party`)
 A player is in one party at a time. Whoever has its code can join, up to 8 members; the invite link is `/#party-<code>`. The last one to leave ends it.
@@ -174,14 +174,46 @@ export interface Party {
     today: boolean;  // Finished a session on this UTC day
     since?: string;  // In a session since then
     target?: 'INT' | 'PROF';
+    damage: number;  // To the boss of this week
   }[];
-  boss: { hp: number; maxHp: number; defeated: boolean }; // Not shown yet
+  boss: { level: number; hp: number; maxHp: number; ends: string }; // Of the Boss Raid. Beaten at 0 hp
 }
 ```
 - **The server sends** a `Party` after every change, and `{ type: 'cheer', from, name }` to the devices of the member who is cheered on.
 - **The app sends** `{ type: 'focus', active: true, target, elapsed }` (seconds already over, at most 5,400), `{ type: 'focus', active: false }` and `{ type: 'cheer', to }` (one a second counts).
 - **The connection** answers `401` signed out, `404` no party, `403` another site, `429` more than 30 a minute from one address. It closes with `1003` for a message that cannot be read or more than 60 a minute, `1008` after signing out and `1013` beyond 8 devices. The server checks each one every 30 seconds.
-- Who is online lives in the memory of one server process. Members, names and finished days are in the database.
+- Who is online lives in the memory of one server process. Members, names, finished days and the raid are in the database.
+
+### Boss Raid (`/api/v1/hub/raid`)
+A party fights one wyrm a week, from Monday 00:00 UTC. The server rolls every die (`server/internal/raid/raid.go`), so a device only says what the player does. The rules: [game design, section 11](./game-design.md#11-weekly-co-op-boss-raid--done). Each route answers with a `RaidState`:
+```ts
+export interface RaidState {
+  now: string;
+  ends: string;               // The next Monday
+  boss: { level: number; hp: number; maxHp: number } | null; // Null without a party
+  fightsLeft: number;         // One for each UTC day of this week with credited activity, less those begun
+  fight: RaidFight | null;    // The player's last one this week, running or over
+  chest: boolean;             // The reward of a win waits
+}
+
+export interface RaidFight {
+  level: number;              // Of the wyrm
+  stats: Record<StatKey, number>; // In tenths, as they were at the start
+  aura: number;               // Extra damage by CHA, in tenths of a percent
+  round: number;              // The one to play now, 1 to 8
+  hp: number; maxHp: number;  // Of the player
+  gauge: number;              // 0 to 100. The Ultimate needs 100
+  damage: number;             // Dealt in this fight
+  next?: 'claw' | 'breath' | 'scales' | 'ward' | 'open'; // What the wyrm does in this round
+  last?: { move: RaidMove; critical: boolean; damage: number; stance: string; dodged: boolean; taken: number };
+  result?: 'won' | 'fell' | 'over';
+}
+
+export type RaidMove = 'strike' | 'spell' | 'guard' | 'ultimate';
+```
+- `turn` takes `{ move, round }`. A round that is already played is not played again, so the app can repeat a request whose answer got lost.
+- `start` goes on with a running fight. `409`: no fight is left, the wyrm is beaten, or another round is due. `404`: no party, no fight or no chest. `400`: the move does not exist or the gauge is not full.
+- After each round everyone in the party gets a new `Party`. A fight that still runs on Monday is lost, and what it did counts.
 
 ### Reminders (`/api/v1/push`)
 The server only wakes a device up, with an empty [Web Push](https://www.rfc-editor.org/rfc/rfc8030) message signed with its own key ([VAPID](https://www.rfc-editor.org/rfc/rfc8292)). The service worker then writes the text from the character on that device (`web/src/store/reminder-text.ts`).
@@ -192,7 +224,7 @@ The server only wakes a device up, with an empty [Web Push](https://www.rfc-edit
 
 ## 2. Go REST & WebSocket API Routes (`/api/v1`)
 
-The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub/runs`, `party` and `push`. No screen calls the other routes yet.
+The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` and `/ws/v1/*` on to the Go server at `LIFEOS_API_URL`. The web uses `auth`, `state`, `actions`, `skills`, `hub`, `party` and `push`. No screen calls the other routes yet.
 
 | Method & Path | Purpose | Auth / Notes |
 |---|---|---|
@@ -205,13 +237,14 @@ The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` 
 | `POST /api/v1/vault/webauthn/...` | Platform biometric challenge & assertion | Unlocks biometric wrapped DEK |
 | `GET / POST /api/v1/skills` | Manage unlimited `PROF` portfolio skills | Validates `https://` artifact URLs |
 | `POST /api/v1/hub/runs/start` · `complete` | Issue & verify Game Hub `runToken` | Takes a Hub Ticket, or else 1 Mana, and awards Shards |
+| `GET /api/v1/hub/raid` · `POST /api/v1/hub/raid/start` · `turn` · `claim` | See this week's Boss Raid, begin a fight, play a round of it with `{ move, round }`, open the chest of a win | Auth required. Answers `RaidState` |
 | `GET /api/v1/health/signals` · `POST /api/v1/health/manual` | List & manually submit `HealthSignal` rows | Auth required; server forces `source: "manual"` |
 | `POST /api/v1/health/webhook/secret` · `POST /api/v1/health/webhook/{userId}` | Issue per-user HMAC secret & ingest iOS Shortcut telemetry | HMAC-SHA256 verified (`X-Signature`, `X-User-ID` or `{userId}`) |
 | `GET /api/v1/health/strava/connect` · `callback` · `POST /api/v1/health/strava/sync` | Server-side Strava OAuth & deduplicated activity sync | Auth required; OAuth tokens stay server-only |
 | `GET /api/v1/reports?period=weekly\|monthly\|yearly` | Aggregated Chronicle data (no Vault data) | Auth required |
 | `GET /api/v1/party` | The player's `Party`, or `null` | Auth required |
 | `POST /api/v1/party/create` · `join` · `leave` | Start a party with `{ name }`, enter one with `{ code, name }`, or leave it (`204`) | Auth required. Entering leaves the party before. `400` bad name, `404` no such party, `409` full |
-| `GET /ws/v1/party` | WebSocket: who is focusing now, and cheers | Authenticated cookie upgrade |
+| `GET /ws/v1/party` | WebSocket: who is focusing now, cheers and the raid | Authenticated cookie upgrade |
 | `GET /api/v1/push` | `{ key }`, which a browser needs to subscribe | Auth required |
 | `POST /api/v1/push/save` · `remove` | Set the daily reminder of a device, or forget the device | Auth required. Answers `204` |
 

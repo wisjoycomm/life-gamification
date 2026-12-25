@@ -25,7 +25,7 @@ func signHMAC(secret, msg string) string {
 	return hex.EncodeToString(m.Sum(nil))
 }
 
-func TestPartyWebSocketAndBossDamage(t *testing.T) {
+func TestPartyWebSocketAndHubRun(t *testing.T) {
 	s, err := store.Open(t.Context(), store.SQLite, ":memory:")
 	if err != nil {
 		t.Fatal(err)
@@ -96,10 +96,6 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 			Online bool
 			Since  *time.Time
 		}
-		Boss struct {
-			HP       int  `json:"hp"`
-			Defeated bool `json:"defeated"`
-		}
 	}
 	readMsg := func(conn *websocket.Conn) msg {
 		_, b, err := conn.Read(ctx)
@@ -115,7 +111,7 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 
 	ws1 := dial(c1)
 	defer ws1.Close(websocket.StatusNormalClosure, "")
-	if m := readMsg(ws1); m.Type != "party" || len(m.Members) != 2 || !m.Members[0].Online || m.Members[1].Online || m.Boss.HP != 1000 {
+	if m := readMsg(ws1); m.Type != "party" || len(m.Members) != 2 || !m.Members[0].Online || m.Members[1].Online {
 		t.Fatalf("join1: %+v", m)
 	}
 
@@ -142,7 +138,7 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 		}
 	}
 
-	// Start a hub run for alice, backdate its start time so complete succeeds, and verify capped boss damage.
+	// Start a hub run for alice and backdate its start time, so that complete succeeds.
 	startReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/hub/runs/start", strings.NewReader(`{"gameId":"ink-dungeon"}`))
 	startReq.Header.Set("Content-Type", "application/json")
 	startReq.AddCookie(c1)
@@ -192,23 +188,32 @@ func TestPartyWebSocketAndBossDamage(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	completeReq, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/hub/runs/complete",
-		strings.NewReader(fmt.Sprintf(`{"runToken":%q,"gameId":"ink-dungeon","outcome":"win","score":100,"durationMs":65000,"partyId":%q,"bossDamageDealt":9999}`, startBody.RunToken, squad)))
-	completeReq.Header.Set("Content-Type", "application/json")
-	completeReq.AddCookie(c1)
-	completeResp, err := http.DefaultClient.Do(completeReq)
+	complete := func(more string) int {
+		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/hub/runs/complete",
+			strings.NewReader(fmt.Sprintf(`{"runToken":%q,"gameId":"ink-dungeon","outcome":"win","score":8,"durationMs":65000%s}`, startBody.RunToken, more)))
+		req.Header.Set("Content-Type", "application/json")
+		req.AddCookie(c1)
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		resp.Body.Close()
+		return resp.StatusCode
+	}
+	if code := complete(`,"bossDamageDealt":9999`); code != http.StatusBadRequest {
+		t.Fatalf("a device cannot say how hard it hit the raid boss: %d", code)
+	}
+	if code := complete(""); code != http.StatusOK {
+		t.Fatalf("run complete failed: %d", code)
+	}
+	row, err = s.GetProfile(ctx, st.Profile.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	completeResp.Body.Close()
-	if completeResp.StatusCode != http.StatusOK {
-		t.Fatalf("run complete failed: %d", completeResp.StatusCode)
+	pl = player{}
+	if err := json.Unmarshal(row.Data, &pl); err != nil || pl.Shards != 1 || pl.Run != nil {
+		t.Fatalf("after a won run: %d Shards, %+v, %v", pl.Shards, pl.Run, err)
 	}
-
-	if m := readMsg(ws2); m.Boss.HP != 750 || m.Boss.Defeated {
-		t.Fatalf("expected capped boss HP 750, got %+v", m.Boss)
-	}
-	readMsg(ws1)
 }
 
 func TestHealthManualAndWebhook(t *testing.T) {

@@ -75,6 +75,11 @@ type person struct {
 
 func (p person) call(method, path string, in any, status int) (out partyReply) {
 	p.t.Helper()
+	p.ask(method, path, in, status, &out)
+	return out
+}
+func (p person) ask(method, path string, in any, status int, out any) {
+	p.t.Helper()
 	b, _ := json.Marshal(in)
 	r, _ := http.NewRequest(method, p.url+"/api/v1/"+path, bytes.NewReader(b))
 	r.Header.Set("Content-Type", "application/json")
@@ -88,11 +93,10 @@ func (p person) call(method, path string, in any, status int) (out partyReply) {
 		p.t.Fatalf("%s %s: got %d, want %d", method, path, res.StatusCode, status)
 	}
 	if status == 200 {
-		if e := json.NewDecoder(res.Body).Decode(&out); e != nil {
+		if e := json.NewDecoder(res.Body).Decode(out); e != nil {
 			p.t.Fatal(e)
 		}
 	}
-	return out
 }
 func (p person) focus(at time.Time) {
 	p.t.Helper()

@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/google/uuid"
+	"life-gamification/server/internal/raid"
 	"life-gamification/server/internal/realtime"
 	"life-gamification/server/internal/store"
 )
@@ -98,7 +99,7 @@ func (a *server) focused(ctx context.Context, id string) {
 	}
 }
 
-// roster reads a party and notes the days on which two members finished a Focus session. A day counts from
+// roster reads a party with its raid and notes the days on which two members finished a Focus session. A day counts from
 // the one a member joined on. The one before today is looked at again, because a device can report late.
 // ponytail: it reads every member's whole profile; keep the last Focus day in party_members when that is slow.
 func (a *server) roster(ctx context.Context, code string) (realtime.Roster, error) {
@@ -108,6 +109,15 @@ func (a *server) roster(ctx context.Context, code string) (realtime.Roster, erro
 		return out, e
 	}
 	now := time.Now().UTC()
+	boss, e := a.wyrm(ctx, code, len(members), now)
+	if e != nil {
+		return out, e
+	}
+	fought, e := a.s.Fighters(ctx, code, boss.Week)
+	if e != nil {
+		return out, e
+	}
+	out.Boss = realtime.Boss{Level: boss.Level, HP: boss.HP, MaxHP: boss.MaxHP, Ends: raid.After(boss.Week, 1)}
 	today, yesterday := utcDay(now), utcDay(now.AddDate(0, 0, -1))
 	focused := map[string]int{}
 	for _, m := range members {
@@ -120,7 +130,7 @@ func (a *server) roster(ctx context.Context, code string) (realtime.Roster, erro
 				focused[day]++
 			}
 		}
-		out.Members = append(out.Members, realtime.Member{User: m.UserID, ID: m.ID, Name: m.Name, Today: p.History[today].FocusMinutes > 0})
+		out.Members = append(out.Members, realtime.Member{User: m.UserID, ID: m.ID, Name: m.Name, Today: p.History[today].FocusMinutes > 0, Damage: fought[m.UserID].Damage})
 	}
 	for day, count := range focused {
 		if count < 2 {
