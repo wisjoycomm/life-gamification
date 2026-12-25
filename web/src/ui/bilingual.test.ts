@@ -12,7 +12,7 @@ const files = readdirSync(src, { recursive: true, encoding: "utf8" })
   .map((file) => ts.createSourceFile(file, readFileSync(join(src, file), "utf8"), ts.ScriptTarget.Latest, true));
 
 /** Names, codes and symbols that read the same in both languages. */
-const same = /&\w+;|https:\/\/|\b(XP|LV|Lv|HP|CD7|STR|END|DEX|INT|WIS|PROF|CHA|SOUL|ULT|Co-op|Boss Raid|Cheat Day|Rubric|OpenID|Chronos Wyrm|Focus Garden|Game Hub|Ink Dungeon|LifeOS RPG|LIFEOS RPG|LIFEOS GAME SDK|Health Sync|Rank-Up|Top)\b|Language · Ngôn ngữ/g;
+const same = /&\w+;|https:\/\/|\b(XP|LV|Lv|HP|CD7|STR|END|DEX|INT|WIS|PROF|CHA|SOUL|ULT|Co-op|Boss Raid|Cheat Day|Rubric|Chronos Wyrm|Focus Garden|Game Hub|Ink Dungeon|LifeOS RPG|LIFEOS RPG|LIFEOS GAME SDK|Health Sync|Rank-Up|Top)\b|Language · Ngôn ngữ/g;
 const hasWords = (text: string) => /\p{L}{2,}/u.test(text.replace(same, ""));
 const readAloud = new Set(["alt", "aria-label", "aria-roledescription", "aria-valuetext", "label", "placeholder", "title"]);
 
