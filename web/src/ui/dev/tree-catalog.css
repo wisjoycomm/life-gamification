@@ -138,13 +138,6 @@
   background: var(--bg-card);
 }
 
-.cat-canvas {
-  display: block;
-  inline-size: 100%;
-  block-size: 148px;
-  border-bottom: 1px solid var(--border-hairline);
-}
-
 .cat-card-body {
   display: grid;
   gap: 6px;

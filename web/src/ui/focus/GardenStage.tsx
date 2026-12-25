@@ -4,21 +4,22 @@ import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLang } from "../../config/language";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
+import type { ForestTree } from "./garden-scene";
 
 type Props = {
   progress: number;
-  grown: number;
-  grownSeeds: readonly number[];
-  grownSpecies?: readonly TreeSpecies[];
+  forest: readonly ForestTree[];
   seed: number;
-  species: TreeSpecies | "auto";
+  species: TreeSpecies;
   preferredSpecies: TreeSpecies | "auto";
+  rooted: boolean;
   variantIndex?: number;
   biome: GardenBiome;
   withered: boolean;
   running: boolean;
   hasSession: boolean;
   zenMode: boolean;
+  closeUp?: boolean;
   windActive: boolean;
   target: "INT" | "PROF";
   hourOverride?: number | null;
@@ -27,14 +28,13 @@ type Props = {
   loopTimeOverride?: number | null;
   shakeNonce?: number;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
-  onRollSeed?: () => void;
   onSelectBiome?: (biome: GardenBiome) => void;
   onEnterZen?: () => void;
   onPopupChange?: (open: boolean) => void;
 };
 
-function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "grown" | "withered">) {
-  const scale = withered ? 0.55 : progress === 0 ? 0.68 : 0.38 + progress * 0.62;
+function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "withered"> & { grown: number }) {
+  const scale = 0.24 + progress * 0.76;
   return (
     <svg className="focus-art" viewBox="0 0 350 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <ellipse className="focus-hill" cx="175" cy="203" rx="205" ry="55" />
@@ -58,18 +58,18 @@ function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | 
 
 export default function GardenStage({
   progress,
-  grown,
-  grownSeeds,
-  grownSpecies,
+  forest,
   seed,
   species,
   preferredSpecies,
+  rooted,
   variantIndex,
   biome,
   withered,
   running,
   hasSession,
   zenMode,
+  closeUp,
   windActive,
   target,
   hourOverride,
@@ -78,7 +78,6 @@ export default function GardenStage({
   loopTimeOverride,
   shakeNonce,
   onSelectSpecies,
-  onRollSeed,
   onSelectBiome,
   onEnterZen,
   onPopupChange,
@@ -86,13 +85,13 @@ export default function GardenStage({
   const lang = useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const callbacksRef = useRef({ onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange });
-  callbacksRef.current = { onSelectSpecies, onRollSeed, onSelectBiome, onEnterZen, onPopupChange };
-  const latestRef = useRef({ lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
+  const callbacksRef = useRef({ onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange });
+  callbacksRef.current = { onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange };
+  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride };
+  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -100,7 +99,6 @@ export default function GardenStage({
     const controller = mountGardenScene(host, latestRef.current, {
       onUnavailable: () => setUnavailable(true),
       onSelectSpecies: (choice) => callbacksRef.current.onSelectSpecies?.(choice),
-      onRollSeed: () => callbacksRef.current.onRollSeed?.(),
       onSelectBiome: (nextBiome) => callbacksRef.current.onSelectBiome?.(nextBiome),
       onPopupChange: (open) => callbacksRef.current.onPopupChange?.(open),
     });
@@ -112,8 +110,8 @@ export default function GardenStage({
   }, []);
 
   useEffect(() => {
-    controllerRef.current?.update({ lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
-  }, [lang, progress, grown, grownSeeds, grownSpecies, seed, species, preferredSpecies, variantIndex, biome, withered, running, hasSession, zenMode, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride]);
+    controllerRef.current?.update({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride });
+  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride]);
 
   useEffect(() => {
     if (!shakeNonce) return;
@@ -154,7 +152,7 @@ export default function GardenStage({
     if (seedHover) setSeedHover(false);
   }
 
-  if (unavailable) return <FallbackGarden progress={progress} grown={grown} withered={withered} />;
+  if (unavailable) return <FallbackGarden progress={progress} grown={forest.length} withered={withered} />;
 
   return (
     <div

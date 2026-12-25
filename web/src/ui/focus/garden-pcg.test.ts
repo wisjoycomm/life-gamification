@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   AVERAGE_TREE_GROWTH_MINUTES,
+  COLOR_SHOWS,
   computeCelestial,
   computeMoonPhase,
   findSeedForMutation,
@@ -11,7 +12,8 @@ import {
   generateProceduralTree,
   getSpeciesVariants,
   isMysterySeed,
-  growthStageLabel,
+  growthStage,
+  GROWTH_STAGES,
   hashSeed,
   MAX_FOREST_TREES,
   rollTreeMutation,
@@ -19,12 +21,19 @@ import {
   sampleFarHillY,
   sampleMeadowY,
   sampleMidHillY,
+  shownRarity,
   SPECIES_VARIANTS,
   rollMysterySeed,
   TREE_MUTATIONS,
   TREE_SPECIES,
   TREE_WONDERS,
+  type ProceduralTree,
 } from "./garden-pcg";
+import { branchGrowth, clumpAt, tipAt } from "./tree-crown";
+
+const leafCount = (tree: ProceduralTree) => tree.clumps.reduce((sum, { sprays }) => sum + sprays.length, tree.strands.length);
+/** The clumps of leaves that are out when the tree has grown to `m`. */
+const crownAt = (tree: ProceduralTree, m: number) => tree.clumps.map((clump) => clumpAt(tree, clump, m)).filter(({ full, rx }) => full > 0 && rx > 0);
 
 test("procedural tree generation is deterministic, bounded, and spans all species", () => {
   const a = generateProceduralTree(42);
@@ -35,16 +44,12 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   expect(a.branches[0].w0).toBeGreaterThanOrEqual(11);
   expect(a.branches.length).toBeGreaterThanOrEqual(45);
   expect(a.branches.some((seg) => seg.depth === 4)).toBe(true);
-  expect(a.leaves.length).toBeGreaterThanOrEqual(160);
+  expect(leafCount(a)).toBeGreaterThanOrEqual(160);
   expect(c.branches).not.toEqual(a.branches);
 
-  expect(growthStageLabel(0, false, false).en).toBe("Seed");
-  expect(growthStageLabel(0.1, true, false).en).toBe("Sprout");
-  expect(growthStageLabel(0.25, true, false).en).toBe("Sapling");
-  expect(growthStageLabel(0.5, true, false).en).toBe("Branching");
-  expect(growthStageLabel(0.75, true, false).en).toBe("Lush");
-  expect(growthStageLabel(0.95, true, false).en).toBe("Mature");
-  expect(growthStageLabel(0, false, true).en).toBe("Mature");
+  // A tree is mature when all its minutes are there, not a little before.
+  const stages = [0, 0.03, 0.1, 0.25, 0.5, 0.75, 0.99, 1].map((progress) => GROWTH_STAGES[growthStage(progress)].label.en);
+  expect(stages).toEqual(["Seed", "Seed", "Sprout", "Sapling", "Branching", "Lush", "Lush", "Mature"]);
 
   const seenSpecies = new Set<string>();
   for (let i = 1; i <= 50; i++) {
@@ -56,11 +61,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
       expect(seg.endM).toBeLessThanOrEqual(1);
       expect(seg.startM).toBeLessThan(seg.endM);
     }
-    for (const leaf of tree.leaves) {
-      expect(Number.isFinite(leaf.x) && Number.isFinite(leaf.y)).toBe(true);
-      expect(leaf.appearM).toBeGreaterThanOrEqual(0);
-      expect(leaf.appearM).toBeLessThanOrEqual(1);
-    }
+    for (const { x, y, rx, ry } of tree.clumps) expect(Number.isFinite(x) && Number.isFinite(y) && rx > 0 && ry > 0).toBe(true);
   }
   expect(seenSpecies.size).toBe(5);
 
@@ -199,7 +200,6 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   const avgGrowth = growthDurations.reduce((acc, m) => acc + m, 0) / growthDurations.length;
   expect(avgGrowth).toBe(AVERAGE_TREE_GROWTH_MINUTES);
   expect(new Set(growthDurations).size).toBe(TREE_SPECIES.length);
-  expect(growthStageLabel(0.25, false, false).en).toBe("Sapling");
 
   const variantTotal = TREE_SPECIES.reduce((acc, s) => acc + getSpeciesVariants(s.id).length, 0);
   expect(variantTotal).toBe(26);
@@ -220,27 +220,19 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   expect(avgMetric("fruit", (t) => Math.abs(t.branches[0].y1))).toBeLessThan(avgMetric("oak", (t) => Math.abs(t.branches[0].y1)));
   expect(avgMetric("blossom", (t) => Math.abs(t.branches[0].x1))).toBeGreaterThan(avgMetric("pine", (t) => Math.abs(t.branches[0].x1)));
 
-  const willowShape = generateProceduralTree(100, { species: "willow" });
-  const willowAvgRx = willowShape.leaves.reduce((acc, l) => acc + l.rx, 0) / willowShape.leaves.length;
-  const willowAvgRy = willowShape.leaves.reduce((acc, l) => acc + l.ry, 0) / willowShape.leaves.length;
-  expect(willowAvgRy).toBeGreaterThan(willowAvgRx * 1.8);
-
-  const pineShape = generateProceduralTree(100, { species: "pine" });
-  const pineAvgRx = pineShape.leaves.reduce((acc, l) => acc + l.rx, 0) / pineShape.leaves.length;
-  const pineAvgRy = pineShape.leaves.reduce((acc, l) => acc + l.ry, 0) / pineShape.leaves.length;
-  expect(pineAvgRx).toBeGreaterThan(pineAvgRy * 1.8);
-
-  const pineLowTier = avgMetric("pine", (t) => Math.max(...t.branches.filter((s) => s.y0 > -45 && s.depth === 1).map((s) => Math.abs(s.x1))));
-  const pineUpperTier = avgMetric("pine", (t) => Math.max(...t.branches.filter((s) => s.y0 <= -74 && s.depth >= 3).map((s) => Math.abs(s.x1))));
-  expect(pineLowTier).toBeGreaterThan(pineUpperTier * 1.5);
+  // Only a willow has twigs that hang down, and only a pine has rings of boughs that get shorter towards the tip.
+  expect(TREE_SPECIES.map(({ id }) => [id, generateProceduralTree(100, { species: id }).strands.length > 40])).toEqual(TREE_SPECIES.map(({ id }) => [id, id === "willow"]));
+  const rings = generateProceduralTree(100, { species: "pine" }).clumps;
+  expect(rings.every(({ skirt }) => skirt)).toBe(true);
+  expect(rings[0].rx).toBeGreaterThan(rings[rings.length - 1].rx * 2.5);
 
   const intraSeeds = [101, 202, 303, 404, 505, 606, 707, 808];
   for (const sp of TREE_SPECIES) {
     const sampleTrees = intraSeeds.map((seed) => generateProceduralTree(seed, { species: sp.id }));
     const branchCounts = sampleTrees.map((t) => t.branches.length);
-    const heights = sampleTrees.map((t) => Math.max(...t.branches.map((b) => -b.y1), ...t.leaves.map((l) => -l.y)));
+    const heights = sampleTrees.map((t) => Math.max(...t.branches.map((b) => -b.y1), ...t.clumps.map((c) => c.ry - c.y)));
     const widths = sampleTrees.map((t) => {
-      const xs = [...t.branches.flatMap((b) => [b.x0, b.x1]), ...t.leaves.map((l) => l.x)];
+      const xs = [...t.branches.flatMap((b) => [b.x0, b.x1]), ...t.clumps.flatMap((c) => [c.x - c.rx, c.x + c.rx])];
       return Math.max(...xs) - Math.min(...xs);
     });
     expect(new Set(branchCounts).size, `${sp.id} branch counts`).toBeGreaterThanOrEqual(3);
@@ -272,9 +264,11 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
       expect(mTree.mutation).toBe(mut.id);
       expect(mTree.mutationLabel).toBe(mut.label);
       expect(mTree.mutationRarity).toBe(mut.rarity);
-      expect(mTree.branches.length, `${mut.id}:${sp.id} branches`).toBeGreaterThanOrEqual(35);
-      expect(mTree.leaves.length, `${mut.id}:${sp.id} leaves`).toBeGreaterThanOrEqual(120);
-      expect(mTree.branches.some((seg) => seg.depth === 4), `${mut.id}:${sp.id} depth 4`).toBe(true);
+      // The boughs of a pine are rings of leaves, not branches.
+      if (sp.id === "pine") expect(mTree.clumps.length, `${mut.id}: rings of a pine`).toBeGreaterThanOrEqual(7);
+      else expect(mTree.branches.length, `${mut.id}:${sp.id} branches`).toBeGreaterThanOrEqual(35);
+      expect(leafCount(mTree), `${mut.id}:${sp.id} leaves`).toBeGreaterThanOrEqual(120);
+      if (sp.id !== "pine") expect(mTree.branches.some((seg) => seg.depth === 4), `${mut.id}:${sp.id} depth 4`).toBe(true);
       for (const seg of mTree.branches) {
         expect(Number.isFinite(seg.x0) && Number.isFinite(seg.y1)).toBe(true);
       }
@@ -339,8 +333,57 @@ test("rare tree wonders spawn at low rate, span all kinds, and anchor cleanly", 
   expect(mythicTree.rarity).toBe("Mythic");
 });
 
+test("leaves cover the ends of the branches at every age from the sapling on, and only get more", () => {
+  for (const { id } of TREE_SPECIES) {
+    for (const seed of [1, 42, 101, 777, 4242]) {
+      const tree = generateProceduralTree(seed, { species: id });
+      let before = 0;
+      for (let step = 0; step <= 21; step++) {
+        const m = COLOR_SHOWS + (1 - COLOR_SHOWS) * (step / 21), crown = crownAt(tree, m), name = `${id}#${seed} at ${m.toFixed(2)}`;
+        const leaves = crown.reduce((sum, { rx, ry, full }) => sum + rx * ry * full, 0);
+        expect(leaves, name).toBeGreaterThan(before * 0.999);
+        before = leaves;
+        if (id === "pine") {
+          // Its last ring climbs with the tip, so a pine never ends in a bare pole.
+          const tops = tree.clumps.flatMap((clump) => clump.skirt?.top ? [Math.abs(clumpAt(tree, clump, m).y - tipAt(tree.branches, clump.ends[0], m).y)] : []);
+          expect(tops.length, name).toBeGreaterThan(0);
+          expect(Math.max(...tops), name).toBeLessThan(3);
+          continue;
+        }
+        const out = tree.branches.map((seg) => branchGrowth(seg, m) > 0);
+        tree.branches.forEach((_, index) => {
+          if (!out[index] || tree.branches.some(({ parent }, child) => parent === index && out[child])) return;
+          const { x, y } = tipAt(tree.branches, index, m);
+          expect(Math.min(...crown.map((clump) => Math.hypot((x - clump.x) / clump.rx, (y - clump.y) / clump.ry))), `${name}, branch ${index}`).toBeLessThan(1.3);
+        });
+      }
+    }
+  }
+});
+
+test("a tree shows its form when it branches out and its wonders when it is lush", () => {
+  const tree = generateProceduralTree(findSeedForMutation("ancient_banyan", 1));
+  expect(shownRarity(tree, 0)).toBeNull();
+  expect(shownRarity(tree, 0.35)).toBeNull();
+  expect(shownRarity(tree, 0.36)?.label.en).toBe("Ancient Banyan");
+  expect(shownRarity(tree, 0.64)).toEqual({ rarity: tree.rarity, label: tree.rarityLabel });
+  const plain = Array.from({ length: 200 }, (_, i) => generateProceduralTree(i + 1)).find(({ mutation, wonders }) => mutation === "none" && wonders.length === 1)!;
+  expect(shownRarity(plain, 0.5)).toBeNull();
+  expect(shownRarity(plain, 1)?.rarity).toBe("Rare");
+});
+
+test("a grown tree keeps its place in the forest when others come", () => {
+  const seeds = Array.from({ length: MAX_FOREST_TREES }, (_, i) => hashSeed(`tree-${i}`));
+  const { farY, midY } = generateMeadowLayout(7);
+  expect([generateMeadowLayout(8).farY, generateMeadowLayout(8).midY]).toEqual([farY, midY]);
+  for (const { id: biome } of GARDEN_BIOMES) {
+    const full = generateForestSlots(MAX_FOREST_TREES, seeds, { farY, midY, biome });
+    for (const count of [1, 5, 12, 20]) expect(generateForestSlots(count, seeds.slice(0, count), { farY, midY, biome })).toEqual(full.slice(0, count));
+  }
+});
+
 test("all leaves and adornments stay attached near generated branches", () => {
-  const samplePoints = (branches: ReturnType<typeof generateProceduralTree>["branches"]) => {
+  const samplePoints = (branches: ProceduralTree["branches"]) => {
     const pts: { x: number; y: number }[] = [];
     for (const seg of branches) {
       for (const t of [0, 0.25, 0.5, 0.75, 1]) {
@@ -366,11 +409,11 @@ test("all leaves and adornments stay attached near generated branches", () => {
     for (const seed of [42, 101, 777, 888]) {
       const tree = generateProceduralTree(seed, { species: sp.id });
       const pts = samplePoints(tree.branches);
-      for (const leaf of tree.leaves) {
-        expect(nearestDist(leaf.x, leaf.y, pts), `${sp.id}#${seed} leaf`).toBeLessThanOrEqual(10.5);
+      for (const clump of tree.clumps) {
+        expect(nearestDist(clump.x, clump.y, pts), `${sp.id}#${seed} leaves`).toBeLessThanOrEqual(10.5);
       }
       for (const ad of tree.adornments) {
-        expect(nearestDist(ad.x, ad.y, pts), `${sp.id}#${seed} adornment`).toBeLessThanOrEqual(10.5);
+        expect(tree.clumps[ad.clump].skirt || Math.hypot(ad.u, ad.v) < 1, `${sp.id}#${seed} adornment`).toBeTruthy();
       }
     }
   }
@@ -379,11 +422,8 @@ test("all leaves and adornments stay attached near generated branches", () => {
     for (const sp of TREE_SPECIES) {
       const tree = generateProceduralTree(findSeedForMutation(mut.id, 1), { species: sp.id, mutation: mut.id });
       const pts = samplePoints(tree.branches);
-      for (const leaf of tree.leaves) {
-        expect(nearestDist(leaf.x, leaf.y, pts), `${mut.id}:${sp.id} leaf`).toBeLessThanOrEqual(10.5);
-      }
-      for (const ad of tree.adornments) {
-        expect(nearestDist(ad.x, ad.y, pts), `${mut.id}:${sp.id} adornment`).toBeLessThanOrEqual(10.5);
+      for (const clump of tree.clumps) {
+        expect(nearestDist(clump.x, clump.y, pts), `${mut.id}:${sp.id} leaves`).toBeLessThanOrEqual(10.5);
       }
     }
   }
@@ -394,7 +434,7 @@ test("a Mystery Seed always grows an Epic or Mythic form in colors no other tree
   const rarities = new Set<string | null>();
   const names = new Set<string>();
   for (let n = 0; n < 200; n++) {
-    const tree = generateProceduralTree(0xface0000 + n * 300, { species: TREE_SPECIES[n % TREE_SPECIES.length].id, variantIndex: 2, maxDepth: 2 });
+    const tree = generateProceduralTree(0xface0000 + n * 300, { species: TREE_SPECIES[n % TREE_SPECIES.length].id, variantIndex: 2 });
     rarities.add(tree.mutationRarity);
     names.add(tree.variantName.en);
   }

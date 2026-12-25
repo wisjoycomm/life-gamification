@@ -1,148 +1,7 @@
-import type { Graphics, Matrix, Texture } from "pixi.js";
-import type { BranchSegment, MoonPhaseState, TreeSpecies } from "./garden-pcg";
+import type { Graphics } from "pixi.js";
+import { lerpColor } from "./garden-palette";
+import type { MoonPhaseState, TreeSpecies } from "./garden-pcg";
 import type { FallingLeafShape } from "./wonder-loops";
-
-function perp(dx: number, dy: number): [number, number] {
-  const len = Math.hypot(dx, dy) || 1;
-  return [-dy / len, dx / len];
-}
-
-type BranchRibbonSample = {
-  cx: number;
-  cy: number;
-  nx: number;
-  ny: number;
-  r: number;
-};
-
-function sampleBranchRibbon(
-  seg: BranchSegment,
-  t: number,
-  posScale: number,
-  girthScale: number,
-): BranchRibbonSample[] {
-  const sx0 = seg.x0 * posScale;
-  const sy0 = seg.y0 * posScale;
-  const scx = seg.cx * posScale;
-  const scy = seg.cy * posScale;
-  const sx1 = seg.x1 * posScale;
-  const sy1 = seg.y1 * posScale;
-
-  const steps = 8;
-  const tipTaper = t < 1 ? 0.42 + 0.58 * t : 1;
-  const rStart = seg.w0 * 0.5 * girthScale;
-  const rEnd = (seg.w0 + (seg.w1 - seg.w0) * t) * 0.5 * girthScale * tipTaper;
-
-  const samples: BranchRibbonSample[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const u = i / steps;
-    const tt = t * u;
-    const om = 1 - tt;
-    const cx = om * om * sx0 + 2 * om * tt * scx + tt * tt * sx1;
-    const cy = om * om * sy0 + 2 * om * tt * scy + tt * tt * sy1;
-
-    const tx = 2 * om * (scx - sx0) + 2 * tt * (sx1 - scx) || (sx1 - sx0) || 0;
-    const ty = 2 * om * (scy - sy0) + 2 * tt * (sy1 - scy) || (sy1 - sy0) || -1;
-    const [nx, ny] = perp(tx, ty);
-
-    // Smooth flared base collar where child limbs meet parent bark (eliminates pinched step seams)
-    const collarBoost = seg.depth >= 1 && u < 0.28 ? 1 + 0.16 * Math.pow(1 - u / 0.28, 2) : 1;
-    const r = (rStart + (rEnd - rStart) * u) * collarBoost;
-    samples.push({ cx, cy, nx, ny, r });
-  }
-  return samples;
-}
-
-export function drawBranchBasePass(
-  g: Graphics,
-  seg: BranchSegment,
-  t: number,
-  fillStyle: { texture: Texture; color: number; textureSpace: "global"; matrix: Matrix } | number,
-  posScale = 1,
-  girthScale = 1,
-) {
-  if (t <= 0.02) return;
-  const samples = sampleBranchRibbon(seg, t, posScale, girthScale);
-  const polyPts: number[] = [];
-  for (let i = 0; i < samples.length; i++) {
-    const s = samples[i];
-    polyPts.push(s.cx - s.nx * s.r, s.cy - s.ny * s.r);
-  }
-  for (let i = samples.length - 1; i >= 0; i--) {
-    const s = samples[i];
-    polyPts.push(s.cx + s.nx * s.r, s.cy + s.ny * s.r);
-  }
-  g.poly(polyPts).fill(fillStyle);
-  const first = samples[0];
-  const last = samples[samples.length - 1];
-  g.circle(first.cx, first.cy, first.r * 0.96).fill(fillStyle);
-  g.circle(last.cx, last.cy, Math.max(0.6, last.r)).fill(fillStyle);
-}
-
-export function drawBranchDetailPass(
-  g: Graphics,
-  seg: BranchSegment,
-  t: number,
-  shadowCol: number,
-  hiCol: number,
-  highlight: boolean,
-  posScale = 1,
-  girthScale = 1,
-) {
-  if (t <= 0.06) return;
-  const samples = sampleBranchRibbon(seg, t, posScale, girthScale);
-  // Keep shading & crevices strictly inside branch interior (avoiding u = 0 & u = 1 fork seams)
-  const startIdx = seg.depth >= 1 ? 1 : 0;
-  const endIdx = samples.length - 1;
-  if (endIdx <= startIdx) return;
-
-  // Cylindrical shaded ridge on right edge
-  if (seg.depth <= 2) {
-    const s0 = samples[startIdx];
-    g.moveTo(s0.cx + s0.nx * s0.r * 0.68, s0.cy + s0.ny * s0.r * 0.68);
-    for (let i = startIdx + 1; i <= endIdx; i++) {
-      const s = samples[i];
-      g.lineTo(s.cx + s.nx * s.r * 0.68, s.cy + s.ny * s.r * 0.68);
-    }
-    const midR = samples[Math.floor((startIdx + endIdx) * 0.5)].r;
-    g.stroke({ color: shadowCol, width: Math.max(0.85, midR * 0.42), cap: "round", alpha: 0.36 });
-  }
-
-  // Sunlit/moonlit warm rim ridge on left edge
-  if (highlight && seg.depth <= 2) {
-    const s0 = samples[startIdx];
-    g.moveTo(s0.cx - s0.nx * s0.r * 0.66, s0.cy - s0.ny * s0.r * 0.66);
-    for (let i = startIdx + 1; i <= endIdx; i++) {
-      const s = samples[i];
-      g.lineTo(s.cx - s.nx * s.r * 0.66, s.cy - s.ny * s.r * 0.66);
-    }
-    const midR = samples[Math.floor((startIdx + endIdx) * 0.5)].r;
-    g.stroke({ color: hiCol, width: Math.max(0.75, midR * 0.28), cap: "round", alpha: 0.46 });
-  }
-
-  // Curving organic interior wood-grain strands on trunks & primary boughs
-  if (seg.depth <= 1 && samples.length >= 6) {
-    const offsets = seg.depth === 0 ? [-0.32, 0.22] : [0.0];
-    for (const off of offsets) {
-      const gStart = Math.max(startIdx, 1);
-      const gEnd = Math.min(endIdx, samples.length - 2);
-      if (gEnd <= gStart) continue;
-      const pStart = samples[gStart];
-      g.moveTo(pStart.cx + pStart.nx * pStart.r * off, pStart.cy + pStart.ny * pStart.r * off);
-      for (let i = gStart + 1; i <= gEnd; i++) {
-        const s = samples[i];
-        const grainShift = off + Math.sin(i * 1.15 + seg.x1 * 0.1) * 0.08;
-        g.lineTo(s.cx + s.nx * s.r * grainShift, s.cy + s.ny * s.r * grainShift);
-      }
-      g.stroke({
-        color: off < 0 ? shadowCol : hiCol,
-        width: Math.max(0.7, 0.9 * girthScale),
-        cap: "round",
-        alpha: 0.26,
-      });
-    }
-  }
-}
 
 export function drawSparkleStar(g: Graphics, x: number, y: number, r: number, color: number, alpha: number) {
   const arm = r;
@@ -186,19 +45,6 @@ export function drawGrassBladeCluster(
       .closePath()
       .fill({ color: col, alpha });
   }
-}
-
-export function drawRotatedDab(g: Graphics, x: number, y: number, rx: number, ry: number, rot: number, color: number, alpha = 1) {
-  const c = Math.cos(rot);
-  const s = Math.sin(rot);
-  const pts: number[] = [];
-  for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2;
-    const lx = Math.cos(a) * rx;
-    const ly = Math.sin(a) * ry;
-    pts.push(x + lx * c - ly * s, y + lx * s + ly * c);
-  }
-  g.poly(pts).fill({ color, alpha });
 }
 
 export function drawFallingLeafShape(
@@ -307,6 +153,17 @@ export function drawFruit(
   g.circle(x - r * 0.34, y - r * 0.34, Math.max(0.7, r * 0.22)).fill({ color: center, alpha: alpha * 0.92 });
 }
 
+/** A pine cone that hangs from (x, y). */
+export function drawCone(g: Graphics, x: number, y: number, r: number, color: number, alpha = 1) {
+  const wood = lerpColor(color, 0x9a6a3e, 0.72), gap = lerpColor(color, 0x3c2516, 0.78);
+  g.ellipse(x, y + r * 1.15, r * 0.82, r * 1.4).fill({ color: gap, alpha });
+  // Scales in rows, those of the next row between them.
+  for (let row = 0; row < 5; row++) {
+    const cy = y + r * (0.1 + row * 0.5), half = r * [0.42, 0.62, 0.64, 0.5, 0.26][row], count = row % 2 ? 3 : 2;
+    for (let k = 0; k < count; k++) g.ellipse(x + half * ((k + 0.5) / count * 2 - 1), cy, half / count * 0.92, r * 0.26).fill({ color: lerpColor(wood, 0xd9a066, k === 0 ? 0.32 : 0.08), alpha });
+  }
+}
+
 export function drawSeedVectorIcon(
   g: Graphics,
   choice: TreeSpecies | "auto",
@@ -314,13 +171,16 @@ export function drawSeedVectorIcon(
   cy: number,
   s = 1,
   alpha = 1,
+  /** For a seed in the ground: what becomes of its colors. It is a plain seed there, because all colors of its species can come of it. */
+  planted?: (color: number) => number,
 ) {
+  const dye = planted ?? ((color: number) => color);
   if (choice === "auto") {
-    g.circle(cx, cy, 8.5 * s).fill({ color: 0x8b5cf6, alpha: alpha * 0.22 });
-    g.circle(cx, cy, 6.2 * s).fill({ color: 0xfde68a, alpha: alpha * 0.28 });
+    g.circle(cx, cy, 8.5 * s).fill({ color: dye(0x8b5cf6), alpha: alpha * 0.22 });
+    g.circle(cx, cy, 6.2 * s).fill({ color: dye(0xfde68a), alpha: alpha * 0.28 });
     g.ellipse(cx, cy + 0.5 * s, 4.4 * s, 5.6 * s)
-      .fill({ color: 0x6d28d9, alpha })
-      .stroke({ color: 0xfde68a, width: 1.1 * s, alpha });
+      .fill({ color: dye(0x6d28d9), alpha })
+      .stroke({ color: dye(0xfde68a), width: 1.1 * s, alpha });
     // Tiny 4-point star sparkle in center of mystery seed
     g.poly([
       cx, cy - 3.2 * s,
@@ -331,7 +191,22 @@ export function drawSeedVectorIcon(
       cx - 1.0 * s, cy + 1.1 * s,
       cx - 3.2 * s, cy + 0.3 * s,
       cx - 1.0 * s, cy - 0.5 * s,
-    ]).fill({ color: 0xfef3c7, alpha });
+    ]).fill({ color: dye(0xfef3c7), alpha });
+    return;
+  }
+
+  if (choice === "oak" && planted) {
+    // An acorn that stands on its cap, because the shoot comes out of its tip
+    g.moveTo(cx, cy - 5.4 * s)
+      .bezierCurveTo(cx + 0.8 * s, cy - 4 * s, cx + 4.6 * s, cy - 4.2 * s, cx + 4.3 * s, cy + 1.4 * s)
+      .bezierCurveTo(cx + 4 * s, cy + 4.6 * s, cx - 4 * s, cy + 4.6 * s, cx - 4.3 * s, cy + 1.4 * s)
+      .bezierCurveTo(cx - 4.6 * s, cy - 4.2 * s, cx - 0.8 * s, cy - 4 * s, cx, cy - 5.4 * s)
+      .closePath()
+      .fill({ color: dye(0xc08a52), alpha });
+    g.ellipse(cx - 1.6 * s, cy - 0.9 * s, 1.1 * s, 2.1 * s).fill({ color: dye(0xe8bd86), alpha: alpha * 0.75 });
+    g.ellipse(cx, cy + 3 * s, 5.2 * s, 2.7 * s)
+      .fill({ color: dye(0x5c4033), alpha })
+      .stroke({ color: dye(0x3e2723), width: 0.7 * s, alpha: alpha * 0.65 });
     return;
   }
 
@@ -349,15 +224,29 @@ export function drawSeedVectorIcon(
   }
 
   if (choice === "blossom") {
-    // Pale rose sakura pit with a tiny 5-petal bloom bud at top
-    g.ellipse(cx, cy + 1.4 * s, 3.8 * s, 4.8 * s).fill({ color: 0xe69db0, alpha });
-    g.ellipse(cx - 1.0 * s, cy + 0.8 * s, 1.1 * s, 2.3 * s).fill({ color: 0xfce7f3, alpha: alpha * 0.85 });
-    drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, 0xf9a8d4, 0xfdf2f8, 0xfacc15, alpha);
+    // Pale rose sakura pit, on a button with a tiny 5-petal bloom bud at top
+    g.ellipse(cx, cy + 1.4 * s, 3.8 * s, 4.8 * s).fill({ color: dye(0xe69db0), alpha });
+    g.ellipse(cx - 1.0 * s, cy + 0.8 * s, 1.1 * s, 2.3 * s).fill({ color: dye(0xfce7f3), alpha: alpha * 0.85 });
+    if (planted) g.moveTo(cx + 0.9 * s, cy - 3 * s).quadraticCurveTo(cx + 2.7 * s, cy + 1.4 * s, cx + 0.9 * s, cy + 5.8 * s).stroke({ color: dye(0xb4607c), width: 0.8 * s, cap: "round", alpha: alpha * 0.7 });
+    else drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, 0xf9a8d4, 0xfdf2f8, 0xfacc15, alpha);
+    return;
+  }
+
+  if (choice === "fruit" && planted) {
+    // A brown pip
+    g.moveTo(cx, cy - 5.2 * s)
+      .bezierCurveTo(cx + 1.8 * s, cy - 3 * s, cx + 4.4 * s, cy - 0.4 * s, cx + 3.8 * s, cy + 3 * s)
+      .bezierCurveTo(cx + 3 * s, cy + 6.6 * s, cx - 3 * s, cy + 6.6 * s, cx - 3.8 * s, cy + 3 * s)
+      .bezierCurveTo(cx - 4.4 * s, cy - 0.4 * s, cx - 1.8 * s, cy - 3 * s, cx, cy - 5.2 * s)
+      .closePath()
+      .fill({ color: dye(0xa3622f), alpha })
+      .stroke({ color: dye(0x5f3517), width: 0.7 * s, alpha: alpha * 0.65 });
+    g.ellipse(cx - 1.4 * s, cy + 0.7 * s, 0.9 * s, 2.3 * s).fill({ color: dye(0xe9b983), alpha: alpha * 0.8 });
     return;
   }
 
   if (choice === "fruit") {
-    // Plump orchard pip with bright green sprout leaf
+    // Plump apple with bright green leaf
     g.moveTo(cx, cy - 3.6 * s)
       .lineTo(cx + 0.4 * s, cy - 6.8 * s)
       .stroke({ color: 0x5c4033, width: 1.3 * s, cap: "round", alpha });
@@ -373,27 +262,27 @@ export function drawSeedVectorIcon(
       .quadraticCurveTo(cx + 4.4 * s, cy - 0.5 * s, cx, cy + 5.6 * s)
       .quadraticCurveTo(cx - 4.4 * s, cy - 0.5 * s, cx, cy - 5.4 * s)
       .closePath()
-      .fill({ color: 0x3b8c66, alpha });
+      .fill({ color: dye(0x3b8c66), alpha });
     g.moveTo(cx - 0.8 * s, cy - 2.6 * s)
       .quadraticCurveTo(cx - 1.8 * s, cy + 0.6 * s, cx - 0.4 * s, cy + 3.4 * s)
-      .stroke({ color: 0xa7f3d0, width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
-    g.moveTo(cx, cy + 5.2 * s)
+      .stroke({ color: dye(0xa7f3d0), width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
+    if (!planted) g.moveTo(cx, cy + 5.2 * s)
       .quadraticCurveTo(cx + 2.4 * s, cy + 7.2 * s, cx + 1.2 * s, cy + 8.6 * s)
-      .stroke({ color: 0x6ee7b7, width: 1.0 * s, cap: "round", alpha: alpha * 0.8 });
+      .stroke({ color: dye(0x6ee7b7), width: 1.0 * s, cap: "round", alpha: alpha * 0.8 });
     return;
   }
 
-  // Pine: tiered conifer cone with emerald needles
-  g.moveTo(cx - 3.6 * s, cy - 3.6 * s)
-    .lineTo(cx, cy - 7.4 * s)
-    .lineTo(cx + 3.6 * s, cy - 3.6 * s)
-    .stroke({ color: 0x15803d, width: 1.4 * s, cap: "round", alpha });
-  for (let row = 0; row < 3; row++) {
-    const ry = cy - 2.2 * s + row * 2.9 * s;
-    const rw = (4.6 - row * 0.7) * s;
-    g.ellipse(cx, ry, rw, 2.2 * s)
-      .fill({ color: row % 2 === 0 ? 0x7c4a2d : 0x5c341e, alpha })
-      .stroke({ color: 0xa1623b, width: 0.6 * s, alpha: alpha * 0.6 });
+  // Pine: an open cone, its scales in rows that get wider to the bottom
+  g.moveTo(cx, cy - 7.4 * s).quadraticCurveTo(cx + 5.6 * s, cy - 1.6 * s, cx + 4.2 * s, cy + 4.2 * s)
+    .quadraticCurveTo(cx, cy + 8 * s, cx - 4.2 * s, cy + 4.2 * s).quadraticCurveTo(cx - 5.6 * s, cy - 1.6 * s, cx, cy - 7.4 * s)
+    .closePath().fill({ color: dye(0x4f2d1a), alpha });
+  for (let row = 0; row < 5; row++) {
+    const half = [1.5, 2.9, 4.1, 4.7, 4.1][row] * s, count = [1, 2, 3, 3, 3][row], y = cy + (-4.9 + row * 2.35) * s;
+    for (let i = 0; i < count; i++) {
+      const x = cx + ((i + 0.5) / count * 2 - 1) * half, r = half / count * 1.02;
+      g.moveTo(x - r, y).quadraticCurveTo(x - r * 0.7, y + 2.5 * s, x, y + 2.7 * s).quadraticCurveTo(x + r * 0.7, y + 2.5 * s, x + r, y)
+        .quadraticCurveTo(x, y - 0.9 * s, x - r, y).closePath().fill({ color: dye((i + row) % 2 ? 0xa86d42 : 0x8f5835), alpha });
+    }
   }
 }
 

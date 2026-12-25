@@ -1,12 +1,12 @@
 # Look for broken layout on every screen
 
-The same text can be much longer in the other language, and a small phone has little room.
+The same text can be much longer in the other language, and a small phone has little room. It also finds a canvas on which a finger cannot scroll the page.
 
 1. Build the app and start it in the background. The account server is not needed.
    ```bash
    cd web && npm run build && npx next start -p 3100 -H 127.0.0.1
    ```
-2. Run this from the repo root. It takes about 35 seconds.
+2. Run this from the repo root. It takes about a minute.
    ```bash
    node .tools/check-the-web-app-in-a-browser/look-for-broken-layout-on-every-screen.mjs --url http://127.0.0.1:3100
    ```

@@ -1,11 +1,19 @@
 import type { Graphics } from "pixi.js";
-import { GARDEN_BIOMES, getSpeciesGrowthMinutes, RARITY_LABELS, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
+import { GARDEN_BIOMES, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import type { Garden, HitRect } from "./garden-scene";
-import { drawSeedVectorIcon, drawSparkleStar } from "./garden-shapes";
+import { drawSeedVectorIcon } from "./garden-shapes";
 
 const trayText = {
-  en: { seed: "Choose Seed", biome: "Garden Biome", reroll: "Reroll Seed", mystery: "Mystery", random: "Random", minutes: (count: number) => `${count}m` },
-  vi: { seed: "Chọn hạt giống", biome: "Cảnh vườn", reroll: "Đổi hạt giống", mystery: "Bí ẩn", random: "Ngẫu nhiên", minutes: (count: number) => `${count} phút` },
+  en: {
+    seed: "Choose a seed", nextSeed: "Seed for the next tree", biome: "Garden Biome", random: "Random", anyKind: "any kind", minutes: (count: number) => `${count}m`,
+    note: "Every seed is different. Its color and its form show while the tree grows.",
+    nextNote: "The tree that grows now keeps its kind. This seed goes into the ground after it.",
+  },
+  vi: {
+    seed: "Chọn hạt giống", nextSeed: "Hạt cho cây tiếp theo", biome: "Cảnh vườn", random: "Ngẫu nhiên", anyKind: "loài bất kỳ", minutes: (count: number) => `${count} phút`,
+    note: "Mỗi hạt một khác. Màu và dáng sẽ lộ ra khi cây lớn dần.",
+    nextNote: "Cây đang lớn giữ nguyên loài. Hạt này sẽ được trồng sau cây đó.",
+  },
 };
 
 function drawBiomeVectorIcon(
@@ -91,7 +99,7 @@ function pointInRect(x: number, y: number, rect: HitRect | null): boolean {
 
 /** The two buttons on the garden and the popup that one of them opens. */
 export function drawSeedTray(garden: Garden) {
-  const { seedTrayLayer, trayBgG, popupHeaderText, closeText, rerollText, seedSlotTexts, biomeSlotTexts } = garden;
+  const { seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts } = garden;
   if (garden.state.zenMode) setPopup(garden, "none");
   if (garden.state.hasSession && garden.activePopup === "seed") setPopup(garden, "none");
   seedTrayLayer.visible = !garden.state.zenMode;
@@ -100,7 +108,6 @@ export function drawSeedTray(garden: Garden) {
     garden.triggerBiomeRect = null;
     garden.popupRect = null;
     garden.closeRect = null;
-    garden.rerollRect = null;
     garden.slotRects = [];
     garden.biomeRects = [];
     return;
@@ -109,14 +116,13 @@ export function drawSeedTray(garden: Garden) {
   const activeChoice: TreeSpecies | "auto" = garden.state.preferredSpecies ?? "auto";
   const activeBiome: GardenBiome = garden.state.biome ?? "hills";
   const dark = garden.palette.night;
-  const isRare = garden.cachedTree.rarity !== null;
   const t = trayText[garden.state.lang];
   trayBgG.clear();
+  seedNoteText.visible = garden.activePopup === "seed";
 
   if (garden.activePopup === "none") {
     popupHeaderText.visible = false;
     closeText.visible = false;
-    rerollText.visible = false;
     for (const st of seedSlotTexts) {
       st.title.visible = false;
       st.sub.visible = false;
@@ -124,7 +130,6 @@ export function drawSeedTray(garden: Garden) {
     for (const bt of biomeSlotTexts) bt.visible = false;
     garden.popupRect = null;
     garden.closeRect = null;
-    garden.rerollRect = null;
     garden.slotRects = [];
     garden.biomeRects = [];
 
@@ -136,15 +141,12 @@ export function drawSeedTray(garden: Garden) {
       const sy = 40;
       garden.triggerSeedRect = { x: bx, y: sy, w: btnSize, h: btnSize };
       const seedHover = garden.hoveredTarget === "trigger-seed";
-      const seedBorder = isRare ? 0xf59e0b : seedHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2);
+      const seedBorder = seedHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2);
       trayBgG
         .roundRect(bx, sy, btnSize, btnSize, 12)
         .fill({ color: bgCol, alpha: seedHover ? 0.96 : 0.88 })
-        .stroke({ color: seedBorder, width: isRare || seedHover ? 1.5 : 1.1, alpha: 0.95 });
+        .stroke({ color: seedBorder, width: seedHover ? 1.5 : 1.1, alpha: 0.95 });
       drawSeedVectorIcon(trayBgG, activeChoice, bx + btnSize * 0.5, sy + btnSize * 0.5, 1.08, 1);
-      if (isRare) {
-        drawSparkleStar(trayBgG, bx + btnSize - 7, sy + 7, 3.1, 0xf59e0b, 0.96);
-      }
     } else {
       garden.triggerSeedRect = null;
     }
@@ -170,8 +172,6 @@ export function drawSeedTray(garden: Garden) {
   trayBgG.rect(0, 0, garden.viewW, garden.viewH).fill({ color: 0x0f172a, alpha: dark ? 0.52 : 0.36 });
 
   if (garden.activePopup === "biome") {
-    rerollText.visible = false;
-    garden.rerollRect = null;
     garden.slotRects = [];
     for (const st of seedSlotTexts) {
       st.title.visible = false;
@@ -258,7 +258,6 @@ export function drawSeedTray(garden: Garden) {
 
   garden.biomeRects = [];
   for (const bt of biomeSlotTexts) bt.visible = false;
-  rerollText.visible = true;
   for (const st of seedSlotTexts) {
     st.title.visible = true;
     st.sub.visible = true;
@@ -273,16 +272,11 @@ export function drawSeedTray(garden: Garden) {
   trayBgG
     .roundRect(popX, popY, popW, popH, 16)
     .fill({ color: dark ? 0x0f172a : 0xfbf8f1, alpha: 0.98 })
-    .stroke({ color: isRare ? 0xf59e0b : (dark ? 0x475569 : 0xd6cfc2), width: 1.4, alpha: 0.95 });
+    .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1.4, alpha: 0.95 });
 
   // Header title & close button
-  const mins = t.minutes(getSpeciesGrowthMinutes(garden.cachedTree.species));
-  popupHeaderText.text = garden.cachedTree.rarity
-    ? `\u2726 ${RARITY_LABELS[garden.cachedTree.rarity][garden.state.lang]} \u00b7 ${garden.cachedTree.label[garden.state.lang]} (${mins})`
-    : `${t.seed} \u00b7 ${garden.cachedTree.label[garden.state.lang]} (${mins})`;
-  popupHeaderText.style.fill = isRare
-    ? (dark ? 0xfde68a : 0x92400e)
-    : (dark ? 0xf1f5f9 : 0x1c1917);
+  popupHeaderText.text = garden.state.rooted ? t.nextSeed : t.seed;
+  popupHeaderText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
   popupHeaderText.position.set(popX + 14, popY + 12);
 
   const closeSize = 24;
@@ -299,7 +293,7 @@ export function drawSeedTray(garden: Garden) {
 
   // 3x2 grid of seed tiles
   const seedSlots: readonly { id: TreeSpecies | "auto"; name: string; sub: string }[] = [
-    { id: "auto", name: t.mystery, sub: t.random },
+    { id: "auto", name: t.random, sub: t.anyKind },
     ...TREE_SPECIES.map((sp) => ({ id: sp.id, name: sp.short[garden.state.lang], sub: t.minutes(sp.growthMinutes) })),
   ];
   const padX = 12;
@@ -322,14 +316,13 @@ export function drawSeedTray(garden: Garden) {
 
     const selected = activeChoice === meta.id;
     const hovered = garden.hoveredTarget === meta.id;
-    const accent = isRare && selected ? 0xd97706 : 0x2d6a4f;
     const bgCol = selected
       ? (dark ? 0x1e293b : 0xffffff)
       : hovered
         ? (dark ? 0x1e293b : 0xf3eee3)
         : (dark ? 0x172033 : 0xf4efe4);
     const borderCol = selected
-      ? accent
+      ? 0x2d6a4f
       : hovered
         ? (dark ? 0x64748b : 0xa8a29e)
         : (dark ? 0x334155 : 0xe2dbce);
@@ -338,10 +331,6 @@ export function drawSeedTray(garden: Garden) {
       .roundRect(sx, sy, tileW, tileH, 11)
       .fill({ color: bgCol, alpha: selected ? 1 : hovered ? 0.95 : 0.84 })
       .stroke({ color: borderCol, width: selected ? 1.6 : 1, alpha: 0.95 });
-
-    if (selected && isRare) {
-      drawSparkleStar(trayBgG, sx + tileW - 8, sy + 8, 3.2, 0xf59e0b, 0.96);
-    }
 
     drawSeedVectorIcon(trayBgG, meta.id, sx + tileW * 0.5, sy + tileH * 0.34, 1.0, selected || hovered ? 1 : 0.86);
 
@@ -359,20 +348,10 @@ export function drawSeedTray(garden: Garden) {
   }
   garden.slotRects = nextRects;
 
-  // Footer reroll button
-  const rw = 136;
-  const rh = 26;
-  const rx = popX + (popW - rw) * 0.5;
-  const ry = popY + popH - rh - 9;
-  garden.rerollRect = { x: rx, y: ry, w: rw, h: rh };
-  const rerollHover = garden.hoveredTarget === "reroll";
-  trayBgG
-    .roundRect(rx, ry, rw, rh, 13)
-    .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: rerollHover ? 1 : 0.9 })
-    .stroke({ color: rerollHover ? 0x2d6a4f : (dark ? 0x475569 : 0xd6cfc2), width: 1.1, alpha: 0.95 });
-  rerollText.text = `\u21bb ${t.reroll}`;
-  rerollText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
-  rerollText.position.set(rx + (rw - rerollText.width) * 0.5, ry + (rh - rerollText.height) * 0.5);
+  seedNoteText.text = garden.state.rooted ? t.nextNote : t.note;
+  seedNoteText.style.wordWrapWidth = gridW;
+  seedNoteText.style.fill = dark ? 0xcbd5e1 : 0x57534e;
+  seedNoteText.position.set(popX + (popW - seedNoteText.width) * 0.5, gridY + gridH + (popY + popH - gridY - gridH - seedNoteText.height) * 0.5);
 }
 
 function hitTargetAt(garden: Garden, localX: number, localY: number): Garden["hoveredTarget"] {
@@ -389,7 +368,6 @@ function hitTargetAt(garden: Garden, localX: number, localY: number): Garden["ho
     }
     return null;
   }
-  if (pointInRect(localX, localY, garden.rerollRect)) return "reroll";
   for (const rect of garden.slotRects) {
     if (pointInRect(localX, localY, rect)) return rect.id;
   }
@@ -435,22 +413,10 @@ export function tapTray(garden: Garden, localX: number, localY: number): boolean
     return true;
   }
 
-  if (pointInRect(localX, localY, garden.rerollRect)) {
-    garden.seedBurst = 1;
-    callbacks.onRollSeed?.();
-    garden.redraw();
-    return true;
-  }
-
   const hit = garden.slotRects.find((rect) => pointInRect(localX, localY, rect));
   if (hit) {
-    garden.seedBurst = 1;
-    const currentChoice = garden.state.preferredSpecies ?? "auto";
-    if (hit.id === currentChoice) {
-      callbacks.onRollSeed?.();
-    } else {
-      callbacks.onSelectSpecies?.(hit.id);
-    }
+    if (!garden.state.rooted) garden.seedBurst = 1;
+    callbacks.onSelectSpecies?.(hit.id);
     setPopup(garden, "none");
     drawSeedTray(garden);
     garden.redraw();

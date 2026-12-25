@@ -1,4 +1,6 @@
 import type { LangText } from "../../core-engine/text";
+import type { LeafShape } from "./leaf-stamps";
+import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand } from "./tree-crown";
 
 export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine";
 
@@ -20,12 +22,18 @@ export type TreeColorVariant = {
   adornmentPrimary: number;
   adornmentSecondary: number;
   adornmentCenter: number;
+  /** The shape of its leaves, when it is not the usual one of the species. */
+  leaf?: LeafShape;
 };
 
 export type TreeAdornment = {
   kind: "flower" | "fruit";
   x: number;
   y: number;
+  /** The leaves it hangs in, and its place there. */
+  clump: number;
+  u: number;
+  v: number;
   r: number;
   rot: number;
   color: number;
@@ -46,26 +54,9 @@ export type BranchSegment = {
   depth: number;
   startM: number;
   endM: number;
-};
-
-export type LeafDab = {
-  x: number;
-  y: number;
-  rx: number;
-  ry: number;
-  rot: number;
-  shade: 0 | 1 | 2 | 3;
-  blossom: boolean;
-  appearM: number;
-  sway: number;
-};
-
-export type WillowTendril = {
-  x: number;
-  y: number;
-  length: number;
-  phase: number;
-  appearM: number;
+  /** The branch it grows from, as a place in `branches` (-1 for a trunk), and how far along that one. */
+  parent: number;
+  at: number;
 };
 
 export type BarkStyle = "furrowed" | "lenticel" | "orchard" | "gnarled" | "scaly";
@@ -129,14 +120,14 @@ export const TREE_WONDERS: readonly {
   id: TreeWonderKind;
   label: LangText;
   weight: number;
-  summary: string;
+  summary: LangText;
 }[] = [
-  { id: "bird_nest", label: { en: "Bird Nest", vi: "Tổ Chim" }, weight: 3, summary: "A woven twig nest with robin-blue eggs and a perched songbird" },
-  { id: "fairy_house", label: { en: "Fairy Hollow", vi: "Nhà Tiên" }, weight: 2, summary: "A warm arched wooden door & glowing window tucked inside the trunk" },
-  { id: "fairy_lanterns", label: { en: "Fairy Lanterns", vi: "Đèn Đom Đóm" }, weight: 2.2, summary: "Tiny hanging dewdrops glowing along the outer boughs" },
-  { id: "glow_mushrooms", label: { en: "Glow Mushrooms", vi: "Nấm Phát Sáng" }, weight: 2.5, summary: "Luminous forest toadstools sprouting beside the roots" },
-  { id: "wind_chime", label: { en: "Wind Chime", vi: "Chuông Gió" }, weight: 2, summary: "A glass & jade wind chime swaying softly under a bough" },
-  { id: "owl_hollow", label: { en: "Little Owl", vi: "Hốc Cú" }, weight: 1.5, summary: "A cozy upper hollow with a wide-eyed golden owl peeking out" },
+  { id: "bird_nest", label: { en: "Bird Nest", vi: "Tổ Chim" }, weight: 3, summary: { en: "A nest with blue eggs, and a songbird that comes to visit", vi: "Tổ có trứng xanh, chim mẹ hay ghé về" } },
+  { id: "fairy_house", label: { en: "Fairy Hollow", vi: "Nhà Tiên" }, weight: 2, summary: { en: "A small door and a lit window in the trunk", vi: "Cánh cửa nhỏ và ô cửa sổ sáng đèn trong thân cây" } },
+  { id: "fairy_lanterns", label: { en: "Fairy Lanterns", vi: "Đèn Đom Đóm" }, weight: 2.2, summary: { en: "Drops of light that hang from the outer boughs", vi: "Những giọt sáng treo ở các cành ngoài" } },
+  { id: "glow_mushrooms", label: { en: "Glow Mushrooms", vi: "Nấm Phát Sáng" }, weight: 2.5, summary: { en: "Mushrooms that glow beside the roots", vi: "Nấm tỏa sáng mọc bên gốc cây" } },
+  { id: "wind_chime", label: { en: "Wind Chime", vi: "Chuông Gió" }, weight: 2, summary: { en: "A chime of glass and jade that sways under a bough", vi: "Chuông thủy tinh và ngọc đung đưa dưới cành" } },
+  { id: "owl_hollow", label: { en: "Little Owl", vi: "Hốc Cú" }, weight: 1.5, summary: { en: "An owl with wide eyes that looks out of the trunk", vi: "Chú cú mắt tròn nhìn ra từ hốc cây" } },
 ];
 
 export const TREE_MUTATIONS: readonly {
@@ -144,14 +135,14 @@ export const TREE_MUTATIONS: readonly {
   label: LangText;
   rarity: MutationRarity;
   weight: number;
-  summary: string;
+  summary: LangText;
 }[] = [
-  { id: "twin_trunks", label: { en: "Twin Trunks", vi: "Song Thụ" }, rarity: "Rare", weight: 3, summary: "Dual curving trunks sharing an intertwined crown" },
-  { id: "windswept", label: { en: "Windswept", vi: "Bạt Phong" }, rarity: "Rare", weight: 3, summary: "Coastal cliff bonsai swept dramatically by wind" },
-  { id: "twisted_spiral", label: { en: "Coiled Dragon", vi: "Long Mộc" }, rarity: "Epic", weight: 2, summary: "S-coiled braided dragon trunk with cloud crown" },
-  { id: "lantern_canopy", label: { en: "Lantern Canopy", vi: "Đèn Trời" }, rarity: "Epic", weight: 2, summary: "Overarching umbrella boughs hung with glowing lanterns" },
-  { id: "heart_arch", label: { en: "Heart Arch", vi: "Liên Lý" }, rarity: "Epic", weight: 1.5, summary: "Twin trunks curving out and meeting in a luminous arch" },
-  { id: "ancient_banyan", label: { en: "Ancient Banyan", vi: "Cổ Thụ" }, rarity: "Mythic", weight: 1, summary: "Monumental spirit trunk with cascading aerial roots & golden orbs" },
+  { id: "twin_trunks", label: { en: "Twin Trunks", vi: "Song Thụ" }, rarity: "Rare", weight: 3, summary: { en: "Two trunks that share one crown", vi: "Hai thân cùng chung một tán lá" } },
+  { id: "windswept", label: { en: "Windswept", vi: "Bạt Phong" }, rarity: "Rare", weight: 3, summary: { en: "A crown that the sea wind pushed to one side", vi: "Tán lá bị gió biển thổi dạt về một phía" } },
+  { id: "twisted_spiral", label: { en: "Coiled Dragon", vi: "Long Mộc" }, rarity: "Epic", weight: 2, summary: { en: "A trunk that winds like a dragon under leaves like clouds", vi: "Thân uốn khúc như rồng dưới những tầng lá như mây" } },
+  { id: "lantern_canopy", label: { en: "Lantern Canopy", vi: "Đèn Trời" }, rarity: "Epic", weight: 2, summary: { en: "Wide boughs hung with glowing lanterns", vi: "Cành xòe rộng, treo đầy lồng đèn sáng" } },
+  { id: "heart_arch", label: { en: "Heart Arch", vi: "Liên Lý" }, rarity: "Epic", weight: 1.5, summary: { en: "Two trunks that part and meet again in an arch of light", vi: "Hai thân tách ra rồi gặp lại nhau thành vòm sáng" } },
+  { id: "ancient_banyan", label: { en: "Ancient Banyan", vi: "Cổ Thụ" }, rarity: "Mythic", weight: 1, summary: { en: "A giant old trunk with hanging roots and floating lights", vi: "Thân cây già khổng lồ, rễ buông và đốm sáng bay quanh" } },
 ];
 
 export type ProceduralTree = {
@@ -165,9 +156,9 @@ export type ProceduralTree = {
   mutationRarity: MutationRarity | null;
   colors: TreeColorVariant;
   branches: BranchSegment[];
-  leaves: LeafDab[];
+  clumps: LeafClump[];
   adornments: TreeAdornment[];
-  tendrils: WillowTendril[];
+  strands: WillowStrand[];
   aerialRoots: AerialRoot[];
   glowOrbs: GlowOrb[];
   wonders: TreeWonder[];
@@ -192,13 +183,13 @@ export const TREE_SPECIES: readonly {
   label: LangText;
   short: LangText;
   growthMinutes: number;
-  shapeSummary: string;
+  shapeSummary: LangText;
 }[] = [
-  { id: "oak", label: { en: "Oak", vi: "Cây sồi" }, short: { en: "Oak", vi: "Sồi" }, growthMinutes: 390, shapeSummary: "Tall stout trunk & broad spreading crown" },
-  { id: "blossom", label: { en: "Blossom", vi: "Cây hoa" }, short: { en: "Blossom", vi: "Hoa" }, growthMinutes: 210, shapeSummary: "Curving branches covered in 5-petal blooms" },
-  { id: "fruit", label: { en: "Fruit Tree", vi: "Cây ăn quả" }, short: { en: "Fruit", vi: "Ăn quả" }, growthMinutes: 270, shapeSummary: "Compact orchard dome heavy with hanging fruit" },
-  { id: "willow", label: { en: "Willow", vi: "Cây liễu" }, short: { en: "Willow", vi: "Liễu" }, growthMinutes: 300, shapeSummary: "Graceful arched crown & cascading leafy vines" },
-  { id: "pine", label: { en: "Cedar Pine", vi: "Cây thông" }, short: { en: "Pine", vi: "Thông" }, growthMinutes: 330, shapeSummary: "Straight leader with tiered conical boughs" },
+  { id: "oak", label: { en: "Oak", vi: "Cây sồi" }, short: { en: "Oak", vi: "Sồi" }, growthMinutes: 390, shapeSummary: { en: "A stout trunk and a broad crown", vi: "Thân to vững, tán xòe rộng" } },
+  { id: "blossom", label: { en: "Blossom", vi: "Cây hoa" }, short: { en: "Blossom", vi: "Hoa" }, growthMinutes: 210, shapeSummary: { en: "Curved branches covered in flowers", vi: "Cành cong phủ đầy hoa" } },
+  { id: "fruit", label: { en: "Fruit Tree", vi: "Cây ăn quả" }, short: { en: "Fruit", vi: "Ăn quả" }, growthMinutes: 270, shapeSummary: { en: "A small round crown, heavy with fruit", vi: "Tán tròn nhỏ, trĩu quả" } },
+  { id: "willow", label: { en: "Willow", vi: "Cây liễu" }, short: { en: "Willow", vi: "Liễu" }, growthMinutes: 300, shapeSummary: { en: "An arched crown with twigs that hang down", vi: "Tán cong, cành lá buông rủ" } },
+  { id: "pine", label: { en: "Cedar Pine", vi: "Cây thông" }, short: { en: "Pine", vi: "Thông" }, growthMinutes: 330, shapeSummary: { en: "A straight trunk with rings of boughs", vi: "Thân thẳng, lá xếp thành từng tầng" } },
 ];
 
 export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
@@ -224,6 +215,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xf97316,
       adornmentSecondary: 0xfdba74,
       adornmentCenter: 0xfff7ed,
+      leaf: "maple",
     },
     {
       name: { en: "Golden Ginkgo", vi: "Bạch quả vàng" },
@@ -233,6 +225,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xfacc15,
       adornmentSecondary: 0xfef08a,
       adornmentCenter: 0xffffff,
+      leaf: "ginkgo",
     },
     {
       name: { en: "Autumn Copper", vi: "Sồi thu ánh đồng" },
@@ -251,6 +244,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xf43f5e,
       adornmentSecondary: 0xfda4af,
       adornmentCenter: 0xfff1f2,
+      leaf: "leaf",
     },
     {
       name: { en: "Twilight Indigo", vi: "Sồi chàm hoàng hôn" },
@@ -289,6 +283,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xf97316,
       adornmentSecondary: 0xef4444,
       adornmentCenter: 0xfef08a,
+      leaf: "leaf",
     },
     {
       name: { en: "Golden Cassia", vi: "Muồng hoàng yến" },
@@ -298,6 +293,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xfacc15,
       adornmentSecondary: 0xfef08a,
       adornmentCenter: 0xf97316,
+      leaf: "leaf",
     },
     {
       name: { en: "Azure Jacaranda", vi: "Phượng tím" },
@@ -316,6 +312,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentPrimary: 0xfffcf5,
       adornmentSecondary: 0xfde2e4,
       adornmentCenter: 0xf59e0b,
+      leaf: "oval",
     },
   ],
   fruit: [
@@ -501,7 +498,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
   },
 };
 /** Free new seeds end at 0x7fffffff, so a seed from here on can only come from a Mystery Seed. */
-const MYSTERY_SEEDS = 0xface0000;
+export const MYSTERY_SEEDS = 0xface0000;
 export const isMysterySeed = (seed: number) => seed >>> 16 === MYSTERY_SEEDS >>> 16;
 export const rollMysterySeed = () => MYSTERY_SEEDS + Math.floor(Math.random() * 0x10000);
 
@@ -536,14 +533,20 @@ function range(rng: () => number, min: number, max: number): number {
   return min + rng() * (max - min);
 }
 
-export function growthStageLabel(progress: number, _hasSession: boolean, grownDone: boolean): LangText {
-  if (grownDone || progress >= 0.88) return { en: "Mature", vi: "Trưởng thành" };
-  if (progress < 0.04) return { en: "Seed", vi: "Hạt giống" };
-  if (progress < 0.16) return { en: "Sprout", vi: "Nảy mầm" };
-  if (progress < 0.36) return { en: "Sapling", vi: "Cây non" };
-  if (progress < 0.64) return { en: "Branching", vi: "Ra nhánh" };
-  return { en: "Lush", vi: "Sum suê" };
-}
+/** The life of a tree. Each stage starts at `from`, a share of the minutes the tree needs. */
+export const GROWTH_STAGES: readonly { id: "seed" | "sprout" | "sapling" | "branching" | "lush" | "mature"; from: number; label: LangText }[] = [
+  { id: "seed", from: 0, label: { en: "Seed", vi: "Hạt giống" } },
+  { id: "sprout", from: 0.04, label: { en: "Sprout", vi: "Nảy mầm" } },
+  { id: "sapling", from: 0.16, label: { en: "Sapling", vi: "Cây non" } },
+  { id: "branching", from: 0.36, label: { en: "Branching", vi: "Ra nhánh" } },
+  { id: "lush", from: 0.64, label: { en: "Lush", vi: "Sum suê" } },
+  { id: "mature", from: 1, label: { en: "Mature", vi: "Trưởng thành" } },
+];
+/** The place in GROWTH_STAGES of a tree that has grown this far. */
+export const growthStage = (progress: number) => Math.max(0, GROWTH_STAGES.filter(({ from }) => progress >= from).length - 1);
+const stageStart = (id: (typeof GROWTH_STAGES)[number]["id"]) => GROWTH_STAGES.find((stage) => stage.id === id)!.from;
+/** A tree keeps its secrets while it is small: the leaves tell its color, the limbs its form, the full crown its wonders. */
+export const COLOR_SHOWS = stageStart("sapling"), FORM_SHOWS = stageStart("branching"), WONDERS_SHOW = stageStart("lush");
 
 const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
   oak: "furrowed",
@@ -552,17 +555,6 @@ const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
   willow: "gnarled",
   pine: "scaly",
 };
-
-function pointOnQuad(
-  seg: Pick<BranchSegment, "x0" | "y0" | "cx" | "cy" | "x1" | "y1">,
-  t: number,
-): { x: number; y: number } {
-  const inv = 1 - t;
-  return {
-    x: inv * inv * seg.x0 + 2 * inv * t * seg.cx + t * t * seg.x1,
-    y: inv * inv * seg.y0 + 2 * inv * t * seg.cy + t * t * seg.y1,
-  };
-}
 
 export function rollTreeMutation(seed: number): TreeMutation {
   const safeSeed = (seed >>> 0) || 1;
@@ -657,14 +649,42 @@ export function findSeedForWonder(kind: TreeWonderKind, startSeed = 1): number {
   return cursor;
 }
 
+function rarityOf(mutation: TreeMutation, wonders: readonly TreeWonderKind[]): { rarity: MutationRarity; label: LangText } | null {
+  const form = getMutationMeta(mutation);
+  const parts = [form, ...wonders.map(getWonderMeta)].flatMap((meta) => meta ? [meta.label] : []);
+  if (parts.length === 0) return null;
+  const rarity = form?.rarity === "Mythic" || wonders.length >= 3 ? "Mythic"
+    : form?.rarity === "Epic" || wonders.length >= 2 ? "Epic" : "Rare";
+  return { rarity, label: { en: parts.map(({ en }) => en).join(" \u00b7 "), vi: parts.map(({ vi }) => vi).join(" \u00b7 ") } };
+}
+
+/** What a tree that has grown this far lets you see of its rarity. */
+export const shownRarity = ({ mutation, wonders }: ProceduralTree, progress: number) =>
+  progress < FORM_SHOWS ? null : rarityOf(mutation, progress < WONDERS_SHOW ? [] : wonders.map(({ kind }) => kind));
+
+/** The color of a tree: its place in SPECIES_VARIANTS, or the one color of the species that only a Mystery Seed gives. */
+export type TreeVariant = number | "mystery";
+export const variantColors = (species: TreeSpecies, variant: TreeVariant) =>
+  variant === "mystery" ? MYSTERY_VARIANTS[species] : SPECIES_VARIANTS[species][variant];
+function variantOf(seed: number, species: TreeSpecies, roll: number, chosen?: number): TreeVariant {
+  const count = SPECIES_VARIANTS[species].length;
+  return isMysterySeed(seed) ? "mystery" : typeof chosen === "number" ? ((Math.floor(chosen) % count) + count) % count : Math.floor(roll * count);
+}
+
+/** What a tree is, without drawing it: quick enough for a whole forest. */
+export function describeTree({ seed, species, variantIndex }: { seed: number; species: TreeSpecies; variantIndex?: number }) {
+  const safeSeed = (seed >>> 0) || 1;
+  const variant = variantOf(safeSeed, species, mulberry32(safeSeed)(), variantIndex);
+  const mutation = rollTreeMutation(safeSeed), wonders = rollTreeWonders(safeSeed, mutation);
+  return { variant, name: variantColors(species, variant).name, mutation, wonders, rare: rarityOf(mutation, wonders) };
+}
+
 export function generateProceduralTree(
   seed: number,
-  options?: { maxDepth?: number; scale?: number; species?: TreeSpecies; variantIndex?: number; mutation?: TreeMutation },
+  options?: { species?: TreeSpecies; variantIndex?: number; mutation?: TreeMutation },
 ): ProceduralTree {
   const safeSeed = (seed >>> 0) || 1;
   const rng = mulberry32(safeSeed);
-  const maxDepth = options?.maxDepth ?? 4;
-  const scale = options?.scale ?? 1;
   const mutation: TreeMutation = options?.mutation ?? rollTreeMutation(safeSeed);
   const mutationMeta = getMutationMeta(mutation);
 
@@ -673,16 +693,8 @@ export function generateProceduralTree(
     : TREE_SPECIES[Math.floor(rng() * TREE_SPECIES.length)];
   const species = picked.id;
   const barkStyle = SPECIES_BARK[species];
-  const variantPool = SPECIES_VARIANTS[species];
-  const randomVariantIdx = Math.floor(rng() * variantPool.length);
-  const resolvedVariantIdx = typeof options?.variantIndex === "number"
-    ? ((Math.floor(options.variantIndex) % variantPool.length) + variantPool.length) % variantPool.length
-    : randomVariantIdx;
-  const colors = isMysterySeed(safeSeed) ? MYSTERY_VARIANTS[species] : variantPool[resolvedVariantIdx];
+  const colors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
   const branches: BranchSegment[] = [];
-  const leaves: LeafDab[] = [];
-  const adornments: TreeAdornment[] = [];
-  const tendrils: WillowTendril[] = [];
   const aerialRoots: AerialRoot[] = [];
   const glowOrbs: GlowOrb[] = [];
 
@@ -704,17 +716,8 @@ export function generateProceduralTree(
       ? range(rng, 1.35, 1.58)
       : range(rng, 1.48, 1.76)) * clamp(girthFactor, 0.9, 1.16) * rootSpreadMul;
 
-  const depthWindows: readonly [number, number][] = [
-    [0.06, 0.24],
-    [0.16, 0.38],
-    [0.32, 0.58],
-    [0.50, 0.78],
-    [0.68, 0.94],
-  ];
-
   const leanDir = rng() < 0.5 ? -1 : 1;
   const windDir = leanDir;
-  const compMul = maxDepth <= 2 ? 0.58 : 1;
 
   const trunkLen = (
     species === "oak"
@@ -726,7 +729,7 @@ export function generateProceduralTree(
           : species === "willow"
             ? range(rng, 36, 47)
             : range(rng, 23, 33)
-  ) * scale * stature;
+  ) * stature;
 
   const trunkW = (
     species === "oak"
@@ -738,7 +741,7 @@ export function generateProceduralTree(
           : species === "pine"
             ? range(rng, 15.4, 18.4)
             : range(rng, 13.4, 16.4)
-  ) * scale * compMul * girthFactor;
+  ) * girthFactor;
 
   const trunkTilt = mutation === "windswept"
     ? windDir * range(rng, 0.44, 0.62)
@@ -752,96 +755,9 @@ export function generateProceduralTree(
             ? range(rng, -0.10, 0.10) + asymmetry * 0.08
             : range(rng, -0.13, 0.13) + asymmetry * 0.10;
 
-  function addLeafCluster(cx: number, cy: number, depth: number, radiusScale: number, baseAppear: number, countOverride?: number) {
-    const isHero = maxDepth >= 4;
-    const count = countOverride ?? (isHero ? (depth >= 4 ? 4 : depth === 3 ? 5 : 6) : (depth >= 2 ? 3 : 4));
-    for (let i = 0; i < count; i++) {
-      const ang = rng() * Math.PI * 2;
-      const dist = (species === "pine" ? range(rng, 0, 8.2) : species === "willow" ? range(rng, 0, 6.2) : range(rng, 0, 7.0)) * radiusScale * scale;
-      const lx = cx + Math.cos(ang) * dist;
-      const yOffset = species === "oak" ? -range(rng, 0, 2.2) * radiusScale * scale : species === "willow" ? range(rng, 0, 2.2) * radiusScale * scale : 0;
-      const yStretch = species === "pine" ? 0.30 : species === "willow" ? 1.1 : species === "oak" ? 0.65 : 0.78;
-      const ly = cy + yOffset + Math.sin(ang) * dist * yStretch;
-
-      let rx: number;
-      let ry: number;
-      let rot: number;
-      if (species === "willow") {
-        rx = range(rng, 2.2, 3.5) * radiusScale * scale;
-        ry = range(rng, 7.2, 11.2) * radiusScale * scale;
-        rot = range(rng, -0.18, 0.18);
-      } else if (species === "pine") {
-        rx = range(rng, 7.5, 12.2) * radiusScale * scale;
-        ry = range(rng, 2.3, 3.7) * radiusScale * scale;
-        rot = range(rng, -0.16, 0.16);
-      } else if (species === "oak") {
-        rx = range(rng, 6.0, 9.6) * radiusScale * scale;
-        ry = range(rng, 4.5, 7.0) * radiusScale * scale;
-        rot = range(rng, -0.5, 0.5);
-      } else if (species === "fruit") {
-        rx = range(rng, 5.2, 7.8) * radiusScale * scale;
-        ry = range(rng, 4.8, 7.0) * radiusScale * scale;
-        rot = range(rng, -0.7, 0.7);
-      } else {
-        rx = range(rng, 4.4, 7.2) * radiusScale * scale;
-        ry = range(rng, 3.4, 5.4) * radiusScale * scale;
-        rot = range(rng, -0.7, 0.7);
-      }
-
-      const lightScore = clamp(0.55 - lx / (95 * scale) - (ly + 70 * scale) / (135 * scale) + range(rng, -0.18, 0.18), 0, 1);
-      const shade: 0 | 1 | 2 | 3 = lightScore > 0.74 ? 3 : lightScore > 0.50 ? 2 : lightScore > 0.26 ? 1 : 0;
-
-      const blossomChance = species === "blossom" ? 0.26 : species === "oak" ? 0.05 : species === "fruit" ? 0.04 : 0.02;
-      const blossom = rng() < blossomChance;
-      const appearM = clamp(baseAppear + range(rng, 0.0, 0.08) + (blossom ? 0.03 : 0), Math.max(0.42, baseAppear), 0.96);
-
-      leaves.push({
-        x: lx,
-        y: ly,
-        rx,
-        ry,
-        rot,
-        shade,
-        blossom,
-        appearM,
-        sway: range(rng, 0.6, 1.4),
-      });
-    }
-
-    let adornCount = 0;
-    if (isHero) {
-      if (species === "blossom") adornCount = adornments.length < 68 ? (depth >= 4 ? (rng() < 0.7 ? 2 : 1) : 2) : 0;
-      else if (species === "fruit") adornCount = adornments.length < 40 ? (depth >= 3 ? (rng() < 0.72 ? 1 : 0) : 1) : 0;
-      else adornCount = adornments.length < 18 && rng() < 0.45 ? 1 : 0;
-    } else {
-      if (species === "blossom") adornCount = adornments.length < 6 ? 1 : 0;
-      else if (species === "fruit") adornCount = adornments.length < 4 ? 1 : 0;
-      else adornCount = adornments.length < 3 && rng() < 0.35 ? 1 : 0;
-    }
-
-    for (let i = 0; i < adornCount; i++) {
-      const isFruit = colors.adornmentKind === "fruit";
-      const ax = isFruit
-        ? cx + range(rng, -5.0, 5.0) * radiusScale * scale
-        : cx + range(rng, -5.8, 5.8) * radiusScale * scale;
-      const ay = isFruit
-        ? cy + range(rng, 1.5, 4.8) * radiusScale * scale
-        : cy + range(rng, -4.6, 4.6) * radiusScale * scale;
-      const r = (isFruit ? range(rng, 2.8, 3.9) : species === "blossom" ? range(rng, 2.3, 3.5) : range(rng, 1.9, 2.8)) * radiusScale * scale;
-      const useAlt = rng() < 0.38;
-      adornments.push({
-        kind: colors.adornmentKind,
-        x: ax,
-        y: ay,
-        r,
-        rot: range(rng, 0, Math.PI * 2),
-        color: useAlt ? colors.adornmentSecondary : colors.adornmentPrimary,
-        secondary: useAlt ? colors.adornmentPrimary : colors.adornmentSecondary,
-        center: colors.adornmentCenter,
-        appearM: clamp(baseAppear + range(rng, isFruit ? 0.06 : 0.03, 0.14), Math.max(0.56, baseAppear), 0.96),
-      });
-    }
-  }
+  const branch = (depth: number, x0: number, y0: number, cx: number, cy: number, x1: number, y1: number, w0: number, w1: number): BranchSegment =>
+    ({ x0, y0, cx, cy, x1, y1, w0, w1, depth, startM: 0, endM: 1, parent: -1, at: 0 });
+  const tiers: Parameters<typeof growSkirts>[1][number][] = [];
 
   type PendingBranch = {
     x0: number;
@@ -851,14 +767,11 @@ export function generateProceduralTree(
     w0: number;
     depth: number;
     bendOverride?: number;
-    pineTier?: boolean;
     role?: "coiledUpper" | "heartArch" | "twinTrunk";
     customTarget?: { x1: number; y1: number; cx: number; cy: number };
   };
-  const maxBranches = maxDepth >= 4 ? Math.round(range(rng, 92, 122)) : 24;
-  const maxTendrils = maxDepth >= 4 ? Math.round(range(rng, 26, 38)) : 8;
-  const maxOrbs = maxDepth >= 4 ? 12 : 4;
-  const maxAerial = mutation === "ancient_banyan" ? (maxDepth >= 4 ? 11 : 4) : mutation === "twisted_spiral" ? 4 : 5;
+  const maxBranches = Math.round(range(rng, 92, 122));
+  const maxAerial = mutation === "ancient_banyan" ? 11 : 5;
 
   const trunkBend = mutation === "windswept"
     ? -windDir * range(rng, 0.30, 0.44) * trunkLen
@@ -874,332 +787,90 @@ export function generateProceduralTree(
               ? range(rng, -0.16, 0.16) * trunkLen
               : undefined;
 
-  function maybePushOrb(ox: number, oy: number, startM: number, lantern: boolean) {
-    if (glowOrbs.length >= maxOrbs) return;
-    const stemLen = lantern ? range(rng, 10, 21) * scale : 0;
-    const finalY = clamp(oy + stemLen, -118 * scale, -14 * scale);
-    const actualStem = lantern ? Math.max(8 * scale, finalY - oy) : 0;
+  function maybePushOrb(ox: number, oy: number, appearM: number, lantern: boolean) {
+    if (glowOrbs.length >= 12) return;
+    const stemLen = lantern ? range(rng, 10, 21) : 0;
+    const finalY = clamp(oy + stemLen, -118, -14);
+    const actualStem = lantern ? Math.max(8, finalY - oy) : 0;
     glowOrbs.push({
-      x: clamp(ox, -108 * scale, 108 * scale),
+      x: clamp(ox, -108, 108),
       y: finalY,
-      r: (lantern ? range(rng, 2.5, 3.7) : range(rng, 2.0, 3.3)) * scale,
+      r: (lantern ? range(rng, 2.5, 3.7) : range(rng, 2.0, 3.3)),
       color: glowOrbs.length % 2 === 0 ? colors.adornmentPrimary : 0xfde68a,
-      appearM: clamp(startM + 0.12, 0.56, 0.94),
+      appearM,
       stemLen: actualStem > 0 ? actualStem : undefined,
     });
   }
 
   function maybePushAerial(ax: number, ay: number) {
-    if (aerialRoots.length >= maxAerial || maxDepth < 4) return;
+    if (aerialRoots.length >= maxAerial) return;
     const dropLen = mutation === "ancient_banyan"
-      ? Math.min(-ay - 2 * scale, range(rng, 28, 72) * scale)
-      : Math.min(-ay - 2 * scale, range(rng, 20, 44) * scale);
-    if (dropLen > 12 * scale) {
+      ? Math.min(-ay - 2, range(rng, 28, 72))
+      : Math.min(-ay - 2, range(rng, 20, 44));
+    if (dropLen > 12) {
       aerialRoots.push({ x: ax, y: ay, len: dropLen });
     }
   }
 
   if (species === "pine") {
-    const [sStart, sEnd] = depthWindows[0];
-    const pineTopY = -clamp(range(rng, 96, 120) * clamp(stature, 0.84, 1.15), 82, 122) * scale;
-    const pineQueue: PendingBranch[] = [];
-
-    if (mutation === "twin_trunks" || mutation === "heart_arch") {
-      const spread = mutation === "heart_arch" ? range(rng, 0.40, 0.50) : range(rng, 0.18, 0.28);
-      const tLenBase = clamp(trunkLen, 22 * scale, 34 * scale);
-      const spineRoots: { side: -1 | 1; tipX: number; tipY: number; w: number; topY: number }[] = [];
-
-      for (const side of [-1, 1] as const) {
-        const tilt = side * spread;
-        const tLen = (side === 1 && mutation === "twin_trunks" ? tLenBase * 0.88 : tLenBase * 1.02);
-        const w0 = trunkW * (side === 1 && mutation === "twin_trunks" ? 0.68 : 0.76);
-        const w1 = w0 * 0.68;
-        const x1 = clamp(Math.cos(-Math.PI / 2 + tilt) * tLen, -32 * scale, 32 * scale);
-        const y1 = -clamp(Math.abs(Math.sin(-Math.PI / 2 + tilt) * tLen), 22 * scale, 34 * scale);
-        const cx = x1 * (mutation === "heart_arch" ? 0.75 : 0.45) + side * (mutation === "heart_arch" ? 8 * scale : 2 * scale);
-        const cy = y1 * 0.5;
-        branches.push({ x0: 0, y0: 0, cx, cy, x1, y1, w0, w1, depth: 0, startM: sStart, endM: sEnd });
-        spineRoots.push({
-          side,
-          tipX: x1,
-          tipY: y1,
-          w: w1,
-          topY: side === 1 && mutation === "twin_trunks" ? pineTopY * 0.82 : pineTopY,
-        });
-      }
-
-      if (mutation === "heart_arch") {
-        // Connect left & right trunks into a luminous alpine heart arch + crowning spire
-        const apexY = -clamp(trunkLen * 2.1, 66, 86) * scale;
-        for (const root of spineRoots) {
-          const [wA, wB] = depthWindows[1];
-          const archSeg: BranchSegment = {
-            x0: root.tipX,
-            y0: root.tipY,
-            cx: root.tipX * 1.18 + root.side * 12 * scale,
-            cy: (root.tipY + apexY) * 0.5 - 8 * scale,
-            x1: root.side * 2 * scale,
-            y1: apexY,
-            w0: root.w,
-            w1: root.w * 0.60,
-            depth: 1,
-            startM: wA,
-            endM: wB,
-          };
-          branches.push(archSeg);
-          const archMid = pointOnQuad(archSeg, 0.5);
-          addLeafCluster(archMid.x, archMid.y, 2, 0.82, (wA + wB) * 0.5);
-          // Outward low needle tier keeping iconic wide bottom silhouette
-          pineQueue.push({
-            x0: root.tipX,
-            y0: root.tipY,
-            angle: root.side < 0 ? Math.PI - 0.14 : 0.14,
-            length: range(rng, 52, 62) * widthFactor * scale,
-            w0: root.w * 0.65,
-            depth: 1,
-            pineTier: true,
-          });
-          // Mid shoulder needle tier
-          const midPt = pointOnQuad(archSeg, 0.52);
-          pineQueue.push({
-            x0: midPt.x,
-            y0: midPt.y,
-            angle: root.side < 0 ? Math.PI - 0.10 : 0.10,
-            length: range(rng, 36, 44) * widthFactor * scale,
-            w0: root.w * 0.45,
-            depth: 2,
-            pineTier: true,
-          });
-        }
-        // Central alpine peak above arch apex
-        let prevX = 0;
-        let prevY = apexY;
-        let prevW = trunkW * 0.36;
-        for (let d = 2; d <= Math.min(maxDepth, 4); d++) {
-          const nextY = apexY + (pineTopY - apexY) * ((d - 1) / 3);
-          const nextX = prevX + range(rng, -1.5, 1.5) * scale;
-          const nextW = prevW * 0.65;
-          const [wA, wB] = depthWindows[Math.min(d, depthWindows.length - 1)];
-          branches.push({ x0: prevX, y0: prevY, cx: (prevX + nextX) * 0.5, cy: (prevY + nextY) * 0.5, x1: nextX, y1: nextY, w0: prevW, w1: nextW, depth: d, startM: wA, endM: wB });
-          for (const side of [-1, 1] as const) {
-            pineQueue.push({
-              x0: nextX,
-              y0: nextY,
-              angle: side < 0 ? Math.PI - 0.12 : 0.12,
-              length: Math.max(9, (26 - d * 4) * scale),
-              w0: nextW * 0.72,
-              depth: d,
-              pineTier: true,
-            });
-          }
-          if (d === Math.min(maxDepth, 4)) addLeafCluster(nextX, nextY - 2 * scale, d, 0.72, wB - 0.04, 6);
-          prevX = nextX;
-          prevY = nextY;
-          prevW = nextW;
-        }
-        // Luminous spirit orbs framing the open heart portal
-        const archOrbs: [number, number][] = [[-16, -42], [16, -42], [-22, -58], [22, -58], [-12, -72], [12, -72], [0, -78]];
-        archOrbs.slice(0, maxOrbs).forEach(([ox, oy], idx) => {
-          maybePushOrb(ox * scale, oy * scale, 0.55 + idx * 0.04, false);
-        });
-      } else {
-        // twin_trunks pine: two independent alpine spires
-        for (const root of spineRoots) {
-          let prevX = root.tipX;
-          let prevY = root.tipY;
-          let prevW = root.w;
-          const spireSegs: BranchSegment[] = [];
-          for (let sIdx = 0; sIdx < 4; sIdx++) {
-            const d = Math.min(maxDepth, sIdx + 1);
-            if (d > maxDepth) break;
-            const frac = (sIdx + 1) / 4;
-            const nextY = root.tipY + (root.topY - root.tipY) * frac;
-            const nextX = prevX + root.side * 3.5 * scale + range(rng, -1.5, 1.5) * scale;
-            const nextW = prevW * 0.62;
-            const [wA, wB] = depthWindows[Math.min(d, depthWindows.length - 1)];
-            const seg: BranchSegment = { x0: prevX, y0: prevY, cx: (prevX + nextX) * 0.5, cy: (prevY + nextY) * 0.5, x1: nextX, y1: nextY, w0: prevW, w1: nextW, depth: d, startM: wA, endM: wB };
-            branches.push(seg);
-            spireSegs.push(seg);
-            if (sIdx === 3 || d === maxDepth) addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, wB - 0.04, 6);
-            prevX = nextX;
-            prevY = nextY;
-            prevW = nextW;
-          }
-          const tiers = maxDepth >= 4 ? 5 : 3;
-          for (let tIdx = 0; tIdx < tiers; tIdx++) {
-            const frac = tiers > 1 ? tIdx / (tiers - 1) : 0;
-            const tierY = root.tipY * 0.92 + (root.topY * 0.9 - root.tipY * 0.92) * frac;
-            const depth = frac < 0.34 ? 1 : frac < 0.68 ? 2 : frac < 0.88 ? 3 : 4;
-            if (depth > maxDepth) continue;
-            const segMatch = spireSegs.find((s) => tierY <= s.y0 && tierY >= s.y1) ?? spireSegs[0];
-            const sx = segMatch ? pointOnQuad(segMatch, 0.5).x : root.tipX;
-            for (const side of [-1, 1] as const) {
-              const isOuter = side === root.side;
-              const len = (50 - frac * 38) * (isOuter ? 1.12 : 0.58) * widthFactor;
-              pineQueue.push({
-                x0: sx,
-                y0: clamp(tierY + range(rng, -2.5, 2.5) * scale, root.topY + 6 * scale, -18 * scale),
-                angle: side < 0 ? Math.PI - range(rng, 0.06, 0.22) : range(rng, 0.06, 0.22),
-                length: Math.max(9, len) * scale,
-                w0: root.w * (0.58 - frac * 0.32),
-                depth,
-                pineTier: true,
-              });
-            }
-          }
-        }
-      }
-    } else {
-      const spineX0 = mutation === "windswept"
-        ? windDir * range(rng, 7, 11) * scale
-        : mutation === "twisted_spiral"
-          ? leanDir * range(rng, 7, 11) * scale
-          : Math.cos(-Math.PI / 2 + trunkTilt) * trunkLen;
-      const spineY0 = -clamp(trunkLen, 20 * scale, 34 * scale);
-      branches.push({
-        x0: 0,
-        y0: 0,
-        cx: spineX0 * 0.35 + (mutation === "twisted_spiral" ? leanDir * 5 * scale : 0),
-        cy: spineY0 * 0.5,
-        x1: spineX0,
-        y1: spineY0,
-        w0: trunkW,
-        w1: trunkW * 0.66,
-        depth: 0,
-        startM: sStart,
-        endM: sEnd,
+    const tall = clamp(range(rng, 106, 126) * clamp(stature, 0.86, 1.1), 94, 130);
+    const wide = range(rng, 34, 41) * clamp(widthFactor, 0.86, 1.16);
+    const sway = range(rng, -5, 5);
+    const twins = mutation === "twin_trunks" || mutation === "heart_arch";
+    const apex = 0.62; // Where the two trunks of a Heart Arch meet.
+    for (const side of twins ? [-1, 1] : [0]) {
+      const high = tall * (mutation === "twin_trunks" && side > 0 ? 0.8 : mutation === "windswept" ? 0.86 : mutation === "twisted_spiral" ? 0.9 : 1);
+      const end = mutation === "heart_arch" && side > 0 ? apex : 1;
+      /** The line of the trunk, from 0 at the ground to 1 at the tip. */
+      const line = (f: number) => ({
+        x: mutation === "windswept" ? windDir * (8 * f + 30 * f * f)
+          : mutation === "twisted_spiral" ? leanDir * 15 * Math.sin(f * 7.2) * (1 - 0.6 * f)
+            : mutation === "twin_trunks" ? side * (2 + 20 * Math.pow(f, 0.75))
+              : mutation === "heart_arch" ? side * (f < apex ? 27 * Math.sin(Math.PI * Math.pow(f / apex, 1.45)) : 0)
+                : sway * f * f,
+        y: -high * f,
       });
+      const spine: number[] = [];
+      const cuts = [0, 0.2, 0.42, 0.64, 0.84, 1].map((f) => f * end);
+      const grows = [0.03, 0.1, 0.18, 0.32, 0.5, 0.68]; // A young pine is slim and tall at once: its boughs widen later.
+      const thick = trunkW * (twins ? 0.7 : 0.92);
+      for (let i = 0; i < 5; i++) {
+        const from = line(cuts[i]), to = line(cuts[i + 1]), half = line((cuts[i] + cuts[i + 1]) / 2);
+        const seg = branch(i, from.x, from.y, 2 * half.x - (from.x + to.x) / 2, 2 * half.y - (from.y + to.y) / 2, to.x, to.y, thick * (1 - 0.9 * cuts[i]), thick * (1 - 0.9 * cuts[i + 1]));
+        Object.assign(seg, { startM: grows[i], endM: grows[i + 1], parent: i ? spine[i - 1] : -1, at: i ? 1 : 0 });
+        spine.push(branches.push(seg) - 1);
+      }
 
-      const spineFracs = [0.30, 0.58, 0.82, 1.0];
-      const spineSegments: BranchSegment[] = [branches[0]];
-      let prevX = spineX0;
-      let prevY = spineY0;
-      let prevW = trunkW * 0.66;
-      for (let sIdx = 0; sIdx < spineFracs.length; sIdx++) {
-        const d = Math.min(maxDepth, sIdx + 1);
-        if (d > maxDepth) break;
-        const nextY = spineY0 + (pineTopY - spineY0) * spineFracs[sIdx];
-        const nextX = mutation === "windswept"
-          ? prevX + windDir * range(rng, 4.5, 7.5) * scale
-          : mutation === "twisted_spiral"
-            ? (sIdx % 2 === 0 ? -leanDir : leanDir) * (12 - sIdx * 1.8) * scale
-            : prevX + range(rng, -2.0, 2.0) * scale;
-        const nextW = prevW * 0.62;
-        const [winA, winB] = depthWindows[Math.min(d, depthWindows.length - 1)];
-        const spineSeg: BranchSegment = {
-          x0: prevX,
-          y0: prevY,
-          cx: (prevX + nextX) * 0.5 + (mutation === "twisted_spiral" ? (sIdx % 2 === 0 ? leanDir : -leanDir) * 6 * scale : 0),
-          cy: (prevY + nextY) * 0.5,
-          x1: nextX,
-          y1: nextY,
-          w0: prevW,
-          w1: nextW,
-          depth: d,
-          startM: winA,
-          endM: winB,
-        };
-        branches.push(spineSeg);
-        spineSegments.push(spineSeg);
-        if (sIdx === spineFracs.length - 1 || d === maxDepth) {
-          addLeafCluster(nextX, nextY - 2 * scale, Math.max(2, d), 0.72, winB - 0.04, 6);
+      const count = twins ? 6 : Math.floor(range(rng, 7, 9.99));
+      const lowest = 0.3, highest = 0.985 * end;
+      for (let i = 0; i < count; i++) {
+        const f = lowest + (highest - lowest) * Math.pow(i / (count - 1), 0.94);
+        const part = Math.min(4, cuts.findIndex((cut) => cut >= f) - 1);
+        const at = (f - cuts[part]) / (cuts[part + 1] - cuts[part]);
+        const reach = wide * (twins ? 0.74 : 1) * Math.pow((1 - f) / 0.73, 0.8) + 2.5;
+        const height = high * (highest - lowest) / (count - 1) * 1.8 * (1 - 0.34 * i / (count - 1));
+        // How far a bough goes to a side: with the wind, away from the other trunk, or to one side and then the other.
+        const share = (way: -1 | 1) => range(rng, 0.9, 1.1) * (
+          mutation === "windswept" ? (way === windDir ? 1.35 : 0.5)
+            : mutation === "twisted_spiral" ? ((i % 2 ? 1 : -1) === way ? 1.2 : 0.6)
+              : mutation === "heart_arch" ? (f > apex ? 1.1 : way === side ? 0.92 : 0.2)
+                : mutation === "twin_trunks" ? (way === side ? 1.05 : 0.6)
+                  : 1 + way * asymmetry * 0.2);
+        const left = reach * share(-1), right = reach * share(1), droop = reach * 0.2;
+        tiers.push({ branch: spine[part], at, left, right, height, droop, top: i === count - 1 });
+        if (part > 3) continue;
+        const from = pointOnQuad(branches[spine[part]], at);
+        for (const way of [-1, 1] as const) {
+          const long = (way < 0 ? left : right) * 0.84;
+          const seg = branch(part + 1, from.x, from.y, from.x + way * long * 0.5, from.y + 1, from.x + way * long, from.y + height * 0.42 + droop * 0.7, thick * (0.3 - 0.2 * f), 1.2);
+          const passed = grows[part] + (grows[part + 1] - grows[part]) * at;
+          Object.assign(seg, { startM: passed + 0.02, endM: Math.max(0.76, passed + 0.12), parent: spine[part], at });
+          branches.push(seg);
+          if (long < 14) continue;
+          if (mutation === "ancient_banyan" || mutation === "twisted_spiral" && way === leanDir) maybePushAerial(seg.x1, seg.y1);
+          if (mutation === "lantern_canopy") maybePushOrb(seg.x1, seg.y1, 0.6 + i * 0.03, true);
+          else if (mutation === "ancient_banyan") maybePushOrb(seg.x1 + range(rng, -6, 6), seg.y1 + range(rng, -10, 2), 0.66 + i * 0.03, false);
         }
-        prevX = nextX;
-        prevY = nextY;
-        prevW = nextW;
-      }
-
-      const spineXAtY = (targetY: number): number => {
-        for (const seg of spineSegments) {
-          if (targetY <= seg.y0 && targetY >= seg.y1) {
-            const span = seg.y0 - seg.y1;
-            const t = span > 0.01 ? clamp((seg.y0 - targetY) / span, 0, 1) : 0;
-            return pointOnQuad(seg, t).x;
-          }
-        }
-        return spineSegments[spineSegments.length - 1]?.x1 ?? 0;
-      };
-
-      const tierCount = maxDepth >= 4 ? Math.floor(range(rng, 5, 8.99)) : 4;
-      const baseY = spineY0 * 0.88;
-      const topTierY = pineTopY * 0.88;
-      for (let tIdx = 0; tIdx < tierCount; tIdx++) {
-        const frac = tierCount > 1 ? tIdx / (tierCount - 1) : 0;
-        const tierY = baseY + (topTierY - baseY) * frac;
-        const depth = frac < 0.30 ? 1 : frac < 0.66 ? 2 : frac < 0.86 ? 3 : 4;
-        if (depth > maxDepth) continue;
-        const baseLen = (58 - frac * 45) * widthFactor;
-        const tierW = trunkW * (0.48 - frac * 0.31);
-        for (const side of [-1, 1] as const) {
-          const yJitter = range(rng, -3.5, 3.5) * scale;
-          const y0 = clamp(tierY + yJitter, pineTopY + 6 * scale, -18 * scale);
-          const windMul = mutation === "windswept" ? (side === windDir ? 1.35 : 0.42) : 1;
-          const sideAsym = (1 + side * asymmetry * 0.26) * windMul;
-          const ang = mutation === "windswept"
-            ? (windDir > 0 ? range(rng, -0.10, 0.24) : Math.PI - range(rng, -0.10, 0.24))
-            : side < 0 ? Math.PI - range(rng, 0.05, 0.24) : range(rng, 0.05, 0.24);
-          pineQueue.push({
-            x0: spineXAtY(y0),
-            y0,
-            angle: ang,
-            length: Math.max(9, baseLen * sideAsym * range(rng, 0.86, 1.14)) * scale,
-            w0: tierW,
-            depth,
-            pineTier: true,
-          });
-        }
-      }
-    }
-
-    while (pineQueue.length > 0 && branches.length < maxBranches) {
-      const job = pineQueue.shift()!;
-      const { x0, y0, angle, length, w0, depth } = job;
-      const x1 = clamp(x0 + Math.cos(angle) * length, -108 * scale, 108 * scale);
-      const y1 = clamp(y0 + Math.sin(angle) * length + length * 0.08, -124 * scale, -10 * scale);
-      const cx = (x0 + x1) * 0.5;
-      const cy = (y0 + y1) * 0.5 + 2.5 * scale;
-      const w1 = w0 * 0.56;
-      const [startM, endM] = depthWindows[Math.min(depth, depthWindows.length - 1)];
-
-      const pSeg: BranchSegment = { x0, y0, cx, cy, x1, y1, w0, w1, depth, startM, endM };
-      branches.push(pSeg);
-      const rScale = depth <= 1 ? 0.96 : depth === 2 ? 0.88 : depth === 3 ? 0.78 : 0.68;
-      addLeafCluster(x1, y1, depth, rScale, endM - 0.04);
-      if (depth <= 2) {
-        const pMid = pointOnQuad(pSeg, 0.5);
-        addLeafCluster(pMid.x, pMid.y, depth, rScale * 0.9, (startM + endM) * 0.5, maxDepth >= 4 ? 5 : 3);
-      }
-
-      if (mutation === "ancient_banyan" && depth <= 2 && Math.abs(x1) > 14 * scale) {
-        maybePushAerial(x1, y1);
-        if (Math.abs(cx) > 12 * scale) maybePushAerial(cx, cy);
-      } else if (mutation === "twisted_spiral" && depth === 1 && Math.abs(x1) > 18 * scale) {
-        maybePushAerial(x1, y1);
-      }
-
-      if (mutation === "lantern_canopy" && depth >= 1 && depth <= 3) {
-        maybePushOrb(x1, y1, startM, true);
-        if (depth === 1) maybePushOrb(cx, cy, startM, true);
-      } else if (mutation === "ancient_banyan" && depth >= 2) {
-        maybePushOrb(x1 + range(rng, -6, 6) * scale, y1 + range(rng, -6, 6) * scale, startM, false);
-      }
-
-      if (depth >= maxDepth) continue;
-      const side = mutation === "windswept" ? windDir : (Math.cos(angle) >= 0 ? 1 : -1);
-      const subCount = depth === 1 ? (rng() < 0.35 ? 3 : 2) : rng() < 0.20 ? 1 : 2;
-      for (let i = 0; i < subCount; i++) {
-        const nextAng = (side > 0 ? 0 : Math.PI) + (i === 0 ? -0.18 : i === 1 ? 0.22 : 0.03) * side + range(rng, -0.07, 0.07);
-        const attachT = i === 0 ? range(rng, 0.42, 0.62) : i === 1 ? range(rng, 0.82, 1.0) : range(rng, 0.65, 0.85);
-        const pt = pointOnQuad({ x0, y0, cx, cy, x1, y1 }, attachT);
-        pineQueue.push({
-          x0: pt.x,
-          y0: pt.y,
-          angle: nextAng,
-          length: length * range(rng, 0.45, 0.64),
-          w0: w1,
-          depth: depth + 1,
-          pineTier: true,
-        });
       }
     }
   } else {
@@ -1271,68 +942,53 @@ export function generateProceduralTree(
               : range(rng, -0.24, 0.24)
       ) * length;
 
-      const xBound = (species === "fruit" && mutation !== "lantern_canopy" ? clamp(72 * widthFactor, 58, 88) : clamp(112 * widthFactor, 86, 118)) * scale;
-      const yMin = -(species === "fruit" && mutation === "none" ? clamp(96 * stature, 72, 112) : clamp(118 * stature, 78, 126)) * scale;
+      const xBound = (species === "fruit" && mutation !== "lantern_canopy" ? clamp(72 * widthFactor, 58, 88) : clamp(112 * widthFactor, 86, 118));
+      const yMin = -(species === "fruit" && mutation === "none" ? clamp(96 * stature, 72, 112) : clamp(118 * stature, 78, 126));
       const x1 = customTarget ? clamp(customTarget.x1, -xBound, xBound) : clamp(x0 + Math.cos(angle) * length, -xBound, xBound);
-      const y1 = customTarget ? clamp(customTarget.y1, yMin, -12 * scale) : clamp(y0 + Math.sin(angle) * length, yMin, -12 * scale);
+      const y1 = customTarget ? clamp(customTarget.y1, yMin, -12) : clamp(y0 + Math.sin(angle) * length, yMin, -12);
       const midX = (x0 + x1) * 0.5;
       const midY = (y0 + y1) * 0.5;
       const nx = -Math.sin(angle);
       const ny = Math.cos(angle);
-      const cx = customTarget ? customTarget.cx : midX + nx * bend;
-      const cy = customTarget ? customTarget.cy : midY + ny * bend;
+      let cx = customTarget ? customTarget.cx : midX + nx * bend;
+      let cy = customTarget ? customTarget.cy : midY + ny * bend;
+      // A limb that goes on from the end of another one first follows its way, so the wood has no elbow.
+      const before = customTarget ? undefined : branches.find((other) => other.depth === depth - 1 && other.x1 === x0 && other.y1 === y0);
+      if (before) {
+        const wayX = x0 - before.cx, wayY = y0 - before.cy, reach = Math.hypot(cx - x0, cy - y0) / (Math.hypot(wayX, wayY) || 1);
+        cx += (x0 + wayX * reach - cx) * 0.6;
+        cy += (y0 + wayY * reach - cy) * 0.6;
+      }
       const w1 = w0 * (role === "coiledUpper" ? 0.68 : depth === 0 ? 0.62 : depth === 1 ? 0.58 : 0.56);
-      const [startM, endM] = depthWindows[Math.min(depth, depthWindows.length - 1)];
 
-      const seg: BranchSegment = { x0, y0, cx, cy, x1, y1, w0, w1, depth, startM, endM };
+      const seg = branch(depth, x0, y0, cx, cy, x1, y1, w0, w1);
       branches.push(seg);
 
       if (mutation === "ancient_banyan") {
-        if (depth >= 1 && depth <= 2 && Math.abs(x1) > 10 * scale) maybePushAerial(x1, y1);
-        if (depth === 1 && Math.abs(cx) > 10 * scale) maybePushAerial(cx, cy);
-      } else if (mutation === "twisted_spiral") {
-        if (depth >= 1 && depth <= 2 && Math.abs(x1) > 16 * scale) maybePushAerial(x1, y1);
-      } else if (species === "oak" && colors.name.en === "Jade Banyan" && maxDepth >= 4 && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 * scale && aerialRoots.length < 5) {
+        if (depth >= 1 && depth <= 2 && Math.abs(x1) > 10) maybePushAerial(x1, y1);
+        const middle = pointOnQuad(seg, 0.5);
+        if (depth === 1 && Math.abs(middle.x) > 10) maybePushAerial(middle.x, middle.y);
+      } else if (species === "oak" && colors.name.en === "Jade Banyan" && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 && aerialRoots.length < 5) {
         maybePushAerial(x1, y1);
       }
 
-      const skipHeartPortal = mutation === "heart_arch" && Math.abs(x1) < 12 * scale && y1 > -60 * scale && y1 < -22 * scale;
-      if ((depth >= 2 || (maxDepth <= 2 && depth >= 1)) && !skipHeartPortal) {
-        const rScale = depth === 1 ? 0.92 : depth === 2 ? 0.88 : depth === 3 ? 0.84 : 0.74;
-        addLeafCluster(x1, y1, depth, rScale, endM - 0.04);
-        if (species === "blossom" && depth === 1 && maxDepth >= 4) {
-          const segMid = pointOnQuad(seg, 0.5);
-          addLeafCluster(segMid.x, segMid.y, depth, rScale * 0.85, (startM + endM) * 0.5, 4);
-        }
-        if (species === "willow" && depth >= 2 && tendrils.length < maxTendrils) {
-          const drop = Math.min(range(rng, 24, 50) * scale * stature, Math.max(12 * scale, -y1 - 8 * scale));
-          if (drop >= 12 * scale) {
-            tendrils.push({
-              x: x1,
-              y: y1,
-              length: drop,
-              phase: range(rng, 0, Math.PI * 2),
-              appearM: clamp(startM + 0.08, 0.52, 0.93),
-            });
-          }
-        }
-      }
-
       if (mutation === "lantern_canopy" && depth >= 1 && depth <= 3) {
-        maybePushOrb(x1, y1, startM, true);
-        if (depth === 1) maybePushOrb(cx, cy, startM, true);
+        const appearM = [0.5, 0.64, 0.82][depth - 1];
+        maybePushOrb(x1, y1, appearM, true);
+        const middle = pointOnQuad(seg, 0.5);
+        if (depth === 1) maybePushOrb(middle.x, middle.y, appearM, true);
       } else if (mutation === "ancient_banyan" && depth >= 2) {
-        maybePushOrb(x1 + range(rng, -5, 5) * scale, y1 + range(rng, -5, 5) * scale, startM, false);
+        maybePushOrb(x1 + range(rng, -5, 5), y1 + range(rng, -5, 5), 0.6 + depth * 0.07, false);
       }
 
-      if (depth >= maxDepth) continue;
+      if (depth >= 4) continue;
 
       if (mutation === "heart_arch" && depth === 0) {
         const side = x1 < 0 ? -1 : 1;
-        const apexY = -clamp(trunkLen * 2.08, 66, 92) * scale;
-        const apexX = side * 2 * scale;
-        const archCtrlX = x1 * 1.15 + side * 12 * scale;
-        const archCtrlY = (y1 + apexY) * 0.5 - 10 * scale;
+        const apexY = -clamp(trunkLen * 2.08, 66, 92);
+        const apexX = side * 2;
+        const archCtrlX = x1 * 1.15 + side * 12;
+        const archCtrlY = (y1 + apexY) * 0.5 - 10;
         // Arching inward rim limb closing the heart frame
         queue.push({
           x0: x1,
@@ -1405,7 +1061,7 @@ export function generateProceduralTree(
 
       if (mutation === "windswept" && depth === 0) {
         // Coastal cliff Fukinagashi sweep: limbs stream downwind
-        const wLimbCount = maxDepth >= 4 ? (rng() < 0.35 ? 3 : 4) : 2;
+        const wLimbCount = rng() < 0.35 ? 3 : 4;
         for (let i = 0; i < wLimbCount; i++) {
           const frac = wLimbCount > 1 ? i / (wLimbCount - 1) : 0.5;
           const attachT = clamp(0.62 + frac * 0.38, 0.60, 1.0);
@@ -1442,7 +1098,7 @@ export function generateProceduralTree(
 
       if (species === "blossom" && depth === 0) {
         // Variable 2-4 asymmetric bonsai limbs staggered along upper trunk
-        const bCount = maxDepth >= 4 ? (rng() < 0.25 ? 2 : rng() < 0.80 ? 3 : 4) : 2;
+        const bCount = rng() < 0.25 ? 2 : rng() < 0.80 ? 3 : 4;
         const sweepPt = pointOnQuad(seg, range(rng, 0.68, 0.96));
         queue.push({
           x0: sweepPt.x,
@@ -1488,7 +1144,7 @@ export function generateProceduralTree(
 
       if (species === "fruit" && depth === 0) {
         // Variable 4-6 open-vase low-forking orchard limbs staggered near crown fork
-        const fLimbCount = maxDepth >= 4 ? Math.floor(range(rng, 4, 6.99)) : 3;
+        const fLimbCount = Math.floor(range(rng, 4, 6.99));
         const arc = 1.02 * clamp(widthFactor, 0.85, 1.18);
         for (let i = 0; i < fLimbCount; i++) {
           const frac = fLimbCount > 1 ? (i / (fLimbCount - 1)) * 2 - 1 : 0;
@@ -1510,7 +1166,7 @@ export function generateProceduralTree(
 
       if (species === "oak" && depth === 0) {
         // Variable 3-5 gnarled primary limbs staggered along upper trunk
-        const oakCount = maxDepth >= 4 ? (rng() < 0.25 ? 3 : rng() < 0.78 ? 4 : 5) : 3;
+        const oakCount = rng() < 0.25 ? 3 : rng() < 0.78 ? 4 : 5;
         const spreadArc = 1.06 * clamp(widthFactor, 0.84, 1.20);
         for (let i = 0; i < oakCount; i++) {
           const frac = oakCount > 1 ? (i / (oakCount - 1)) * 2 - 1 : 0;
@@ -1532,7 +1188,7 @@ export function generateProceduralTree(
 
       if (species === "willow") {
         if (depth === 0) {
-          const wCount = maxDepth >= 4 ? (rng() < 0.28 ? 3 : rng() < 0.78 ? 4 : 5) : 3;
+          const wCount = rng() < 0.28 ? 3 : rng() < 0.78 ? 4 : 5;
           const arc = 0.92 * clamp(widthFactor, 0.84, 1.18);
           for (let i = 0; i < wCount; i++) {
             const frac = wCount > 1 ? (i / (wCount - 1)) * 2 - 1 : 0;
@@ -1550,7 +1206,7 @@ export function generateProceduralTree(
             });
           }
         } else {
-          const fCount = depth === 1 && maxDepth >= 4
+          const fCount = depth === 1
             ? (rng() < 0.25 ? 2 : 3)
             : depth >= 2 && rng() < 0.15
               ? 1
@@ -1582,12 +1238,12 @@ export function generateProceduralTree(
       }
 
       const forkCount = role === "coiledUpper"
-        ? (maxDepth >= 4 ? 4 : 2)
+        ? 4
         : depth === 1
-          ? (maxDepth >= 4 ? (rng() < 0.24 ? 2 : rng() < 0.86 ? 3 : 4) : 2)
-          : depth === 2 && maxDepth >= 4
+          ? (rng() < 0.24 ? 2 : rng() < 0.86 ? 3 : 4)
+          : depth === 2
             ? (rng() < 0.15 ? 1 : rng() < 0.62 ? 2 : 3)
-            : rng() < 0.16 && maxDepth >= 4
+            : rng() < 0.16
               ? 1
               : 2;
       const baseSpread = (species === "fruit"
@@ -1622,27 +1278,40 @@ export function generateProceduralTree(
         queue.push({ x0: pt.x, y0: pt.y, angle: rawAngle, length: length * lenFactor, w0: w1, depth: depth + 1 });
       }
     }
+  }
 
-    if (mutation === "heart_arch") {
-      const archOrbs: [number, number][] = [[-16, -42], [16, -42], [-22, -58], [22, -58], [-12, -72], [12, -72], [0, -78]];
-      archOrbs.forEach(([ox, oy], idx) => maybePushOrb(ox * scale, oy * scale, 0.55 + idx * 0.04, false));
-    }
-
-    // Attach accent crown clusters directly to the highest real branches (never floating in open sky)
-    if (maxDepth >= 4 && mutation !== "heart_arch") {
-      const topBranches = branches
-        .filter((b) => b.depth >= 2)
-        .sort((a, b) => a.y1 - b.y1)
-        .slice(0, 2);
-      for (const topSeg of topBranches) {
-        const pt = pointOnQuad(topSeg, 0.78);
-        addLeafCluster(pt.x, pt.y, 3, 0.86, topSeg.endM - 0.04, 6);
-      }
+  if (species === "willow" && mutation !== "heart_arch") {
+    // The crown of a willow is a dome. Where it has a gap, a limb arches up to there from the nearest wood.
+    const ends = branches.filter(({ depth }) => depth >= 2);
+    const left = Math.min(...ends.map(({ x1 }) => x1)), right = Math.max(...ends.map(({ x1 }) => x1));
+    const middle = (left + right) / 2, half = Math.max(50, (right - left) / 2);
+    const top = Math.min(-90 * clamp(stature, 0.92, 1.12), ...ends.map(({ y1 }) => y1 - 5));
+    const wood = branches.flatMap((seg) => seg.depth <= 1 ? [0.55, 0.7, 0.85, 1].map((t) => ({ seg, ...pointOnQuad(seg, t) })) : []);
+    for (let i = 0; i < 9; i++) {
+      const u = ((i / 8) * 2 - 1) * 0.94;
+      const x = middle + u * half + range(rng, -3, 3), y = top + (1 - Math.sqrt(1 - u * u)) * 46 + range(rng, -3, 3);
+      if (ends.some(({ x1, y1 }) => Math.hypot(x1 - x, y1 - y) < 11)) continue;
+      const from = wood.filter((spot) => spot.y > y + 6).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+      if (!from) continue;
+      const w0 = Math.min(6, from.seg.w1 * 0.62);
+      branches.push(branch(from.seg.depth + 1, from.x, from.y, from.x + (x - from.x) * 0.3, y + (from.y - y) * 0.12, x, y, w0, w0 * 0.45));
     }
   }
 
-  // Sort leaves back-to-front by shade so deep shadow layer paints behind highlights
-  leaves.sort((a, b) => a.shade - b.shade);
+  if (mutation === "heart_arch") {
+    const archOrbs: [number, number][] = [[-16, -42], [16, -42], [-22, -58], [22, -58], [-12, -72], [12, -72], [0, -78]];
+    archOrbs.forEach(([ox, oy], idx) => maybePushOrb(ox, oy, 0.66 + idx * 0.04, false));
+  }
+
+  if (species !== "pine") {
+    standUp(branches, [...aerialRoots, ...glowOrbs], mutation === "windswept" ? 36 : 8);
+    linkBranches(branches);
+  }
+  // The leaves have dice of their own, so the wood of a seed stays the same when the leaves change.
+  const leafRng = mulberry32(((safeSeed ^ 0x2545f491) >>> 0) || 1);
+  const clumps = species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species, mutation, leafRng);
+  const strands = species === "willow" ? hangStrands(clumps, leafRng) : [];
+  const adornments = decorate(clumps, species, colors, leafRng);
 
   const wonderKinds = rollTreeWonders(safeSeed, mutation);
   const wonders: TreeWonder[] = [];
@@ -1660,13 +1329,13 @@ export function generateProceduralTree(
         const pt = pointOnQuad(primaryTrunk, 0.21);
         wonders.push({
           kind,
-          x: pt.x + side * 0.2 * scale,
+          x: pt.x + side * 0.2,
           y: pt.y,
           side,
-          scale: 0.88 * scale,
+          scale: 0.88,
           color: 0xfde68a,
           accent: 0x78350f,
-          appearM: 0.50,
+          appearM: WONDERS_SHOW + 0.06,
           attach: "trunk",
         });
       } else if (kind === "owl_hollow" && primaryTrunk) {
@@ -1676,23 +1345,23 @@ export function generateProceduralTree(
           x: pt.x,
           y: pt.y,
           side,
-          scale: 0.86 * scale,
+          scale: 0.86,
           color: 0xfef08a,
           accent: 0x57534e,
-          appearM: 0.56,
+          appearM: WONDERS_SHOW + 0.10,
           attach: "trunk",
         });
       } else if (kind === "glow_mushrooms") {
         const rootSide: -1 | 1 = wonderKinds.includes("fairy_house") ? (-side as -1 | 1) : side;
         wonders.push({
           kind,
-          x: rootSide * range(placeRng, 11, 16) * scale,
-          y: 1.5 * scale,
+          x: rootSide * range(placeRng, 11, 16),
+          y: 1.5,
           side: rootSide,
-          scale: range(placeRng, 0.9, 1.1) * scale,
+          scale: range(placeRng, 0.9, 1.1),
           color: colors.adornmentPrimary,
           accent: 0xfef3c7,
-          appearM: 0.40,
+          appearM: WONDERS_SHOW + 0.02,
           attach: "ground",
         });
       } else if (kind === "bird_nest") {
@@ -1704,12 +1373,12 @@ export function generateProceduralTree(
           wonders.push({
             kind,
             x: pt.x,
-            y: pt.y - 1.5 * scale,
+            y: pt.y - 1.5,
             side: pt.x >= 0 ? 1 : -1,
-            scale: 0.98 * scale,
+            scale: 0.98,
             color: 0x93c5fd,
             accent: 0xf97316,
-            appearM: 0.62,
+            appearM: WONDERS_SHOW + 0.12,
             attach: "crown",
           });
         }
@@ -1723,10 +1392,10 @@ export function generateProceduralTree(
             x: pt.x,
             y: pt.y,
             side: pt.x >= 0 ? 1 : -1,
-            scale: 1.0 * scale,
+            scale: 1.0,
             color: 0xa7f3d0,
             accent: 0xf43f5e,
-            appearM: 0.68,
+            appearM: WONDERS_SHOW + 0.16,
             attach: "crown",
           });
         }
@@ -1741,10 +1410,10 @@ export function generateProceduralTree(
             x: pt.x,
             y: pt.y,
             side: pt.x >= 0 ? 1 : -1,
-            scale: 0.96 * scale,
+            scale: 0.96,
             color: 0xfef08a,
             accent: 0x67e8f9,
-            appearM: 0.66,
+            appearM: WONDERS_SHOW + 0.14,
             attach: "crown",
           });
         }
@@ -1752,24 +1421,7 @@ export function generateProceduralTree(
     }
   }
 
-  const rarity: MutationRarity | null = mutationMeta?.rarity === "Mythic" || wonders.length >= 3
-    ? "Mythic"
-    : mutationMeta?.rarity === "Epic" || wonders.length >= 2
-      ? "Epic"
-      : mutationMeta?.rarity === "Rare" || wonders.length >= 1
-        ? "Rare"
-        : null;
-
-  const labelParts: LangText[] = [];
-  if (mutationMeta) labelParts.push(mutationMeta.label);
-  for (const w of wonders) {
-    const meta = getWonderMeta(w.kind);
-    if (meta) labelParts.push(meta.label);
-  }
-  const rarityLabel: LangText | null = labelParts.length > 0 ? {
-    en: labelParts.map((part) => part.en).join(" \u00b7 "),
-    vi: labelParts.map((part) => part.vi).join(" \u00b7 "),
-  } : null;
+  const rare = rarityOf(mutation, wonders.map(({ kind }) => kind));
 
   return {
     seed: safeSeed,
@@ -1782,14 +1434,14 @@ export function generateProceduralTree(
     mutationRarity: mutationMeta?.rarity ?? null,
     colors,
     branches,
-    leaves,
+    clumps,
     adornments,
-    tendrils,
+    strands,
     aerialRoots,
     glowOrbs,
     wonders,
-    rarity,
-    rarityLabel,
+    rarity: rare?.rarity ?? null,
+    rarityLabel: rare?.label ?? null,
     rootLeft,
     rootRight,
   };
@@ -2107,8 +1759,8 @@ export function generateForestSlots(
 
 export function generateMeadowLayout(seed: number): MeadowLayout {
   const rng = mulberry32((seed >>> 0) || 1);
-  const farY = range(rng, 130, 138);
-  const midY = Math.max(farY + 14, range(rng, 150, 158));
+  // The hills stay where they are, so that the grown trees on them keep their places when a new seed is planted.
+  const farY = 134, midY = 154;
 
   const grass = Array.from({ length: 12 }, (_, i) => {
     const x = 24 + i * 28 + range(rng, -8, 8);

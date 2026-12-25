@@ -60,21 +60,6 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
       .ellipse(mx, my, rx, ry).fill({ color: stoneMeadowCol, alpha: 0.84 });
   }
 
-  // Feathered multi-ring earth mound & warm soil bed under hero tree
-  meadowG
-    .ellipse(HERO_X, HERO_Y + 3.5, 42, 11)
-    .fill({ color: groundShade, alpha: 0.24 })
-    .ellipse(HERO_X, HERO_Y + 2.5, 30, 8.2)
-    .fill({ color: tint(p.mound, 0.72), alpha: 0.78 })
-    .ellipse(HERO_X - 3, HERO_Y + 1.2, 20, 4.8)
-    .fill({ color: tint(p.moundHighlight, 0.7), alpha: 0.48 })
-    .ellipse(HERO_X - 24, HERO_Y + 5.5, 4.5, 2.2)
-    .fill(tint(p.pebble, 0.75))
-    .ellipse(HERO_X + 22, HERO_Y + 6.5, 3.5, 1.8)
-    .fill(tint(p.pebble, 0.75))
-    .ellipse(HERO_X + 11, HERO_Y + 9.2, 2.6, 1.4)
-    .fill(tint(p.pebble, 0.75));
-
   const accentFlower = garden.state.target === "PROF" ? p.blossomProf : p.blossomInt;
   if (!withered) {
     for (const f of garden.cachedMeadow.flowers) {

@@ -77,13 +77,19 @@ it("rejects files that are not a usable backup", async () => {
   const good = JSON.parse(JSON.stringify(await createBackup(memoryStorage())));
   good.local["lifeos-focus"] = focusText({ status: "ready", id: eventId });
   expect(() => parseBackup(JSON.stringify(good))).not.toThrow();
+  // A tree from before the app kept a list of its sessions, and one with the list.
+  const tree = { seed: 1, species: "oak", grownMinutes: 390, targetMinutes: 390, completedAt: 1 };
+  const forest = (...trees: object[]) => JSON.stringify({ state: { duration: 25, target: "INT", session: null, history: [], forest: trees } });
+  good.local["lifeos-focus"] = forest(tree, { ...tree, sessions: [{ at: 1, minutes: 25, note: "x" }] });
+  expect(() => parseBackup(JSON.stringify(good))).not.toThrow();
   const broken: ((b: typeof good) => void)[] = [
     (b) => { b.version = 2; },
     (b) => { b.snapshot.profile.stats.STR.value = 99; },
     (b) => { delete b.snapshot.profile.stats.SOUL; },
     (b) => { b.plan.quests = {}; },
     (b) => { b.vault.plain[0].scope = "other"; },
-    (b) => { b.local["lifeos-focus"] = JSON.stringify({ state: { forest: [{ seed: 1, species: "palm" }] } }); },
+    (b) => { b.local["lifeos-focus"] = forest({ ...tree, species: "palm" }); },
+    (b) => { b.local["lifeos-focus"] = forest({ ...tree, sessions: [{ at: 1, minutes: "25", note: "x" }] }); },
     (b) => { b.outbox[0].clientEventId = "other"; },
     // The server refuses to read a request with one of these, which would stop sync for good.
     (b) => { b.outbox[0].clientEventId = b.outbox[0].intent.clientEventId = "e1"; },

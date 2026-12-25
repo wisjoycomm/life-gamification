@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
 import { isMysterySeed } from "../ui/focus/garden-pcg";
-import { focusRemaining, leavingCosts, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
+import { focusRemaining, isRooted, leavingCosts, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
 
@@ -34,8 +34,11 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   abandon(away + strictLimitMs + 2);
   expect(useFocusStore.getState().session).toBeNull();
   expect(useFocusStore.getState().history.slice(1)).toEqual([{ status: "withered", wisLost: 0 }]);
+  // The tree withers but keeps its minutes, and the next session brings it back.
+  expect(useFocusStore.getState().activeTree).toMatchObject({ withered: true, grownMinutes: 25, sessions: [{ minutes: 25, note: "Shipped a patch." }] });
 
   toggle(away + strictLimitMs + 3);
+  expect(useFocusStore.getState().activeTree.withered).toBeUndefined();
   abandon(away + strictLimitMs + 4);
   expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered", wisLost: 0 });
   expect(useFocusStore.getState().history).toHaveLength(3);
@@ -57,11 +60,11 @@ test("trees accumulate session minutes across multiple sessions before maturing 
     awaySince: null,
     forest: [],
     justMatured: null,
+    activeTree: { ...s.activeTree, grownMinutes: 0, sessions: [] },
   }));
 
   const store = useFocusStore.getState();
   store.selectSpecies("blossom");
-  store.setActiveTreeMinutes(0);
   expect(useFocusStore.getState().activeTree.targetMinutes).toBe(210);
   expect(useFocusStore.getState().activeTree.grownMinutes).toBe(0);
 
@@ -90,7 +93,9 @@ test("trees accumulate session minutes across multiple sessions before maturing 
   expect(finalState.forest[0].species).toBe("blossom");
   expect(finalState.forest[0].targetMinutes).toBe(210);
   expect(finalState.justMatured?.targetMinutes).toBe(210);
-  expect(finalState.activeTree.grownMinutes).toBe(0);
+  expect(finalState.forest[0].sessions?.map(({ minutes, note }) => [minutes, note])).toEqual([[90, "Session 1"], [90, "Session 2"], [50, "Session 3"]]);
+  // 230 minutes for a tree of 210: the rest is not lost.
+  expect(finalState.activeTree).toMatchObject({ species: "blossom", grownMinutes: 20, sessions: [] });
 
   store.selectVariant("blossom", 2, 12345);
   const selected = useFocusStore.getState();
@@ -102,6 +107,39 @@ test("trees accumulate session minutes across multiple sessions before maturing 
     selected,
   );
   expect(merged.activeTree.variantIndex).toBe(2);
+});
+
+test("a tree with a session of its own keeps its kind, and another choice is for the next one", () => {
+  useFocusStore.setState((state) => ({ ...state, session: null, awaySince: null, justMatured: null }));
+  const { selectSpecies, selectVariant, setActiveTreeMinutes, select, toggle, observe, complete } = useFocusStore.getState();
+  const tree = () => useFocusStore.getState().activeTree;
+  const focus = (at: number, note: string) => { toggle(at); observe(at + 90 * 60_000, false); complete(note, at + 90 * 60_000); };
+  selectVariant("willow", 0, 77);
+  setActiveTreeMinutes(0);
+  useFocusStore.setState({ activeTree: { ...tree(), grownMinutes: 20, sessions: [] } });
+  // Minutes left over from the tree before do not count as roots.
+  expect(isRooted(tree())).toBe(false);
+  selectSpecies("fruit");
+  expect(tree()).toMatchObject({ species: "fruit", targetMinutes: 270, grownMinutes: 20 });
+
+  select({ duration: 90 });
+  focus(1_000_000, "one");
+  expect(isRooted(tree())).toBe(true);
+  selectSpecies("pine");
+  expect(tree()).toMatchObject({ species: "fruit", grownMinutes: 110 });
+  expect(useFocusStore.getState().preferredSpecies).toBe("pine");
+  focus(20_000_000, "two");
+  focus(40_000_000, "three");
+  expect(useFocusStore.getState().forest.at(-1)).toMatchObject({ species: "fruit", completedAt: 40_000_000 + 90 * 60_000 });
+  expect(tree()).toMatchObject({ species: "pine", grownMinutes: 20 });
+
+  // A tree from before the app kept a list of sessions has roots when it has minutes.
+  const { sessions, ...old } = tree();
+  expect(sessions).toEqual([]);
+  expect(isRooted(old)).toBe(true);
+  expect(isRooted({ ...old, grownMinutes: 0 })).toBe(false);
+  const kept = mergeFocusData({ activeTree: { ...tree(), withered: true, sessions: [{ at: 1, minutes: 25, note: "x" }] } }, useFocusStore.getState());
+  expect(kept.activeTree).toMatchObject({ withered: true, sessions: [{ at: 1, minutes: 25, note: "x" }] });
 });
 
 test("a finished session awards Stat-XP once, respects the daily cap and counts for the week", async () => {
@@ -196,7 +234,6 @@ test("a Mystery Seed changes the tree, keeps its minutes and is used up once", a
   expect(tree()).toMatchObject({ species: "oak", grownMinutes: 60, variantIndex: undefined });
   store.plantMysterySeed();
   store.selectSpecies("pine");
-  store.rollTreeSeed();
   expect(isMysterySeed(tree().seed)).toBe(true);
   expect(useStore.getState().engine!.profile.mysterySeeds).toBe(1);
 });

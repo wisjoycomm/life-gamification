@@ -147,7 +147,8 @@ function isVault(v: unknown) {
 
 function isTree(v: unknown) {
   return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
-    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes);
+    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes)
+    && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note)));
 }
 
 /** The Focus store loads this text without checks, so a bad value would break the Focus screen on every visit. */
