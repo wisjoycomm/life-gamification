@@ -14,9 +14,10 @@ if (values.help) {
 
 Opens every screen of the running web app in English and in Vietnamese, on four screen sizes. Prints text that
 leaves its box or the screen, is cut off, lies on other text or is split inside a word, and errors in the browser
-console. Exits with 1 when it prints any. Takes less than a minute.
+console. Exits with 1 when it prints any. Takes about a minute.
 
 It sees each screen only as it first opens, as a new player without an account: no filled forms, results or messages.
+Of the dialogs it opens one: a tree of the collection.
 --shots saves a picture of each screen in that folder.
 Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
@@ -36,6 +37,7 @@ if (values.shots) mkdirSync(values.shots, { recursive: true });
 const languages = { en: 'en-US', vi: 'vi-VN' };
 const sizes = { 'small phone': [360, 740], phone: [390, 844], tablet: [820, 1180], desktop: [1440, 900] };
 const views = ['status', 'plan', 'focus', 'soul', 'hub', 'friends', 'prof', 'reports', 'vault', 'rankup'];
+const viewsWithTabs = ['settings', 'trees'];
 const problems = [];
 let looks = 0;
 
@@ -47,7 +49,8 @@ function findProblems() {
   if (pageWidth > screenWidth + 1) found.add(`the page is ${pageWidth}px wide on a ${screenWidth}px screen`);
 
   const lines = [];
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  // An open dialog lies on everything else.
+  const walker = document.createTreeWalker(document.querySelector('dialog[open]') ?? document.body, NodeFilter.SHOW_TEXT);
   for (let node; (node = walker.nextNode());) {
     const el = node.parentElement;
     const text = node.data.replace(/\s+/g, ' ').trim();
@@ -124,12 +127,16 @@ async function walk(browser, lang, size) {
       await page.goto(new URL(`/#${view}`, values.url).href);
       await look(view);
     }
-    await page.goto(new URL('/#settings', values.url).href);
-    await page.getByRole('tab').first().waitFor();
-    for (const [i, tab] of (await page.getByRole('tab').all()).entries()) {
-      await tab.click();
-      await look(`settings, tab ${i + 1}`);
+    for (const view of viewsWithTabs) {
+      await page.goto(new URL(`/#${view}`, values.url).href);
+      await page.getByRole('tab').first().waitFor();
+      for (const [i, tab] of (await page.getByRole('tab').all()).entries()) {
+        await tab.click();
+        await look(`${view}, tab ${i + 1}`);
+      }
     }
+    await page.locator('button.tree-tile').first().click();
+    await look('trees, one tree');
   } catch (error) {
     report(`stopped here: ${error.message.split('\n')[0]}`);
   }
@@ -137,6 +144,7 @@ async function walk(browser, lang, size) {
 }
 
 const browser = await chromium.launch();
+// Not both languages at once: without a graphics card that many gardens are too much for the computer.
 for (const lang of Object.keys(languages)) await Promise.all(Object.keys(sizes).map((size) => walk(browser, lang, size)));
 await browser.close();
 for (const problem of problems) console.log(problem);

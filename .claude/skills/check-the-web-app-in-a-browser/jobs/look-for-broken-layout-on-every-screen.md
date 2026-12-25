@@ -6,7 +6,7 @@ The same text can be much longer in the other language, and a small phone has li
    ```bash
    cd web && npm run build && npx next start -p 3100 -H 127.0.0.1
    ```
-2. Run this from the repo root. It takes about 35 seconds.
+2. Run this from the repo root. It takes about a minute.
    ```bash
    node .tools/check-the-web-app-in-a-browser/look-for-broken-layout-on-every-screen.mjs --url http://127.0.0.1:3100
    ```
