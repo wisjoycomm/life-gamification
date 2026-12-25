@@ -12,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 
 const { values } = parseArgs({ options: {
-  only: { type: 'string', default: 'devices,party,reminder,raid,steam' },
+  only: { type: 'string', default: 'devices,party,reminder,raid,steam,ai' },
   shots: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } });
 if (values.help) {
-  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid,steam] [--shots <folder>]
+  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid,steam,ai] [--shots <folder>]
 
 Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
   devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
@@ -26,12 +26,14 @@ Plays with real browsers, the web server and the account server together, which 
   reminder  the calendar file, switching the reminder on, what it says, and sign-out switching it off.
   raid      a fight that is left and goes on, an answer that gets lost, two friends against one wyrm, and the chest.
   steam     signing in on a page that stands in for Steam, a weekly limit, the reward for a week, hidden playtime.
+  ai        a Rank-Up Test that a stand-in for the Claude API writes and marks, what is never sent, and no reply.
 Prints one line for each part that fails, and then exits with 1. Takes less than a minute.
 
 It starts its own servers with an empty database in .tmp/play-through/, and removes that folder when all is well.
 --shots saves a picture of the pages after each step, and of the moment when one fails.
 Needs Go, a current build of the app (cd web && npm run build), and Playwright, which is not a dependency of this
-project. The browser's own push service and Steam are replaced, so whether the real ones work is not tested.`);
+project. The browser's own push service, Steam and the Claude API are replaced, so whether the real ones work is not
+tested.`);
   process.exit(0);
 }
 
@@ -109,6 +111,28 @@ async function startSteam() {
   return { url, players, close: () => { server.closeAllConnections(); server.close(); } };
 }
 
+/** Stands in for the Claude API: it writes the same test each time, and marks an answer when the message holds one. */
+async function startAI() {
+  const port = await freePort();
+  const ai = { url: `http://127.0.0.1:${port}`, asked: [], down: false, ready: Promise.resolve(), close: () => { server.closeAllConnections(); server.close(); } };
+  const choice = (question) => ({ question, best: 'the best thing', fair: 'a fair thing', poor: 'a poor thing' });
+  const server = createHttpServer(async (request, response) => {
+    let body = '';
+    for await (const part of request) body += part;
+    ai.asked.push(body);
+    await ai.ready;
+    const { messages: [{ content: [{ text }] }] } = JSON.parse(body);
+    const reply = 'answer' in JSON.parse(text) ? { feedback: 'You say what you did.', specificity: 40, insight: 10, next_step: 30 }
+      : { choice_1: choice('What do you do first?'), choice_2: choice('What do you do then?'), written: { question: 'What did you really do?', hint: 'What, when, and what comes next.' } };
+    response.writeHead(ai.down ? 400 : 200, { 'content-type': 'application/json' }).end(JSON.stringify(ai.down ? { type: 'error', error: { type: 'invalid_request_error', message: 'down' } } : {
+      id: 'msg_1', type: 'message', role: 'assistant', model: 'stand-in', content: [{ type: 'text', text: JSON.stringify(reply) }],
+      stop_reason: 'end_turn', stop_sequence: null, usage: { input_tokens: 1, output_tokens: 1 },
+    }));
+  });
+  await new Promise((resolve) => server.listen(port, '127.0.0.1', resolve));
+  return ai;
+}
+
 /** An account server with an empty database, and a web server in front of it. */
 async function startServers(name) {
   const [apiPort, webPort] = [await freePort(), await freePort()];
@@ -127,6 +151,7 @@ async function startServers(name) {
   }
   const startApi = () => start(binary, [], work, {
     LIFEOS_ADDR: `127.0.0.1:${apiPort}`, LIFEOS_DB_PATH: join(work, `${name}.db`), LIFEOS_TRUSTED_PROXIES: '127.0.0.1/32', STEAM_WEB_API_KEY: 'stand-in',
+    ANTHROPIC_API_KEY: 'stand-in', LIFEOS_AI_MODEL: 'stand-in', ANTHROPIC_BASE_URL: model.url,
   }, `http://127.0.0.1:${apiPort}/healthz`);
   const stopApi = await startApi();
   await start(process.execPath, [join(web, 'node_modules/next/dist/bin/next'), 'start', '-p', String(webPort), '-H', '127.0.0.1'], web,
@@ -548,13 +573,80 @@ async function steam({ url, database, add, step }) {
   await lan.page.getByRole('button', { name: /^Link Steam/ }).waitFor();
 }
 
-const parts = { devices, party, reminder, raid, steam };
+async function ai({ add, step }) {
+  const { page, open, begin, register, click, see, go } = await add();
+  const own = 'I read 20 pages because the talk is on Friday, and tomorrow I will write down three questions.';
+  const write = () => page.locator('.rankup-textarea').fill(own);
+  const score = () => click('Score the test');
+
+  await step('AI helps only when the player has turned it on');
+  await open();
+  await begin('Quynh Nhu');
+  await register('quynh@example.com');
+  await go('rankup');
+  await click(/^INT/);
+  await page.getByRole('link', { name: /^AI can write new questions/ }).click();
+  await see('Off for this device.');
+  assert.equal(model.asked.length, 0);
+  await click('Turn on');
+  await see('On for this device. Left today: 20 of 20 times.');
+
+  await step('it writes a test and marks the answer');
+  await go('rankup');
+  await click(/^INT/);
+  await see('Built-in questions');
+  await click('New questions from AI');
+  await see('Questions by AI');
+  for (const label of await page.getByLabel('the best thing').all()) await label.check();
+  await write();
+  await score();
+  await see('80/100 (marked by AI) \u00b7 You say what you did.');
+  await see('Result: 93% (PASSED)');
+  await page.getByLabel('a poor thing').first().check();
+  await score(); // The same answer has its marks already.
+  await see('Result: 60% (NOT PASSED)');
+  assert.equal(model.asked.length, 2);
+  assert.ok(model.asked[1].includes(own));
+  assert.doesNotMatch(model.asked.join(), /quynh/i);
+
+  await step('a reply for a test that the player has left is dropped');
+  let reply;
+  model.ready = new Promise((resolve) => { reply = resolve; });
+  await click('New questions from AI');
+  await see('AI is writing\u2026');
+  await click(/^WIS/);
+  reply();
+  await until(async () => assert.match(await page.evaluate(async () => (await fetch('/api/v1/ai')).text()), /"left":17/));
+  await see('Built-in questions');
+  assert.equal(await page.getByLabel('the best thing').count(), 0);
+
+  await step('an answer about people stays on the device');
+  await click(/^CHA/);
+  await see('AI does not get this answer. It stays on this device.');
+  await write();
+  await score();
+  await see(/^Result: /);
+  assert.equal(model.asked.length, 3);
+
+  await step('without a reply the app goes on by itself');
+  model.down = true;
+  await click(/^INT/);
+  await click('New questions from AI');
+  await see('AI did not reply, so the questions stay as they are.');
+  await write();
+  await score();
+  await see('AI did not reply, so the app marked your answer by its own rules.');
+  assert.equal(await page.getByText('marked by AI').count(), 0);
+}
+
+const parts = { devices, party, reminder, raid, steam, ai };
 const chosen = values.only.split(',');
 for (const name of chosen) if (!Object.hasOwn(parts, name)) stop(`There is no part "${name}". Choose from ${Object.keys(parts).join(', ')}.`);
 if (values.shots) mkdirSync(values.shots, { recursive: true });
 rmSync(work, { recursive: true, force: true });
 mkdirSync(work, { recursive: true });
 const standIn = await startSteam();
+const model = await startAI();
 try {
   const ask = ['community', 'webAPI'].map((name) => `-X life-gamification/server/internal/steam.${name}=${standIn.url}`).join(' ');
   execFileSync('go', ['build', '-ldflags', ask, '-o', binary, './cmd/server'], { cwd: join(root, 'server'), stdio: 'pipe' });
@@ -595,6 +687,7 @@ async function play(name) {
 
 await Promise.all(chosen.map(play));
 standIn.close();
+model.close();
 for (const problem of problems) console.log(problem);
 if (!problems.length) rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 console.log(`${problems.length || 'No'} problems. Played ${steps} steps in ${chosen.length} parts.`);

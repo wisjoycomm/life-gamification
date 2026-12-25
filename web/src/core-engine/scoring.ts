@@ -98,6 +98,8 @@ export interface RubricCriteriaScore {
 }
 
 export interface RubricResult {
+  /** Set when AI gave the marks. */
+  source?: "ai";
   score: number;
   passed: boolean;
   quality: number;
@@ -160,14 +162,20 @@ const NEXT_STEP_CUES = [
   "schedule",
 ];
 
+const wordsOf = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/** False for an answer that is too short, or that repeats the same words. */
+export function isRealAnswer(text: string): boolean {
+  const words = wordsOf(text);
+  return text.trim().length >= 15 && words.length >= 4 && new Set(words).size / words.length >= 0.45;
+}
+
 /** Evaluates open-ended reflection/proof notes with anti-spam guards and 3 rubric criteria. */
 export function evaluateRubricAnswer(text: string): RubricResult {
   const trimmed = text.trim();
-  const words = trimmed.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  const uniqueWords = new Set(words);
-  const uniqueRatio = words.length > 0 ? uniqueWords.size / words.length : 0;
+  const uniqueWords = new Set(wordsOf(trimmed));
 
-  if (trimmed.length < 15 || words.length < 4 || uniqueRatio < 0.45) {
+  if (!isRealAnswer(text)) {
     return {
       score: 15,
       passed: false,
@@ -248,10 +256,14 @@ export interface QuizAttemptResult {
   perQuestion: QuizQuestionEvaluation[];
 }
 
-/** Scores mixed MCQ + Rubric trial attempts against a 75% breakthrough passing bar. */
+/**
+ * Scores mixed MCQ + Rubric trial attempts against a 75% breakthrough passing bar. `marks` holds, by question ID, the
+ * written answers that have been marked already.
+ */
 export function evaluateQuizAttempt(
   questions: readonly QuizQuestionSpec[],
   answers: readonly AssessmentAnswer[],
+  marks?: ReadonlyMap<string, RubricResult>,
 ): QuizAttemptResult {
   const answerMap = new Map(answers.map((a) => [a.questionId, a]));
   let totalScore = 0;
@@ -276,7 +288,7 @@ export function evaluateQuizAttempt(
       });
     } else {
       const text = ans?.kind === "rubric" ? ans.text : "";
-      const rubric = evaluateRubricAnswer(text);
+      const rubric = marks?.get(q.id) ?? evaluateRubricAnswer(text);
       totalScore += rubric.score;
       perQuestion.push({
         questionId: q.id,

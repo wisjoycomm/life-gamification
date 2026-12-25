@@ -20,7 +20,7 @@ For phones and other computers you need an `https://` address, because browsers 
 
 - **Plan:** quests for each day. Prove them with a timer or a short written answer, or just tick them off for less XP.
 - **Focus Garden:** a focus timer that grows trees. With an account, up to eight friends can focus together, see each other and cheer.
-- **Rank-Up:** a stat stops at a ceiling until you pass a short test.
+- **Rank-Up:** a stat stops at a ceiling until you pass a short test. If you want, AI writes new questions and reads your answer. That needs an account, and a key for the Claude API on the server.
 - **Rust:** from level 3 on, a stat you leave alone for a week or two goes down a little each day. Rest Days, weekly goals and a slower tempo protect it, and after losing a level you earn 1.5 times the XP for three days.
 - **Daily reminder:** one notification on days when you have done nothing yet, or a calendar file if you have no account.
 - **SOUL and Friends:** a journal and a diary about people, encrypted on your device with your own password.
@@ -57,7 +57,7 @@ cd server && gofmt -l . && go vet ./... && go test ./...
 | Folder | Holds |
 |---|---|
 | `web/` | The app: Next.js, TypeScript, PixiJS |
-| `server/` | Accounts, sync, co-op party, Boss Raid, Steam and reminders: Go, SQLite |
+| `server/` | Accounts, sync, co-op party, Boss Raid, Steam, AI and reminders: Go, SQLite |
 | `spec/` | Test cases that both rule engines must pass |
 | `.docs/` | Design, architecture, security. Start at [`.docs/README.md`](.docs/README.md) |
 | `design/` | Screen designs |

@@ -19,7 +19,7 @@ export function viewHref(view: View) {
 }
 
 /** These open Settings on the tab of that name. */
-export const settingsTab = (hash: string) => hash === "account" || hash === "reminder" ? hash : undefined;
+export const settingsTab = (hash: string) => hash === "account" || hash === "reminder" || hash === "ai" ? hash : undefined;
 
 export function resolveView(hash: string) {
   if (settingsTab(hash)) return "settings";

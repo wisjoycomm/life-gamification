@@ -3,6 +3,7 @@ import { fnvHash } from "./quest-generator";
 import {
   evaluateQuizAttempt,
   evaluateRubricAnswer,
+  isRealAnswer,
   type AssessmentAnswer,
   type QuizQuestionSpec,
   type RubricResult,
@@ -43,16 +44,18 @@ export interface CalibrationResult {
   overallPct: number;
 }
 
+/** Whether the player lets AI help on this device. Which model that is, the server decides. */
 export interface AiAssistConfig {
   enabled: boolean;
-  endpoint: string;
-  model: string;
 }
 
 export interface QuestionAIProvider {
   generateQuestions?: (statKey: StatKey, targetCeiling: number) => Promise<AssessmentQuestion[] | null>;
-  evaluateRubric?: (prompt: string, text: string) => Promise<RubricResult | null>;
+  evaluateRubric?: (question: AssessmentQuestion, text: string) => Promise<RubricResult | null>;
 }
+
+/** Written answers about people and about values never leave the device, like the Vault, which holds the same. */
+export const aiMayRead = (statKey: StatKey) => statKey !== "CHA" && statKey !== "SOUL";
 
 const AI_CONFIG_KEY = "lifeos-ai-assist";
 
@@ -576,11 +579,7 @@ export function evaluateCalibrationQuiz(
   };
 }
 
-const DEFAULT_AI_CONFIG: AiAssistConfig = {
-  enabled: false,
-  endpoint: "",
-  model: "",
-};
+const DEFAULT_AI_CONFIG: AiAssistConfig = { enabled: false };
 
 export function readAiAssistConfig(): AiAssistConfig {
   try {
@@ -588,11 +587,7 @@ export function readAiAssistConfig(): AiAssistConfig {
     const raw = window.localStorage.getItem(AI_CONFIG_KEY);
     if (!raw) return DEFAULT_AI_CONFIG;
     const parsed = JSON.parse(raw) as Partial<AiAssistConfig>;
-    return {
-      enabled: Boolean(parsed.enabled),
-      endpoint: typeof parsed.endpoint === "string" ? parsed.endpoint : "",
-      model: typeof parsed.model === "string" ? parsed.model : "",
-    };
+    return { enabled: parsed.enabled === true };
   } catch {
     return DEFAULT_AI_CONFIG;
   }
@@ -636,16 +631,19 @@ export async function resolveHybridTrial(
   return fallback;
 }
 
-/** Hybrid rubric evaluator: tries optional AI provider when enabled, falling back cleanly to local rubric. */
+/**
+ * Hybrid rubric evaluator: tries optional AI provider when enabled, falling back cleanly to local rubric. An answer that
+ * the local rubric refuses at once is not worth a call.
+ */
 export async function evaluateHybridRubric(
-  prompt: string,
+  question: AssessmentQuestion,
   text: string,
   provider?: QuestionAIProvider,
   config: AiAssistConfig = readAiAssistConfig(),
 ): Promise<RubricResult> {
-  if (config.enabled && provider?.evaluateRubric) {
+  if (config.enabled && provider?.evaluateRubric && aiMayRead(question.statKey) && isRealAnswer(text)) {
     try {
-      const res = await provider.evaluateRubric(prompt, text);
+      const res = await provider.evaluateRubric(question, text);
       if (res && Number.isFinite(res.score)) return res;
     } catch {
       // Fall back cleanly to offline deterministic rubric

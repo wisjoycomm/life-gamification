@@ -1,12 +1,14 @@
 import { expect, test } from "vitest";
-import { STAT_KEYS } from "./index";
+import { STAT_KEYS, type StatKey } from "./index";
 import {
   evaluateCalibrationQuiz,
   evaluateHybridRubric,
   generateCalibrationQuiz,
   generateRankUpTrial,
   resolveHybridTrial,
+  type AssessmentQuestion,
 } from "./question-engine";
+import { evaluateRubricAnswer, type RubricResult } from "./scoring";
 
 test("generateRankUpTrial produces 2 MCQ + 1 rubric prompt for every primary stat", () => {
   for (const key of STAT_KEYS) {
@@ -52,6 +54,9 @@ test("generateCalibrationQuiz and evaluateCalibrationQuiz cover all 8 axes and r
   expect(res.overallPct).toBeGreaterThan(50);
 });
 
+const answer = "Hôm nay đã hoàn thành 50 phút Focus vì muốn sửa xong bug, ngày mai sẽ viết tiếp test.";
+const written = (statKey: StatKey) => generateRankUpTrial(statKey, 3, 0).questions[2];
+
 test("hybrid trial & rubric gracefully fall back to offline engine when AI is disabled or errors", async () => {
   let called = false;
   const failingProvider = {
@@ -65,28 +70,32 @@ test("hybrid trial & rubric gracefully fall back to offline engine when AI is di
     },
   };
 
-  const trialDisabled = await resolveHybridTrial("INT", 3, 0, failingProvider, {
-    enabled: false,
-    endpoint: "",
-    model: "",
-  });
+  const trialDisabled = await resolveHybridTrial("INT", 3, 0, failingProvider, { enabled: false });
   expect(called).toBe(false);
   expect(trialDisabled.source).toBe("offline");
 
-  const trialFallback = await resolveHybridTrial("INT", 3, 0, failingProvider, {
-    enabled: true,
-    endpoint: "https://example.invalid",
-    model: "test",
-  });
+  const trialFallback = await resolveHybridTrial("INT", 3, 0, failingProvider, { enabled: true });
   expect(called).toBe(true);
   expect(trialFallback.source).toBe("offline");
   expect(trialFallback.questions).toHaveLength(3);
 
-  const rubricFallback = await evaluateHybridRubric(
-    "prompt",
-    "Hôm nay đã hoàn thành 50 phút Focus vì muốn sửa xong bug, ngày mai sẽ viết tiếp test.",
-    failingProvider,
-    { enabled: true, endpoint: "https://example.invalid", model: "test" },
-  );
-  expect(rubricFallback.passed).toBe(true);
+  called = false;
+  const rubricFallback = await evaluateHybridRubric(written("INT"), answer, failingProvider, { enabled: true });
+  expect(called).toBe(true);
+  expect(rubricFallback).toEqual(evaluateRubricAnswer(answer));
+});
+
+test("only AI that the player allowed gets an answer, and never one about people, about values or without content", async () => {
+  const marks: RubricResult = { ...evaluateRubricAnswer(answer), source: "ai", score: 70 };
+  const read: string[] = [];
+  const provider = { async evaluateRubric(question: AssessmentQuestion, text: string) { read.push(`${question.statKey} ${text}`); return marks; } };
+  for (const statKey of STAT_KEYS) {
+    const own = statKey === "CHA" || statKey === "SOUL";
+    expect(await evaluateHybridRubric(written(statKey), answer, provider, { enabled: true }), statKey).toEqual(own ? evaluateRubricAnswer(answer) : marks);
+    expect((await evaluateHybridRubric(written(statKey), answer, provider, { enabled: false })).source).toBeUndefined();
+    expect((await evaluateHybridRubric(written(statKey), "ok ok ok ok ok ok ok", provider, { enabled: true })).score).toBe(15);
+  }
+  expect(read).toEqual(STAT_KEYS.filter((key) => key !== "CHA" && key !== "SOUL").map((key) => `${key} ${answer}`));
+  // Without a choice of the player, AI is off.
+  expect((await evaluateHybridRubric(written("INT"), answer, provider)).source).toBeUndefined();
 });

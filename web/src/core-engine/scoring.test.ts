@@ -81,6 +81,14 @@ test("evaluateQuizAttempt enforces 75% pass bar across MCQ and rubric questions"
   ]);
   expect(fail.passed).toBe(false);
   expect(fail.pct).toBeLessThan(75);
+
+  // Marks that AI has given count as they are.
+  const marks = { ...evaluateRubricAnswer("done"), source: "ai" as const, score: 90, passed: true };
+  const marked = evaluateQuizAttempt(questions, [
+    { questionId: "q1", kind: "mcq", selectedIndex: 0 },
+    { questionId: "q2", kind: "rubric", text: "done" },
+  ], new Map([["q2", marks]]));
+  expect(marked).toMatchObject({ pct: 95, passed: true, perQuestion: [{ score: 100 }, { score: 90, passed: true, rubric: { source: "ai" } }] });
 });
 
 test("computeDailyScore combines must-do, quota, balance, and vows into S..D grade", () => {
