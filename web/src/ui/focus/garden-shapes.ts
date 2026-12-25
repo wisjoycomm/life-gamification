@@ -171,7 +171,7 @@ export function drawSeedVectorIcon(
   cy: number,
   s = 1,
   alpha = 1,
-  /** For a seed in the ground: what becomes of its colors. What would hang below it is left out. */
+  /** For a seed in the ground: what becomes of its colors. It is a plain seed there, because all colors of its species can come of it. */
   planted?: (color: number) => number,
 ) {
   const dye = planted ?? ((color: number) => color);
@@ -195,35 +195,64 @@ export function drawSeedVectorIcon(
     return;
   }
 
-  if (choice === "oak") {
-    // Stem + warm oak acorn + cross-textured cap
-    g.moveTo(cx, cy - 4.5 * s)
-      .lineTo(cx + 0.8 * s, cy - 7.4 * s)
-      .stroke({ color: dye(0x5c4033), width: 1.4 * s, cap: "round", alpha });
-    g.ellipse(cx, cy + 1.2 * s, 4.3 * s, 5.1 * s).fill({ color: dye(0xb47b48), alpha });
-    g.ellipse(cx - 1.3 * s, cy + 0.4 * s, 1.3 * s, 2.2 * s).fill({ color: dye(0xdca56c), alpha: alpha * 0.7 });
-    g.ellipse(cx, cy - 2.6 * s, 4.9 * s, 2.5 * s)
+  if (choice === "oak" && planted) {
+    // An acorn that stands on its cap, because the shoot comes out of its tip
+    g.moveTo(cx, cy - 5.4 * s)
+      .bezierCurveTo(cx + 0.8 * s, cy - 4 * s, cx + 4.6 * s, cy - 4.2 * s, cx + 4.3 * s, cy + 1.4 * s)
+      .bezierCurveTo(cx + 4 * s, cy + 4.6 * s, cx - 4 * s, cy + 4.6 * s, cx - 4.3 * s, cy + 1.4 * s)
+      .bezierCurveTo(cx - 4.6 * s, cy - 4.2 * s, cx - 0.8 * s, cy - 4 * s, cx, cy - 5.4 * s)
+      .closePath()
+      .fill({ color: dye(0xc08a52), alpha });
+    g.ellipse(cx - 1.6 * s, cy - 0.9 * s, 1.1 * s, 2.1 * s).fill({ color: dye(0xe8bd86), alpha: alpha * 0.75 });
+    g.ellipse(cx, cy + 3 * s, 5.2 * s, 2.7 * s)
       .fill({ color: dye(0x5c4033), alpha })
       .stroke({ color: dye(0x3e2723), width: 0.7 * s, alpha: alpha * 0.65 });
     return;
   }
 
+  if (choice === "oak") {
+    // Stem + warm oak acorn + cross-textured cap
+    g.moveTo(cx, cy - 4.5 * s)
+      .lineTo(cx + 0.8 * s, cy - 7.4 * s)
+      .stroke({ color: 0x5c4033, width: 1.4 * s, cap: "round", alpha });
+    g.ellipse(cx, cy + 1.2 * s, 4.3 * s, 5.1 * s).fill({ color: 0xb47b48, alpha });
+    g.ellipse(cx - 1.3 * s, cy + 0.4 * s, 1.3 * s, 2.2 * s).fill({ color: 0xdca56c, alpha: alpha * 0.7 });
+    g.ellipse(cx, cy - 2.6 * s, 4.9 * s, 2.5 * s)
+      .fill({ color: 0x5c4033, alpha })
+      .stroke({ color: 0x3e2723, width: 0.7 * s, alpha: alpha * 0.65 });
+    return;
+  }
+
   if (choice === "blossom") {
-    // Pale rose sakura pit with a tiny 5-petal bloom bud at top
+    // Pale rose sakura pit, on a button with a tiny 5-petal bloom bud at top
     g.ellipse(cx, cy + 1.4 * s, 3.8 * s, 4.8 * s).fill({ color: dye(0xe69db0), alpha });
     g.ellipse(cx - 1.0 * s, cy + 0.8 * s, 1.1 * s, 2.3 * s).fill({ color: dye(0xfce7f3), alpha: alpha * 0.85 });
-    drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, dye(0xf9a8d4), dye(0xfdf2f8), dye(0xfacc15), alpha);
+    if (planted) g.moveTo(cx + 0.9 * s, cy - 3 * s).quadraticCurveTo(cx + 2.7 * s, cy + 1.4 * s, cx + 0.9 * s, cy + 5.8 * s).stroke({ color: dye(0xb4607c), width: 0.8 * s, cap: "round", alpha: alpha * 0.7 });
+    else drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, 0xf9a8d4, 0xfdf2f8, 0xfacc15, alpha);
+    return;
+  }
+
+  if (choice === "fruit" && planted) {
+    // A brown pip
+    g.moveTo(cx, cy - 5.2 * s)
+      .bezierCurveTo(cx + 1.8 * s, cy - 3 * s, cx + 4.4 * s, cy - 0.4 * s, cx + 3.8 * s, cy + 3 * s)
+      .bezierCurveTo(cx + 3 * s, cy + 6.6 * s, cx - 3 * s, cy + 6.6 * s, cx - 3.8 * s, cy + 3 * s)
+      .bezierCurveTo(cx - 4.4 * s, cy - 0.4 * s, cx - 1.8 * s, cy - 3 * s, cx, cy - 5.2 * s)
+      .closePath()
+      .fill({ color: dye(0xa3622f), alpha })
+      .stroke({ color: dye(0x5f3517), width: 0.7 * s, alpha: alpha * 0.65 });
+    g.ellipse(cx - 1.4 * s, cy + 0.7 * s, 0.9 * s, 2.3 * s).fill({ color: dye(0xe9b983), alpha: alpha * 0.8 });
     return;
   }
 
   if (choice === "fruit") {
-    // Plump orchard pip with bright green sprout leaf
+    // Plump apple with bright green leaf
     g.moveTo(cx, cy - 3.6 * s)
       .lineTo(cx + 0.4 * s, cy - 6.8 * s)
-      .stroke({ color: dye(0x5c4033), width: 1.3 * s, cap: "round", alpha });
-    g.ellipse(cx + 3.0 * s, cy - 5.2 * s, 2.6 * s, 1.3 * s).fill({ color: dye(0x22c55e), alpha });
-    g.circle(cx, cy + 1.4 * s, 4.9 * s).fill({ color: dye(0xe11d48), alpha });
-    g.circle(cx - 1.5 * s, cy - 0.1 * s, 1.8 * s).fill({ color: dye(0xfda4af), alpha: alpha * 0.6 });
+      .stroke({ color: 0x5c4033, width: 1.3 * s, cap: "round", alpha });
+    g.ellipse(cx + 3.0 * s, cy - 5.2 * s, 2.6 * s, 1.3 * s).fill({ color: 0x22c55e, alpha });
+    g.circle(cx, cy + 1.4 * s, 4.9 * s).fill({ color: 0xe11d48, alpha });
+    g.circle(cx - 1.5 * s, cy - 0.1 * s, 1.8 * s).fill({ color: 0xfda4af, alpha: alpha * 0.6 });
     return;
   }
 
