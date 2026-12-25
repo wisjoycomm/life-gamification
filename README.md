@@ -19,7 +19,7 @@ For phones and other computers you need an `https://` address, because browsers 
 ## What is in it
 
 - **Plan:** quests for each day. Prove them with a timer or a short written answer, or just tick them off for less XP.
-- **Focus Garden:** a focus timer that grows trees. With an account, up to eight friends can focus together, see each other and cheer.
+- **Focus Garden:** a focus timer that grows trees. Every grown tree stays in your collection, beside an album of all 43 kinds. With an account, up to eight friends can focus together, see each other and cheer.
 - **Rank-Up:** a stat stops at a ceiling until you pass a short test. If you want, AI writes new questions and reads your answer. That needs an account, and a key for the Claude API on the server.
 - **Rust:** from level 3 on, a stat you leave alone for a week or two goes down a little each day. Rest Days, weekly goals and a slower tempo protect it, and after losing a level you earn 1.5 times the XP for three days.
 - **Daily reminder:** one notification on days when you have done nothing yet, or a calendar file if you have no account.
