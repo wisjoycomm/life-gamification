@@ -5,23 +5,25 @@ import { mkdirSync, openSync, readFileSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 
 const { values } = parseArgs({ options: {
-  only: { type: 'string', default: 'devices,party,reminder' },
+  only: { type: 'string', default: 'devices,party,reminder,raid' },
   shots: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } });
 if (values.help) {
-  console.log(`node play-through-two-devices-a-party-and-a-reminder.mjs [--only devices,party,reminder] [--shots <folder>]
+  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid] [--shots <folder>]
 
 Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
   devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
             and both offline at once. Both must end with the same character as the server.
   party     an invitation to a new player, who is focusing, a cheer, a server that stops and comes back, the streak.
   reminder  the calendar file, switching the reminder on, what it says, and sign-out switching it off.
+  raid      a fight that is left and goes on, an answer that gets lost, two friends against one wyrm, and the chest.
 Prints one line for each part that fails, and then exits with 1. Takes less than a minute.
 
 It starts its own servers with an empty database in .tmp/play-through/, and removes that folder when all is well.
@@ -82,7 +84,7 @@ async function startServers(name) {
   await start(process.execPath, [join(web, 'node_modules/next/dist/bin/next'), 'start', '-p', String(webPort), '-H', '127.0.0.1'], web,
     { LIFEOS_API_URL: `http://127.0.0.1:${apiPort}` }, `http://127.0.0.1:${webPort}/`);
   // Sign-in needs https or this name.
-  return { url: `http://localhost:${webPort}`, startApi, stopApi, close: () => Promise.all([...running].map(end)) };
+  return { url: `http://localhost:${webPort}`, database: join(work, `${name}.db`), startApi, stopApi, close: () => Promise.all([...running].map(end)) };
 }
 
 /** One browser with its own storage, like one device. */
@@ -330,7 +332,107 @@ async function reminder({ url, add, step }) {
   await until(async () => assert.equal(await an.page.evaluate(() => localStorage.getItem('test-push')), null));
 }
 
-const parts = { devices, party, reminder };
+async function raid({ url, database, add, step }) {
+  const [an, lan] = [await add(), await add(true)];
+  // The first two rounds are animated. A picture that moves all the time makes a browser without a graphics card slow.
+  const rest = ({ page }) => page.emulateMedia({ reducedMotion: 'reduce' });
+  await rest(lan);
+  const focus = () => ({ clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString(), kind: 'focus_complete', statKey: 'INT', durationMinutes: 25 });
+  const now = ({ page }) => page.evaluate(async () => (await fetch('/api/v1/hub/raid')).json());
+  /** Always strikes, until the fight is over. */
+  const playOn = async ({ page, click }) => {
+    const over = page.locator('.raid-moves');
+    for (let round = 0; round < 8 && await over.count(); round += 1) {
+      const before = await page.locator('.raid-fight .hub-kicker').textContent();
+      await click(/^Strike/);
+      await until(async () => assert.notEqual(await page.locator('.raid-fight .hub-kicker').textContent(), before));
+    }
+  };
+
+  await step('a party and a day with XP give a fight');
+  await an.open();
+  await an.begin('An');
+  await an.register('an@example.com');
+  await an.go('hub');
+  await an.page.getByRole('link', { name: 'Create a party' }).click();
+  await an.click('Create a party');
+  await an.see('An (you)');
+  await an.go('hub');
+  await an.see('Each day on which you earn XP gives you a fight.');
+  await an.post('actions', focus());
+  await an.open(`${url}/#hub`);
+  await an.see('You have 1 fight.');
+
+  await step('a fight can be left and goes on');
+  await an.click('Fight');
+  await an.see('Round 1 of 8');
+  await an.click(/^Guard/);
+  await an.see('Round 2 of 8');
+  await an.see('You guarded.');
+  await an.click('Back to the Hub');
+  await an.see('Your fight waits in round 2.');
+  await rest(an);
+  await an.click('Go on');
+
+  await step('a round whose answer gets lost is not played twice');
+  await an.page.evaluate(() => {
+    const send = window.fetch;
+    window.fetch = async (...request) => { window.fetch = send; await send(...request); throw new TypeError('lost'); };
+  });
+  await an.click(/^Strike/);
+  await an.see('The server did not answer.');
+  const { fight: lost } = await now(an);
+  assert.deepEqual([lost.round, lost.last.move], [3, 'strike']);
+  await an.click(/^Spell/);
+  await an.see('Round 3 of 8');
+  assert.deepEqual((await now(an)).fight, lost);
+
+  await step('a friend sees every hit at once');
+  const { code } = await an.page.evaluate(async () => (await fetch('/api/v1/party')).json());
+  await lan.open(`${url}/#party-${code}`);
+  await lan.begin('Lan');
+  await lan.register('lan@example.com');
+  await lan.post('actions', focus());
+  await lan.go('friends');
+  await lan.click('Join the party');
+  await lan.see('Lan (you)');
+  await lan.go('hub');
+  await lan.click('Fight');
+  await playOn(an);
+  await an.see('It counts for your party all week.');
+  const { boss, fight } = await now(an);
+  assert.equal(boss.maxHp - boss.hp, fight.damage);
+  const health = (hp) => new RegExp(`^${hp.toLocaleString('en')} / ${boss.maxHp.toLocaleString('en')} HP`);
+  await lan.see(`${boss.hp.toLocaleString('en')} / ${boss.maxHp.toLocaleString('en')}`);
+  await an.click('Back to the Hub');
+  await an.see(health(boss.hp));
+  await playOn(lan);
+  const { boss: { hp } } = await now(lan);
+  assert.ok(hp < boss.hp, 'the friend hit it too');
+  await an.see(health(hp));
+  await an.go('friends');
+  await an.see(`Boss Raid: ${(boss.hp - hp).toLocaleString('en')}`);
+
+  await step('the last hit opens a chest for both');
+  const db = new DatabaseSync(database);
+  db.exec('PRAGMA busy_timeout = 5000; UPDATE raids SET hp = 1; UPDATE raid_fighters SET fights = 0'); // As if they had fought for days.
+  db.close();
+  await lan.open(`${url}/#hub`);
+  await lan.click('Fight');
+  await lan.click(/^Strike/);
+  await lan.see('The wyrm is down!');
+  await lan.click('Back to the Hub');
+  await an.go('hub');
+  for (const { click, see, saved } of [lan, an]) {
+    await see('You brought the wyrm down! Its chest is yours.');
+    await click('Open the chest');
+    await see('In your bag: a Mystery Seed and a Hub Ticket.');
+    await see('The wyrm is beaten. The next one comes');
+    await until(async () => assert.equal((await saved()).hubTickets, 1));
+  }
+}
+
+const parts = { devices, party, reminder, raid };
 const chosen = values.only.split(',');
 for (const name of chosen) if (!Object.hasOwn(parts, name)) stop(`There is no part "${name}". Choose from ${Object.keys(parts).join(', ')}.`);
 if (values.shots) mkdirSync(values.shots, { recursive: true });
@@ -344,11 +446,14 @@ try {
 
 const problems = [];
 let steps = 0;
-async function play(browser, name) {
+async function play(name) {
   const open = [];
   let now = 'starting the servers';
   let number = 0;
   let servers;
+  // Each part has its own browser: one browser draws all its pages in one process, so a game would hold up the others.
+  // Only the full browser shows notifications.
+  const browser = await chromium.launch({ channel: 'chromium' });
   const look = async (how) => {
     if (!values.shots || !number) return;
     for (const [i, { page }] of open.entries()) await page.screenshot({ path: join(values.shots, `${name}-step-${number}-page-${i + 1}-${how}.png`) }).catch(() => {});
@@ -366,14 +471,11 @@ async function play(browser, name) {
     await look('failed');
   }
   for (const { errors } of open) for (const error of errors) problems.push(`${name}, error in the page: ${error}`);
-  for (const { context } of open) await context.close();
+  await browser.close();
   await servers?.close();
 }
 
-// Only the full browser shows notifications.
-const browser = await chromium.launch({ channel: 'chromium' });
-await Promise.all(chosen.map((name) => play(browser, name)));
-await browser.close();
+await Promise.all(chosen.map(play));
 for (const problem of problems) console.log(problem);
 if (!problems.length) rmSync(work, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 console.log(`${problems.length || 'No'} problems. Played ${steps} steps in ${chosen.length} parts.`);

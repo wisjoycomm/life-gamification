@@ -1,4 +1,4 @@
-# Play through two devices, a party and a reminder
+# Play through the app with the account server
 
 The unit tests check the web and the server apart. This plays with both together, in real browsers.
 
@@ -6,11 +6,11 @@ The unit tests check the web and the server apart. This plays with both together
    ```bash
    cd web && npm run build
    ```
-2. Run this from the repo root. It takes about 15 seconds.
+2. Run this from the repo root. It takes about 40 seconds.
    ```bash
-   node .tools/check-the-web-app-in-a-browser/play-through-two-devices-a-party-and-a-reminder.mjs
+   node .tools/check-the-web-app-in-a-browser/play-through-the-app-with-the-account-server.mjs
    ```
-   It ends with `No problems`, or prints one line for each part that failed: the part, the step and what was wrong. A part stops at its first failure. `--only party` plays one part.
+   It ends with `No problems`, or prints one line for each part that failed: the part, the step and what was wrong. A part stops at its first failure. `--only party` plays one part (`-h` lists them).
 3. When a step fails, look at the pictures of `--shots .tmp/<task>/shots`, and at the server's output in `.tmp/play-through/<part>.log`. Delete that folder afterwards: only a run without problems removes it.
 4. Run `git checkout -- web/next-env.d.ts`: the build rewrites that file.
 
