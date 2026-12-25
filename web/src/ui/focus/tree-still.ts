@@ -132,4 +132,3 @@ export function createTreeStill(pixi: Pixi, stamps: LeafStampBook) {
     },
   };
 }
-export type TreeStill = ReturnType<typeof createTreeStill>;

@@ -38,7 +38,7 @@ life-gamification/
 │       ├── config/themes/        # 6 CSS-variable app skins (Warm Paper default)
 │       ├── config/octagon-skins.ts # 5 Octagon radar skins & radar/line/node presets
 │       ├── config/language.ts    # English or Vietnamese: which one is on, and the switch
-│       └── ui/                   # AppShell, S1–S10, D1–D2, Focus Garden PCG/shaders & Dev sandbox
+│       └── ui/                   # AppShell, S1–S10, D1–D2, Focus Garden PCG/shaders, tree collection & Dev sandbox
 ├── server/                       # Go 1.27 API + WebSocket Realtime + Dual DB (SQLite/Postgres)
 │   ├── cmd/server/
 │   ├── internal/
