@@ -1,20 +1,19 @@
 import { isInvite } from "../../store/party";
 
+/** The two tabs. The app opens on the first one, the Garden. */
 export const primaryViews = [
-  ["status", { en: "Status", vi: "Trạng thái" }], ["plan", { en: "Plan", vi: "Kế hoạch" }],
-  ["focus", { en: "Focus", vi: "Tập trung" }], ["soul", { en: "SOUL", vi: "SOUL" }],
+  ["focus", { en: "Garden", vi: "Vườn" }], ["soul", { en: "SOUL", vi: "SOUL" }],
 ] as const;
 
-export const secondaryViews = [
-  ["hub", { en: "Hub", vi: "Hub" }], ["friends", { en: "Friends", vi: "Bạn bè" }], ["prof", { en: "PROF", vi: "PROF" }],
-  ["reports", { en: "Reports", vi: "Báo cáo" }], ["settings", { en: "Settings", vi: "Cài đặt" }],
+/** What the menu leads to. Plan stays here until the Garden shows the day's tasks itself. */
+export const menuViews = [
+  ["plan", { en: "Plan", vi: "Kế hoạch" }], ["friends", { en: "Friends", vi: "Bạn bè" }], ["settings", { en: "Settings", vi: "Cài đặt" }],
 ] as const;
-const [status, plan, focus, soul] = primaryViews;
-const [hub, friends, prof, reports, settings] = secondaryViews;
-export const sidebarViews = [status, plan, focus, hub, friends, soul, prof, reports, settings] as const;
-/** Screens without a tab of their own. */
-const innerViews = ["vault", "rankup", "trees"] as const;
-export type View = (typeof sidebarViews)[number][0] | (typeof innerViews)[number];
+
+/** Screens without a tab or a menu entry. Status, Hub, PROF and Rank-Up are frozen: only their address opens them. */
+const innerViews = ["vault", "trees", "reports", "status", "hub", "prof", "rankup"] as const;
+const listedViews = [...primaryViews, ...menuViews] as const;
+export type View = (typeof listedViews)[number][0] | (typeof innerViews)[number];
 
 export function viewHref(view: View) {
   return `/#${view}`;
@@ -26,5 +25,5 @@ export const settingsTab = (hash: string) => hash === "account" || hash === "rem
 export function resolveView(hash: string) {
   if (settingsTab(hash)) return "settings";
   if (isInvite(hash)) return "friends";
-  return innerViews.find((key) => key === hash) ?? sidebarViews.find(([key]) => key === hash)?.[0] ?? "status";
+  return innerViews.find((key) => key === hash) ?? listedViews.find(([key]) => key === hash)?.[0] ?? "focus";
 }

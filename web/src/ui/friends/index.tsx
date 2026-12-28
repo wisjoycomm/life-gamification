@@ -74,7 +74,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     <Card className="paper-callout sage">
       <h2 className="paper-kicker">{t.social}</h2>
       <p><strong>{t.focusing}:</strong> {focusingFriends.join(", ") || t.nobody} <span className="paper-meta">&middot; {t.streak(coopStreak)}</span></p>
-      <p className="paper-meta">{t.join} {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>} {t.or} {onJoinRaid ? <button onClick={onJoinRaid}>Boss Raid</button> : <a href="#hub">Boss Raid</a>} &rarr;</p>
+      <p className="paper-meta">{t.join} {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>}{onJoinRaid && <> {t.or} <button onClick={onJoinRaid}>Boss Raid</button></>} &rarr;</p>
     </Card>
     <PartyPanel />
     <VaultGate embedded>

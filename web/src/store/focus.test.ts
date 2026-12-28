@@ -8,7 +8,7 @@ import { db, useStore } from "./store";
 
 test("focus pauses, grows with a note, and withers once after the strict limit", () => {
   const { select, toggle, observe, complete, abandon } = useFocusStore.getState();
-  select({ duration: 25, target: "PROF" });
+  select({ duration: 25, activity: "connect" });
   toggle(0);
   select({ duration: 90 });
   toggle(1_000);
@@ -25,7 +25,7 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   complete("first\nsecond");
   expect(useFocusStore.getState().history).toEqual([]);
   complete("  Shipped a patch.  ");
-  expect(useFocusStore.getState().history).toEqual([{ status: "grown", target: "PROF", note: "Shipped a patch.", minutes: 25 }]);
+  expect(useFocusStore.getState().history).toEqual([{ status: "grown", target: "CHA", note: "Shipped a patch.", minutes: 25 }]);
 
   const away = end + strictLimitMs + 2_000;
   toggle(away - 1_000);
@@ -68,7 +68,7 @@ test("trees accumulate session minutes across multiple sessions before maturing 
   expect(useFocusStore.getState().activeTree.targetMinutes).toBe(210);
   expect(useFocusStore.getState().activeTree.grownMinutes).toBe(0);
 
-  store.select({ duration: 90, target: "INT" });
+  store.select({ duration: 90, activity: "deep" });
   store.toggle(10_000_000);
   store.observe(10_000_000 + 90 * 60_000, false);
   store.complete("Session 1");
@@ -146,7 +146,7 @@ test("a finished session awards Stat-XP once, respects the daily cap and counts 
   const start = Date.UTC(2026, 0, 7, 3);
   await useStore.getState().setEngine(initialState(newProfile(new Date(start).toISOString())));
   useFocusStore.setState({ session: null, awaySince: null });
-  useFocusStore.getState().select({ duration: 90, target: "INT" });
+  useFocusStore.getState().select({ duration: 90, activity: "connect" }); // One stat only, so the daily limit of a stat is reached.
   const rewards = [0, 1, 2].map((round) => {
     const begin = start + round * 2 * 3_600_000, end = begin + 90 * 60_000;
     useFocusStore.getState().toggle(begin);
@@ -158,9 +158,9 @@ test("a finished session awards Stat-XP once, respects the daily cap and counts 
   });
   // 360 at full rate, then 40 full + 200 at half, then the 600 raw cap.
   expect(rewards).toEqual([{ xp: 360, locked: false }, { xp: 140, locked: false }, { xp: 0, locked: false }]);
-  expect(useStore.getState().engine?.profile.stats.INT).toMatchObject({ value: 1.5, xp: 0 });
+  expect(useStore.getState().engine?.profile.stats.CHA).toMatchObject({ value: 1.5, xp: 0 });
   expect(weekOf(useStore.getState().engine!, new Date(start)).focusMinutes).toEqual({ done: 270, target: 480 });
-  await expect.poll(async () => (await db.snapshot.get("main"))?.profile.stats.INT.value).toBe(1.5);
+  await expect.poll(async () => (await db.snapshot.get("main"))?.profile.stats.CHA.value).toBe(1.5);
 });
 
 /** A character that can lose WIS, in a year where the rules about idle days count. */
@@ -192,7 +192,7 @@ test("two open tabs report the same session once", async () => {
   const at = Date.UTC(2027, 0, 7, 3), end = at + 25 * 60_000;
   await wise(at);
   const { select, toggle, observe, complete, abandon } = useFocusStore.getState();
-  select({ duration: 25, target: "INT" });
+  select({ duration: 25, activity: "deep" });
   toggle(at);
   toggle(at + 1000);
   toggle(at + 2000);

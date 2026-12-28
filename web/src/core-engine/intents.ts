@@ -14,7 +14,7 @@ export const focusXp = { 25: 100, 50: 200, 90: 360 } as const;
  */
 export type Intent = { clientEventId: string; occurredAt: string } & (
   | { kind: "quest_complete"; questId: string; proofType: ProofType; score?: number }
-  | { kind: "focus_complete"; statKey: "INT" | "PROF"; durationMinutes: keyof typeof focusXp }
+  | { kind: "focus_complete"; statKey: StatKey; durationMinutes: keyof typeof focusXp }
   | { kind: "soul_step_meta"; score: number }
   | { kind: "rank_up_attempt"; statKey: StatKey; sessionId: string; score: number }
   /** A Focus session that was given up or left for too long. */
@@ -51,7 +51,7 @@ export function toAction(intent: Intent, { profile, days, maintenanceDay }: Engi
     }
     case "focus_complete": {
       const { statKey, durationMinutes } = intent;
-      if (!Object.hasOwn(focusXp, durationMinutes) || (statKey !== "INT" && statKey !== "PROF")) return "invalid";
+      if (!Object.hasOwn(focusXp, durationMinutes) || !STAT_KEYS.includes(statKey)) return "invalid";
       return { clientEventId, occurredAt, kind: "award", statKey, xp: focusXp[durationMinutes], micro: false, minutes: Number(durationMinutes) };
     }
     case "soul_step_meta": {

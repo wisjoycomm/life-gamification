@@ -26,6 +26,7 @@ import {
 import { decimal, RADAR_ORDER, RADAR_RING_MAX, RADAR_RINGS, radarRadius, STAT_DETAILS, statXpThreshold } from "./status-data";
 
 type AxisItem = StatEntry & { key: StatKey };
+type Point = { key: StatKey; value: number };
 
 const text = {
   en: {
@@ -63,11 +64,11 @@ const LABELS: readonly [number, number][] = [
 function FallbackSvg({
   ordered,
   lowest,
-  ready,
+  ready = [],
 }: {
-  ordered: readonly AxisItem[];
-  lowest: AxisItem;
-  ready: readonly AxisItem[];
+  ordered: readonly Point[];
+  lowest?: Point;
+  ready?: readonly Point[];
 }) {
   const points = ordered.map(({ value }, index) => octagonPoint(index, radarRadius(value, OCTAGON_RING_R)));
   return (
@@ -121,34 +122,13 @@ function subscribeTheme(callback: () => void) {
   };
 }
 
-export function OctagonStage({ axes, lowest, ready, combat }: Props) {
-  const lang = useLang();
-  const t = text[lang];
+/** Draws the octagon in the returned element. `unavailable`: there is no WebGL here. */
+function useOctagonScene(state: OctagonState) {
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<OctagonController | null>(null);
   const [unavailable, setUnavailable] = useState(false);
-  const [selectedKey, setSelectedKey] = useState<StatKey | null>(null);
-  const octagonConfig = useSyncExternalStore(subscribeOctagonSkin, readSavedOctagonConfig, () => defaultOctagonConfig);
-  const skinId = octagonConfig.skin;
-  const activeTheme = useSyncExternalStore(subscribeTheme, getActiveTheme, () => defaultTheme);
-  const isDark = themeCatalog.find((item) => item.id === activeTheme)?.mode === "dark";
-  const skinInfo = getOctagonSkinInfo(skinId);
-
-  const byKey = new Map(axes.map((axis) => [axis.key, axis]));
-  const ordered = RADAR_ORDER.map((key) => byKey.get(key)!);
-
-  const sceneState: OctagonState = {
-    axes: ordered.map((axis) => ({
-      key: axis.key,
-      value: axis.value,
-      isLowest: axis === lowest,
-      isReady: ready.includes(axis),
-    })),
-    selectedKey,
-  };
-
-  const latestRef = useRef(sceneState);
-  latestRef.current = sceneState;
+  const latestRef = useRef(state);
+  latestRef.current = state;
 
   useEffect(() => {
     const host = hostRef.current;
@@ -161,9 +141,56 @@ export function OctagonStage({ axes, lowest, ready, combat }: Props) {
     };
   }, []);
 
+  const drawn = JSON.stringify(state);
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [axes, lowest, ready, selectedKey]);
+  }, [drawn]);
+
+  return { hostRef, controllerRef, unavailable };
+}
+
+/** The same shape with no number, name or warning: something to look at, not to read. */
+export function OctagonMirror({ stats, label }: { stats: Record<StatKey, { value: number }>; label: string }) {
+  const ordered = RADAR_ORDER.map((key) => ({ key, value: stats[key].value }));
+  const { hostRef, unavailable } = useOctagonScene({
+    axes: ordered.map((axis) => ({ ...axis, isLowest: false, isReady: false })),
+    selectedKey: null,
+    bare: true,
+  });
+  return (
+    <div className="status-radar-stage soul-mirror" role="img" aria-label={label}>
+      {!unavailable && <div className="status-radar-canvas" ref={hostRef} aria-hidden="true" />}
+      {unavailable && (
+        <svg className="status-radar-labels" viewBox={`0 0 ${OCTAGON_W} ${OCTAGON_H}`} aria-hidden="true">
+          <FallbackSvg ordered={ordered} />
+        </svg>
+      )}
+    </div>
+  );
+}
+
+export function OctagonStage({ axes, lowest, ready, combat }: Props) {
+  const lang = useLang();
+  const t = text[lang];
+  const [selectedKey, setSelectedKey] = useState<StatKey | null>(null);
+  const octagonConfig = useSyncExternalStore(subscribeOctagonSkin, readSavedOctagonConfig, () => defaultOctagonConfig);
+  const skinId = octagonConfig.skin;
+  const activeTheme = useSyncExternalStore(subscribeTheme, getActiveTheme, () => defaultTheme);
+  const isDark = themeCatalog.find((item) => item.id === activeTheme)?.mode === "dark";
+  const skinInfo = getOctagonSkinInfo(skinId);
+
+  const byKey = new Map(axes.map((axis) => [axis.key, axis]));
+  const ordered = RADAR_ORDER.map((key) => byKey.get(key)!);
+
+  const { hostRef, controllerRef, unavailable } = useOctagonScene({
+    axes: ordered.map((axis) => ({
+      key: axis.key,
+      value: axis.value,
+      isLowest: axis === lowest,
+      isReady: ready.includes(axis),
+    })),
+    selectedKey,
+  });
 
   function toggleAxis(key: StatKey) {
     setSelectedKey((prev) => {

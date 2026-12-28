@@ -1,6 +1,7 @@
 import { OCTAGON_CONFIG_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY } from "../config/octagon-skins";
 import { THEME_STORAGE_KEY } from "../config/themes";
-import { MAX_STAT, STAT_KEYS, TEMPO_MODES } from "../core-engine";
+import { MAX_STAT, STAT_KEYS, TEMPO_MODES, type StatKey } from "../core-engine";
+import { isActivity } from "../core-engine/activities";
 import { focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { TREE_SPECIES } from "../ui/focus/garden-pcg";
@@ -157,8 +158,8 @@ function isFocusText(text: unknown) {
   try {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
-    const { duration, target, session, history, forest, activeTree, justMatured } = saved.state;
-    return [25, 50, 90].includes(duration as number) && (target === "INT" || target === "PROF")
+    const { duration, target, activity, session, history, forest, activeTree, justMatured } = saved.state;
+    return [25, 50, 90].includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
       && (session === null || isObject(session) && optional(session.id, isEventId) && (session.status === "ready"
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining)))

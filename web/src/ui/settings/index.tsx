@@ -60,12 +60,12 @@ const text = {
     groups: { themes: "Themes", octagon: "Octagon", vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
     appSkins: "App skins", light: "light", dark: "dark", active: "Active \u2713", apply: "Apply",
     preview: "Preview & Navigation", themeHint: "Focus Garden and the Status Octagon adapt immediately to every theme.",
-    previewFocus: "Preview in Focus Garden", backToStatus: "Back to Status",
+    previewFocus: "Preview in Focus Garden", backToStatus: "Back to Garden",
     octagonSkins: "Octagon skins", byPoint: "By Point", mono: "Mono",
     customize: "Customize Radar, Line & Node",
     radar: "Radar Frame", radarStyle: "Radar frame style", line: "Line Style", lineStyle: "Polygon line style", node: "Node Shape", nodeStyle: "Vertex node shape",
     tiers: "Point Tier Colors (0.0 \u2013 6.0)",
-    octagonPreview: "Status Octagon Preview", octagonHint: "Each skin updates the PixiJS Octagon fill, perimeter glow, and breakout star flares live.", previewStatus: "Preview on Status",
+    octagonPreview: "Octagon Preview", octagonHint: "Each skin updates the PixiJS Octagon fill, perimeter glow, and breakout star flares live.", previewStatus: "See it in SOUL",
     vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
     vaultStatus: {
       loading: "Loading", off: "Off \u00b7 No Password", setup: "Setup In Progress", notSetUp: "On \u00b7 Not Set Up",
@@ -84,12 +84,12 @@ const text = {
     groups: { themes: "Giao diện", octagon: "Bát giác", vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
     appSkins: "Giao diện của app", light: "sáng", dark: "tối", active: "Đang dùng \u2713", apply: "Áp dụng",
     preview: "Xem thử", themeHint: "Focus Garden và Bát giác ở Trạng thái đổi màu ngay theo giao diện.",
-    previewFocus: "Xem trong Focus Garden", backToStatus: "Về Trạng thái",
+    previewFocus: "Xem trong Focus Garden", backToStatus: "Về Vườn",
     octagonSkins: "Kiểu Bát giác", byPoint: "Theo điểm", mono: "Một màu",
     customize: "Tùy chỉnh khung, nét & đỉnh",
     radar: "Khung radar", radarStyle: "Kiểu khung radar", line: "Kiểu nét", lineStyle: "Kiểu nét đa giác", node: "Hình đỉnh", nodeStyle: "Hình dạng ở các đỉnh",
     tiers: "Màu theo bậc điểm (0.0 \u2013 6.0)",
-    octagonPreview: "Xem thử Bát giác", octagonHint: "Mỗi kiểu đổi ngay màu nền, viền sáng và tia sao bứt phá của Bát giác.", previewStatus: "Xem ở Trạng thái",
+    octagonPreview: "Xem thử Bát giác", octagonHint: "Mỗi kiểu đổi ngay màu nền, viền sáng và tia sao bứt phá của Bát giác.", previewStatus: "Xem ở SOUL",
     vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
     vaultStatus: {
       loading: "Đang tải", off: "Tắt \u00b7 Không mật khẩu", setup: "Đang thiết lập", notSetUp: "Bật \u00b7 Chưa thiết lập",
@@ -170,7 +170,7 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
           <h1>{t.title}</h1>
           <p className="paper-meta">{t.subtitle}</p>
         </div>
-        <ButtonLink href="#status" className="paper-secondary">{t.back}</ButtonLink>
+        <ButtonLink href="#focus" className="paper-secondary">{t.back}</ButtonLink>
       </header>
 
       <LanguageSwitch />
@@ -233,7 +233,7 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
               <p className="paper-meta">{t.themeHint}</p>
               <div className="paper-actions">
                 <ButtonLink href="#focus">{t.previewFocus} &rarr;</ButtonLink>
-                <ButtonLink href="#status" className="paper-secondary">{t.backToStatus}</ButtonLink>
+                <ButtonLink href="#focus" className="paper-secondary">{t.backToStatus}</ButtonLink>
               </div>
             </Card>
           </>
@@ -348,7 +348,7 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
               <h2 className="paper-kicker">{t.octagonPreview}</h2>
               <p className="paper-meta">{t.octagonHint}</p>
               <div className="paper-actions">
-                <ButtonLink href="#status">{t.previewStatus} &rarr;</ButtonLink>
+                <ButtonLink href="#soul">{t.previewStatus} &rarr;</ButtonLink>
               </div>
             </Card>
           </>

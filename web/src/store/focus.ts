@@ -1,13 +1,14 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { creditedXp, type EngineState } from "../core-engine";
+import { creditedXp, type EngineState, type StatKey } from "../core-engine";
+import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusXp, toAction } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import { act, useStore } from "./store";
 
 export const focusDurations = [25, 50, 90] as const;
 type Duration = keyof typeof focusXp;
-export type FocusTarget = "INT" | "PROF";
+export type FocusTarget = StatKey;
 export const strictLimitMs = 25_000;
 export const focusNoteLimit = 240;
 
@@ -38,6 +39,8 @@ type Reward = { xp: number; locked: boolean };
 type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered"; wisLost?: number };
 type FocusData = {
   duration: Duration;
+  activity: ActivityId;
+  /** The stat of the running or last session. The activity decides it. */
   target: FocusTarget;
   session: Session | null;
   awaySince: number | null;
@@ -49,7 +52,7 @@ type FocusData = {
 };
 
 interface FocusStore extends FocusData {
-  select: (selection: Partial<Pick<FocusData, "duration" | "target">>) => void;
+  select: (selection: Partial<Pick<FocusData, "duration" | "activity">>) => void;
   /** Changes the seed in the ground. A tree with roots stays what it is, and the choice is for the next one. */
   selectSpecies: (choice: TreeSpecies | "auto") => void;
   selectVariant: (species: TreeSpecies, variantIndex: number, seed?: number) => void;
@@ -86,6 +89,8 @@ function rewardSession(target: FocusTarget, duration: Duration, now: number, id:
   const after = useStore.getState().engine ?? engine;
   return { xp: creditedXp(after) - creditedXp(engine), locked: after.profile.stats[target].rankLocked };
 }
+
+const statFor = (activity: ActivityId) => activityStat(activity, useStore.getState().engine?.profile.stats);
 
 function settle(state: FocusData, outcome: Outcome) {
   return { session: null, awaySince: null, history: [...state.history, outcome] };
@@ -156,6 +161,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
   return {
     ...currentState,
     ...p,
+    activity: isActivity(p.activity) ? p.activity : currentState.activity,
     preferredSpecies: p.preferredSpecies ?? currentState.preferredSpecies,
     activeTree,
     forest: migratedForest,
@@ -166,6 +172,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
 // ponytail: the server trusts the reported session up to its daily limits; the server Focus timer needs a connection from start to end.
 export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   duration: 50,
+  activity: "deep",
   target: "INT",
   session: null,
   awaySince: null,
@@ -174,7 +181,9 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   activeTree: createActiveTree("willow", 42),
   forest: [],
   justMatured: null,
-  select: (selection) => { if (!get().session) set(selection); },
+  select: (selection) => {
+    if (!get().session) set(selection.activity ? { ...selection, target: statFor(selection.activity) } : selection);
+  },
   selectSpecies: (choice) => {
     const { session, activeTree } = get();
     if (session) return;
@@ -229,7 +238,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
         ...(session?.status === "running" ? { status: "paused", remaining } : { status: "running", endsAt: now + remaining }),
       },
       awaySince: null,
-      ...(session ? {} : { justMatured: null, activeTree: { ...state.activeTree, withered: undefined } }),
+      ...(session ? {} : { justMatured: null, target: statFor(state.activity), activeTree: { ...state.activeTree, withered: undefined } }),
     });
   },
   observe: (now, away) => {

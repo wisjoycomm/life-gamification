@@ -29,7 +29,7 @@ import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { primaryViews, resolveView, secondaryViews, settingsTab, sidebarViews, viewHref, type View } from "./navigation";
+import { menuViews, primaryViews, resolveView, settingsTab, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
@@ -41,22 +41,22 @@ const text = {
     loadingHub: "Loading Game Hub…",
     noLocal: "Local unavailable", loadingLocal: "Loading local",
     vaultOff: "Off", vaultOpen: "Unlocked", vaultLocked: "Locked",
-    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", prof: "Skill Portfolio", settings: "Skins, Account, Reminder",
-    slogan: "Paper Journal \u00b7 8 Stats", nav: "Main", more: "More",
+    plan: "Weekly Plan", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", settings: "Skins, Account, Reminder",
+    slogan: "Paper Journal", nav: "Main", more: "Menu",
     vaultShort: "Vault", tempoAndVault: "Tempo & Vault", cheatOn: "Cheat Day On", cheatOff: "Cheat Day Off", vault: "Personal Vault",
     warning: "Local data is unavailable. Showing an empty profile; progress may not be saved.",
-    moreScreens: "More screens", allScreens: "All Screens", close: "Close menu",
+    moreScreens: "Menu", allScreens: "Menu", close: "Close menu",
     cheers: (name: string) => `${name} cheers for you!`, cheered: (name: string) => `You cheered for ${name}.`,
   },
   vi: {
     loadingHub: "Đang tải Game Hub…",
     noLocal: "Không đọc được dữ liệu trên máy", loadingLocal: "Đang tải dữ liệu trên máy",
     vaultOff: "Tắt", vaultOpen: "Đang mở", vaultLocked: "Đang khóa",
-    hub: "Game Hub & Raid", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", prof: "Hồ sơ kỹ năng", settings: "Giao diện, Tài khoản, Nhắc việc",
-    slogan: "Nhật ký giấy \u00b7 8 chỉ số", nav: "Màn hình chính", more: "Thêm",
+    plan: "Kế hoạch tuần", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", settings: "Giao diện, Tài khoản, Nhắc việc",
+    slogan: "Nhật ký giấy", nav: "Màn hình chính", more: "Menu",
     vaultShort: "Kho", tempoAndVault: "Nhịp độ & Kho", cheatOn: "Cheat Day: bật", cheatOff: "Cheat Day: tắt", vault: "Kho cá nhân",
     warning: "Không đọc được dữ liệu trên máy. Đang hiện hồ sơ trống; tiến trình có thể không được lưu.",
-    moreScreens: "Màn hình khác", allScreens: "Tất cả màn hình", close: "Đóng menu",
+    moreScreens: "Menu", allScreens: "Menu", close: "Đóng menu",
     cheers: (name: string) => `${name} đang cổ vũ bạn!`, cheered: (name: string) => `Bạn đã cổ vũ ${name}.`,
   },
 };
@@ -78,8 +78,6 @@ export function AppShell() {
   // ponytail: one vault per device, whoever is signed in; use the account ID here when vaults sync.
   return <VaultProvider accountId={LOCAL_ACCOUNT}><Shell /></VaultProvider>;
 }
-
-const openRankUp = () => { window.location.hash = "rankup"; };
 
 function Shell() {
   const lang = useLang();
@@ -149,13 +147,15 @@ function Shell() {
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
   const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
-  const isMoreView = view === "hub" || view === "friends" || view === "prof" || view === "settings";
-  const moreItems = secondaryViews.flatMap(([key, label]) => key === "reports" ? [] : [{
+  const isMoreView = menuViews.some(([key]) => key === view);
+  const moreItems = menuViews.map(([key, label]) => ({
     key, title: label[lang], subtitle: key === "friends" && vaultDisabled ? t.friendsOpen : t[key],
-  }]);
+  }));
+  // Where a screen without a tab belongs.
+  const parent = view === "trees" ? "focus" : view === "reports" ? "soul" : undefined;
   const screens = {
     status: <Status profile={profile} before={saved?.profile} name={plan?.playerName} local={local} tempo={tempo} vaultDisabled={vaultDisabled} />,
-    plan: <WeeklyPlan onRankUpTest={openRankUp} />,
+    plan: <WeeklyPlan />,
     // It can find a session that was left for too long at once, and then it needs the character.
     focus: (ready || unavailable) && <FocusGarden buddies={buddies} online={friendsOnline(party)} />,
     trees: <TreeCollection />,
@@ -176,8 +176,8 @@ function Shell() {
       <aside className="shell-sidebar">
         <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">{t.slogan}</span></header>
         <nav className="shell-nav" aria-label={t.nav}>
-          {sidebarViews.map(([key, label]) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : view === "trees" && key === "focus" ? "true" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
+          {[...primaryViews, ...menuViews].map(([key, label]) => (
+            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : parent === key ? "true" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
               <span aria-hidden="true" />{label[lang]}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; {t.vaultShort}</small>}
             </a>
           ))}
@@ -212,6 +212,7 @@ function Shell() {
               <span className="paper-kicker">{t.allScreens}</span>
               <button type="button" className="shell-sheet-close" aria-label={t.close} onClick={() => setMoreOpen(false)}>&times;</button>
             </div>
+            <p className="status-local" role="status">{local}</p>
             <div className="shell-sheet-grid">
               {moreItems.map(({ key, title, subtitle }) => (
                 <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} onClick={() => setMoreOpen(false)}>

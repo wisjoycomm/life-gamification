@@ -24,8 +24,6 @@ const HASH_LABELS: Record<string, LangText> = {
   "#focus": { en: "Open Focus Garden", vi: "Mở Focus Garden" },
   "#soul": { en: "Open SOUL", vi: "Mở SOUL" },
   "#friends": { en: "Open Friends", vi: "Mở Bạn bè" },
-  "#prof": { en: "Open PROF", vi: "Mở PROF" },
-  "#hub": { en: "Open Hub", vi: "Mở Hub" },
   "#reports": { en: "Open Reports", vi: "Xem Báo cáo" },
 };
 
@@ -80,7 +78,8 @@ const text = {
 
 type AxisFilter = "priority" | "all" | StatKey;
 
-export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
+/** Without `onRankUpTest` the plan does not offer the Rank-Up Test. */
+export function WeeklyPlan({ onRankUpTest }: { onRankUpTest?: () => void }) {
   const lang = useLang();
   const t = text[lang];
   const {
@@ -264,9 +263,9 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest: () => void }) {
               >
                 {expanded ? t.collapse : <>{quest.promptQuestion ? t.answer : t.confirm} &rarr;</>}
               </button>
-              {quest.targetHash && (
+              {quest.targetHash && HASH_LABELS[quest.targetHash] && (
                 <a className="plan-deep-link" href={quest.targetHash}>
-                  {HASH_LABELS[quest.targetHash]?.[lang] ?? t.open} &rarr;
+                  {HASH_LABELS[quest.targetHash][lang]} &rarr;
                 </a>
               )}
             </div>

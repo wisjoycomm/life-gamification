@@ -2,7 +2,7 @@
 
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
-import { focusXp } from "../../core-engine/intents";
+import { ACTIVITIES } from "../../core-engine/activities";
 import { focusDurations, focusNoteLimit, focusRemaining, isRooted, leavingCosts, useFocusStore, type FocusTarget } from "../../store/focus";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
@@ -36,8 +36,7 @@ import "./focus.css";
 const GardenStage = lazy(() => import("./GardenStage"));
 const text = {
   en: {
-    targets: { INT: "Deep Work", PROF: "Skill Practice" }, minutes: (count: number) => `${count}m`,
-    limit: "Daily XP limit reached.", ceiling: (stat: FocusTarget) => `${stat} is at its ceiling: pass the Rank-Up Test to raise it.`,
+    minutes: (count: number) => `${count}m`,
     skins: "Skins", live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
     collection: (count: number) => count > 0 ? `Collection \u00b7 ${count} ${count === 1 ? "tree" : "trees"}` : "Collection",
     lock: "Strict Lock", lockHint: "The tree withers after more than 25 seconds away.", zenHint: "Tap garden \u00b7 Zen Mode",
@@ -53,8 +52,7 @@ const text = {
     finishes: (extra: number) => `This session finishes the tree${extra > 0 ? `. ${extra}m are left for the next seed` : ""}`,
     full: "The tree is fully grown. The rest of this session feeds the next seed.",
     nextSeed: (tree: string, minutes: number) => `Next seed: ${tree}${minutes > 0 ? `, with ${minutes}m already in it` : ""}`,
-    duration: "Session duration", target: "Target stat", active: "Active", select: "Select",
-    reward: (xp: number, stat: FocusTarget) => `Reward: 1-line output \u00b7 +${xp} ${stat}-XP`, cap: "Full XP up to 400 per stat each day, then half up to 600",
+    duration: "Session duration", activity: "What this session is for",
     buddies: "Focusing friends", cheer: "Cheer", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
     pauseSession: "Pause Session", resumeSession: "Resume Session", start: "Start Focus Session",
     abandon: (costs: boolean) => `Leave / Give up \u2192 Tree withers${costs ? " & -0.1 WIS" : ""}`,
@@ -66,8 +64,7 @@ const text = {
     added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
   },
   vi: {
-    targets: { INT: "Làm việc sâu", PROF: "Luyện kỹ năng" }, minutes: (count: number) => `${count} phút`,
-    limit: "Đã đạt giới hạn XP hôm nay.", ceiling: (stat: FocusTarget) => `${stat} đã chạm trần: hãy đạt bài thi Rank-Up để nâng trần.`,
+    minutes: (count: number) => `${count} phút`,
     skins: "Giao diện", live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
     collection: (count: number) => count > 0 ? `Bộ sưu tập \u00b7 ${count} cây` : "Bộ sưu tập",
     lock: "Khóa chặt", lockHint: "Cây sẽ héo nếu bạn rời đi quá 25 giây.", zenHint: "Chạm vào vườn \u00b7 Chế độ Zen",
@@ -83,8 +80,7 @@ const text = {
     finishes: (extra: number) => `Phiên này đủ để cây trưởng thành${extra > 0 ? `. Dư ${extra} phút cho hạt tiếp theo` : ""}`,
     full: "Cây đã trưởng thành. Phần còn lại của phiên nuôi hạt tiếp theo.",
     nextSeed: (tree: string, minutes: number) => `Hạt tiếp theo: ${tree}${minutes > 0 ? `, đã có sẵn ${minutes} phút` : ""}`,
-    duration: "Thời lượng phiên", target: "Chỉ số nhận XP", active: "Đang chọn", select: "Chọn",
-    reward: (xp: number, stat: FocusTarget) => `Phần thưởng: ghi 1 dòng kết quả \u00b7 +${xp} ${stat}-XP`, cap: "Đủ XP đến 400 cho mỗi chỉ số mỗi ngày, sau đó còn một nửa đến 600",
+    duration: "Thời lượng phiên", activity: "Phiên này để làm gì",
     buddies: "Bạn bè đang tập trung", cheer: "Cổ vũ", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
     pauseSession: "Tạm dừng phiên", resumeSession: "Tiếp tục phiên", start: "Bắt đầu phiên tập trung",
     abandon: (costs: boolean) => `Rời đi / Bỏ cuộc \u2192 Cây héo${costs ? " & -0.1 WIS" : ""}`,
@@ -125,6 +121,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const t = text[lang];
   const {
     duration,
+    activity,
     target,
     session,
     history,
@@ -247,9 +244,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   useScreenOn(loaded && session?.status === "running");
 
   const outcome = history.at(-1);
-  const reward = outcome?.status === "grown" ? outcome.reward : undefined;
-  const rewardNote = outcome?.status !== "grown" || !reward ? ""
-    : `${reward.xp > 0 ? ` +${reward.xp} ${outcome.target}-XP.` : ` ${t.limit}`}${reward.locked ? ` ${t.ceiling(outcome.target)}` : ""}`;
   const withered = !session && Boolean(activeTree.withered);
   const costs = leavingCosts(engine, now);
   const seeds = engine?.profile.mysterySeeds ?? 0;
@@ -399,7 +393,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
       <Card className="focus-timer">
         <p className="focus-mode">
-          {withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`} &middot; {t.targets[target]}
+          {withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`} &middot; {ACTIVITIES.find((item) => item.id === activity)!.label[lang]}
           {!withered && rarity && (
             <span className="focus-mutation-pill" data-rarity={rarity.rarity}>
               &#10022; {RARITY_LABELS[rarity.rarity][lang]} &middot; {rarity.label[lang]}
@@ -425,11 +419,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         </div>
       </Card>
 
-      <div className="focus-targets" role="group" aria-label={t.target}>
-        {(["INT", "PROF"] as const).map((value) => (
-          <Button key={value} disabled={!loaded || !!session} aria-pressed={target === value} onClick={() => select({ target: value })}>
-            <span>{value} &middot; {t.targets[value]}</span>
-            <span className="focus-target-mark">{target === value ? `${t.active} \u2713` : t.select}</span>
+      <div className="focus-targets" role="group" aria-label={t.activity}>
+        {ACTIVITIES.map((item) => (
+          <Button key={item.id} disabled={!loaded || !!session} aria-pressed={activity === item.id} onClick={() => select({ activity: item.id })}>
+            {item.label[lang]}{activity === item.id && <span aria-hidden="true">&#10003;</span>}
           </Button>
         ))}
       </div>
@@ -441,16 +434,11 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         </div>
       )}
 
-      <Card className="focus-rewards">
-        <p>{t.reward(focusXp[duration], target)}</p>
-        <p>{t.cap}</p>
-      </Card>
-
       {buddies.length > 0 ? (
         <ul className="focus-buddies" aria-label={t.buddies}>
           {buddies.map((buddy) => (
             <li key={buddy.id}>
-              <span>{buddy.name} &middot; {t.minutes(buddy.minutes)} ({buddy.target ?? "Co-op"})</span>
+              <span>{buddy.name} &middot; {t.minutes(buddy.minutes)}</span>
               <button type="button" onClick={() => cheer(buddy)}>{t.cheer}<span className="sr-only"> {buddy.name}</span></button>
             </li>
           ))}
@@ -480,7 +468,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       {session ? <Button className="focus-abandon" onClick={() => { abandon(Date.now()); setNote(""); }}>
         {t.abandon(costs)}
       </Button> : <p className="focus-abandon-hint">{t.abandon(costs)}</p>}
-      <p className="focus-feedback" role="status">{withered ? t.abandoned(outcome?.status === "withered" ? outcome.wisLost : 0) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) + rewardNote : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) + rewardNote : ""}</p>
+      <p className="focus-feedback" role="status">{withered ? t.abandoned(outcome?.status === "withered" ? outcome.wisLost : 0) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) : ""}</p>
       {grownDone && <p className="focus-coop-note"><a href="#trees">{t.seeIt} &rarr;</a></p>}
     </section>
   );

@@ -1,4 +1,5 @@
 import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
+import type { StatKey } from "../../core-engine";
 import type { Lang } from "../../core-engine/text";
 import { clamp, readThemePalette } from "./garden-palette";
 import { computeCelestial, GARDEN_BIOMES, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
@@ -32,7 +33,7 @@ export type GardenState = {
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
   windActive?: boolean;
-  target: "INT" | "PROF";
+  target: StatKey;
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
   loopSpeed?: number;

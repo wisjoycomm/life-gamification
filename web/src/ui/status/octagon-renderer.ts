@@ -26,6 +26,8 @@ export type OctagonAxisState = {
 export type OctagonState = {
   axes: readonly OctagonAxisState[];
   selectedKey: StatKey | null;
+  /** Only the shape: no rings and no spokes. */
+  bare?: boolean;
 };
 
 export type OctagonController = {
@@ -430,6 +432,7 @@ export function mountOctagonScene(
       const outerFrameColor = anyOvercap ? lerpColor(palette.inkMuted, singleSecondary, 0.35) : palette.inkMuted;
 
       // 1. Grid Layer (4 Radar frame styles)
+      gridG.visible = !state.bare;
       gridG.clear();
       const backdropColor = lerpColor(palette.bgCard, palette.bgPaper, 0.25);
       const backdropAlpha = palette.dark ? 0.45 : 0.65;

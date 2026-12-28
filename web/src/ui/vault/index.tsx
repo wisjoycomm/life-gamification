@@ -141,7 +141,7 @@ const text = {
     offHint: "Personal Vault lock is turned off. Your CHA Relationship Diary and SOUL Chronicle open directly without a password.",
     hint: "Protects your CHA Relationship Diary and SOUL Chronicle (Way of Life, Goals, Bucket List).",
     keepKey: "Save this recovery key somewhere safe. It will only be shown once.", keptKey: "I saved my recovery key",
-    openFriends: "Open Friends Diary", openSoul: "Open SOUL Chronicle", openSettings: "Open Settings", openProf: "Open PROF Portfolio",
+    openFriends: "Open Friends Diary", openSoul: "Open SOUL Chronicle", openSettings: "Open Settings",
     enable: "Enable Personal Vault", lock: "Lock Vault",
     biometric: "Unlock with Face ID / Fingerprint", noBiometric: "Biometric unlock is not enrolled on this device.",
     loading: "Loading vault...", unavailable: "Vault storage is unavailable.",
@@ -163,7 +163,7 @@ const text = {
     offHint: "Khóa Kho cá nhân đang tắt. Nhật ký quan hệ CHA và Nhật ký SOUL mở thẳng, không cần mật khẩu.",
     hint: "Bảo vệ Nhật ký quan hệ CHA và Nhật ký SOUL (nguyên tắc sống, mục tiêu, Bucket List).",
     keepKey: "Hãy cất khóa khôi phục này ở nơi an toàn. Khóa chỉ hiện một lần.", keptKey: "Tôi đã cất khóa khôi phục",
-    openFriends: "Mở nhật ký bạn bè", openSoul: "Mở Nhật ký SOUL", openSettings: "Mở Cài đặt", openProf: "Mở Hồ sơ PROF",
+    openFriends: "Mở nhật ký bạn bè", openSoul: "Mở Nhật ký SOUL", openSettings: "Mở Cài đặt",
     enable: "Bật Kho cá nhân", lock: "Khóa kho",
     biometric: "Mở khóa bằng Face ID / Vân tay", noBiometric: "Máy này chưa đăng ký mở khóa bằng sinh trắc học.",
     loading: "Đang tải kho...", unavailable: "Không dùng được bộ nhớ của kho.",
@@ -259,7 +259,6 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
       </div> : vault?.unlocked ? <div className="paper-form paper-vault-links">
         <ButtonLink href="#soul" className="paper-secondary">{t.openSoul} &rarr;</ButtonLink>
         <ButtonLink href="#friends" className="paper-secondary">{t.openFriends} &rarr;</ButtonLink>
-        <ButtonLink href="#prof" className="paper-secondary">{t.openProf} &rarr;</ButtonLink>
         <Button onClick={vault.lock}>{t.lock}</Button>
       </div> : <>
         <Button className="paper-biometric" disabled={!ready || !setup || !vault?.biometric || busy} onClick={() => void unlock("biometric")}>

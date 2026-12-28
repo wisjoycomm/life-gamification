@@ -17,6 +17,9 @@ import (
 	"github.com/coder/websocket"
 )
 
+// The stats a Focus session can feed.
+var stats = []string{"STR", "END", "DEX", "INT", "WIS", "PROF", "CHA", "SOUL"}
+
 // A person never gets near these; they stop a script from filling the memory.
 const (
 	maxDevices  = 8  // open connections of one player
@@ -211,7 +214,7 @@ func (h *Hub) serve(ctx context.Context, c *websocket.Conn, r *http.Request, cod
 func (h *Hub) handle(ctx context.Context, code string, cl *client, in message) bool {
 	switch in.Type {
 	case "focus":
-		if in.Active && (in.Target != "INT" && in.Target != "PROF" || in.Elapsed < 0 || in.Elapsed > 90*60) {
+		if in.Active && (!slices.Contains(stats, in.Target) || in.Elapsed < 0 || in.Elapsed > 90*60) {
 			return false
 		}
 		h.mu.Lock()

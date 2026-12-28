@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { useLang } from "../../config/language";
+import type { StatKey } from "../../core-engine";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
 import type { ForestTree } from "./garden-scene";
@@ -21,7 +22,7 @@ type Props = {
   zenMode: boolean;
   closeUp?: boolean;
   windActive: boolean;
-  target: "INT" | "PROF";
+  target: StatKey;
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
   loopSpeed?: number;

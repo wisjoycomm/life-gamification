@@ -55,7 +55,7 @@ export function RestoreBackup() {
     try {
       await restoreBackup(backup);
       reloadOtherTabs();
-      window.location.hash = "status";
+      window.location.hash = "focus";
       window.location.reload();
     } catch {
       resumeSync();

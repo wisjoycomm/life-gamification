@@ -15,6 +15,7 @@ import {
 import type { LangText } from "../../core-engine/text";
 import { useStore } from "../../store/store";
 import { Button, ButtonLink, Card, StatValue, TextField } from "../primitives";
+import { OctagonMirror } from "../status/OctagonStage";
 import { VaultGate, useVault, useVaultDocument } from "../vault";
 
 type Completion = { clientEventId: string; occurredAt: string };
@@ -42,8 +43,8 @@ type Chronicle = {
 const blank: Chronicle = { identity: "", avatar: "", values: [], principles: [], goals: [], dreams: [], checkIns: [] };
 const text = {
   en: {
-    screen: "SOUL Chronicle", vaultOff: "Vault Off", lock: "Lock Vault", locked: "Vault Locked",
-    opening: "Opening chronicle...", yourIdentity: "Your identity", active: "Active", drifting: "Drifting",
+    screen: "SOUL Chronicle", mirror: "Your shape right now", journey: "Look back on your journey", vaultOff: "Vault Off", lock: "Lock Vault", locked: "Vault Locked",
+    opening: "Opening chronicle...", yourIdentity: "Your identity",
     avatar: "Avatar \u2192", nameAndTitle: "Display name and title", initials: "Avatar initials", saveIdentity: "Save Identity",
     compass: "Values Compass \u00b7 ACT & Schwartz", closeCompass: "Close guide", openCompass: "Open Compass \u2192",
     compassHint: <>Choose the <strong>3–5 core values</strong> that make your life feel worth living. The app then suggests questions to reflect on and drafts your principles, based on ACT psychology.</>,
@@ -66,8 +67,8 @@ const text = {
     alignment: "Alignment", saveCheckIn: "Save Compass Check-in", history: (count: number) => `Check-in history (${count})`,
   },
   vi: {
-    screen: "Nhật ký SOUL", vaultOff: "Kho đang tắt", lock: "Khóa kho", locked: "Kho đang khóa",
-    opening: "Đang mở nhật ký...", yourIdentity: "Danh tính của bạn", active: "Ổn định", drifting: "Đang chệch hướng",
+    screen: "Nhật ký SOUL", mirror: "Hình dáng của bạn lúc này", journey: "Xem lại hành trình", vaultOff: "Kho đang tắt", lock: "Khóa kho", locked: "Kho đang khóa",
+    opening: "Đang mở nhật ký...", yourIdentity: "Danh tính của bạn",
     avatar: "Avatar \u2192", nameAndTitle: "Tên hiển thị và danh xưng", initials: "Chữ viết tắt cho avatar", saveIdentity: "Lưu danh tính",
     compass: "La bàn Giá trị \u00b7 ACT & Schwartz", closeCompass: "Đóng hướng dẫn", openCompass: "Mở La bàn \u2192",
     compassHint: <>Chọn <strong>3–5 giá trị cốt lõi</strong> khiến cuộc đời bạn thấy đáng sống. App sẽ gợi ý câu hỏi soi chiếu và viết nháp Nguyên tắc sống theo tâm lý học ACT.</>,
@@ -96,6 +97,7 @@ type Props = { onBucketCrossed?: (completion: Completion) => Promise<{ rankPasse
 export function SoulScreen(props: Props) {
   const t = text[useLang()];
   const vault = useVault();
+  const stats = useStore((state) => state.engine?.profile.stats);
   const disabled = vault?.disabled === true;
   const open = Boolean(vault && !vault.recoveryPhrase && (disabled || vault.unlocked));
   return (
@@ -114,6 +116,12 @@ export function SoulScreen(props: Props) {
           <span className="paper-badge indigo">{t.locked}</span>
         )}
       </header>
+      {/* Outside the gate: the shape comes from the stats, not from anything the vault keeps. */}
+      <Card className="paper-flow">
+        <h2 className="paper-kicker">{t.mirror}</h2>
+        {stats && <OctagonMirror stats={stats} label={t.mirror} />}
+        <ButtonLink href="#reports" className="paper-secondary">{t.journey} &rarr;</ButtonLink>
+      </Card>
       <VaultGate embedded>
         <ChronicleScreen {...props} />
       </VaultGate>
@@ -330,11 +338,6 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
             </span>
             <div>
               <h2 className="paper-name">{data.identity || t.yourIdentity}</h2>
-              {soul && (
-                <StatValue data-drifting={soul.rustState !== "active" || undefined}>
-                  SOUL {soul.value.toFixed(1)} &middot; {soul.rustState === "active" ? t.active : t.drifting}
-                </StatValue>
-              )}
             </div>
             {action(t.avatar, "identity")}
             {panel === "identity" && (

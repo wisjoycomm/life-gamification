@@ -101,3 +101,7 @@
   .status-mystery .paper-kicker { display: inline; background: transparent; padding: 0; border: 0; font: 700 14px/19px var(--font-body); text-transform: none; color: var(--ink-primary); }
   .status-mystery .paper-kicker::after { content: ": "; }
 }
+.soul-mirror { overflow: clip; cursor: default; }
+.soul-mirror circle { fill: var(--accent-sage); }
+.soul-mirror :is(.radar-ring, .radar-grid) { display: none; }
+.soul-mirror .status-radar-canvas { transform: scale(1.5); filter: drop-shadow(0 0 6px var(--accent-sage)) drop-shadow(0 0 18px var(--accent-sage)); }

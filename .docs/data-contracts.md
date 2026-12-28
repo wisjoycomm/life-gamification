@@ -86,7 +86,7 @@ export type Intent = {
   occurredAt: string;    // ISO-8601. A time in the future or before 2020 counts as now
 } & (
   | { kind: 'quest_complete'; questId: string; proofType: ProofType; score?: number }
-  | { kind: 'focus_complete'; statKey: 'INT' | 'PROF'; durationMinutes: 25 | 50 | 90 }
+  | { kind: 'focus_complete'; statKey: StatKey; durationMinutes: 25 | 50 | 90 }
   | { kind: 'soul_step_meta'; score: number } // SOUL check-in, paid once per UTC day
   | { kind: 'rank_up_attempt'; statKey: StatKey; sessionId: string; score: number }
   | { kind: 'focus_abandon' }   // A session that was given up: -0.1 WIS, once per UTC day
@@ -181,7 +181,7 @@ export interface Party {
     online: boolean;
     today: boolean;  // Finished a session on this UTC day
     since?: string;  // In a session since then
-    target?: 'INT' | 'PROF';
+    target?: StatKey;
     damage: number;  // To the boss of this week
   }[];
   boss: { level: number; hp: number; maxHp: number; ends: string }; // Of the Boss Raid. Beaten at 0 hp

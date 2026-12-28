@@ -133,7 +133,7 @@ func Resolve(p Profile, days map[string]*Day, i Intent) (Facts, error) {
 		return f, nil
 	case "focus_complete":
 		xp := map[int]int{25: 100, 50: 200, 90: 360}[i.DurationMinutes]
-		if xp == 0 || (i.StatKey != "INT" && i.StatKey != "PROF") {
+		if _, known := p.Stats[i.StatKey]; xp == 0 || !known {
 			return Facts{}, Invalid
 		}
 		return Facts{StatKey: i.StatKey, XP: xp, Minutes: i.DurationMinutes}, nil
