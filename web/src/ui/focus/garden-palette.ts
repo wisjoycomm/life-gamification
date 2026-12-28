@@ -32,22 +32,24 @@ export type Palette = {
   mote: number;
   grass: number;
   flower: number;
+  /** Base, middle and tip of the grass: in shade, plain and in the sun. */
+  blades: readonly (readonly [number, number, number])[];
 };
 
 export const PALETTE: Palette = {
   night: false,
-  sky: [0xf7f2e7, 0xf2ead9, 0xebe0ca, 0xe4d6bc],
+  sky: [0x86abb4, 0xb4cbc2, 0xe8e0c2, 0xf6d7ac],
   sunCore: 0xfffcf2,
   sunHalo: 0xf6deab,
   sunbeam: 0xfff8e6,
-  cloud: 0xfffdf8,
-  farHill: 0xd9dec9,
-  farTree: 0xc5ceb5,
-  midHill: 0xc4d0b2,
-  midContour: 0xaab996,
-  meadow: 0xb7c69d,
-  meadowShadow: 0x9db081,
-  meadowContour: 0x95a87a,
+  cloud: 0xfff6e6,
+  farHill: 0x97b2a6,
+  farTree: 0x6b8d7e,
+  midHill: 0x86a468,
+  midContour: 0x67884f,
+  meadow: 0x86a451,
+  meadowShadow: 0x52753a,
+  meadowContour: 0x486734,
   mound: 0x7c644d,
   moundHighlight: 0x967b60,
   pebble: 0xb2a594,
@@ -65,8 +67,9 @@ export const PALETTE: Palette = {
   bird: 0x57534e,
   butterfly: 0xf6cf65,
   mote: 0xfbe5a4,
-  grass: 0x4b7f5d,
+  grass: 0x47703c,
   flower: 0xfffaf0,
+  blades: [[0x2c5133, 0x3b6639, 0x598343], [0x3b6639, 0x56823f, 0x88aa4c], [0x56823f, 0x7ea04a, 0xc6c968]],
 };
 
 export const WITHERED_COLORS = {

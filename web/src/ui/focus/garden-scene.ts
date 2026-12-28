@@ -34,6 +34,8 @@ export type GardenState = {
   closeUp?: boolean;
   windActive?: boolean;
   /** See GardenMood. */
+  /** The goals of SOUL, far away on the mountains. */
+  milestones?: { reached: number; open: number };
   lanterns?: boolean;
   lush?: boolean;
   fog?: boolean;
@@ -91,7 +93,7 @@ export function targetMaturity(state: GardenState): number {
 }
 
 export function targetGhostAlpha(state: GardenState): number {
-  return !state.hasSession && !state.withered && state.progress < 0.04 ? 0.2 : 0;
+  return !state.hasSession && !state.withered && state.progress < 0.04 ? 0.11 : 0;
 }
 
 /** What changes while the garden runs. It exists before PixiJS is loaded, so an early update or tap is not lost. */
@@ -124,6 +126,8 @@ export function startingValues(state: GardenState) {
     /** The glow after a session, from 1 down to 0. */
     bloom: 0,
     shakeStress: 0,
+    owlGoneAt: null as number | null,
+    owlGoneCycle: 0,
     pendingRustle: null as { normX: number; normY: number; screenSpace: boolean } | null,
 
     // The last drawing of the sky and the tree, for what moves on top of them.
@@ -237,10 +241,13 @@ export function buildLayers(
   const sparklesG = new Graphics();
   const wonderActorsG = new Graphics();
   const bloomG = new Graphics();
+  const owlPostG = new Graphics();
+  const owlG = new Graphics();
+  owlG.visible = false;
 
   treeBody.addChild(art.back, art.wood, wondersGroundG, wondersTrunkG, art.sprouts, art.crown, blossomsG, wondersCrownG);
   if (treeLighting) treeBody.filters = [treeLighting.filter];
-  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, bloomG);
+  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, owlPostG, owlG, bloomG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -365,7 +372,7 @@ export function buildLayers(
     scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
-    rootForegroundG, sparklesG, wonderActorsG, bloomG, fogG, lanternLayer, lanterns,
+    rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
     seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts, birds, motes, leaves,
   };

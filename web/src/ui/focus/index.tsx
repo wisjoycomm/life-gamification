@@ -17,6 +17,7 @@ import {
   subscribeDevShake,
 } from "../dev/dev-clock";
 import { Button, Card, TextField } from "../primitives";
+import { useVaultDocument } from "../vault";
 import {
   COLOR_SHOWS,
   GARDEN_BIOMES,
@@ -35,6 +36,8 @@ import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
+/** What the garden takes from SOUL: only how many goals are reached and how many are still open. */
+const NO_GOALS: { goals?: { progress: number }[]; dreams?: { memory?: unknown }[] } = {};
 const text = {
   en: {
     minutes: (count: number) => `${count}m`,
@@ -252,6 +255,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const grownDone = Boolean(justMatured && !session);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
   // The tree that has just grown up stands in front until the next session starts.
+  const soul = useVaultDocument("soul_chronicle", NO_GOALS).data;
+  const goalsDone = [...(soul?.goals ?? []).map((goal) => goal.progress >= 100), ...(soul?.dreams ?? []).map((dream) => Boolean(dream.memory))];
+  const reached = goalsDone.filter(Boolean).length, open = goalsDone.length - reached;
+  const milestones = useMemo(() => ({ reached, open }), [reached, open]);
   const forestBehind = useMemo(() => grownDone ? forest.slice(0, -1) : forest, [forest, grownDone]);
   const shownTreeData = useMemo(
     () => generateProceduralTree(shownTree.seed, { species: shownTree.species, variantIndex: shownTree.variantIndex }),
@@ -324,6 +331,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             loopSpeed={loopSpeed}
             loopTimeOverride={loopTimeOverride}
             shakeNonce={shakeNonce}
+            milestones={milestones}
             lanterns={mood.lanterns}
             lush={mood.lush}
             fog={mood.fog}

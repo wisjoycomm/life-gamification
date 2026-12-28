@@ -1,7 +1,50 @@
 import { clamp, lerpColor, sampleSky } from "./garden-palette";
-import { BEACH_HEADLANDS, CLIFF_ISLETS, getHillCurves, mulberry32, sampleFarHillY, type CelestialState, type GardenBiome } from "./garden-pcg";
+import { BEACH_HEADLANDS, CLIFF_ISLETS, getHillCurves, mulberry32, sampleFarHillY, sampleMidHillY, type CelestialState, type GardenBiome } from "./garden-pcg";
 import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import type { SkyLight } from "./garden-sky";
+import type { Graphics } from "pixi.js";
+
+/** Pines and round trees from `from` to `to`, standing on the line `yAt`. */
+function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, alpha }: {
+  from: number; to: number; step: number; size: number; yAt: (x: number) => number; colors: readonly [number, number]; alpha: number;
+}) {
+  for (let x = from; x <= to; x += step * (0.6 + rng() * 0.8)) {
+    const h = size * (0.6 + rng() * 0.8), y = yAt(x) + 2, color = colors[rng() < 0.5 ? 0 : 1];
+    if (rng() < 0.62) {
+      for (let tier = 0; tier < 3; tier++) {
+        const base = y - tier * h * 0.26, half = h * (0.34 - tier * 0.075);
+        g.poly([x - half, base, x, base - h * 0.52, x + half, base]).fill({ color, alpha });
+      }
+    } else {
+      g.circle(x, y - h * 0.44, h * 0.34).circle(x - h * 0.2, y - h * 0.26, h * 0.24).circle(x + h * 0.22, y - h * 0.28, h * 0.25).fill({ color, alpha });
+    }
+  }
+}
+
+/** A mountain range with soft rolling tops, so that it looks painted. */
+function range(g: Graphics, yAt: (x: number) => number, color: number, alpha: number) {
+  g.moveTo(-160, 240);
+  for (let x = -160; x <= W + 160; x += 8) g.lineTo(x, yAt(x));
+  g.lineTo(W + 160, 240).closePath().fill({ color, alpha });
+}
+
+/** Where the small cairns of the SOUL goals stand on the near range, the first ones beside the crown. */
+const MILESTONE_X = [56, 296, 26, 326, 92, 262, 122] as const;
+
+/** A goal of SOUL far away: a cairn with a pennant. A reached one glows. */
+function drawMilestones(garden: Garden, yAt: (x: number) => number, light: SkyLight) {
+  const { farHillsG } = garden;
+  const { reached = 0, open = 0 } = garden.state.milestones ?? {};
+  const stone = light.tint(0x6d7f78, 0.7);
+  MILESTONE_X.slice(0, reached + open).forEach((x, i) => {
+    const y = yAt(x) + 1, done = i < reached;
+    if (done) farHillsG.circle(x, y - 10, 8).fill({ color: 0xfde68a, alpha: 0.28 }).circle(x, y - 10, 4).fill({ color: 0xfde68a, alpha: 0.45 });
+    farHillsG
+      .ellipse(x, y, 4.2, 2).ellipse(x, y - 2.4, 3, 1.6).fill(stone)
+      .rect(x - 0.5, y - 14, 1, 12).fill(stone)
+      .poly([x + 0.5, y - 14, x + 8, y - 11.6, x + 0.5, y - 9.4]).fill(done ? 0xd9822b : light.tint(0xf4ecd8, 0.5));
+  });
+}
 
 function drawLake(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, midHillsG, meadowG } = garden;
@@ -244,11 +287,12 @@ function drawCliff(garden: Garden, celestial: CelestialState, light: SkyLight): 
       .fill(mossCap);
   }
 
-  const seaCloudCol = p.night ? lerpColor(0x1d243b, 0xb5bccd, celestial.daylight * 0.72) : tint(p.cloud, 0.78);
-  midHillsG.rect(-40, 152, W + 80, 96).fill({ color: seaCloudCol, alpha: 0.78 });
-  for (let cxCloud = -20; cxCloud <= W + 20; cxCloud += 42) {
-    const cyCloud = 152 + (cxCloud % 3) * 4;
-    midHillsG.circle(cxCloud, cyCloud, 24).fill({ color: seaCloudCol, alpha: 0.88 });
+  const seaCloudCol = lerpColor(tint(p.cloud, 0.85), garden.currentHorizonColor, 0.45);
+  midHillsG.rect(-40, 158, W + 80, 90).fill({ color: seaCloudCol, alpha: 0.34 });
+  const puffs = mulberry32(((garden.state.seed ^ 0x3c6ef372) >>> 0) || 1);
+  for (let x = -50; x <= W + 50; x += 20 + puffs() * 18) {
+    const y = 154 + puffs() * 12, rx = 24 + puffs() * 22;
+    for (const size of [1, 0.72, 0.46]) midHillsG.ellipse(x, y, rx * size, rx * size * 0.34).fill({ color: seaCloudCol, alpha: 0.2 });
   }
 
   meadowG
@@ -259,8 +303,6 @@ function drawCliff(garden: Garden, celestial: CelestialState, light: SkyLight): 
     .lineTo(W + 40, 250)
     .closePath()
     .fill(rockDark)
-    .poly([12, 182, 95, 180, 74, 245, -10, 245]).fill({ color: rockMid, alpha: 0.42 })
-    .poly([245, 180, 342, 178, 355, 245, 224, 245]).fill({ color: rockMid, alpha: 0.36 })
     .moveTo(-40, 186)
     .lineTo(-40, 172)
     .quadraticCurveTo(60, 168, 175, 173)
@@ -274,6 +316,14 @@ function drawCliff(garden: Garden, celestial: CelestialState, light: SkyLight): 
     .quadraticCurveTo(60, 168, 175, 173)
     .quadraticCurveTo(285, 176, W + 40, 170)
     .stroke({ color: tint(p.meadowContour, 0.85), width: 1.4, alpha: 0.85 });
+  // Layers in the rock under the grass.
+  const strata = mulberry32(((garden.state.seed ^ 0x1b873593) >>> 0) || 1);
+  for (let y = 193; y < 250; y += 11) {
+    for (let x = -40 + strata() * 60; x < W + 40; x += 60 + strata() * 70) {
+      meadowG.moveTo(x, y + strata() * 4).quadraticCurveTo(x + 14, y - 3 + strata() * 6, x + 24 + strata() * 14, y + strata() * 4)
+        .stroke({ color: rockMid, width: 1.4, cap: "round", alpha: 0.34 });
+    }
+  }
   return ground;
 }
 
@@ -376,14 +426,8 @@ function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyL
   const forestRng = mulberry32(((garden.state.seed ^ 0x45d9f3b) >>> 0) || 1);
   const ridgeCol = tint(p.farTree);
   const ridgeDark = lerpColor(ridgeCol, tint(p.farHill), 0.32);
-  // Continuous organic distant forest treeline running softly along the ridge
-  for (let tx = -110; tx <= W + 110; tx += 11) {
-    const ty = sampleFarHillY(clamp(tx, 0, W), fy) + 1.5;
-    const r = 4.2 + forestRng() * 4.5;
-    farHillsG
-      .ellipse(tx, ty, r * 1.18, r * 0.74)
-      .fill({ color: forestRng() > 0.35 ? ridgeCol : ridgeDark, alpha: 0.68 });
-  }
+  // A far wood along the ridge.
+  treeline(farHillsG, forestRng, { from: -110, to: W + 110, step: 6, size: 9, yAt: (x) => sampleFarHillY(clamp(x, 0, W), fy), colors: [ridgeCol, ridgeDark], alpha: 0.82 });
 
   // Tiny distant hillside cottage silhouette perched gracefully on left meadow ridge
   const cotX = 52;
@@ -408,6 +452,13 @@ function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyL
     .quadraticCurveTo(curves.mid.left.cx, curves.mid.left.cy, curves.mid.left.x1, curves.mid.left.y1)
     .quadraticCurveTo(curves.mid.right.cx, curves.mid.right.cy, curves.mid.right.x1, curves.mid.right.y1)
     .stroke({ color: tint(p.midContour), width: 1.2, alpha: 0.65 });
+
+  // Woods on both sides; the view behind the tree stays open.
+  const midY = garden.cachedMeadow.midY;
+  const woodCols = [tint(0x4f7a55), tint(0x66894f)] as const;
+  for (const [from, to] of [[-70, 92], [262, W + 70]] as const) {
+    treeline(midHillsG, forestRng, { from, to, step: 11, size: 17, yAt: (x) => sampleMidHillY(clamp(x, 0, W), midY), colors: woodCols, alpha: 0.92 });
+  }
 
   // Soft layered midground shrub groves & mossy boulders on both flanks
   const midSlopeCol = tint(p.meadowShadow, 0.88);
@@ -465,23 +516,14 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
   meadowG.clear();
   waterFxG.clear();
 
-  const farPeakCol = lerpColor(tint(p.farHill), garden.currentHorizonColor, 0.36);
-  // Distant alpine mountain silhouette behind all biomes (no flat empty skyline)
-  farHillsG
-    .moveTo(-160, 240)
-    .lineTo(-160, fy - 4)
-    .lineTo(-92, fy - 24)
-    .lineTo(-28, fy - 8)
-    .lineTo(36, fy - 30)
-    .lineTo(104, fy - 12)
-    .lineTo(166, fy - 22)
-    .lineTo(238, fy - 34)
-    .lineTo(312, fy - 13)
-    .lineTo(384, fy - 28)
-    .lineTo(458, fy - 10)
-    .lineTo(W + 160, fy - 18)
-    .lineTo(W + 160, 240)
-    .closePath()
-    .fill({ color: farPeakCol, alpha: biome === "beach" ? 0.24 : 0.48 });
+  // Two mountain ranges, the far one almost lost in the sky.
+  const farRange = (x: number) => fy - 38 - 11 * Math.sin(x * 0.022 + 2.4) - 6 * Math.sin(x * 0.057) - 2.5 * Math.sin(x * 0.15);
+  const nearRange = (x: number) => fy - 19 - 9 * Math.sin(x * 0.031 + 0.7) - 5 * Math.sin(x * 0.083 + 2.1) - 1.5 * Math.sin(x * 0.21);
+  const faint = biome === "beach" ? 0.4 : 1;
+  const rangeCol = tint(p.farHill, 0.85);
+  range(farHillsG, farRange, lerpColor(rangeCol, garden.currentHorizonColor, 0.56), 0.85 * faint);
+  horizonMistG.ellipse(W * 0.3, fy - 24, 190, 9).fill({ color: garden.currentHorizonColor, alpha: 0.22 });
+  range(farHillsG, nearRange, lerpColor(rangeCol, garden.currentHorizonColor, 0.26), 0.92 * faint);
+  drawMilestones(garden, nearRange, light);
   return biomes[biome](garden, celestial, light);
 }

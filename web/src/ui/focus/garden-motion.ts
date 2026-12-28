@@ -10,16 +10,21 @@ import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
 
+/** After dark the motes are fireflies. */
+const isFireflyTime = (garden: Garden) => !garden.state.withered && garden.currentCelestial.daylight < 0.35;
+
 /** Motes, leaves, birds and the butterfly in the colors of the palette. */
 export function drawParticlesStyle(garden: Garden) {
   const { motes, leaves, butterflyG, birds } = garden;
   const p = garden.palette;
-  const col = garden.state.withered ? WITHERED_COLORS.leaf : p.mote;
+  const fireflies = isFireflyTime(garden);
+  const col = garden.state.withered ? WITHERED_COLORS.leaf : fireflies ? 0xe4f77a : p.mote;
   for (const m of motes) {
     m.g.clear();
+    if (fireflies) m.g.circle(0, 0, 6 * m.scale).fill({ color: col, alpha: 0.12 });
     m.g
       .circle(0, 0, 3.2 * m.scale)
-      .fill({ color: col, alpha: p.night ? 0.25 : 0.16 })
+      .fill({ color: col, alpha: fireflies ? 0.34 : 0.16 })
       .circle(0, 0, 1.3 * m.scale)
       .fill({ color: col, alpha: 0.9 });
   }
@@ -455,9 +460,17 @@ export function drawWaterGlints(garden: Garden) {
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
   const moteVisible = !garden.state.withered;
-  for (const m of motes) {
+  const fireflies = isFireflyTime(garden);
+  for (const [i, m] of motes.entries()) {
     m.g.visible = moteVisible;
     if (!moteVisible) continue;
+    if (fireflies) {
+      // They wander low over the grass and blink each in its own time.
+      const t = garden.elapsed * (0.22 + (i % 3) * 0.05) + m.phase * 3;
+      m.g.position.set(24 + ((i * 53) % 300) + Math.sin(t) * 26 + Math.sin(t * 2.3) * 7, 148 + ((i * 29) % 72) + Math.cos(t * 1.6) * 12);
+      m.g.alpha = Math.max(0.05, Math.sin(garden.elapsed * (1.1 + (i % 4) * 0.2) + m.phase)) ** 0.6;
+      continue;
+    }
     m.y -= m.vy * dt;
     if (m.y < 24) {
       m.y = 185;

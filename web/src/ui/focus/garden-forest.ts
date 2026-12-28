@@ -29,7 +29,8 @@ export function placeForest(garden: Garden, celestial: CelestialState) {
     sprite.scale.set(scale);
     sprite.tint = night;
     sprite.alpha = forestPictures.has(key) ? 1 : 0;
-    const shade = (color: number) => tintTreeColor(color, 0, 0, fog, p.farHill);
+    // Older trees stand in a light haze, so that the tree of this session stays the sharpest.
+    const shade = (color: number) => tintTreeColor(color, 0, 0, Math.min(0.72, fog + 0.2), p.farHill);
     const draw = () => {
       still.paint(generateProceduralTree(seed, { species, variantIndex }), {
         m: 1, light: DAYLIGHT.light, shade, shadow: p.meadowShadow,

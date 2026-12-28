@@ -5,7 +5,7 @@ import { useLang } from "../../config/language";
 import type { StatKey } from "../../core-engine";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
-import type { ForestTree } from "./garden-scene";
+import type { ForestTree, GardenState } from "./garden-scene";
 
 type Props = {
   progress: number;
@@ -32,6 +32,7 @@ type Props = {
   lanterns?: boolean;
   lush?: boolean;
   fog?: boolean;
+  milestones?: GardenState["milestones"];
   /** Counts the finished sessions of this visit: each one makes the garden glow. */
   bloomNonce?: number;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
@@ -87,6 +88,7 @@ export default function GardenStage({
   lanterns,
   lush,
   fog,
+  milestones,
   bloomNonce,
   onSelectSpecies,
   onSelectBiome,
@@ -98,11 +100,11 @@ export default function GardenStage({
   const controllerRef = useRef<GardenController | null>(null);
   const callbacksRef = useRef({ onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange });
   callbacksRef.current = { onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange };
-  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog });
+  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog };
+  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -122,7 +124,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog]);
+  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;

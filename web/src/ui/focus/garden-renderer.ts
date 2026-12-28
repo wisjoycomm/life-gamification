@@ -31,6 +31,7 @@ import {
   type GardenSceneCallbacks,
   type GardenState,
 } from "./garden-scene";
+import { moveOwl, tapOwl } from "./garden-owl";
 import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky } from "./garden-sky";
 import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
@@ -76,7 +77,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       live.bloom = 1;
       live.gust = Math.min(1.35, live.gust + 0.85);
     },
-    tap: (localX, localY) => (garden ? tapTray(garden, localX, localY) : false),
+    tap: (localX, localY) => (garden ? tapTray(garden, localX, localY) || tapOwl(garden, localX, localY) : false),
     hover: (localX, localY) => (garden ? hoverTray(garden, localX, localY) : false),
     closePopup: () => (garden ? closeTray(garden) : false),
     destroy() {
@@ -269,7 +270,7 @@ function syncStaticAndState(garden: Garden) {
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
   const biome = garden.state.biome ?? "hills";
-  const stateKey = `${garden.state.lang}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}`;
+  const stateKey = `${garden.state.lang}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWindActive !== Boolean(garden.state.windActive)) {
@@ -335,4 +336,5 @@ function stepAnimation(garden: Garden, dt: number) {
   moveParticles(garden, dt);
   drawRaritySparkles(garden, dt);
   moveReactions(garden, dt);
+  moveOwl(garden);
 }

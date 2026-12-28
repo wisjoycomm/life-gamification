@@ -1,5 +1,6 @@
-import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
-import { mulberry32, sampleMeadowY, type CelestialState } from "./garden-pcg";
+import { lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
+import { inRootClearing, meadowCarpet } from "./garden-flora";
+import type { CelestialState } from "./garden-pcg";
 import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
 import type { SkyLight } from "./garden-sky";
@@ -26,23 +27,26 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
 
   meadowG.rect(-140, 240, W + 280, 440).fill(bottomFillColor);
 
-  // Gentle rolling ground bands & sun-dappled meadow washes (no hard horizontal stripe strokes)
-  const contourBands = [
-    [206, 8, groundShade, 0.12],
-    [234, -9, groundGlow, 0.10],
-    [268, 10, groundShade, 0.14],
-    [312, -8, groundShade, 0.18],
-    [358, 9, groundGlow, 0.08],
-  ] as const;
-  for (const [cyBand, curveBow, colBand, aBand] of contourBands) {
+  // The ground grows darker toward the front, in soft washes without hard stripes.
+  const depthAlpha = biome === "beach" || biome === "zen" ? 0.04 : 0.11;
+  for (let i = 0; i < 8; i++) {
+    const top = 196 + i * 9, bow = i % 2 ? -8 : 8;
     meadowG
-      .moveTo(-140, cyBand)
-      .quadraticCurveTo(W * 0.5, cyBand + curveBow, W + 140, cyBand - curveBow * 0.4)
-      .lineTo(W + 140, cyBand + 42)
-      .lineTo(-140, cyBand + 42)
+      .moveTo(-140, top)
+      .quadraticCurveTo(W * 0.3, top + bow, W * 0.5, top)
+      .quadraticCurveTo(W * 0.75, top - bow, W + 140, top + 3)
+      .lineTo(W + 140, 680)
+      .lineTo(-140, 680)
       .closePath()
-      .fill({ color: colBand, alpha: aBand });
+      .fill({ color: groundShade, alpha: depthAlpha });
   }
+  // A sunlit clearing under the tree.
+  if (!withered && biome !== "zen" && biome !== "beach") {
+    for (const [rx, ry] of [[96, 17], [70, 13], [44, 8]] as const) {
+      meadowG.ellipse(HERO_X, HERO_Y + 7, rx, ry).fill({ color: tint(0xe2dc7c, 0.9), alpha: 0.05 + celestial.daylight * 0.09 });
+    }
+  }
+  meadowG.ellipse(HERO_X, HERO_Y + 2, 34, 8).fill({ color: groundGlow, alpha: 0.2 });
 
   // Scattered mossy stones & leafy foreground meadow clusters for grounded richness
   const stoneMeadowCol = tint(p.pebble, 0.76);
@@ -60,196 +64,50 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
       .ellipse(mx, my, rx, ry).fill({ color: stoneMeadowCol, alpha: 0.84 });
   }
 
+  // Flowers grow in drifts of one color.
   const accentFlower = garden.state.target === "PROF" ? p.blossomProf : p.blossomInt;
-  if (!withered) {
-    for (const f of garden.cachedMeadow.flowers) {
-      meadowG
-        .circle(f.x, f.y, 2.2 * f.s)
-        .fill(f.kind === 0 ? p.flower : accentFlower)
-        .circle(f.x, f.y, 0.9 * f.s)
-        .fill(p.moundHighlight);
-    }
-  }
+  const petals = [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
+  const carpet = meadowCarpet(garden.state.seed, biome, !withered && garden.state.lush);
 
-  const grassBaseCol = withered ? WITHERED_COLORS.leafDark : tint(p.grass, 0.85);
-  const grassMidCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageMid, 0.85);
-  const grassTipCol = withered ? WITHERED_COLORS.leaf : tint(p.foliageLight, 0.85);
-
-  // Back meadow tufts & core meadow tufts (rendered via pinned-root vertex shader when active)
+  const toneColors = withered
+    ? [0, 1, 2].map(() => [WITHERED_COLORS.leafDark, WITHERED_COLORS.leaf, WITHERED_COLORS.leaf] as const)
+    : p.blades.map(([base, mid, top]) => [tint(base, 0.85), tint(mid, 0.85), tint(top, 0.85)] as const);
   const backClusters: GrassClusterSpec[] = [];
   const frontClusters: GrassClusterSpec[] = [];
-  const inRootClearing = (x: number, y: number): boolean => {
-    const dx = (x - HERO_X) / 36;
-    const dy = (y - (HERO_Y + 4)) / 15.5;
-    return dx * dx + dy * dy < 1;
-  };
 
+  // The seed's own few tufts keep swaying even where there is no grass shader.
   garden.grassGraphics.forEach((g, idx) => {
     const tuft = garden.cachedMeadow.grass[idx];
     g.clear();
-    if (!tuft || inRootClearing(tuft.x, tuft.y)) return;
-    if (backGrassField) {
-      backClusters.push({
-        x: tuft.x,
-        y: tuft.y,
-        scale: tuft.s * 0.92,
-        lean: tuft.lean,
-        bladeCount: 3,
-        baseColor: grassBaseCol,
-        midColor: grassMidCol,
-        tipColor: grassTipCol,
-        rootShadowColor: groundShade,
-        alpha: 0.90,
-      });
-    } else {
-      drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, grassBaseCol, grassMidCol, grassTipCol, 0.90);
-      g.position.set(tuft.x, tuft.y);
-    }
+    if (!tuft || inRootClearing(tuft.x, tuft.y) || backGrassField || biome === "beach" || biome === "zen") return;
+    drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, ...toneColors[1], 0.9);
+    g.position.set(tuft.x, tuft.y);
   });
 
   backGrassG.clear();
   foregroundGrassG.clear();
-  const fieldRng = mulberry32(((garden.state.seed ^ 0x6c078965) >>> 0) || 1);
-  const isZenOrBeach = biome === "beach" || biome === "zen";
-
-  // Back meadow tufts behind the hero tree (-75..425)
-  const backCount = isZenOrBeach ? 18 : 34;
-  for (let i = 0; i < backCount; i++) {
-    const gx = -75 + (i / Math.max(1, backCount - 1)) * (W + 150) + (fieldRng() - 0.5) * 14;
-    const baseY = biome === "beach" || biome === "cliff" ? 174 : sampleMeadowY(clamp(gx, 0, W));
-    const gy = baseY + 2 + fieldRng() * 9;
-    if (inRootClearing(gx, gy)) continue;
-    const sc = 0.68 + fieldRng() * 0.28;
-    const lean = (fieldRng() - 0.35) * 0.35;
-    const blades = isZenOrBeach ? 3 : 4;
-    if (backGrassField) {
-      backClusters.push({
-        x: gx,
-        y: gy,
-        scale: sc,
-        lean,
-        bladeCount: blades,
-        baseColor: grassBaseCol,
-        midColor: grassMidCol,
-        tipColor: grassTipCol,
-        rootShadowColor: groundShade,
-        alpha: 0.78,
-      });
-    } else {
-      drawGrassBladeCluster(backGrassG, gx, gy, sc, lean, blades, grassBaseCol, grassMidCol, grassTipCol, 0.78);
+  carpet.tufts.forEach(({ x, y, scale, lean, blades, tone }, i) => {
+    const behind = y < HERO_Y + 3;
+    const field = behind ? backGrassField : frontGrassField;
+    const [baseColor, midColor, tipColor] = toneColors[tone];
+    if (field) {
+      (behind ? backClusters : frontClusters).push({ x, y, scale, lean, bladeCount: blades, baseColor, midColor, tipColor, rootShadowColor: groundShade, alpha: 0.95 });
+    } else if (i % 3 === 0) {
+      // Without the shader every clump is drawn by hand, so there are fewer of them.
+      drawGrassBladeCluster(behind ? backGrassG : foregroundGrassG, x, y, scale, lean, 3, baseColor, midColor, tipColor, 0.92);
     }
-  }
+  });
 
-  // Outer meadow framing tufts well outside the root mound (leaving roots & soil clear)
-  const outerRingOffsets = [-45, -38, 38, 46];
-  for (const dx of outerRingOffsets) {
-    const jitterX = dx + (fieldRng() - 0.5) * 2.5;
-    const jitterY = HERO_Y + 5.5 + (fieldRng() - 0.5) * 2.4;
-    const sc = 0.72 + fieldRng() * 0.22;
-    const lean = (dx >= 0 ? 0.16 : -0.12) + (fieldRng() - 0.5) * 0.15;
-    const blades = isZenOrBeach ? 3 : 4;
-    if (frontGrassField) {
-      frontClusters.push({
-        x: HERO_X + jitterX,
-        y: jitterY,
-        scale: sc,
-        lean,
-        bladeCount: blades,
-        baseColor: grassBaseCol,
-        midColor: grassMidCol,
-        tipColor: grassTipCol,
-        rootShadowColor: groundShade,
-        alpha: 0.88,
-      });
-    } else {
-      drawGrassBladeCluster(
-        foregroundGrassG,
-        HERO_X + jitterX,
-        jitterY,
-        sc,
-        lean,
-        blades,
-        grassBaseCol,
-        grassMidCol,
-        grassTipCol,
-        0.88,
-      );
-    }
-  }
-
-  // Rich perspective-scaled foreground grass & wildflowers across y = 186..401 (eliminates blank middle & tall portrait gaps!)
-  const fgCount = isZenOrBeach ? 40 : 96;
-  for (let i = 0; i < fgCount; i++) {
-    const depthT = Math.pow(fieldRng(), 0.85);
-    const gy = 186 + depthT * 215;
-    const gx = -95 + fieldRng() * (W + 190);
-    if (inRootClearing(gx, gy)) continue;
-    const perspectiveScale = 0.74 + depthT * 0.82;
-    const blades = isZenOrBeach ? 3 : (depthT > 0.5 ? 5 : 4);
-    const lean = 0.08 + (fieldRng() - 0.4) * 0.35;
-    const clusterAlpha = 0.84 + depthT * 0.12;
-    if (frontGrassField) {
-      frontClusters.push({
-        x: gx,
-        y: gy,
-        scale: perspectiveScale,
-        lean,
-        bladeCount: blades,
-        baseColor: grassBaseCol,
-        midColor: grassMidCol,
-        tipColor: grassTipCol,
-        rootShadowColor: groundShade,
-        alpha: clusterAlpha,
-      });
-    } else {
-      drawGrassBladeCluster(
-        foregroundGrassG,
-        gx,
-        gy,
-        perspectiveScale,
-        lean,
-        blades,
-        grassBaseCol,
-        grassMidCol,
-        grassTipCol,
-        clusterAlpha,
-      );
-    }
-
-    // Occasional tiny wildflowers & clover blossoms across the sunlit foreground meadow
-    if (!withered && !isZenOrBeach && fieldRng() < 0.28) {
-      const fx = gx + (fieldRng() - 0.5) * 9 * perspectiveScale;
-      const fyFlower = gy - (3.5 + fieldRng() * 4.5) * perspectiveScale;
-      const fr = (1.6 + fieldRng() * 1.1) * perspectiveScale;
-      const petalCol = fieldRng() < 0.62 ? p.flower : accentFlower;
-      foregroundGrassG
-        .circle(fx, fyFlower, fr)
-        .fill({ color: petalCol, alpha: 0.94 })
-        .circle(fx, fyFlower, fr * 0.42)
-        .fill({ color: p.moundHighlight, alpha: 0.96 });
-    }
-  }
-
-  // A strong body shows as a thicker meadow with taller grass and more flowers. It is drawn after the
-  // rest, so that the grass that was there stays where it was.
-  if (!withered && garden.state.lush) {
-    const freshTip = lerpColor(grassTipCol, 0xbef264, 0.35);
-    for (let i = 0; i < fgCount * 1.2; i++) {
-      // Most of it near the tree: the small picture ends soon below it.
-      const depthT = fieldRng() ** 2, gx = -95 + fieldRng() * (W + 190), gy = 180 + depthT * 215;
-      if (inRootClearing(gx, gy)) continue;
-      const scale = 1.05 + depthT, lean = 0.08 + (fieldRng() - 0.4) * 0.35;
-      if (frontGrassField) {
-        frontClusters.push({ x: gx, y: gy, scale, lean, bladeCount: 5, baseColor: grassBaseCol, midColor: grassMidCol, tipColor: freshTip, rootShadowColor: groundShade, alpha: 0.95 });
-      } else {
-        drawGrassBladeCluster(foregroundGrassG, gx, gy, scale, lean, 5, grassBaseCol, grassMidCol, freshTip, 0.95);
+  if (!withered) {
+    for (const { x, y, r, kind } of carpet.flowers) {
+      const layer = y < HERO_Y + 3 ? backGrassG : foregroundGrassG;
+      const color = tint(petals[kind], 0.55), top = y - 4 - r * 2;
+      layer.moveTo(x, y).quadraticCurveTo(x + 1.2, y - r * 2, x, top).stroke({ color: toneColors[0][1], width: 0.8, alpha: 0.9 });
+      for (let petal = 0; petal < 5; petal++) {
+        const a = (petal * Math.PI * 2) / 5 + x;
+        layer.circle(x + Math.cos(a) * r * 0.85, top + Math.sin(a) * r * 0.6, r * 0.72).fill({ color, alpha: 0.95 });
       }
-      if (fieldRng() < 0.3) {
-        const fr = 2 * scale;
-        foregroundGrassG
-          .circle(gx + 5, gy - 7 * scale, fr).fill({ color: fieldRng() < 0.6 ? p.flower : accentFlower, alpha: 0.95 })
-          .circle(gx + 5, gy - 7 * scale, fr * 0.42).fill({ color: p.moundHighlight, alpha: 0.96 });
-      }
+      layer.circle(x, top, r * 0.45).fill(kind === 1 ? p.moundHighlight : 0xf2b134);
     }
   }
 
