@@ -2,11 +2,11 @@ import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
 import { isMysterySeed } from "../ui/focus/garden-pcg";
-import { focusRemaining, isRooted, leavingCosts, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
+import { focusRemaining, isRooted, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
 
-test("focus pauses, grows with a note, and withers once after the strict limit", () => {
+test("focus pauses, grows with or without a note, and withers once after the strict limit", () => {
   const { select, toggle, observe, complete, abandon } = useFocusStore.getState();
   select({ duration: 25, activity: "connect" });
   toggle(0);
@@ -33,14 +33,14 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   observe(away + strictLimitMs + 1, false);
   abandon(away + strictLimitMs + 2);
   expect(useFocusStore.getState().session).toBeNull();
-  expect(useFocusStore.getState().history.slice(1)).toEqual([{ status: "withered", wisLost: 0 }]);
+  expect(useFocusStore.getState().history.slice(1)).toEqual([{ status: "withered" }]);
   // The tree withers but keeps its minutes, and the next session brings it back.
   expect(useFocusStore.getState().activeTree).toMatchObject({ withered: true, grownMinutes: 25, sessions: [{ minutes: 25, note: "Shipped a patch." }] });
 
   toggle(away + strictLimitMs + 3);
   expect(useFocusStore.getState().activeTree.withered).toBeUndefined();
   abandon(away + strictLimitMs + 4);
-  expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered", wisLost: 0 });
+  expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered" });
   expect(useFocusStore.getState().history).toHaveLength(3);
 
   const pauseBase = away + strictLimitMs + 10_000;
@@ -51,6 +51,13 @@ test("focus pauses, grows with a note, and withers once after the strict limit",
   observe(pauseBase + 2_000 + strictLimitMs + 5_000, false);
   expect(useFocusStore.getState().session?.status).toBe("paused");
   expect(useFocusStore.getState().history).toHaveLength(3);
+
+  // The note is the player's own choice.
+  toggle(pauseBase + 100_000);
+  observe(pauseBase + 100_000 + 90 * 60_000, false);
+  complete("   ", pauseBase + 100_000 + 90 * 60_000);
+  expect(useFocusStore.getState().session).toBeNull();
+  expect(useFocusStore.getState().history.at(-1)).toMatchObject({ status: "grown", note: "" });
 });
 
 test("trees accumulate session minutes across multiple sessions before maturing into the forest", () => {
@@ -163,7 +170,7 @@ test("a finished session awards Stat-XP once, respects the daily cap and counts 
   await expect.poll(async () => (await db.snapshot.get("main"))?.profile.stats.CHA.value).toBe(1.5);
 });
 
-/** A character that can lose WIS, in a year where the rules about idle days count. */
+/** A character with WIS to lose, in a year where the rules about idle days count. */
 async function wise(at: number) {
   const profile = newProfile(new Date(at).toISOString());
   for (const stat of Object.values(profile.stats)) Object.assign(stat, { value: 3.4, rankCeiling: 4 });
@@ -172,20 +179,17 @@ async function wise(at: number) {
 }
 const wis = () => useStore.getState().engine!.profile.stats.WIS.value;
 
-test("giving up costs 0.1 WIS once a day, and the screen knows it before", async () => {
+test("giving up or staying away costs no stat", async () => {
   const at = Date.UTC(2027, 0, 7, 3);
   await wise(at);
   const { toggle, abandon, observe } = useFocusStore.getState();
-  expect(leavingCosts(null, at)).toBe(false);
-  expect(leavingCosts(useStore.getState().engine, at)).toBe(true);
   toggle(at);
   abandon(at + 1000);
-  expect(leavingCosts(useStore.getState().engine, at)).toBe(false);
   toggle(at + 2000);
   observe(at + 3000, true);
   observe(at + 3000 + strictLimitMs + 1, false);
-  expect(useFocusStore.getState().history).toEqual([{ status: "withered", wisLost: 0.1 }, { status: "withered", wisLost: 0 }]);
-  expect(wis()).toBe(3.3);
+  expect(useFocusStore.getState().history).toEqual([{ status: "withered" }, { status: "withered" }]);
+  expect(wis()).toBe(3.4);
 });
 
 test("two open tabs report the same session once", async () => {
@@ -199,9 +203,6 @@ test("two open tabs report the same session once", async () => {
   const otherTab = useFocusStore.getState();
   expect(otherTab.session?.id).toMatch(/^[0-9a-f-]{36}$/);
   abandon(at + 3000);
-  useFocusStore.setState(otherTab);
-  abandon(at + 24 * 3_600_000);
-  expect(wis()).toBe(3.3);
 
   toggle(at);
   observe(end, false);

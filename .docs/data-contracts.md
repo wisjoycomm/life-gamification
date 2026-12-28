@@ -89,7 +89,7 @@ export type Intent = {
   | { kind: 'focus_complete'; statKey: StatKey; durationMinutes: 25 | 50 | 90 }
   | { kind: 'soul_step_meta'; score: number } // SOUL check-in, paid once per UTC day
   | { kind: 'rank_up_attempt'; statKey: StatKey; sessionId: string; score: number }
-  | { kind: 'focus_abandon' }   // A session that was given up: -0.1 WIS, once per UTC day
+  | { kind: 'focus_abandon' }   // A session that was given up: -0.1 WIS, once per UTC day. The app no longer sends it
   | { kind: 'tempo_change'; tempoMode: TempoMode }
   | { kind: 'rest_day_activate'; day: string } // Today on the player's own calendar, "2026-12-24"
   | { kind: 'seed_plant' }      // Uses up one Mystery Seed

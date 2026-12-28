@@ -3,7 +3,7 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusDurations, focusNoteLimit, focusRemaining, isRooted, leavingCosts, useFocusStore, type FocusTarget } from "../../store/focus";
+import { focusDurations, focusNoteLimit, focusRemaining, isRooted, useFocusStore, type FocusTarget } from "../../store/focus";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
 import {
@@ -42,7 +42,7 @@ const text = {
     lock: "Strict Lock", lockHint: "The tree withers after more than 25 seconds away.", zenHint: "Tap garden \u00b7 Zen Mode",
     quit: "Quit", breeze: "Toggle breeze", wind: "Wind", muted: "Muted",
     timeLeft: (minutes: number, seconds: number) => `${minutes} minutes ${seconds} seconds remaining`, focusProgress: "Focus progress",
-    note: "Write a one-line output note", complete: "Complete session", pause: "Pause", resume: "Resume", focus: "Focus",
+    note: "One line about this session (optional)", complete: "Complete session", pause: "Pause", resume: "Resume", focus: "Focus",
     chooseSeed: "Choose tree seed", chooseNextSeed: "Choose the seed for the next tree", randomSeed: "Random Seed", chooseBiome: "Choose garden biome",
     witheredTree: (tree: string) => `${tree} withered`,
     growth: (grown: number, target: number, percent: number) => `Tree growth: ${grown}m / ${target}m (${percent}%)`, maturity: "Tree maturity progress",
@@ -55,11 +55,11 @@ const text = {
     duration: "Session duration", activity: "What this session is for",
     buddies: "Focusing friends", cheer: "Cheer", noBuddies: "Co-op: No friends focusing right now", friends: "Friends",
     pauseSession: "Pause Session", resumeSession: "Resume Session", start: "Start Focus Session",
-    abandon: (costs: boolean) => `Leave / Give up \u2192 Tree withers${costs ? " & -0.1 WIS" : ""}`,
-    abandoned: (wis = 0) => `Tree withered.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    abandon: "Leave / Give up \u2192 Tree withers",
+    abandoned: "Tree withered.",
     plantSeed: (count: number) => `Plant a Mystery Seed (${count})`, seedHint: "An Epic or Mythic form in colors no other tree has. The tree keeps its minutes.",
     seedGrows: "Your Mystery Seed is growing.",
-    ready: "Time is up. Add an output note to finish.",
+    ready: "Time is up. Complete the session.",
     grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`, seeIt: "See it in the collection",
     added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
   },
@@ -70,7 +70,7 @@ const text = {
     lock: "Khóa chặt", lockHint: "Cây sẽ héo nếu bạn rời đi quá 25 giây.", zenHint: "Chạm vào vườn \u00b7 Chế độ Zen",
     quit: "Thoát", breeze: "Bật hoặc tắt tiếng gió", wind: "Tiếng gió", muted: "Im lặng",
     timeLeft: (minutes: number, seconds: number) => `Còn ${minutes} phút ${seconds} giây`, focusProgress: "Tiến độ tập trung",
-    note: "Ghi một dòng về kết quả", complete: "Hoàn thành phiên", pause: "Tạm dừng", resume: "Tiếp tục", focus: "Tập trung",
+    note: "Một dòng suy nghĩ (tùy chọn)", complete: "Hoàn thành phiên", pause: "Tạm dừng", resume: "Tiếp tục", focus: "Tập trung",
     chooseSeed: "Chọn hạt giống", chooseNextSeed: "Chọn hạt cho cây tiếp theo", randomSeed: "Hạt ngẫu nhiên", chooseBiome: "Chọn cảnh vườn",
     witheredTree: (tree: string) => `${tree} đã héo`,
     growth: (grown: number, target: number, percent: number) => `Cây đã lớn: ${grown} / ${target} phút (${percent}%)`, maturity: "Tiến độ lớn của cây",
@@ -83,11 +83,11 @@ const text = {
     duration: "Thời lượng phiên", activity: "Phiên này để làm gì",
     buddies: "Bạn bè đang tập trung", cheer: "Cổ vũ", noBuddies: "Co-op: Chưa có bạn nào đang tập trung", friends: "Bạn bè",
     pauseSession: "Tạm dừng phiên", resumeSession: "Tiếp tục phiên", start: "Bắt đầu phiên tập trung",
-    abandon: (costs: boolean) => `Rời đi / Bỏ cuộc \u2192 Cây héo${costs ? " & -0.1 WIS" : ""}`,
-    abandoned: (wis = 0) => `Cây đã héo.${wis > 0 ? ` -${wis} WIS.` : ""}`,
+    abandon: "Rời đi / Bỏ cuộc \u2192 Cây héo",
+    abandoned: "Cây đã héo.",
     plantSeed: (count: number) => `Trồng Hạt giống bí ẩn (${count})`, seedHint: "Cây mang dáng Sử thi hoặc Thần thoại với màu không cây nào khác có. Số phút đã lớn được giữ nguyên.",
     seedGrows: "Hạt giống bí ẩn của bạn đang lớn.",
-    ready: "Hết giờ. Ghi một dòng kết quả để hoàn tất.",
+    ready: "Hết giờ. Bấm hoàn thành phiên.",
     grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`, seeIt: "Xem trong bộ sưu tập",
     added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
   },
@@ -245,7 +245,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
-  const costs = leavingCosts(engine, now);
   const seeds = engine?.profile.mysterySeeds ?? 0;
   const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session);
@@ -356,8 +355,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                   complete(note);
                   if (!useFocusStore.getState().session) setNote("");
                 }}>
-                  <TextField label={t.note} value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
-                  <Button type="submit" disabled={!note.trim()}>{t.complete}</Button>
+                  <TextField label={t.note} value={note} maxLength={focusNoteLimit} onChange={(event) => setNote(event.target.value)} />
+                  <Button type="submit">{t.complete}</Button>
                 </form>
               ) : (
                 <div className="focus-zen-actions">
@@ -455,8 +454,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
           complete(note);
           if (!useFocusStore.getState().session) setNote("");
         }}>
-          <TextField label={t.note} value={note} maxLength={focusNoteLimit} required onChange={(event) => setNote(event.target.value)} />
-          <Button type="submit" disabled={!note.trim()}>{t.complete}</Button>
+          <TextField label={t.note} value={note} maxLength={focusNoteLimit} onChange={(event) => setNote(event.target.value)} />
+          <Button type="submit">{t.complete}</Button>
         </form>
       ) : (
         <div className="focus-controls">
@@ -466,9 +465,9 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         </div>
       )}
       {session ? <Button className="focus-abandon" onClick={() => { abandon(Date.now()); setNote(""); }}>
-        {t.abandon(costs)}
-      </Button> : <p className="focus-abandon-hint">{t.abandon(costs)}</p>}
-      <p className="focus-feedback" role="status">{withered ? t.abandoned(outcome?.status === "withered" ? outcome.wisLost : 0) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) : ""}</p>
+        {t.abandon}
+      </Button> : <p className="focus-abandon-hint">{t.abandon}</p>}
+      <p className="focus-feedback" role="status">{withered ? t.abandoned : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) : ""}</p>
       {grownDone && <p className="focus-coop-note"><a href="#trees">{t.seeIt} &rarr;</a></p>}
     </section>
   );

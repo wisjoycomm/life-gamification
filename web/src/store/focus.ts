@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
-import { creditedXp, type EngineState, type StatKey } from "../core-engine";
+import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
-import { focusXp, toAction } from "../core-engine/intents";
+import { focusXp } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import { act, useStore } from "./store";
 
@@ -35,8 +35,8 @@ type Session = ({ status: "running"; endsAt: number } | { status: "paused"; rema
 };
 /** XP that counted after daily caps. `locked`: the stat is at its ceiling, so XP turns into Mana. */
 type Reward = { xp: number; locked: boolean };
-/** Sessions saved before rewards existed have no minutes or reward, and those left before it cost WIS have no `wisLost`. */
-type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered"; wisLost?: number };
+/** Sessions saved before rewards existed have no minutes or reward. */
+type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered" };
 type FocusData = {
   duration: Duration;
   activity: ActivityId;
@@ -96,19 +96,9 @@ function settle(state: FocusData, outcome: Outcome) {
   return { session: null, awaySince: null, history: [...state.history, outcome] };
 }
 
-/** Whether giving up a session at that moment costs WIS. */
-export const leavingCosts = (engine: EngineState | null, now: number) => engine !== null
-  && typeof toAction({ clientEventId: "", occurredAt: new Date(now).toISOString(), kind: "focus_abandon" }, engine) === "object";
-
-/** Reports a session that was given up. */
-function wither(state: FocusData, now: number) {
-  const wis = () => useStore.getState().engine?.profile.stats.WIS.value ?? 0;
-  const before = wis();
-  act({ kind: "focus_abandon" }, new Date(now), state.session?.id);
-  return {
-    ...settle(state, { status: "withered", wisLost: Math.round((before - wis()) * 10) / 10 }),
-    activeTree: { ...state.activeTree, withered: true as const },
-  };
+/** A session that was given up costs nothing: the tree keeps its minutes and the next session brings it back. */
+function wither(state: FocusData) {
+  return { ...settle(state, { status: "withered" }), activeTree: { ...state.activeTree, withered: true as const } };
 }
 
 function advance(state: FocusData, now: number) {
@@ -116,7 +106,7 @@ function advance(state: FocusData, now: number) {
   if (!session || session.status !== "running") return state;
   const cutoff = Math.min(now, session.endsAt);
   if (awaySince !== null && cutoff - awaySince > strictLimitMs) {
-    return { ...state, ...wither(state, now) };
+    return { ...state, ...wither(state) };
   }
   return now >= session.endsAt
     ? { ...state, session: { id: session.id, status: "ready" } as const, awaySince: null }
@@ -249,13 +239,13 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   },
   abandon: (now) => {
     const state = advance(get(), now);
-    if (state.session) set(wither(state, now));
+    if (state.session) set(wither(state));
     else if (state !== get()) set(state);
   },
   complete: (input, now = Date.now()) => {
     const state = get();
     const note = input.trim();
-    if (state.session?.status !== "ready" || !note || note.length > focusNoteLimit || /[\r\n\u2028\u2029]/.test(note)) {
+    if (state.session?.status !== "ready" || note.length > focusNoteLimit || /[\r\n\u2028\u2029]/.test(note)) {
       return;
     }
     const outcome: Outcome = {

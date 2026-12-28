@@ -238,6 +238,7 @@ async function devices({ url, add, step }) {
   await phone.see('Have an account? Sign in');
   await phone.page.getByText('Have an account? Sign in').click();
   await phone.sendAccount('an@example.com');
+  await phone.go('status');
   await phone.see('Hub Ticket ×1');
 
   await step('a run in the Hub takes the ticket, not Mana');
@@ -249,7 +250,7 @@ async function devices({ url, add, step }) {
   await computer.open();
   for (const { saved } of [phone, computer]) await until(async () => { const now = await saved(); assert.deepEqual([now.hubTickets, now.mana], [0, mana]); });
 
-  await step('a session that is given up costs 0.1 WIS on both');
+  await step('a session that is given up costs no WIS on either');
   const past = Array.from({ length: 8 }, (_, i) => new Date(Date.now() - (i + 1) * DAY).toISOString());
   await computer.post('actions', past.flatMap((occurredAt) => ['wis-vow', 'wis-decide'].map((code) => (
     { clientEventId: crypto.randomUUID(), occurredAt, kind: 'quest_complete', questId: `${occurredAt.slice(0, 10)}:WIS:${code}:0`, proofType: 'artifact', score: 95 }))));
@@ -257,9 +258,9 @@ async function devices({ url, add, step }) {
   const wis = await until(async () => { const [value] = (await computer.saved()).stats.WIS; assert.ok(value > 1.1, `WIS is ${value}`); return value; });
   await computer.click('Start Focus Session');
   await computer.click(/^Leave \/ Give up/);
-  await computer.see('Tree withered. -0.1 WIS.');
+  await computer.see('Tree withered.');
   await phone.open();
-  for (const { saved } of [computer, phone]) await until(async () => assert.equal((await saved()).stats.WIS[0], Math.round(wis * 10 - 1) / 10));
+  for (const { saved } of [computer, phone]) await until(async () => assert.equal((await saved()).stats.WIS[0], wis));
 
   await step('both play offline and then agree with the server');
   for (const [who, tempo] of [[computer, 'Sprint'], [phone, 'Recovery']]) {
