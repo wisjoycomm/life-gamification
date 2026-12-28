@@ -15,7 +15,7 @@ export type StatBlock8 = Record<StatKey, number>; // 1.0 .. 6.0 (0.1 step; hard 
 export interface StatEntry {
   value: number;         // e.g. 2.5 (tenths precision)
   xp: number;            // Integer Stat-XP toward next +0.1
-  rankCeiling: number;   // e.g. 3 (locked at 3.0 until Rank-Up Test passes)
+  rankCeiling: number;   // e.g. 3; rises by itself when value reaches it, up to 6
   rankLocked: boolean;
   lastActiveAt: string;  // ISO-8601 UTC
   rustState: 'active' | 'warning' | 'rusty';
@@ -126,7 +126,7 @@ export interface DayCounter {
 |---|---|
 | `invalid` | The score is below the pass mark, or the kind, proof, stat or duration does not exist |
 | `unknown_quest` | The `questId` is not in the catalog |
-| `not_locked` | A Rank-Up Test for a stat that is not at its ceiling |
+| `not_locked` | A Rank-Up Test for a stat that is not locked (the ceiling rises by itself) |
 | `already_claimed` | This quest, or this UTC day's SOUL check-in, was already rewarded, for example from another device |
 | `daily_limit` | More than 100 quests, 1,440 Focus minutes or 100 other actions in one UTC day |
 | `no_effect` | There is nothing to do: the tempo is already set, the day is a Rest Day already or is over, two Rest Days in seven days are used up, no seed is left, or the session cost nothing. The app reports it only when a Rest Day or a seed was lost |

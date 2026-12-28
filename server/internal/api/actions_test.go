@@ -147,7 +147,7 @@ func TestActionsKeepDailyCaps(t *testing.T) {
 	}
 }
 
-func TestRankUpThroughActions(t *testing.T) {
+func TestRankOpensByItself(t *testing.T) {
 	call := newPlayer(t)
 	now := time.Now().UTC()
 	for back := range 3 { // 2.0 needs 1,000 XP and one stat earns at most 500 a day
@@ -158,12 +158,11 @@ func TestRankUpThroughActions(t *testing.T) {
 		call("POST", "actions", batch, 200)
 	}
 	trial := obj{"clientEventId": uuid.NewString(), "kind": "rank_up_attempt", "statKey": "STR", "sessionId": "trial-STR-2-1", "score": 80, "occurredAt": now}
-	if s := call("GET", "state", nil, 200).Profile.Stats["STR"]; s.Value != 2 || !s.RankLocked {
-		t.Fatalf("STR should wait for a trial at 2.0: %+v", s)
+	if s := call("GET", "state", nil, 200).Profile.Stats["STR"]; s.Value <= 2 || s.RankCeiling != 3 || s.RankLocked {
+		t.Fatalf("STR did not pass 2.0 on its own: %+v", s)
 	}
-	r := call("POST", "actions", trial, 200)
-	if s := r.Profile.Stats["STR"]; outcomes(r) != "confirmed" || s.RankLocked || s.RankCeiling != 3 {
-		t.Fatalf("the trial did not raise the ceiling: %s %+v", outcomes(r), s)
+	if got := outcomes(call("POST", "actions", trial, 200)); got != "rejected:not_locked" {
+		t.Fatalf("a trial has nothing to open: %s", got)
 	}
 }
 

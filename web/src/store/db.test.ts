@@ -40,8 +40,9 @@ it("turns queued rewards of an older version into what the player did, worth the
     [4, "soul", "soul_step_meta"], [5, "trial", "rank_up_attempt"],
   ]);
   const start = newProfile(at(0));
-  Object.assign(start.stats.PROF, { value: 1.7 }); // The focus session reaches the ceiling, so the trial counts.
-  const before = actions.slice(0, 5).reduce(applyAction, initialState(start));
+  Object.assign(start.stats.PROF, { value: 1.7 }); // The focus session reaches the ceiling.
+  // The ceiling rose by itself there, so the old trial has nothing left to do.
+  const before = actions.slice(0, 4).reduce(applyAction, initialState(start));
   const after = rows.reduce((state, { intent }) => applyIntent(state, intent), initialState(start));
   expect(after.profile).toEqual(before.profile);
   expect(after.profile.stats.PROF).toMatchObject({ value: 2, rankCeiling: 3, rankLocked: false });

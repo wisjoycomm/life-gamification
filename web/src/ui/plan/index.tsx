@@ -407,7 +407,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest?: () => void }) {
         </StatValue>
       </Card>
 
-      {ready.length > 0 && (
+      {onRankUpTest && ready.length > 0 && (
         <Card className="plan-rank">
           <strong>
             {t.testReady(`${ready[0].key} ${decimal(ready[0].value)}`)}

@@ -670,8 +670,8 @@
     }
   },
   {
-    "id": "rank-lock",
-    "description": "Reach the ceiling, then convert a subsequent award.",
+    "id": "rank-opens",
+    "description": "Reaching the ceiling raises it, and the next award counts toward the next rank.",
     "initialProfile": {
       "id": "test-player",
       "displayName": "Fixture",
@@ -727,7 +727,135 @@
       "level": 1,
       "peakLevel": 1,
       "stats": {
-        "STR": {"value":2,"xp":0,"rankCeiling":2,"rankLocked":true},
+        "STR": {"value":2,"xp":100,"rankCeiling":3,"rankLocked":false},
+        "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": false,
+      "combatStats": {"hp":100,"physAtk":200,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
+    }
+  },
+  {
+    "id": "rank-old-lock",
+    "description": "A stat that an older version locked opens with its next award.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 1,
+      "peakLevel": 1,
+      "stats": {
+        "STR": {"value":2,"xp":0,"rankCeiling":2,"rankLocked":true,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {"physicalSessions":{"done":0,"target":3},"focusMinutes":{"done":0,"target":360},"friendTouchpoints":{"done":0,"target":2}}
+    },
+    "intents": [
+      {
+        "kind": "quest_complete",
+        "statKey": "STR",
+        "questId": "test-125",
+        "tier": "standard",
+        "clientEventId": "00000000-0000-4000-8000-000000000001",
+        "occurredAt": "2026-12-03T12:00:00Z"
+      }
+    ],
+    "expected": {
+      "level": 1,
+      "peakLevel": 1,
+      "stats": {
+        "STR": {"value":2.1,"xp":0,"rankCeiling":3,"rankLocked":false},
+        "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
+        "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false}
+      },
+      "mana": 0,
+      "comebackActive": false,
+      "combatStats": {"hp":100,"physAtk":210,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
+    }
+  },
+  {
+    "id": "rank-top-mana",
+    "description": "Only the top of the scale locks, and XP there turns into Mana.",
+    "initialProfile": {
+      "id": "test-player",
+      "displayName": "Fixture",
+      "profession": "",
+      "level": 1,
+      "peakLevel": 1,
+      "stats": {
+        "STR": {"value":6,"xp":0,"rankCeiling":6,"rankLocked":true,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "WIS": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "PROF": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "CHA": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"},
+        "SOUL": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false,"lastActiveAt":"2026-12-03T12:00:00Z","rustState":"active"}
+      },
+      "mana": 0,
+      "shards": 0,
+      "tempoMode": "normal",
+      "difficulty": "casual",
+      "comebackPact": null,
+      "activeTitle": "",
+      "revision": 0,
+      "updatedAt": "2026-12-03T12:00:00Z"
+    },
+    "weeklyPlan": {
+      "weekKey": "2026-W49",
+      "tempoMode": "normal",
+      "restDaysUsed": 0,
+      "restDaysMax": 2,
+      "cheatDayUsed": false,
+      "quotas": {"physicalSessions":{"done":0,"target":3},"focusMinutes":{"done":0,"target":360},"friendTouchpoints":{"done":0,"target":2}}
+    },
+    "intents": [
+      {
+        "kind": "quest_complete",
+        "statKey": "STR",
+        "questId": "test-100",
+        "tier": "standard",
+        "clientEventId": "00000000-0000-4000-8000-000000000001",
+        "occurredAt": "2026-12-03T12:00:00Z"
+      }
+    ],
+    "expected": {
+      "level": 1,
+      "peakLevel": 1,
+      "stats": {
+        "STR": {"value":6,"xp":0,"rankCeiling":6,"rankLocked":true},
         "END": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "DEX": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
         "INT": {"value":1,"xp":0,"rankCeiling":2,"rankLocked":false},
@@ -738,7 +866,7 @@
       },
       "mana": 1,
       "comebackActive": false,
-      "combatStats": {"hp":100,"physAtk":200,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
+      "combatStats": {"hp":100,"physAtk":600,"magicAtk":100,"critPct":10,"evasionPct":10,"resist":10,"auraPct":1,"ultimatePct":20}
     }
   },
   {
@@ -984,7 +1112,7 @@
       "level": 2,
       "peakLevel": 2,
       "stats": {
-        "STR": {"value":3,"xp":0,"rankCeiling":3,"rankLocked":true},
+        "STR": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
         "END": {"value":3,"xp":0,"rankCeiling":4,"rankLocked":false},
         "DEX": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false},
         "INT": {"value":2,"xp":0,"rankCeiling":3,"rankLocked":false},

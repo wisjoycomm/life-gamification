@@ -89,6 +89,11 @@ const startPact = <P extends Profile>(p: P, at: number): P => at >= pactStart(p)
 const deepMinutes = (day: Day) => day.minutes ?? Math.floor(((day.raw.INT ?? 0) + (day.raw.PROF ?? 0)) / 4);
 const change = (days: ReadonlyMap<string, Day>, key: string, part: Partial<Day>) =>
   new Map(days).set(key, { credited: 0, raw: {}, micro: {}, ...days.get(key), ...part });
+/** The ceiling rises by itself when the value reaches it. Only the top of the scale locks. */
+function openRank(stat: StatEntry) {
+  stat.rankCeiling = Math.max(stat.rankCeiling, Math.min(MAX_STAT, Math.floor(tenths(stat.value)/10)+1));
+  stat.rankLocked = stat.value >= MAX_STAT;
+}
 export function applyAction<P extends Profile>(state: EngineState<P>, action: Action): EngineState<P> {
   if (!action.clientEventId) throw new Error('Missing event ID');
   if (state.seen.has(action.clientEventId)) return state;
@@ -113,9 +118,8 @@ export function applyAction<P extends Profile>(state: EngineState<P>, action: Ac
   if (action.kind === 'passedTrial') {
     if (stat.rankLocked && stat.rankCeiling < MAX_STAT) { stat.rankCeiling++; stat.rankLocked = false; }
   } else if (action.kind === 'practice') {
-    const cap = Math.min(stat.rankCeiling, MAX_STAT);
-    stat.value = Math.min(cap, computeProf(action.masteries));
-    stat.rankLocked = stat.value === cap;
+    stat.value = computeProf(action.masteries);
+    openRank(stat);
   } else {
     if (!Number.isSafeInteger(action.xp) || action.xp < 0) throw new RangeError('Invalid XP');
     const day: Day = days.get(dayKey) ?? { credited: 0, raw: {}, micro: {} };
@@ -134,11 +138,10 @@ export function applyAction<P extends Profile>(state: EngineState<P>, action: Ac
       days = change(days, action.gift.day, { item: true });
     }
     stat.xp += credit;
-    const capTenths = Math.min(stat.rankCeiling, MAX_STAT) * 10;
     let t = tenths(stat.value);
-    while (t < capTenths && stat.xp >= threshold(t)) { stat.xp -= threshold(t); t++; }
+    while (t < MAX_STAT*10 && stat.xp >= threshold(t)) { stat.xp -= threshold(t); t++; }
     stat.value = t/10;
-    stat.rankLocked = t >= capTenths;
+    openRank(stat);
     if (stat.rankLocked) { profile.mana += Math.floor(stat.xp/100); stat.xp = 0; }
   }
   stat.lastActiveAt = at >= Date.parse(stat.lastActiveAt) ? action.occurredAt : stat.lastActiveAt;
@@ -216,7 +219,7 @@ export function rust<P extends Profile>(before: P, plan: MaintenancePlan, end: n
     if (age < due) continue;
     if (stat.xp > 0) stat.xp = 0;
     else stat.value = Math.max(10,tenths(stat.value)-1)/10;
-    stat.rankLocked = stat.value === stat.rankCeiling;
+    stat.rankLocked = stat.value >= MAX_STAT;
     crossedRank ||= old.value >= old.rankCeiling-1 && stat.value < old.rankCeiling-1;
   }
   const floor = Math.floor(Math.min(...STAT_KEYS.map(k => profile.stats[k].value)));

@@ -286,6 +286,13 @@ func Apply(p Profile, days map[string]*Day, i Intent, f Facts) (Profile, error) 
 	p.UpdatedAt = i.OccurredAt
 	return p, nil
 }
+
+// openRank raises the ceiling when the value reaches it. Only the top of the scale locks.
+func (s *Stat) openRank() {
+	v := tenths(s.Value)
+	s.RankCeiling = max(s.RankCeiling, min(MaxStat, v/10+1))
+	s.RankLocked = v >= MaxStat*10
+}
 func (p *Profile) act(days map[string]*Day, i Intent, f Facts) error {
 	s, ok := p.Stats[f.StatKey]
 	if !ok || (i.StatKey != "" && i.StatKey != f.StatKey) {
@@ -310,14 +317,13 @@ func (p *Profile) act(days map[string]*Day, i Intent, f Facts) error {
 			}
 		}
 		s.XP += d.credit(f.StatKey, f, p.boosted(i.OccurredAt))
-		cap := min(s.RankCeiling, MaxStat) * 10
 		v := tenths(s.Value)
-		for !s.RankLocked && v < cap && s.XP >= threshold(v) {
+		for v < MaxStat*10 && s.XP >= threshold(v) {
 			s.XP -= threshold(v)
 			v++
 		}
 		s.Value = float64(v) / 10
-		s.RankLocked = v >= cap
+		s.openRank()
 		if s.RankLocked {
 			p.Mana += s.XP / 100
 			s.XP = 0
@@ -338,9 +344,8 @@ func (p *Profile) act(days map[string]*Day, i Intent, f Facts) error {
 		if err != nil {
 			return err
 		}
-		cap := min(s.RankCeiling, MaxStat) * 10
-		s.Value = float64(min(v, cap)) / 10
-		s.RankLocked = v >= cap
+		s.Value = float64(v) / 10
+		s.openRank()
 	default:
 		return fmt.Errorf("unsupported intent %q", i.Kind)
 	}
@@ -439,7 +444,7 @@ func (p *Profile) rust(plan WeeklyPlan, end, closed time.Time) {
 			} else {
 				s.Value = float64(max(10, old-1)) / 10
 			}
-			s.RankLocked = tenths(s.Value) == s.RankCeiling*10
+			s.RankLocked = tenths(s.Value) >= MaxStat*10
 		}
 		p.Stats[k] = s
 		value, rankFloor := tenths(s.Value), (s.RankCeiling-1)*10
