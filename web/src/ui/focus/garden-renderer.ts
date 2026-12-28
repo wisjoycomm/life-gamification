@@ -31,6 +31,7 @@ import {
   type GardenSceneCallbacks,
   type GardenState,
 } from "./garden-scene";
+import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky } from "./garden-sky";
 import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
@@ -40,6 +41,8 @@ import { crownSize } from "./tree-crown";
 export type GardenController = {
   update: (next: GardenState) => void;
   rustle: (normX?: number, normY?: number, screenSpace?: boolean) => void;
+  /** A session is done: the garden glows for a moment. */
+  bloom: () => void;
   tap: (localX: number, localY: number) => boolean;
   hover: (localX: number, localY: number) => boolean;
   closePopup: () => boolean;
@@ -68,6 +71,10 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       live.gust = Math.min(1.35, live.gust + 0.85);
       live.pendingRustle = { normX, normY, screenSpace };
       garden?.redraw();
+    },
+    bloom() {
+      live.bloom = 1;
+      live.gust = Math.min(1.35, live.gust + 0.85);
     },
     tap: (localX, localY) => (garden ? tapTray(garden, localX, localY) : false),
     hover: (localX, localY) => (garden ? hoverTray(garden, localX, localY) : false),
@@ -271,7 +278,7 @@ function syncStaticAndState(garden: Garden) {
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
   const biome = garden.state.biome ?? "hills";
-  const stateKey = `${garden.state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}`;
+  const stateKey = `${garden.state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     garden.palette = nextPalette;
@@ -292,6 +299,7 @@ function syncStaticAndState(garden: Garden) {
     placeForest(garden, celestial);
     drawGhostPreview(garden);
     drawParticlesStyle(garden);
+    drawReactionStyle(garden);
     drawSeedTray(garden);
     garden.lastDrawnStateKey = stateKey;
     garden.lastDrawnM = -1;
@@ -336,4 +344,5 @@ function stepAnimation(garden: Garden, dt: number) {
   drawWaterGlints(garden);
   moveParticles(garden, dt);
   drawRaritySparkles(garden, dt);
+  moveReactions(garden, dt);
 }

@@ -230,6 +230,29 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
     }
   }
 
+  // A strong body shows as a thicker meadow with taller grass and more flowers. It is drawn after the
+  // rest, so that the grass that was there stays where it was.
+  if (!withered && garden.state.lush) {
+    const freshTip = lerpColor(grassTipCol, 0xbef264, 0.35);
+    for (let i = 0; i < fgCount * 1.2; i++) {
+      // Most of it near the tree: the small picture ends soon below it.
+      const depthT = fieldRng() ** 2, gx = -95 + fieldRng() * (W + 190), gy = 180 + depthT * 215;
+      if (inRootClearing(gx, gy)) continue;
+      const scale = 1.05 + depthT, lean = 0.08 + (fieldRng() - 0.4) * 0.35;
+      if (frontGrassField) {
+        frontClusters.push({ x: gx, y: gy, scale, lean, bladeCount: 5, baseColor: grassBaseCol, midColor: grassMidCol, tipColor: freshTip, rootShadowColor: groundShade, alpha: 0.95 });
+      } else {
+        drawGrassBladeCluster(foregroundGrassG, gx, gy, scale, lean, 5, grassBaseCol, grassMidCol, freshTip, 0.95);
+      }
+      if (fieldRng() < 0.3) {
+        const fr = 2 * scale;
+        foregroundGrassG
+          .circle(gx + 5, gy - 7 * scale, fr).fill({ color: fieldRng() < 0.6 ? p.flower : accentFlower, alpha: 0.95 })
+          .circle(gx + 5, gy - 7 * scale, fr * 0.42).fill({ color: p.moundHighlight, alpha: 0.96 });
+      }
+    }
+  }
+
   backGrassField?.rebuild(backClusters);
   frontGrassField?.rebuild(frontClusters);
 

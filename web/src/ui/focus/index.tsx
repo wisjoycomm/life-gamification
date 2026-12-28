@@ -1,6 +1,6 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
 import { focusDurations, focusNoteLimit, focusRemaining, isRooted, useFocusStore, type FocusTarget } from "../../store/focus";
@@ -29,6 +29,7 @@ import {
   TREE_SPECIES,
   type GardenBiome,
 } from "./garden-pcg";
+import { gardenMood } from "./garden-mood";
 import { saveBiome, savedBiome } from "./saved-biome";
 import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
@@ -146,6 +147,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const [gardenPopupOpen, setGardenPopupOpen] = useState(false);
   const [windEnabled, setWindEnabled] = useState(false);
   const [shakeNonce, setShakeNonce] = useState(0);
+  const [bloomNonce, setBloomNonce] = useState(0);
   const windAudioRef = useRef<GentleWindAudio | null>(null);
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
@@ -280,6 +282,17 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     : !session && stageAfter > stage ? t.reaches(GROWTH_STAGES[stageAfter].label[lang])
     : t.nextStage(Math.ceil(nextStage.from * shownTree.targetMinutes - liveTreeMinutes), nextStage.label[lang]);
 
+  const mood = gardenMood(engine?.profile, now);
+  const finish = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    complete(note);
+    if (useFocusStore.getState().session) return;
+    setNote("");
+    setBloomNonce((n) => n + 1);
+    // The answer of the garden must be in view.
+    event.currentTarget.closest("section.focus-garden")?.scrollIntoView();
+  };
+
   return (
     <section className="focus-garden" aria-label="Focus Garden">
       <header className="focus-header">
@@ -312,6 +325,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             loopSpeed={loopSpeed}
             loopTimeOverride={loopTimeOverride}
             shakeNonce={shakeNonce}
+            lanterns={mood.lanterns}
+            lush={mood.lush}
+            fog={mood.fog}
+            bloomNonce={bloomNonce}
             onSelectSpecies={selectSpecies}
             onSelectBiome={chooseBiome}
             onEnterZen={enterZen}
@@ -350,11 +367,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
               <p className="focus-zen-clock" role="timer" aria-label={t.timeLeft(Math.floor(seconds / 60), seconds % 60)}>{clock}</p>
               <progress className="focus-progress focus-zen-progress" aria-label={t.focusProgress} value={progress} max={1} />
               {session?.status === "ready" ? (
-                <form className="focus-controls" onSubmit={(event) => {
-                  event.preventDefault();
-                  complete(note);
-                  if (!useFocusStore.getState().session) setNote("");
-                }}>
+                <form className="focus-controls" onSubmit={finish}>
                   <TextField label={t.note} value={note} maxLength={focusNoteLimit} onChange={(event) => setNote(event.target.value)} />
                   <Button type="submit">{t.complete}</Button>
                 </form>
@@ -449,11 +462,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       )}
 
       {session?.status === "ready" ? (
-        <form className="focus-controls" onSubmit={(event) => {
-          event.preventDefault();
-          complete(note);
-          if (!useFocusStore.getState().session) setNote("");
-        }}>
+        <form className="focus-controls" onSubmit={finish}>
           <TextField label={t.note} value={note} maxLength={focusNoteLimit} onChange={(event) => setNote(event.target.value)} />
           <Button type="submit">{t.complete}</Button>
         </form>

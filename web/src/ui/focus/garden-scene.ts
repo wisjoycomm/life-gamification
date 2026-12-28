@@ -33,6 +33,10 @@ export type GardenState = {
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
   windActive?: boolean;
+  /** See GardenMood. */
+  lanterns?: boolean;
+  lush?: boolean;
+  fog?: boolean;
   target: StatKey;
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
@@ -117,6 +121,8 @@ export function startingValues(state: GardenState) {
     sampledHour,
     gust: 0.35,
     seedBurst: 0,
+    /** The glow after a session, from 1 down to 0. */
+    bloom: 0,
     shakeStress: 0,
     pendingRustle: null as { normX: number; normY: number; screenSpace: boolean } | null,
 
@@ -230,10 +236,11 @@ export function buildLayers(
   const rootForegroundG = new Graphics();
   const sparklesG = new Graphics();
   const wonderActorsG = new Graphics();
+  const bloomG = new Graphics();
 
   treeBody.addChild(art.back, art.wood, wondersGroundG, wondersTrunkG, art.sprouts, art.crown, blossomsG, wondersCrownG);
   if (treeLighting) treeBody.filters = [treeLighting.filter];
-  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG);
+  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, bloomG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -248,8 +255,15 @@ export function buildLayers(
   const windRibbonsG = new Graphics();
   const butterflyG = new Graphics();
   particlesLayer.addChild(windRibbonsG, butterflyG);
+  const fogG = new Graphics();
+  fogG.alpha = state.fog ? 1 : 0;
+  const lanternLayer = new Container();
+  lanternLayer.alpha = state.lanterns ? 1 : 0;
+  const lanterns = Array.from({ length: 7 }, () => new Graphics());
+  lanternLayer.addChild(...lanterns);
+  particlesLayer.addChild(lanternLayer);
 
-  scene.addChild(skyLayer, hillsLayer, heroTree, foregroundGrassLayer, particlesLayer);
+  scene.addChild(skyLayer, hillsLayer, heroTree, foregroundGrassLayer, fogG, particlesLayer);
 
   const seedTrayLayer = new Container();
   const trayBgG = new Graphics();
@@ -351,7 +365,7 @@ export function buildLayers(
     scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
-    rootForegroundG, sparklesG, wonderActorsG,
+    rootForegroundG, sparklesG, wonderActorsG, bloomG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
     seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts, birds, motes, leaves,
   };
