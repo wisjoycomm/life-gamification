@@ -37,14 +37,14 @@ beforeEach(async () => {
 });
 
 it("round-trips every store through a JSON file onto an empty device", async () => {
-  const backup = await createBackup(memoryStorage({ "lifeos:theme": "solo-dark", "lifeos-ai-assist": "{}", other: "x" }));
-  expect(backup.local).toEqual({ "lifeos:theme": "solo-dark" });
+  const backup = await createBackup(memoryStorage({ "lifeos-garden-biome": "lake", "lifeos-ai-assist": "{}", other: "x" }));
+  expect(backup.local).toEqual({ "lifeos-garden-biome": "lake" });
   expect(backup.plan).toMatchObject({ playerName: "An", focusAxes: ["STR", "WIS", "SOUL"] });
   const file = JSON.stringify(backup);
   await wipe();
   const target = memoryStorage({ "lifeos-focus": "old" });
   await restoreBackup(parseBackup(file), target);
-  expect([...target.map]).toEqual([["lifeos:theme", "solo-dark"]]);
+  expect([...target.map]).toEqual([["lifeos-garden-biome", "lake"]]);
   expect(await createBackup(target, new Date(backup.exportedAt))).toEqual(JSON.parse(file));
   useStore.setState({ engine: null });
   await useStore.getState().load(newProfile(at));
@@ -161,7 +161,7 @@ it("disconnects the account, because the restored character can differ from the 
 
 it("puts the previous data back when a restore fails half way", async () => {
   await db.sync.put(link);
-  const local = memoryStorage({ "lifeos:theme": "solo-dark" });
+  const local = memoryStorage({ "lifeos-garden-biome": "lake" });
   const before = await createBackup(local, new Date(at));
   const incoming = structuredClone(before);
   incoming.snapshot = null;

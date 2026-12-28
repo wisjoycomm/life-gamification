@@ -1,13 +1,6 @@
 import type { Application, Graphics } from "pixi.js";
 import type { StatKey } from "../../core-engine";
 import { MAX_STAT } from "../../core-engine";
-import {
-  getOctagonSkinInfo,
-  OCTAGON_SKIN_EVENT,
-  readSavedOctagonConfig,
-  resolveValueHex,
-  type OctagonConfig,
-} from "../../config/octagon-skins";
 import { RADAR_ORDER, RADAR_RING_MAX, RADAR_RINGS, radarRadius } from "./status-data";
 
 export const OCTAGON_W = 380;
@@ -270,7 +263,6 @@ export function mountOctagonScene(
   let disposed = false;
   let state: OctagonState = { ...initial };
   let palette = readThemePalette();
-  let config: OctagonConfig = readSavedOctagonConfig();
   let displayValues = initial.axes.map((a) => a.value);
   let elapsed = 0;
   let moteAccum = 0;
@@ -392,13 +384,8 @@ export function mountOctagonScene(
       const axis = state.axes[index];
       if (!axis) return palette.accentSage;
       const val = displayValues[index] ?? axis.value;
-      const hex = resolveValueHex(val, config.skin, palette.dark, {
-        isOvercap: val > RADAR_RING_MAX + 0.02,
-        isReady: axis.isReady,
-        isLowest: axis.isLowest,
-        themeFallback: { sage: palette.sageHex, indigo: palette.indigoHex, ochre: palette.ochreHex },
-      });
-      return parseCssColor(hex, palette.accentSage);
+      if (val > RADAR_RING_MAX + 0.02 || axis.isReady) return palette.accentIndigo;
+      return axis.isLowest ? palette.accentOchre : palette.accentSage;
     }
 
     enqueuePulse = (key) => {
@@ -416,150 +403,42 @@ export function mountOctagonScene(
 
     function drawFrame() {
       const axes = state.axes;
-      const skin = getOctagonSkinInfo(config.skin);
       const points = axes.map((_, i) => octagonPoint(i, radarRadius(displayValues[i] ?? 0, OCTAGON_RING_R)));
       const axisColors = axes.map((_, i) => axisColor(i));
       const overcapCount = axes.reduce((n, _, i) => n + ((displayValues[i] ?? 0) > RADAR_RING_MAX ? 1 : 0), 0);
       const anyOvercap = overcapCount > 0;
-      const singlePrimary = skin.useThemeAccent
-        ? palette.accentSage
-        : parseCssColor(palette.dark ? skin.primaryDark : skin.primaryLight, palette.accentSage);
-      const singleSecondary = skin.useThemeAccent
-        ? palette.accentIndigo
-        : parseCssColor(palette.dark ? skin.secondaryDark : skin.secondaryLight, palette.accentIndigo);
-      const polygonColor = lerpColor(singlePrimary, singleSecondary, Math.min(1, overcapCount / 6) * (skin.byTier ? 0.55 : 0.45));
-      const fillAlpha = palette.dark ? skin.fillAlphaDark : skin.fillAlphaLight;
-      const outerFrameColor = anyOvercap ? lerpColor(palette.inkMuted, singleSecondary, 0.35) : palette.inkMuted;
+      const polygonColor = lerpColor(palette.accentSage, palette.accentIndigo, Math.min(1, overcapCount / 6) * 0.45);
+      const fillAlpha = palette.dark ? 0.12 : 0.065;
+      const outerFrameColor = anyOvercap ? lerpColor(palette.inkMuted, palette.accentIndigo, 0.35) : palette.inkMuted;
 
-      // 1. Grid Layer (4 Radar frame styles)
+      // 1. Grid Layer
       gridG.visible = !state.bare;
       gridG.clear();
       const backdropColor = lerpColor(palette.bgCard, palette.bgPaper, 0.25);
       const backdropAlpha = palette.dark ? 0.45 : 0.65;
-      if (config.radar === "circle" || config.radar === "arcane") {
-        gridG.circle(OCTAGON_CX, OCTAGON_CY, OCTAGON_RING_R).fill({ color: backdropColor, alpha: backdropAlpha });
-      } else {
-        const outerPoly = axes.flatMap((_, i) => octagonPoint(i, OCTAGON_RING_R));
-        gridG.poly(outerPoly).fill({ color: backdropColor, alpha: backdropAlpha });
-      }
-
-      if (config.radar === "circle") {
-        for (const ring of RADAR_RINGS) {
-          const r = radarRadius(ring, OCTAGON_RING_R);
-          if (ring === 0) {
-            drawDashedCircle(gridG, OCTAGON_CX, OCTAGON_CY, r, 14);
-            gridG.stroke({ width: 1, color: palette.borderHairline, alpha: 0.78 });
-          } else if (ring === RADAR_RING_MAX) {
-            gridG.circle(OCTAGON_CX, OCTAGON_CY, r).stroke({
-              width: anyOvercap ? 1.5 : 1.25,
-              color: outerFrameColor,
-              alpha: palette.dark ? 0.58 : 0.48,
-            });
-          } else {
-            gridG.circle(OCTAGON_CX, OCTAGON_CY, r).stroke({
-              width: 1,
-              color: palette.borderHairline,
-              alpha: palette.dark ? 0.5 : 0.85,
-            });
+      gridG.poly(axes.flatMap((_, i) => octagonPoint(i, OCTAGON_RING_R))).fill({ color: backdropColor, alpha: backdropAlpha });
+      for (const ring of RADAR_RINGS) {
+        const r = radarRadius(ring, OCTAGON_RING_R);
+        const ringPts = axes.map((_, i) => octagonPoint(i, r));
+        if (ring === 0) {
+          for (let i = 0; i < ringPts.length; i++) {
+            const a = ringPts[i];
+            const b = ringPts[(i + 1) % ringPts.length];
+            drawDashedLine(gridG, a[0], a[1], b[0], b[1], 2.2, 2.2);
           }
-        }
-        // 16 subtle compass ticks on outer circle
-        for (let t = 0; t < 16; t++) {
-          const a = (t * Math.PI) / 8;
-          const inner = t % 2 === 0 ? OCTAGON_RING_R - 3 : OCTAGON_RING_R - 1.5;
-          gridG.moveTo(OCTAGON_CX + Math.cos(a) * inner, OCTAGON_CY + Math.sin(a) * inner);
-          gridG.lineTo(OCTAGON_CX + Math.cos(a) * OCTAGON_RING_R, OCTAGON_CY + Math.sin(a) * OCTAGON_RING_R);
-        }
-        gridG.stroke({ width: 1, color: palette.inkMuted, alpha: 0.35 });
-      } else if (config.radar === "arcane") {
-        for (const ring of RADAR_RINGS) {
-          const r = radarRadius(ring, OCTAGON_RING_R);
-          const ringPts = axes.map((_, i) => octagonPoint(i, r));
-          if (ring === 0) {
-            drawDashedCircle(gridG, OCTAGON_CX, OCTAGON_CY, r, 12);
-            gridG.stroke({ width: 1, color: palette.borderHairline, alpha: 0.78 });
-          } else if (ring === RADAR_RING_MAX) {
-            gridG.circle(OCTAGON_CX, OCTAGON_CY, r).stroke({
-              width: anyOvercap ? 1.5 : 1.25,
-              color: outerFrameColor,
-              alpha: palette.dark ? 0.6 : 0.5,
-            });
-            gridG.circle(OCTAGON_CX, OCTAGON_CY, r + 3.5).stroke({
-              width: 0.9,
-              color: outerFrameColor,
-              alpha: palette.dark ? 0.38 : 0.3,
-            });
-          } else {
-            gridG.poly(ringPts.flat()).stroke({
-              width: 1,
-              color: palette.borderHairline,
-              alpha: palette.dark ? 0.45 : 0.78,
-            });
-          }
-        }
-        // Subtle rotated inner star watermark
-        const r4 = radarRadius(4, OCTAGON_RING_R);
-        const sq1 = [0, 2, 4, 6].flatMap((idx) => octagonPoint(idx, r4));
-        const sq2 = [1, 3, 5, 7].flatMap((idx) => octagonPoint(idx, r4));
-        gridG.poly(sq1).stroke({ width: 0.85, color: singleSecondary, alpha: palette.dark ? 0.16 : 0.11 });
-        gridG.poly(sq2).stroke({ width: 0.85, color: singleSecondary, alpha: palette.dark ? 0.16 : 0.11 });
-        for (let t = 0; t < 24; t++) {
-          const a = (t * Math.PI) / 12;
-          gridG.moveTo(OCTAGON_CX + Math.cos(a) * OCTAGON_RING_R, OCTAGON_CY + Math.sin(a) * OCTAGON_RING_R);
-          gridG.lineTo(OCTAGON_CX + Math.cos(a) * (OCTAGON_RING_R + 3.5), OCTAGON_CY + Math.sin(a) * (OCTAGON_RING_R + 3.5));
-        }
-        gridG.stroke({ width: 0.8, color: outerFrameColor, alpha: 0.32 });
-      } else if (config.radar === "minimal") {
-        // Only dashed 0.0, outer 5.0 frame, and clean spoke hash ticks at 1..4
-        const r0 = radarRadius(0, OCTAGON_RING_R);
-        const zeroPts = axes.map((_, i) => octagonPoint(i, r0));
-        for (let i = 0; i < zeroPts.length; i++) {
-          const a = zeroPts[i];
-          const b = zeroPts[(i + 1) % zeroPts.length];
-          drawDashedLine(gridG, a[0], a[1], b[0], b[1], 2.2, 2.2);
-        }
-        gridG.stroke({ width: 1, color: palette.borderHairline, alpha: 0.7 });
-        const outerPts = axes.flatMap((_, i) => octagonPoint(i, OCTAGON_RING_R));
-        gridG.poly(outerPts).stroke({
-          width: anyOvercap ? 1.5 : 1.25,
-          color: outerFrameColor,
-          alpha: palette.dark ? 0.55 : 0.45,
-        });
-        for (let i = 0; i < axes.length; i++) {
-          const angle = (i * Math.PI) / 4;
-          const nx = Math.cos(angle);
-          const ny = Math.sin(angle);
-          for (const tickRing of [1, 2, 3, 4]) {
-            const [tx, ty] = octagonPoint(i, radarRadius(tickRing, OCTAGON_RING_R));
-            gridG.moveTo(tx - nx * 2.2, ty - ny * 2.2).lineTo(tx + nx * 2.2, ty + ny * 2.2);
-          }
-        }
-        gridG.stroke({ width: 1, color: palette.inkMuted, alpha: 0.38 });
-      } else {
-        // Default "octagon"
-        for (const ring of RADAR_RINGS) {
-          const r = radarRadius(ring, OCTAGON_RING_R);
-          const ringPts = axes.map((_, i) => octagonPoint(i, r));
-          if (ring === 0) {
-            for (let i = 0; i < ringPts.length; i++) {
-              const a = ringPts[i];
-              const b = ringPts[(i + 1) % ringPts.length];
-              drawDashedLine(gridG, a[0], a[1], b[0], b[1], 2.2, 2.2);
-            }
-            gridG.stroke({ width: 1, color: palette.borderHairline, alpha: 0.75 });
-          } else if (ring === RADAR_RING_MAX) {
-            gridG.poly(ringPts.flat()).stroke({
-              width: anyOvercap ? 1.5 : 1.25,
-              color: outerFrameColor,
-              alpha: palette.dark ? 0.55 : 0.45,
-            });
-          } else {
-            gridG.poly(ringPts.flat()).stroke({
-              width: 1,
-              color: palette.borderHairline,
-              alpha: palette.dark ? 0.5 : 0.85,
-            });
-          }
+          gridG.stroke({ width: 1, color: palette.borderHairline, alpha: 0.75 });
+        } else if (ring === RADAR_RING_MAX) {
+          gridG.poly(ringPts.flat()).stroke({
+            width: anyOvercap ? 1.5 : 1.25,
+            color: outerFrameColor,
+            alpha: palette.dark ? 0.55 : 0.45,
+          });
+        } else {
+          gridG.poly(ringPts.flat()).stroke({
+            width: 1,
+            color: palette.borderHairline,
+            alpha: palette.dark ? 0.5 : 0.85,
+          });
         }
       }
 
@@ -581,14 +460,14 @@ export function mountOctagonScene(
           arcaneG.arc(OCTAGON_CX, OCTAGON_CY, arcR, start, end);
           arcaneG.stroke({
             width: 1.1,
-            color: skin.byTier ? axisColors[i] : singleSecondary,
+            color: palette.accentIndigo,
             alpha: (palette.dark ? 0.36 : 0.24) * intensity,
           });
         }
       }
 
-      // 3. Stat Polygon + Perimeter Energy Flow (4 Line styles, blended between node colors)
-      const contourPts = config.line === "smooth" ? sampleSmoothPolygon(points, 10) : points;
+      // 3. Stat Polygon + Perimeter Energy Flow (smooth, blended between node colors)
+      const contourPts = sampleSmoothPolygon(points, 10);
       const flatContour = contourPts.flat();
       polyG.clear();
       polyG.poly(flatContour).fill({ color: polygonColor, alpha: fillAlpha });
@@ -598,27 +477,12 @@ export function mountOctagonScene(
         polyG.stroke({ width: 0.9, color: axisColors[i], alpha: palette.dark ? 0.24 : 0.14 });
       }
 
-      if (config.line === "glow") {
-        strokeBlendedLoop(polyG, contourPts, axisColors, 11, palette.dark ? 0.22 : 0.12);
-        strokeBlendedLoop(polyG, contourPts, axisColors, 6, palette.dark ? 0.34 : 0.2);
-        strokeBlendedLoop(polyG, contourPts, axisColors, 2.3, 0.96);
-        polyG.poly(flatContour).stroke({ width: 0.9, color: 0xffffff, alpha: palette.dark ? 0.65 : 0.48 });
-      } else if (config.line === "double") {
-        strokeBlendedLoop(polyG, contourPts, axisColors, anyOvercap ? 6.5 : 4.2, palette.dark ? (anyOvercap ? 0.22 : 0.14) : (anyOvercap ? 0.13 : 0.08));
-        const innerEcho: [number, number][] = points.map(([px, py]) => [
-          OCTAGON_CX + (px - OCTAGON_CX) * 0.91,
-          OCTAGON_CY + (py - OCTAGON_CY) * 0.91,
-        ]);
-        strokeBlendedLoop(polyG, innerEcho, axisColors, 1, 0.48);
-        strokeBlendedLoop(polyG, contourPts, axisColors, 1.9, 0.95);
-      } else {
-        strokeBlendedLoop(polyG, contourPts, axisColors, anyOvercap ? 7 : 4.5, palette.dark ? (anyOvercap ? 0.24 : 0.14) : (anyOvercap ? 0.14 : 0.08));
-        strokeBlendedLoop(polyG, contourPts, axisColors, config.line === "smooth" ? 2.2 : 2.1, 0.95);
-      }
+      strokeBlendedLoop(polyG, contourPts, axisColors, anyOvercap ? 7 : 4.5, palette.dark ? (anyOvercap ? 0.24 : 0.14) : (anyOvercap ? 0.14 : 0.08));
+      strokeBlendedLoop(polyG, contourPts, axisColors, 2.2, 0.95);
 
       if (!reducedMotion.matches) {
-        const beadCount = anyOvercap || config.line === "glow" ? 3 : 2;
-        const speed = (anyOvercap ? 0.14 : 0.08) * (config.line === "glow" ? 1.35 : 1);
+        const beadCount = anyOvercap ? 3 : 2;
+        const speed = anyOvercap ? 0.14 : 0.08;
         for (let b = 0; b < beadCount; b++) {
           const headU = (elapsed * speed + b / beadCount) % 1;
           for (let t = 6; t >= 0; t--) {
@@ -740,31 +604,10 @@ export function mountOctagonScene(
           });
         }
 
-        if (config.node === "diamond") {
-          const r = isSelected ? 6.0 : 5.2;
-          nodesG.poly([ptX, ptY - r, ptX + r, ptY, ptX, ptY + r, ptX - r, ptY]).fill({ color: fill, alpha: 1 });
-          nodesG.poly([ptX, ptY - r, ptX + r, ptY, ptX, ptY + r, ptX - r, ptY]).stroke({ width: 1.4, color: palette.bgCard, alpha: 1 });
-          if (isOvercap) {
-            nodesG.circle(ptX, ptY, 1.4).fill({ color: 0xffffff, alpha: 0.85 });
-          }
-        } else if (config.node === "star") {
-          const r = isSelected ? 6.8 : 6.0;
-          drawStar4(nodesG, ptX, ptY, r, 2.4, Math.PI / 4);
-          nodesG.fill({ color: fill, alpha: 1 });
-          drawStar4(nodesG, ptX, ptY, r, 2.4, Math.PI / 4);
-          nodesG.stroke({ width: 1.2, color: palette.bgCard, alpha: 1 });
-          nodesG.circle(ptX, ptY, isOvercap ? 1.6 : 1.2).fill({ color: 0xffffff, alpha: 0.88 });
-        } else if (config.node === "ring") {
-          const r = isSelected ? 5.2 : 4.6;
-          nodesG.circle(ptX, ptY, r).fill({ color: palette.bgCard, alpha: 1 });
-          nodesG.circle(ptX, ptY, r).stroke({ width: 2.0, color: fill, alpha: 1 });
-          nodesG.circle(ptX, ptY, 1.7).fill({ color: fill, alpha: 1 });
-        } else {
-          nodesG.circle(ptX, ptY, isSelected ? 4.8 : 4.2).fill({ color: fill, alpha: 1 });
-          nodesG.circle(ptX, ptY, isSelected ? 4.8 : 4.2).stroke({ width: 1.5, color: palette.bgCard, alpha: 1 });
-          if (isOvercap) {
-            nodesG.circle(ptX - 1.1, ptY - 1.1, 1.3).fill({ color: 0xffffff, alpha: 0.82 });
-          }
+        nodesG.circle(ptX, ptY, isSelected ? 4.8 : 4.2).fill({ color: fill, alpha: 1 });
+        nodesG.circle(ptX, ptY, isSelected ? 4.8 : 4.2).stroke({ width: 1.5, color: palette.bgCard, alpha: 1 });
+        if (isOvercap) {
+          nodesG.circle(ptX - 1.1, ptY - 1.1, 1.3).fill({ color: 0xffffff, alpha: 0.82 });
         }
       }
     }
@@ -844,21 +687,6 @@ export function mountOctagonScene(
     });
     resizeObserver.observe(host);
 
-    const themeObserver = new MutationObserver(() => {
-      palette = readThemePalette();
-      drawFrame();
-      if (reducedMotion.matches) app.render();
-    });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
-    const onSkinChange = () => {
-      config = readSavedOctagonConfig();
-      drawFrame();
-      if (reducedMotion.matches) app.render();
-    };
-    window.addEventListener(OCTAGON_SKIN_EVENT, onSkinChange);
-    window.addEventListener("storage", onSkinChange);
-
     const onVisibility = () => {
       if (reducedMotion.matches) {
         drawFrame();
@@ -880,9 +708,6 @@ export function mountOctagonScene(
       enqueuePulse = null;
       if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       resizeObserver.disconnect();
-      themeObserver.disconnect();
-      window.removeEventListener(OCTAGON_SKIN_EVENT, onSkinChange);
-      window.removeEventListener("storage", onSkinChange);
       document.removeEventListener("visibilitychange", onVisibility);
       if (!reducedMotion.matches) app.ticker.remove(tick);
       app.destroy({ removeView: true }, { children: true });

@@ -1,5 +1,3 @@
-import { OCTAGON_CONFIG_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY } from "../config/octagon-skins";
-import { THEME_STORAGE_KEY } from "../config/themes";
 import { MAX_STAT, STAT_KEYS, TEMPO_MODES, type StatKey } from "../core-engine";
 import { isActivity } from "../core-engine/activities";
 import { focusXp, type Intent } from "../core-engine/intents";
@@ -14,7 +12,7 @@ import { db } from "./store";
 const FOCUS_KEY = "lifeos-focus";
 /** Only these browser settings travel with a backup. The language, dev switches and the AI endpoint stay on the device. */
 const LOCAL_KEYS = [
-  FOCUS_KEY, THEME_STORAGE_KEY, OCTAGON_SKIN_STORAGE_KEY, OCTAGON_CONFIG_STORAGE_KEY, "lifeos-garden-biome",
+  FOCUS_KEY, "lifeos-garden-biome",
 ];
 export const backupMaxBytes = 50 * 1024 * 1024;
 

@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
-import { readSavedTheme, setTheme } from "../../config/themes";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
 import { cheatDayStatus, usePlanStore } from "../../store/plan";
@@ -99,7 +98,6 @@ function Shell() {
   const main = useRef<HTMLElement>(null);
   const previous = useRef(view);
   useEffect(() => {
-    setTheme(readSavedTheme());
     let mounted = true;
     if (!useStore.getState().engine) void load(blankProfile).catch(() => { if (mounted) setUnavailable(true); });
     return () => { mounted = false; };

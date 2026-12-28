@@ -65,11 +65,11 @@ React never owns a PixiJS `Ticker` or sprite tree. Communication uses a typed **
 - Single transparent `<canvas>` (`pointer-events: none`, `z-index` above UI) mounted once in `AppShell`.
 - Renders object-pooled paper confetti, ink sparks, floating `+XP` labels, and Wax Seal level-up stamps.
 - **Auto-Sleep Ticker:** Stops `app.ticker` whenever active particle count hits `0` (`0%` idle CPU/battery on mobile PWA).
-- **Theme Sync:** Reads active CSS custom properties (`--accent-sage`, `--accent-ochre`, `--ink-primary`) from `document.documentElement` whenever theme switches.
+- **Colors:** Reads active CSS custom properties (`--accent-sage`, `--accent-ochre`, `--ink-primary`) from `document.documentElement`.
 
 ### Layer 2 — Lazy-Loaded Stages & Roblox-Style Game Hub
 Loaded via `dynamic import()` only when opening `Status`, `Focus`, or `Hub`:
-1. **Status Octagon Stage (`web/src/ui/status/OctagonStage.tsx`, `octagon-renderer.ts`, `web/src/config/octagon-skins.ts`):** PixiJS v8 animated 8-axis radar with SVG fallback, 5 customizable skins (`tier-rpg`, `paper-ink`, `astral-gold`, `cyber-neon`, `sakura-bloom`), selectable radar/line/node styles, and `-1.0..5.0` framing with `5.1–6.0` breakout piercing.
+1. **Status Octagon Stage (`web/src/ui/status/OctagonStage.tsx`, `octagon-renderer.ts`):** PixiJS v8 animated 8-axis radar with SVG fallback, in the colors of the palette, and `-1.0..5.0` framing with `5.1–6.0` breakout piercing.
 2. **Painterly 2.5D Living Focus Garden (`web/src/ui/focus/`):**
    - Procedural trees (`garden-pcg.ts`): 5 species (`oak`, `blossom`, `fruit`, `willow`, `pine`), 5 biomes (`hills`, `lake`, `zen`, `cliff`, `beach`), 6 rare mutations (`18%` chance: `twin_trunks`, `windswept`, `twisted_spiral`, `lantern_canopy`, `heart_arch`, `ancient_banyan`), and 6 animated tree wonders (`12%` chance: `bird_nest`, `fairy_house`, `fairy_lanterns`, `glow_mushrooms`, `wind_chime`, `owl_hollow`, driven by `wonder-loops.ts`).
    - One way to draw a tree, wherever it is shown. `tree-crown.ts` decides where branches end, where leaves gather and how far each has grown at an age from 0 to 1; `leaf-stamps.ts` paints the leaves; `tree-art.ts` draws a tree of any age, also a withered one, into layers. The garden moves these layers (`garden-tree.ts`, `garden-motion.ts`), and `tree-still.ts` makes a still picture of them for the forest behind, the shape of the tree to come, the collection and the dev catalog.

@@ -15,18 +15,6 @@
 }
 .focus-header h1 { font: 700 21px/28px var(--font-display); }
 .focus-header-actions { display: flex; align-items: center; gap: 6px; }
-.focus-skin-link {
-  position: relative;
-  padding: 6px 9px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 14px;
-  background: var(--bg-well);
-  color: var(--ink-primary);
-  font: 700 10px/12px var(--font-metrics);
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.focus-skin-link::after { position: absolute; inset: -8px -4px; content: ""; }
 .focus-live, .focus-badges > * {
   border: 1px solid var(--accent-sage-border);
   border-radius: 14px;
@@ -101,10 +89,9 @@
 .focus-sr button { padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--bg-well); color: var(--ink-primary); font: 600 12px/1.2 var(--font-body); }
 .focus-sr button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-card); }
 .focus-sr button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
-.focus-hill { fill: color-mix(in srgb, var(--bg-well) 55%, #cfc8ad); stroke: var(--border-hairline); }
-.focus-aura { fill: var(--bg-paper); stroke: var(--border-hairline); stroke-width: 1.5; }
-:root:not([data-theme]) .focus-hill, :root[data-theme="warm-paper"] .focus-hill { fill: #e4dec9; stroke: #d5cdba; }
-:root:not([data-theme]) .focus-aura, :root[data-theme="warm-paper"] .focus-aura { stroke: #d6cfc2; }
+
+.focus-hill { fill: #e4dec9; stroke: #d5cdba; }
+.focus-aura { fill: var(--bg-paper); stroke: #d6cfc2; stroke-width: 1.5; }
 .focus-trunk { fill: var(--ink-secondary); }
 .focus-leaves { stroke: var(--accent-sage); }
 .focus-crown { fill: var(--accent-sage); stroke: var(--ink-primary); }

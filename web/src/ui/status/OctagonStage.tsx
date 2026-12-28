@@ -1,15 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type KeyboardEvent, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { useLang } from "../../config/language";
-import {
-  defaultOctagonConfig,
-  getOctagonSkinInfo,
-  OCTAGON_SKIN_EVENT,
-  readSavedOctagonConfig,
-  resolveValueHex,
-} from "../../config/octagon-skins";
-import { defaultTheme, getActiveTheme, themeCatalog } from "../../config/themes";
 import { MAX_STAT, type CombatStats, type StatEntry, type StatKey } from "../../core-engine";
 import { ButtonLink } from "../primitives";
 import {
@@ -104,24 +96,6 @@ function FallbackSvg({
   );
 }
 
-function subscribeOctagonSkin(callback: () => void) {
-  window.addEventListener(OCTAGON_SKIN_EVENT, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(OCTAGON_SKIN_EVENT, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-function subscribeTheme(callback: () => void) {
-  window.addEventListener("lifeos:theme-change", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("lifeos:theme-change", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
 /** Draws the octagon in the returned element. `unavailable`: there is no WebGL here. */
 function useOctagonScene(state: OctagonState) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -173,12 +147,6 @@ export function OctagonStage({ axes, lowest, ready, combat }: Props) {
   const lang = useLang();
   const t = text[lang];
   const [selectedKey, setSelectedKey] = useState<StatKey | null>(null);
-  const octagonConfig = useSyncExternalStore(subscribeOctagonSkin, readSavedOctagonConfig, () => defaultOctagonConfig);
-  const skinId = octagonConfig.skin;
-  const activeTheme = useSyncExternalStore(subscribeTheme, getActiveTheme, () => defaultTheme);
-  const isDark = themeCatalog.find((item) => item.id === activeTheme)?.mode === "dark";
-  const skinInfo = getOctagonSkinInfo(skinId);
-
   const byKey = new Map(axes.map((axis) => [axis.key, axis]));
   const ordered = RADAR_ORDER.map((key) => byKey.get(key)!);
 
@@ -235,13 +203,9 @@ export function OctagonStage({ axes, lowest, ready, combat }: Props) {
   const selectedAxis = selectedKey ? byKey.get(selectedKey) : undefined;
   const selectedDetails = selectedKey ? STAT_DETAILS[selectedKey] : undefined;
   const isSelectedReady = selectedAxis ? ready.includes(selectedAxis) : false;
-  const selectedColor = selectedAxis
-    ? resolveValueHex(selectedAxis.value, skinId, isDark, {
-      isOvercap: selectedAxis.value > RADAR_RING_MAX,
-      isReady: isSelectedReady,
-      isLowest: selectedAxis === lowest,
-    })
-    : undefined;
+  const selectedColor = !selectedAxis ? undefined
+    : selectedAxis.value > RADAR_RING_MAX || isSelectedReady ? "var(--accent-indigo)"
+      : selectedAxis === lowest ? "var(--accent-ochre)" : "var(--accent-sage)";
   const selectedBadge = !selectedAxis
     ? null
     : selectedAxis.value >= MAX_STAT
@@ -273,13 +237,8 @@ export function OctagonStage({ axes, lowest, ready, combat }: Props) {
             const isPeak = axis.value >= MAX_STAT;
             const isReady = ready.includes(axis);
             const isSelected = selectedKey === axis.key;
-            const customAccent = skinInfo.byTier
-              ? resolveValueHex(axis.value, skinId, isDark)
-              : !skinInfo.useThemeAccent && (isOvercap || isReady || isSelected)
-                ? resolveValueHex(axis.value, skinId, isDark, { isOvercap, isReady, isLowest: axis === lowest })
-                : undefined;
             const cls = [
-              !customAccent && (isOvercap ? "radar-overcap" : isReady ? "radar-ready" : axis === lowest ? "radar-low" : ""),
+              isOvercap ? "radar-overcap" : isReady ? "radar-ready" : axis === lowest ? "radar-low" : "",
               isSelected ? "radar-label-selected" : "",
             ].filter(Boolean).join(" ") || undefined;
 
@@ -287,7 +246,6 @@ export function OctagonStage({ axes, lowest, ready, combat }: Props) {
               <g
                 key={axis.key}
                 className={cls}
-                style={customAccent ? ({ "--radar-accent": customAccent } as CSSProperties) : undefined}
                 role="button"
                 tabIndex={0}
                 aria-pressed={isSelected}

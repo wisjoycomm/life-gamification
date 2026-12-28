@@ -2,19 +2,6 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
-import {
-  applyOctagonConfig,
-  applyOctagonSkin,
-  defaultOctagonConfig,
-  lineStyleCatalog,
-  nodeStyleCatalog,
-  OCTAGON_SKIN_EVENT,
-  octagonSkinCatalog,
-  radarStyleCatalog,
-  readSavedOctagonConfig,
-  VALUE_TIERS,
-} from "../../config/octagon-skins";
-import { applyTheme, defaultTheme, getActiveTheme, themeCatalog } from "../../config/themes";
 import { isCheatEnabled, setCheatEnabled } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
@@ -25,15 +12,6 @@ import { LanguageSwitch } from "./language-switch";
 import { ReminderPanel } from "./reminder-panel";
 import "./settings.css";
 
-function subscribeTheme(callback: () => void) {
-  window.addEventListener("lifeos:theme-change", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("lifeos:theme-change", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
 function subscribeCheat(callback: () => void) {
   window.addEventListener("lifeos:cheat-change", callback);
   window.addEventListener("storage", callback);
@@ -43,29 +21,12 @@ function subscribeCheat(callback: () => void) {
   };
 }
 
-function subscribeOctagonSkin(callback: () => void) {
-  window.addEventListener(OCTAGON_SKIN_EVENT, callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener(OCTAGON_SKIN_EVENT, callback);
-    window.removeEventListener("storage", callback);
-  };
-}
-
-type SettingsGroup = "themes" | "octagon" | "vault" | "data" | "account" | "reminder" | "ai" | "dev";
+type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 
 const text = {
   en: {
-    screen: "Skins and Settings", title: "Settings", subtitle: "Skins, Vault, backup, account, reminder & AI", back: "Back", tabs: "Settings groups",
-    groups: { themes: "Themes", octagon: "Octagon", vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
-    appSkins: "App skins", light: "light", dark: "dark", active: "Active \u2713", apply: "Apply",
-    preview: "Preview & Navigation", themeHint: "Focus Garden and the Status Octagon adapt immediately to every theme.",
-    previewFocus: "Preview in Focus Garden", backToStatus: "Back to Garden",
-    octagonSkins: "Octagon skins", byPoint: "By Point", mono: "Mono",
-    customize: "Customize Radar, Line & Node",
-    radar: "Radar Frame", radarStyle: "Radar frame style", line: "Line Style", lineStyle: "Polygon line style", node: "Node Shape", nodeStyle: "Vertex node shape",
-    tiers: "Point Tier Colors (0.0 \u2013 6.0)",
-    octagonPreview: "Octagon Preview", octagonHint: "Each skin updates the PixiJS Octagon fill, perimeter glow, and breakout star flares live.", previewStatus: "See it in SOUL",
+    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", back: "Back", tabs: "Settings groups",
+    groups: { vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
     vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
     vaultStatus: {
       loading: "Loading", off: "Off \u00b7 No Password", setup: "Setup In Progress", notSetUp: "On \u00b7 Not Set Up",
@@ -80,16 +41,8 @@ const text = {
     vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
   },
   vi: {
-    screen: "Giao diện và Cài đặt", title: "Cài đặt", subtitle: "Giao diện, kho, sao lưu, tài khoản, nhắc việc & AI", back: "Quay lại", tabs: "Nhóm cài đặt",
-    groups: { themes: "Giao diện", octagon: "Bát giác", vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
-    appSkins: "Giao diện của app", light: "sáng", dark: "tối", active: "Đang dùng \u2713", apply: "Áp dụng",
-    preview: "Xem thử", themeHint: "Focus Garden và Bát giác ở Trạng thái đổi màu ngay theo giao diện.",
-    previewFocus: "Xem trong Focus Garden", backToStatus: "Về Vườn",
-    octagonSkins: "Kiểu Bát giác", byPoint: "Theo điểm", mono: "Một màu",
-    customize: "Tùy chỉnh khung, nét & đỉnh",
-    radar: "Khung radar", radarStyle: "Kiểu khung radar", line: "Kiểu nét", lineStyle: "Kiểu nét đa giác", node: "Hình đỉnh", nodeStyle: "Hình dạng ở các đỉnh",
-    tiers: "Màu theo bậc điểm (0.0 \u2013 6.0)",
-    octagonPreview: "Xem thử Bát giác", octagonHint: "Mỗi kiểu đổi ngay màu nền, viền sáng và tia sao bứt phá của Bát giác.", previewStatus: "Xem ở SOUL",
+    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", back: "Quay lại", tabs: "Nhóm cài đặt",
+    groups: { vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
     vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
     vaultStatus: {
       loading: "Đang tải", off: "Tắt \u00b7 Không mật khẩu", setup: "Đang thiết lập", notSetUp: "Bật \u00b7 Chưa thiết lập",
@@ -105,22 +58,18 @@ const text = {
   },
 };
 
-export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) {
+export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
   const lang = useLang();
   const t = text[lang];
-  const active = useSyncExternalStore(subscribeTheme, getActiveTheme, () => defaultTheme);
-  const octagonConfig = useSyncExternalStore(subscribeOctagonSkin, readSavedOctagonConfig, () => defaultOctagonConfig);
-  const activeOctagon = octagonConfig.skin;
   const cheatOn = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
   const vault = useVault();
   const [group, setGroup] = useState(start);
   const [vaultBusy, setVaultBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [vaultError, setVaultError] = useState<"enable" | "disable">();
-  const isDarkTheme = themeCatalog.find((skin) => skin.id === active)?.mode === "dark";
   const groups: readonly SettingsGroup[] = process.env.NODE_ENV === "development"
-    ? ["themes", "octagon", "vault", "data", "account", "reminder", "ai", "dev"]
-    : ["themes", "octagon", "vault", "data", "account", "reminder", "ai"];
+    ? ["data", "account", "vault", "reminder", "ai", "dev"]
+    : ["data", "account", "vault", "reminder", "ai"];
 
   async function handleEnableVault() {
     if (!vault || vaultBusy) return;
@@ -198,162 +147,6 @@ export function SettingsScreen({ start = "themes" }: { start?: SettingsGroup }) 
         id={`settings-panel-${group}`}
         aria-labelledby={`settings-tab-${group}`}
       >
-        {group === "themes" && (
-          <>
-            <div className="settings-skins" role="group" aria-label={t.appSkins}>
-              {themeCatalog.map((skin) => {
-                const selected = active === skin.id;
-                return (
-                  <button
-                    key={skin.id}
-                    type="button"
-                    className="skin-card"
-                    aria-pressed={selected}
-                    onClick={() => applyTheme(skin.id)}
-                  >
-                    <span className="skin-preview" style={{ backgroundColor: skin.swatches[0] }} aria-hidden="true">
-                      <span className="skin-preview-card" style={{ backgroundColor: skin.swatches[1], borderColor: skin.swatches[3] }}>
-                        <span className="skin-dot" style={{ backgroundColor: skin.swatches[2] }} />
-                        <span className="skin-bar" style={{ backgroundColor: skin.swatches[3] }} />
-                      </span>
-                      <span className="skin-mode" style={{ color: skin.swatches[2] }}>{t[skin.mode]}</span>
-                    </span>
-                    <strong className="skin-name">{skin.name[lang]}</strong>
-                    <span className="skin-sub">{skin.subtitle[lang]}</span>
-                    <span className={selected ? "paper-pill paper-sage skin-status" : "paper-pill skin-status"}>
-                      {selected ? t.active : t.apply}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <Card className="paper-flow settings-links">
-              <h2 className="paper-kicker">{t.preview}</h2>
-              <p className="paper-meta">{t.themeHint}</p>
-              <div className="paper-actions">
-                <ButtonLink href="#focus">{t.previewFocus} &rarr;</ButtonLink>
-                <ButtonLink href="#focus" className="paper-secondary">{t.backToStatus}</ButtonLink>
-              </div>
-            </Card>
-          </>
-        )}
-
-        {group === "octagon" && (
-          <>
-            <div className="settings-skins" role="group" aria-label={t.octagonSkins}>
-              {octagonSkinCatalog.map((skin) => {
-                const selected = activeOctagon === skin.id;
-                return (
-                  <button
-                    key={skin.id}
-                    type="button"
-                    className="skin-card"
-                    aria-pressed={selected}
-                    onClick={() => applyOctagonSkin(skin.id)}
-                  >
-                    <span className="octagon-preview" aria-hidden="true">
-                      <span className="octagon-preview-swatches">
-                        {skin.swatches.map((hex, idx) => (
-                          <span key={idx} className="octagon-swatch" style={{ backgroundColor: hex }} />
-                        ))}
-                      </span>
-                      <span className="skin-mode">{skin.byTier ? t.byPoint : t.mono}</span>
-                    </span>
-                    <strong className="skin-name">{skin.name[lang]}</strong>
-                    <span className="skin-sub">{skin.subtitle[lang]} &middot; {[
-                      radarStyleCatalog.find(({ id }) => id === skin.radar),
-                      lineStyleCatalog.find(({ id }) => id === skin.line),
-                      nodeStyleCatalog.find(({ id }) => id === skin.node),
-                    ].map((style) => style?.label[lang].toLowerCase()).join(" / ")}</span>
-                    <span className={selected ? "paper-pill paper-sage skin-status" : "paper-pill skin-status"}>
-                      {selected ? t.active : t.apply}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-
-            <Card className="paper-flow octagon-customizer">
-              <h2 className="paper-kicker">{t.customize}</h2>
-              <div className="octagon-option-row">
-                <span className="octagon-option-label">{t.radar}</span>
-                <div className="octagon-option-pills" role="group" aria-label={t.radarStyle}>
-                  {radarStyleCatalog.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="octagon-pill-btn"
-                      aria-pressed={octagonConfig.radar === opt.id}
-                      onClick={() => applyOctagonConfig({ radar: opt.id })}
-                    >
-                      {opt.label[lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="octagon-option-row">
-                <span className="octagon-option-label">{t.line}</span>
-                <div className="octagon-option-pills" role="group" aria-label={t.lineStyle}>
-                  {lineStyleCatalog.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="octagon-pill-btn"
-                      aria-pressed={octagonConfig.line === opt.id}
-                      onClick={() => applyOctagonConfig({ line: opt.id })}
-                    >
-                      {opt.label[lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="octagon-option-row">
-                <span className="octagon-option-label">{t.node}</span>
-                <div className="octagon-option-pills" role="group" aria-label={t.nodeStyle}>
-                  {nodeStyleCatalog.map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      className="octagon-pill-btn"
-                      aria-pressed={octagonConfig.node === opt.id}
-                      onClick={() => applyOctagonConfig({ node: opt.id })}
-                    >
-                      {opt.label[lang]}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            </Card>
-
-            {activeOctagon === "tier-rpg" && (
-              <Card className="paper-flow octagon-legend-card">
-                <h2 className="paper-kicker">{t.tiers}</h2>
-                <div className="octagon-legend">
-                  {VALUE_TIERS.map((tier) => {
-                    const color = isDarkTheme ? tier.dark : tier.light;
-                    return (
-                      <span key={tier.id} className="octagon-legend-chip">
-                        <span className="octagon-legend-dot" style={{ backgroundColor: color }} aria-hidden="true" />
-                        <strong>{tier.range}</strong>
-                        <span>{tier.label[lang]}</span>
-                      </span>
-                    );
-                  })}
-                </div>
-              </Card>
-            )}
-
-            <Card className="paper-flow settings-links">
-              <h2 className="paper-kicker">{t.octagonPreview}</h2>
-              <p className="paper-meta">{t.octagonHint}</p>
-              <div className="paper-actions">
-                <ButtonLink href="#soul">{t.previewStatus} &rarr;</ButtonLink>
-              </div>
-            </Card>
-          </>
-        )}
-
         {group === "vault" && (
           <Card className="paper-flow settings-vault">
             <div className="paper-row">

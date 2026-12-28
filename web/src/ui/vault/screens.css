@@ -75,7 +75,7 @@
   .paper-dream-check.done { background: var(--accent-sage); border-color: var(--accent-sage); }
   .paper-dream-done { color: var(--accent-sage); }
   .paper-cooling { background: color-mix(in srgb, var(--accent-ochre-bg) 35%, var(--bg-card)); }
-  :root:not([data-theme]) .paper-cooling, :root[data-theme="warm-paper"] .paper-cooling { background: #fffdf7; }
+  .paper-cooling { background: #fffdf7; }
   .paper-cooling .paper-meta, .paper-cooling .ui-stat { color: var(--accent-ochre); }
   .paper-identity { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; }
   .paper-identity > form { grid-column: 1 / -1; }

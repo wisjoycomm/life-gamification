@@ -1,7 +1,7 @@
 import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { StatKey } from "../../core-engine";
 import type { Lang } from "../../core-engine/text";
-import { clamp, readThemePalette } from "./garden-palette";
+import { clamp, PALETTE } from "./garden-palette";
 import { computeCelestial, GARDEN_BIOMES, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
@@ -99,7 +99,7 @@ export function startingValues(state: GardenState) {
   const visualM = targetMaturity(state), sampledHour = currentHour(state);
   return {
     state,
-    palette: readThemePalette(),
+    palette: PALETTE,
     cachedTreeKey: "",
     cachedTree: generateProceduralTree(state.seed, { species: state.species, variantIndex: state.variantIndex }),
     cachedMeadow: generateMeadowLayout(state.seed),

@@ -10,7 +10,7 @@ import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
 
-/** Motes, leaves, birds and the butterfly in the colors of the theme. */
+/** Motes, leaves, birds and the butterfly in the colors of the palette. */
 export function drawParticlesStyle(garden: Garden) {
   const { motes, leaves, butterflyG, birds } = garden;
   const p = garden.palette;

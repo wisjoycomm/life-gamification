@@ -38,7 +38,7 @@ const GardenStage = lazy(() => import("./GardenStage"));
 const text = {
   en: {
     minutes: (count: number) => `${count}m`,
-    skins: "Skins", live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
+    live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
     collection: (count: number) => count > 0 ? `Collection \u00b7 ${count} ${count === 1 ? "tree" : "trees"}` : "Collection",
     lock: "Strict Lock", lockHint: "The tree withers after more than 25 seconds away.", zenHint: "Tap garden \u00b7 Zen Mode",
     quit: "Quit", breeze: "Toggle breeze", wind: "Wind", muted: "Muted",
@@ -66,7 +66,7 @@ const text = {
   },
   vi: {
     minutes: (count: number) => `${count} phút`,
-    skins: "Giao diện", live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
+    live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
     collection: (count: number) => count > 0 ? `Bộ sưu tập \u00b7 ${count} cây` : "Bộ sưu tập",
     lock: "Khóa chặt", lockHint: "Cây sẽ héo nếu bạn rời đi quá 25 giây.", zenHint: "Chạm vào vườn \u00b7 Chế độ Zen",
     quit: "Thoát", breeze: "Bật hoặc tắt tiếng gió", wind: "Tiếng gió", muted: "Im lặng",
@@ -298,7 +298,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       <header className="focus-header">
         <h1>Focus Garden</h1>
         <div className="focus-header-actions">
-          <a className="focus-skin-link" href="#settings">{t.skins}</a>
           <a className="focus-live" href="#friends" data-empty={online === 0 || undefined}>{t.live(online)}</a>
         </div>
       </header>

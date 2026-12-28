@@ -35,8 +35,7 @@ life-gamification/
 │       ├── pixi-engine/          # Event Bus + Layer 1 Auto-Sleep FX Overlay
 │       ├── game-hub/             # Roblox-style Game Hub SDK & sandboxed iframe bridge
 │       ├── games/                # Native PixiJS game cartridges (e.g., ink-dungeon)
-│       ├── config/themes/        # 6 CSS-variable app skins (Warm Paper default)
-│       ├── config/octagon-skins.ts # 5 Octagon radar skins & radar/line/node presets
+│       ├── config/themes/        # The one palette of the app and its fonts
 │       ├── config/language.ts    # English or Vietnamese: which one is on, and the switch
 │       └── ui/                   # AppShell, S1–S10, D1–D2, Focus Garden PCG/shaders, tree collection & Dev sandbox
 ├── server/                       # Go 1.27 API + WebSocket Realtime + Dual DB (SQLite/Postgres)

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useRef, useState, type ComponentType } from "react";
 import { useLang } from "../../config/language";
-import { defaultTheme } from "../../config/themes";
 import { settle as closeDays } from "../../core-engine";
 import { buildSnapshot, completeRun, startRun, type GameHostSnapshot, type GameRunResult } from "../../game-hub";
 import { entryMana, gameId } from "../../games/ink-dungeon/rules";
@@ -28,7 +27,7 @@ async function loadPlayer(): Promise<Player> {
   const { profile } = closeDays(readState(state).base, new Date().toISOString());
   const { profile: { shards } = {}, skills } = state;
   return {
-    snapshot: buildSnapshot(profile, { shards: number(shards) ? shards : 0, themeId: defaultTheme, runToken: "" }),
+    snapshot: buildSnapshot(profile, { shards: number(shards) ? shards : 0, themeId: "warm-paper", runToken: "" }),
     tickets: profile.hubTickets,
     skills: Array.isArray(skills) ? skills.filter(skill => typeof skill?.name === "string" && number(skill.mastery)) : [],
   };
@@ -142,7 +141,7 @@ export default function GameHub() {
       const startedAt = performance.now();
       const ticket = player.tickets > 0;
       const snapshot = { ...player.snapshot, runToken, mana: player.snapshot.mana - (ticket ? 0 : entryMana),
-        themeId: document.documentElement.dataset.theme ?? defaultTheme };
+        themeId: "warm-paper" };
       setPlayer({ ...player, tickets: player.tickets - Number(ticket), snapshot: { ...snapshot, runToken: "" } });
       setRun({ Cartridge, snapshot, startedAt });
       void sync(true); // The server took the ticket or the Mana.
@@ -177,7 +176,7 @@ export default function GameHub() {
     }
   }
 
-  const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? blankProfile, { shards: 0, themeId: defaultTheme, runToken: "" });
+  const displaySnapshot = player?.snapshot ?? buildSnapshot(engine?.profile ?? blankProfile, { shards: 0, themeId: "warm-paper", runToken: "" });
   const monthly = engine && buildChronicle(engine, "Monthly", new Date(), lang);
   const combat = displaySnapshot.combatStats;
   const mana = `${displaySnapshot.mana} Mana`;

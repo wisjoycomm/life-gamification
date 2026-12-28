@@ -23,7 +23,7 @@ export interface StatEntry {
 
 export type TempoMode = 'normal' | 'sprint' | 'recovery';
 export type DifficultyMode = 'casual' | 'hardcore';
-export type ThemeId = 'warm-paper' | 'minimal-white' | 'sakura-parchment' | 'forest-moss' | 'tarot-arcana' | 'solo-dark';
+export type ThemeId = string;  // The app has one look: it sends 'warm-paper'
 
 export interface ComebackPact {
   active: boolean;

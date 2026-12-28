@@ -15,7 +15,7 @@ import {
   swayForestAndGrass,
   swayTree,
 } from "./garden-motion";
-import { clamp, PALETTES, readThemePalette } from "./garden-palette";
+import { clamp } from "./garden-palette";
 import { COLOR_SHOWS, computeCelestial, computeMoonPhase, generateMeadowLayout, generateProceduralTree, type CelestialState } from "./garden-pcg";
 import {
   buildLayers,
@@ -149,12 +149,6 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     });
     resizeObserver.observe(host);
 
-    const themeObserver = new MutationObserver(() => {
-      mounted.lastDrawnStateKey = "";
-      mounted.redraw();
-    });
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
-
     const onVisibility = () => {
       if (!document.hidden) mounted.sampledHour = currentHour(mounted.state);
       if (document.hidden) app.ticker.stop();
@@ -171,7 +165,6 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     cleanUp = () => {
       if (resizeRaf) window.cancelAnimationFrame(resizeRaf);
       resizeObserver.disconnect();
-      themeObserver.disconnect();
       document.removeEventListener("visibilitychange", onVisibility);
       app.ticker.remove(tick);
       for (const picture of mounted.forestPictures.values()) picture.destroy(true);
@@ -273,15 +266,12 @@ function drawSkyAndBackdrop(garden: Garden, celestial: CelestialState) {
 /** Draws the parts that stand still, and only when something about them has changed. */
 function syncStaticAndState(garden: Garden) {
   ensurePCGForSeed(garden);
-  const nextPalette = readThemePalette();
-  const themeTag = nextPalette === PALETTES.warm ? "w" : nextPalette === PALETTES.minimal ? "m" : nextPalette === PALETTES.sakura ? "k" : nextPalette === PALETTES.forest ? "f" : nextPalette === PALETTES.tarot ? "t" : "s";
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
   const biome = garden.state.biome ?? "hills";
-  const stateKey = `${garden.state.lang}|${themeTag}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}`;
+  const stateKey = `${garden.state.lang}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
-    garden.palette = nextPalette;
     if (garden.lastWindActive !== Boolean(garden.state.windActive)) {
       const turnedOn = !garden.lastWindActive && Boolean(garden.state.windActive);
       garden.lastWindActive = Boolean(garden.state.windActive);

@@ -106,10 +106,8 @@
 .plan-quest:first-child { border-radius: 15px 15px 0 0; }
 .plan-quest[data-done="true"]:not([data-quest="run"]) { background: color-mix(in srgb, var(--accent-sage-bg) 40%, var(--bg-card)); }
 .plan-quest[data-quest="friend"][data-done="false"] { background: color-mix(in srgb, var(--accent-ochre-bg) 25%, var(--bg-card)); }
-:root:not([data-theme]) .plan-quest[data-done="true"]:not([data-quest="run"]),
-:root[data-theme="warm-paper"] .plan-quest[data-done="true"]:not([data-quest="run"]) { background: #f6fbf8; }
-:root:not([data-theme]) .plan-quest[data-quest="friend"][data-done="false"],
-:root[data-theme="warm-paper"] .plan-quest[data-quest="friend"][data-done="false"] { background: #fffdf7; }
+.plan-quest[data-done="true"]:not([data-quest="run"]) { background: #f6fbf8; }
+.plan-quest[data-quest="friend"][data-done="false"] { background: #fffdf7; }
 .plan-quest[data-done="true"], .plan-quest[data-quest="run"] {
   --plan-pill-bg: var(--accent-sage-bg);
   --plan-pill-border: var(--accent-sage-border);

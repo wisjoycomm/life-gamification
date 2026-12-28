@@ -65,11 +65,9 @@ export function mountPaperFxOverlay(host: HTMLElement): () => void {
     const pools: Record<Kind, Particle[]> = { confetti: [], spark: [], xp: [], seal: [] };
     const allocated = { confetti: 0, spark: 0, xp: 0, seal: 0 };
     const root = document.documentElement;
-    let theme: string | undefined;
-    let colors = readColors();
+    const colors = readColors();
 
     function readColors() {
-      theme = root.dataset.theme;
       const css = getComputedStyle(root);
       const sage = css.getPropertyValue("--accent-sage").trim() || "#2d6a4f";
       const ochre = css.getPropertyValue("--accent-ochre").trim() || "#b45309";
@@ -81,7 +79,6 @@ export function mountPaperFxOverlay(host: HTMLElement): () => void {
       if (motion.matches) return;
       if (!active.length) {
         resize();
-        colors = readColors();
       }
       for (let i = 0; i < count; i++) {
         let particle = pools[kind].pop();
@@ -133,8 +130,6 @@ export function mountPaperFxOverlay(host: HTMLElement): () => void {
     }
 
     function update(ticker: Ticker) {
-      const themeChanged = theme !== root.dataset.theme;
-      if (themeChanged) colors = readColors();
       const seconds = ticker.elapsedMS / 1000;
       for (let i = active.length - 1; i >= 0; i--) {
         const p = active[i];
@@ -152,7 +147,6 @@ export function mountPaperFxOverlay(host: HTMLElement): () => void {
         }
         if (p.kind === "seal") p.view.scale.set(Math.max(1, 1.25 - progress * 2));
         p.view.alpha = Math.min(1, (1 - progress) * 3);
-        if (themeChanged) p.tinted.tint = colors[p.kind];
       }
       if (!active.length) app.ticker.stop(); // Pixi still renders this final, empty frame.
     }
