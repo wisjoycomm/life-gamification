@@ -203,11 +203,11 @@ function fitScene(garden: Garden) {
     const scale = Math.max(w / 490, Math.min((h * 0.78) / top, (w * 0.46) / reach));
     scene.scale.set(scale);
     scene.position.set(w / 2 - HERO_X * scale, h * 0.86 - HERO_Y * scale);
-  } else if (garden.state.zenMode) {
+  } else if (garden.state.zenMode || garden.state.fill) {
     const minWidthCover = w / 420;
     const scale = Math.max(minWidthCover, w < h ? (w / W) * 1.12 : Math.min((h * 0.72) / H, w / W));
     scene.scale.set(scale);
-    const heroAnchorY = h * (w < h ? 0.60 : 0.68);
+    const heroAnchorY = h * (garden.state.fill ? (w < h ? 0.54 : 0.62) : w < h ? 0.60 : 0.68);
     scene.position.set((w - W * scale) / 2, heroAnchorY - HERO_Y * scale);
   } else {
     const scale = Math.max(w / W, h / H);

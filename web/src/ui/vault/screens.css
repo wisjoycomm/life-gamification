@@ -44,7 +44,6 @@
   .paper-screen :focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
   .paper-kicker, .paper-badge {
     font: 700 10px/14px var(--font-metrics);
-    text-transform: uppercase;
   }
   .paper-kicker { color: var(--ink-muted); }
   .paper-meta, .paper-foot, .paper-note { color: var(--ink-secondary); }
@@ -158,7 +157,7 @@
   .paper-lock-card .paper-biometric { min-block-size: 46px; min-height: 46px; margin-top: 8px; font-size: 13px; }
   .paper-lock-card .paper-form { text-align: start; }
   .paper-lock-card .paper-lock-password { gap: 8px; }
-  .paper-lock-password label { justify-self: center; color: var(--ink-muted); text-transform: uppercase; font: 700 10px/14px var(--font-metrics); }
+  .paper-lock-password label { justify-self: center; color: var(--ink-muted); font: 700 10px/14px var(--font-metrics); }
   .paper-lock-input-row { display: flex; align-items: center; gap: 8px; min-height: 46px; padding: 7px 7px 7px 14px; border: 1px solid var(--border-hairline); border-radius: 12px; background: var(--bg-paper); }
   .paper-lock-input-row .ui-input { flex: 1; min-width: 0; min-block-size: 30px; padding: 0; border: 0; background: transparent; font-family: var(--font-metrics); }
   .paper-lock-input-row .ui-input:focus-visible { outline: none; }

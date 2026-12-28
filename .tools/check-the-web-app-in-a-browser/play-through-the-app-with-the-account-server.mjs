@@ -257,7 +257,7 @@ async function devices({ url, add, step }) {
   await computer.open(`${url}/#focus`);
   const wis = await until(async () => { const [value] = (await computer.saved()).stats.WIS; assert.ok(value > 1.1, `WIS is ${value}`); return value; });
   await computer.click('Start Focus Session');
-  await computer.click(/^Leave \/ Give up/);
+  await computer.click(/^Give up/);
   await computer.see('Tree withered.');
   await phone.open();
   for (const { saved } of [computer, phone]) await until(async () => assert.equal((await saved()).stats.WIS[0], wis));

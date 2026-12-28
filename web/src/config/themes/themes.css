@@ -57,7 +57,7 @@
   --accent-brand: #2d6a4f;
   --font-display: "Playfair Display", Georgia, serif;
   --font-body: Inter, system-ui, sans-serif;
-  --font-metrics: "Liberation Mono", "Courier New", ui-monospace, monospace;
+  --font-metrics: var(--font-body);
 }
 
 @layer base {

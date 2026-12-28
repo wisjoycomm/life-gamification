@@ -3,6 +3,12 @@
 .shell-main:not(.shell-workspace) :is(.paper-friends, .paper-soul, .paper-prof) { max-width: 430px; margin-inline: auto; }
 .shell-workspace, .shell-main > .shell-placeholder { padding: 18px 20px calc(72px + env(safe-area-inset-bottom)); }
 .shell-main:focus { outline: none; }
+/* The garden takes the whole screen; the three tabs lie on it like glass, and step aside during a session. */
+.app-shell[data-view="focus"] .shell-main { max-width: none; padding: 0; }
+.app-shell[data-view="focus"] .shell-nav { background: color-mix(in srgb, var(--bg-card) 88%, transparent); backdrop-filter: blur(10px); }
+@media (max-width: 759px) {
+  .app-shell:has(.focus-garden[data-session="running"]) .shell-nav { display: none; }
+}
 .shell-brand, .shell-footer, .app-shell .desktop-only { display: none; }
 .shell-nav { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; inset: auto 0 0; z-index: 20; background: var(--bg-card); border-top: 1px solid var(--border-hairline); padding-bottom: env(safe-area-inset-bottom); }
 .shell-nav a, .shell-nav .shell-more-btn { display: flex; position: relative; align-items: center; flex-direction: column; gap: 8px; min-height: 68px; padding: 14px 0 16px; border: 0; background: transparent; font: 500 11px/14px var(--font-body); color: var(--ink-muted); cursor: pointer; }
@@ -28,7 +34,7 @@
 .app-shell a:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 @layer components {
   :where(.app-shell .ui-card) { border-radius: 16px; }
-  :where(.paper-kicker) { color: var(--ink-muted); font: 700 10px/1.4 var(--font-metrics); text-transform: uppercase; }
+  :where(.paper-kicker) { color: var(--ink-muted); font: 700 12px/1.4 var(--font-body); }
 }
 .paper-pill { display: inline-flex; align-items: center; justify-content: center; padding: 4px 10px; border: 1px solid var(--pill-border, var(--border-hairline)); border-radius: 999px; background: var(--pill-bg, var(--bg-well)); color: var(--tone, var(--ink-primary)); font-size: 10px; font-weight: 700; }
 .paper-sage { --tone: var(--accent-sage); --pill-bg: var(--accent-sage-bg); --pill-border: var(--accent-sage-border); }
@@ -38,6 +44,8 @@
 .app-shell .paper-button { background: var(--bg-well); color: var(--ink-primary); border-color: var(--border-hairline); border-radius: 999px; font-size: 11px; }
 .shell-toast { position: fixed; inset: auto 16px calc(84px + env(safe-area-inset-bottom)); z-index: 21; width: fit-content; max-width: calc(100% - 32px); margin-inline: auto; padding: 10px 18px; border: 1px solid var(--accent-sage-border); border-radius: 999px; background: var(--accent-sage-bg); color: var(--accent-sage); font: 700 13px/18px var(--font-body); overflow-wrap: anywhere; pointer-events: none; }
 .shell-toast:empty { opacity: 0; }
+/* The titles of SOUL are for feeling, not for scanning. */
+.app-shell .paper-soul h2 { color: var(--ink-primary); font: 700 18px/24px var(--font-display); }
 .shell-warning { color: var(--accent-brick); margin-bottom: 12px; font-size: 13px; }
 .onboarding { box-sizing: border-box; width: min(100%, 640px); min-height: 100dvh; margin-inline: auto; padding-block: 28px; }
 .onboarding h1 { font: 700 28px/36px var(--font-display); outline: none; }

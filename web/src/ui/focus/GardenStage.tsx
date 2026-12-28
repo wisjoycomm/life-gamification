@@ -19,7 +19,7 @@ type Props = {
   withered: boolean;
   running: boolean;
   hasSession: boolean;
-  zenMode: boolean;
+  zenMode?: boolean;
   closeUp?: boolean;
   windActive: boolean;
   target: StatKey;
@@ -37,7 +37,9 @@ type Props = {
   bloomNonce?: number;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
   onSelectBiome?: (biome: GardenBiome) => void;
-  onEnterZen?: () => void;
+  fill?: boolean;
+  /** The player touched the garden itself. */
+  onTouch?: () => void;
   onPopupChange?: (open: boolean) => void;
 };
 
@@ -92,19 +94,20 @@ export default function GardenStage({
   bloomNonce,
   onSelectSpecies,
   onSelectBiome,
-  onEnterZen,
+  fill,
+  onTouch,
   onPopupChange,
 }: Props) {
   const lang = useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const callbacksRef = useRef({ onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange });
-  callbacksRef.current = { onSelectSpecies, onSelectBiome, onEnterZen, onPopupChange };
-  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones });
+  const callbacksRef = useRef({ onSelectSpecies, onSelectBiome, onTouch, onPopupChange });
+  callbacksRef.current = { onSelectSpecies, onSelectBiome, onTouch, onPopupChange };
+  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones };
+  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -124,7 +127,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, lanterns, lush, fog, milestones]);
+  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, withered, running, hasSession, zenMode, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;
@@ -149,10 +152,7 @@ export default function GardenStage({
     const localX = event.clientX - rect.left;
     const localY = event.clientY - rect.top;
     if (controllerRef.current?.tap(localX, localY)) return;
-    if (!zenMode) {
-      callbacksRef.current.onEnterZen?.();
-      return;
-    }
+    callbacksRef.current.onTouch?.();
     const normX = rect.width ? localX / rect.width : 0.5;
     const normY = rect.height ? localY / rect.height : 0.42;
     controllerRef.current?.rustle(normX, normY, true);

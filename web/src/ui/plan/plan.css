@@ -70,7 +70,7 @@
 .plan-quota, .plan-rank, .plan-checklist { margin-block-end: 12px; }
 .plan-quota { min-height: 62px; padding: 9px 13px; border-radius: 14px; }
 .plan-quota-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-.plan-quota h2 { font: 700 9px/12px var(--font-metrics); color: var(--ink-muted); text-transform: uppercase; }
+.plan-quota h2 { font: 700 9px/12px var(--font-metrics); color: var(--ink-muted); }
 .plan-quota .ui-stat { font: 700 11px/15px var(--font-metrics); }
 .plan-quota .ui-stat span { white-space: nowrap; }
 
@@ -135,7 +135,7 @@
 .plan-tag { margin-top: 8px; }
 .plan-quest[data-quest="focus"] .plan-tag { min-width: 70px; min-height: 24px; margin-top: 4px; }
 .plan-quest[data-quest="run"] .plan-tag { background: var(--bg-well); color: var(--ink-primary); border-color: var(--border-hairline); }
-.plan-source { min-height: 22px; margin-top: 10px; font-size: 9px; text-transform: uppercase; }
+.plan-source { min-height: 22px; margin-top: 10px; font-size: 9px; }
 .plan-reschedule { margin-top: -2px; }
 .plan-reschedule > span { padding: 0; background: transparent; border: 0; color: var(--ink-secondary); }
 

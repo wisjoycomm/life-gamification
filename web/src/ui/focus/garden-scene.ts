@@ -30,6 +30,8 @@ export type GardenState = {
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
+  /** The garden is the whole screen, with its buttons on it and room below for the controls. */
+  fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
   windActive?: boolean;
@@ -183,6 +185,9 @@ export function buildLayers(
   const skyMesh: AtmosphericSkyHandle | null = createAtmosphericSkyMesh({ Geometry, Mesh, Shader });
   const treeLighting: TreeLightingHandle | null = createTreeLightingFilter({ Filter, defaultFilterVert }, resolution);
 
+  // The words in the picture use the same letters as the buttons around it.
+  const fontFamily = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
+
   const skyLayer = new Container();
   const skyBg = new Graphics();
   const sunHaloG = new Graphics();
@@ -276,7 +281,7 @@ export function buildLayers(
   const trayBgG = new Graphics();
   const popupHeaderText = new Text({
     style: {
-      fontFamily: "system-ui, -apple-system, sans-serif",
+      fontFamily,
       fontSize: 12,
       fontWeight: "700",
       fill: 0x1c1917,
@@ -285,7 +290,7 @@ export function buildLayers(
   const closeText = new Text({
     text: "\u00d7",
     style: {
-      fontFamily: "system-ui, -apple-system, sans-serif",
+      fontFamily,
       fontSize: 14,
       fontWeight: "700",
       fill: 0x57534e,
@@ -293,7 +298,7 @@ export function buildLayers(
   });
   const seedNoteText = new Text({
     style: {
-      fontFamily: "system-ui, -apple-system, sans-serif",
+      fontFamily,
       fontSize: 10,
       lineHeight: 13,
       fill: 0x57534e,
@@ -304,7 +309,7 @@ export function buildLayers(
   const seedSlotTexts = ["auto", ...TREE_SPECIES].map(() => ({
     title: new Text({
       style: {
-        fontFamily: "system-ui, -apple-system, sans-serif",
+        fontFamily,
         fontSize: 10.5,
         fontWeight: "700",
         fill: 0x1c1917,
@@ -312,7 +317,7 @@ export function buildLayers(
     }),
     sub: new Text({
       style: {
-        fontFamily: "ui-monospace, SFMono-Regular, Menlo, monospace",
+        fontFamily,
         fontSize: 8.5,
         fontWeight: "600",
         fill: 0x57534e,
@@ -321,7 +326,7 @@ export function buildLayers(
   }));
   const biomeSlotTexts = GARDEN_BIOMES.map(() => new Text({
     style: {
-      fontFamily: "system-ui, -apple-system, sans-serif",
+      fontFamily,
       fontSize: 10.5,
       fontWeight: "700",
       fill: 0x1c1917,

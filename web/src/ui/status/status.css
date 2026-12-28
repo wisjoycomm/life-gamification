@@ -37,7 +37,7 @@
 .radar-inspector-close { width: 26px; height: 26px; border: 1px solid var(--border-hairline); border-radius: 50%; background: var(--bg-card); color: var(--ink-secondary); font-size: 14px; line-height: 1; cursor: pointer; flex-shrink: 0; }
 .radar-inspector-summary { color: var(--ink-secondary); font-size: 11px; line-height: 1.45; }
 .radar-inspector-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding-top: 6px; border-top: 1px solid var(--border-divider); }
-.radar-inspector-metrics dt { color: var(--ink-muted); font: 700 9px/12px var(--font-metrics); text-transform: uppercase; }
+.radar-inspector-metrics dt { color: var(--ink-muted); font: 700 9px/12px var(--font-metrics); }
 .radar-inspector-metrics dd { margin-top: 2px; color: var(--ink-primary); font: 700 11px/15px var(--font-metrics); }
 .radar-inspector-links { display: flex; flex-wrap: wrap; gap: 6px; }
 .radar-inspector-links .paper-button { min-block-size: 28px; min-height: 28px; padding: 4px 10px; font-size: 10.5px; }
