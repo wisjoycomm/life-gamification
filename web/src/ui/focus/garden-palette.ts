@@ -38,9 +38,9 @@ export type Palette = {
 
 export const PALETTE: Palette = {
   night: false,
-  sky: [0x86abb4, 0xb4cbc2, 0xe8e0c2, 0xf6d7ac],
+  sky: [0x4f98c9, 0x83bddb, 0xc3e1df, 0xfbecc9],
   sunCore: 0xfffcf2,
-  sunHalo: 0xf6deab,
+  sunHalo: 0xffe3a3,
   sunbeam: 0xfff8e6,
   cloud: 0xfff6e6,
   farHill: 0x97b2a6,
@@ -81,7 +81,9 @@ export const WITHERED_COLORS = {
   leafDark: 0x735130,
 };
 
-export const NIGHT_SKY_STOPS: readonly [number, number, number, number] = [0x151c32, 0x1e2744, 0x2b3556, 0x3a4468];
+export const NIGHT_SKY_STOPS: readonly [number, number, number, number] = [0x0a1030, 0x141d4a, 0x263669, 0x4b5f96];
+/** The sky while the sun rises or sets. */
+export const DAWN_SKY: readonly [number, number, number, number] = [0x3f5292, 0x8b72a8, 0xf0a08c, 0xffd394];
 
 export function clamp(v: number, lo: number, hi: number): number {
   return v < lo ? lo : v > hi ? hi : v;

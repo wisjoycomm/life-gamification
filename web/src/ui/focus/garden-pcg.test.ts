@@ -79,7 +79,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
 
   const meadow = generateMeadowLayout(42);
   expect(meadow.grass.length).toBe(12);
-  expect(meadow.clouds.length).toBe(3);
+  expect(meadow.clouds.map(({ depth }) => depth)).toEqual([0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2]);
 
   const forcedA = generateProceduralTree(101, { species: "blossom" });
   const forcedB = generateProceduralTree(202, { species: "blossom" });
@@ -95,7 +95,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   const noon = computeCelestial(12);
   expect(noon.kind).toBe("sun");
   expect(noon.x).toBeCloseTo(175, 4);
-  expect(noon.y).toBeCloseTo(46, 4);
+  expect(noon.y).toBeCloseTo(26, 4);
   expect(noon.daylight).toBe(1);
   expect(noon.starAlpha).toBe(0);
 
@@ -107,7 +107,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   const midnight = computeCelestial(0);
   expect(midnight.kind).toBe("moon");
   expect(midnight.x).toBeCloseTo(175, 4);
-  expect(midnight.y).toBeCloseTo(48, 4);
+  expect(midnight.y).toBeCloseTo(30, 4);
   expect(midnight.daylight).toBe(0);
   expect(midnight.starAlpha).toBe(1);
 

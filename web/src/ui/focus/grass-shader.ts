@@ -117,14 +117,15 @@ export function buildGrassFieldGeometryData(clusters: readonly GrassClusterSpec[
     const baseRgb = unpackRgb(cl.baseColor);
     const midRgb = unpackRgb(cl.midColor);
     const tipRgb = unpackRgb(cl.tipColor);
-    const rootCol = lerpRgb(baseRgb, rootShadowRgb, 0.38);
+    // A blade comes out of the ground in the color of the ground.
+    const rootCol = rootShadowRgb, stemRgb = lerpRgb(rootShadowRgb, baseRgb, 0.55);
 
     for (let b = 0; b < count; b++) {
       const frac = count > 1 ? b / (count - 1) - 0.5 : 0;
       const bx = cl.x + frac * 7.2 * cl.scale;
       const by = cl.y + 1.1 * cl.scale;
-      const h = (8.2 + ((b * 7) % 5) * 1.55 - Math.abs(frac) * 2.2) * cl.scale;
-      const halfBase = (1.15 + (b % 2) * 0.28) * cl.scale;
+      const h = (8.6 + ((b * 7) % 5) * 1.75 - Math.abs(frac) * 2.4) * cl.scale;
+      const halfBase = (0.86 + (b % 2) * 0.24) * cl.scale;
       const curveLean = (cl.lean * 6.8 + frac * 5.6) * cl.scale;
 
       // Blade color tint variation matching multi-tone meadow depth
@@ -154,7 +155,7 @@ export function buildGrassFieldGeometryData(clusters: readonly GrassClusterSpec[
           tierIdx === 0
             ? rootCol
             : tierIdx === 1
-              ? baseRgb
+              ? stemRgb
               : tierIdx === 2
                 ? lerpRgb(baseRgb, bladeMidRgb, 0.72)
                 : lerpRgb(bladeMidRgb, bladeTipRgb, 0.65);
@@ -237,10 +238,12 @@ uniform float uTime;
 uniform float uStrength;
 
 void main(void) {
-  float gust1 = sin(aAnchor.x * 0.042 - uTime * 2.15 + aAnchor.y * 0.022);
-  float gust2 = sin(aAnchor.x * 0.095 - uTime * 3.10 - aAnchor.y * 0.038) * 0.44;
-  float flutter = sin(uTime * 5.1 + aAnchor.x * 0.31 + aAnchor.y * 0.17) * 0.16;
-  float wave = (gust1 + gust2 + flutter) * (1.55 + uStrength * 2.35);
+  // Gusts run over the meadow in uneven fronts. Between them the grass only trembles. See gustAt in garden-wind.ts.
+  float bow = sin(aAnchor.y * 0.031 + uTime * 0.23) * 0.9 + sin(aAnchor.y * 0.083 - uTime * 0.17) * 0.35;
+  float front = sin(aAnchor.x * 0.0215 - uTime * 1.25 + bow) * 0.62 + sin(aAnchor.x * 0.0093 - uTime * 0.61 + bow * 0.6 + 1.7) * 0.38;
+  float gust = smoothstep(0.05, 0.95, front);
+  float flutter = sin(uTime * 5.1 + aAnchor.x * 0.31 + aAnchor.y * 0.17) * (0.12 + gust * 0.2) + sin(uTime * 1.9 + aAnchor.x * 0.09 + aAnchor.y * 0.05) * 0.3;
+  float wave = (gust * 1.9 - 0.25 + flutter) * (1.7 + uStrength * 2.9);
 
   // Root stays 100% fixed (aBend == 0.0); stem & tip bend smoothly along an elastic arc
   float dx = wave * aBend;
@@ -251,8 +254,8 @@ void main(void) {
   gl_Position = vec4((mvp * vec3(pos, 1.0)).xy, 0.0, 1.0);
 
   vColor = aColor;
-  float crest = clamp(gust1 * 0.6 + gust2 * 0.4, 0.0, 1.0);
-  vSheen = pow(crest, 2.0) * aBend * clamp(0.14 + uStrength * 0.14, 0.0, 0.35);
+  // Bent blades turn their light side up.
+  vSheen = gust * aBend * clamp(0.1 + uStrength * 0.2, 0.0, 0.42);
 }
 `;
 

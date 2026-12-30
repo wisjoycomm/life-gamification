@@ -19,11 +19,11 @@ function noise(x: number, y: number, seed: number) {
   return top + (bottom - top) * sy;
 }
 
-/** Sand and raked gravel keep only a few clumps at the sides; on the cliff the grass stays on the green top. */
-const bare = (biome: GardenBiome, x: number) => (biome === "beach" || biome === "zen") && Math.abs(x - HERO_X) < 118;
-const lowest = (biome: GardenBiome) => (biome === "cliff" ? 188 : 404);
+/** Sand keeps only a few clumps at the sides. */
+const bare = (biome: GardenBiome, x: number, y: number, seed: number) => biome === "beach" && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
+const LOWEST = 404;
 const highest = (biome: GardenBiome, x: number) =>
-  biome === "hills" ? sampleMeadowY(Math.max(0, Math.min(W, x))) + 3 : biome === "cliff" ? 174 : 181;
+  biome === "beach" ? 184 : sampleMeadowY(Math.max(0, Math.min(W, x))) + 3;
 
 function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
   const depth = Math.max(0, Math.min(1, (y - 180) / 220));
@@ -39,7 +39,7 @@ function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
     x, y,
     scale: (0.6 + depth) * (0.62 + n * 0.72) * open * frame,
     lean: 0.06 + (noise(x / 70, y / 30, seed ^ 0x5bd1) - 0.5) * 0.5 + (rng() - 0.5) * 0.14,
-    blades: n > 0.6 ? 5 : n > 0.42 ? 4 : 3,
+    blades: n > 0.6 ? 6 : n > 0.42 ? 5 : 4,
     tone: tone as Tuft["tone"],
   };
 }
@@ -51,31 +51,31 @@ function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
 export function meadowCarpet(seed: number, biome: GardenBiome, lush = false): { tufts: Tuft[]; flowers: Flower[] } {
   const tufts: Tuft[] = [];
   const flowers: Flower[] = [];
-  const sparse = biome === "beach" || biome === "zen";
+  const sparse = biome === "beach";
 
   function rows(rng: () => number, from: number, to: number, tight: number, add: (tuft: Tuft) => void) {
     for (let y = from; y < to;) {
       const size = 0.6 + Math.max(0, y - 180) / 220;
-      const stepX = (y < 244 ? 8.4 : 15) * size * tight;
+      const stepX = (y < 244 ? 8.4 : 10.5) * size * tight;
       for (let x = -95 + rng() * stepX; x < W + 95; x += stepX * (0.65 + rng() * 0.7)) {
-        const px = x + (rng() - 0.5) * 3, py = y + (rng() - 0.5) * (y < 244 ? 5 : 12) * size;
-        if (py < highest(biome, px) || py > lowest(biome) || inRootClearing(px, py)) continue;
-        if (bare(biome, px) || (sparse && rng() < 0.45)) continue;
+        const px = x + (rng() - 0.5) * 3, py = y + (rng() - 0.5) * (y < 244 ? 5 : 9) * size;
+        if (py < highest(biome, px) || py > LOWEST || inRootClearing(px, py)) continue;
+        if (bare(biome, px, py, seed) || (sparse && rng() < 0.45)) continue;
         add(tuftAt(px, py, seed, rng));
       }
-      y += (y < 244 ? 7 : 13) * size * tight;
+      y += (y < 244 ? 7 : 8.4) * size * tight;
     }
   }
 
   function drifts(rng: () => number, count: number) {
     if (sparse) return;
     for (let d = 0; d < count; d++) {
-      const cx = -30 + rng() * (W + 60), cy = biome === "cliff" ? 178 + rng() * 6 : 190 + rng() ** 1.6 * 62;
+      const cx = -30 + rng() * (W + 60), cy = 190 + rng() ** 1.4 * 130;
       const kind = Math.floor(rng() * 4) as Flower["kind"];
       const size = 0.75 + Math.max(0, cy - 184) / 120;
       for (let i = 4 + Math.floor(rng() * 7); i > 0; i--) {
         const x = cx + (rng() - rng()) * 24 * size, y = cy + (rng() - rng()) * 7 * size;
-        if (y < highest(biome, x) || y > lowest(biome) || inRootClearing(x, y + 3)) continue;
+        if (y < highest(biome, x) || y > LOWEST || inRootClearing(x, y + 3)) continue;
         flowers.push({ x, y, r: (0.85 + rng() * 0.75) * size, kind });
       }
     }
@@ -83,7 +83,7 @@ export function meadowCarpet(seed: number, biome: GardenBiome, lush = false): { 
 
   const rng = mulberry32((seed ^ 0x6c078965) >>> 0 || 1);
   rows(rng, 172, 404, 1, (tuft) => tufts.push(tuft));
-  drifts(rng, biome === "cliff" ? 5 : 10);
+  drifts(rng, 17);
   if (lush) {
     const more = mulberry32((seed ^ 0x2545f491) >>> 0 || 1);
     rows(more, 176, 262, 1.25, (tuft) => tufts.push({ ...tuft, scale: tuft.scale * 1.18, blades: 5, tone: 2 }));

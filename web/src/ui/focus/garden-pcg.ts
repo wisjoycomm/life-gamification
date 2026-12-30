@@ -173,7 +173,8 @@ export type MeadowLayout = {
   midY: number;
   grass: { x: number; y: number; s: number; lean: number }[];
   flowers: { x: number; y: number; s: number; kind: number }[];
-  clouds: { x: number; y: number; speed: number; scale: number; lobes: number }[];
+  /** `depth`: 0 far, 1 middle, 2 near. `kind` is one of the cloud pictures. */
+  clouds: { x: number; y: number; speed: number; scale: number; depth: number; kind: number }[];
 };
 
 export const AVERAGE_TREE_GROWTH_MINUTES = 300;
@@ -1507,7 +1508,7 @@ export function computeCelestial(rawHour: number): CelestialState {
   const arcT = isDay ? (hour - 6) / 12 : ((hour >= 18 ? hour - 18 : hour + 6) / 12);
   const sinArc = Math.sin(arcT * Math.PI);
   const x = 42 + arcT * 266;
-  const y = 144 - sinArc * (isDay ? 98 : 96);
+  const y = 134 - sinArc * (isDay ? 108 : 104);
   const bodyAlpha = clamp(sinArc * 3.2, 0.25, 1);
 
   let daylight = 0;
@@ -1782,11 +1783,12 @@ export function generateMeadowLayout(seed: number): MeadowLayout {
     };
   });
 
-  const clouds = [
-    { x: range(rng, 30, 100), y: range(rng, 28, 44), speed: range(rng, 2.2, 3.3), scale: range(rng, 0.82, 1.02), lobes: 3 },
-    { x: range(rng, 160, 235), y: range(rng, 22, 38), speed: range(rng, 1.7, 2.6), scale: range(rng, 0.68, 0.88), lobes: 4 },
-    { x: range(rng, 270, 335), y: range(rng, 42, 58), speed: range(rng, 2.0, 2.9), scale: range(rng, 0.60, 0.78), lobes: 3 },
-  ];
+  // Small slow clouds far away over the hills, larger ones above them, and the largest near the top of a tall screen.
+  const clouds = ([[4, 96, 122, 0.28, 0.44, 0.9], [4, 26, 80, 0.55, 0.85, 1.9], [4, -150, -8, 0.95, 1.4, 3]] as const).flatMap(([count, top, low, small, large, speed], depth) =>
+    Array.from({ length: count }, (_, i) => ({
+      x: -90 + ((i + rng() * 0.7) * 540) / count, y: range(rng, top, low), scale: range(rng, small, large),
+      speed: speed * range(rng, 0.85, 1.2), depth, kind: Math.floor(rng() * 4),
+    })));
 
   return { farY, midY, grass, flowers, clouds };
 }

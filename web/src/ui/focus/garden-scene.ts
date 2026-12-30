@@ -9,6 +9,7 @@ import { createGrassFieldMesh, type GrassFieldMeshHandle } from "./grass-shader"
 import { createLeafStamps } from "./leaf-stamps";
 import { createTreeArt } from "./tree-art";
 import { createTreeStill } from "./tree-still";
+import type { Cloud } from "./garden-sky";
 import type { FallingBody } from "./wonder-loops";
 
 /** A grown tree in the forest behind the one of the session. */
@@ -61,8 +62,6 @@ export const H = 236;
 export const HERO_X = 175;
 export const HERO_Y = 183;
 
-type CloudState = { g: Graphics; sprite: Sprite | null; x: number; y: number; speed: number; scale: number; lobes: number; idx: number };
-
 /** A tree of the forest. Its picture is made once, by `draw`, and then kept under `key`. */
 type Companion = { sprite: Sprite; key: string; draw: () => Texture; swayOffset: number; swayAmp: number };
 
@@ -111,6 +110,10 @@ export function startingValues(state: GardenState) {
     // Growth, 0 to 1: `visualM` moves to `targetM`.
     visualM,
     targetM: visualM,
+    /** How fast it moves now, in growth for each second. */
+    growing: 0,
+    /** The growth for which the camera stands where it is. */
+    cameraM: visualM,
     lastDrawnM: -1,
     lastDrawnStateKey: "",
     lastForest: null as readonly ForestTree[] | null,
@@ -138,6 +141,8 @@ export function startingValues(state: GardenState) {
     currentHaloStrength: 0.36,
     currentHorizonColor: 0xe4d6bc,
     currentHorizonStrength: 0.16,
+    currentCirrusColor: 0xffffff,
+    currentCirrus: 0.4,
     currentSkyStops: [0x0f172a, 0x1e293b, 0x334155, 0x475569] as readonly [number, number, number, number],
     currentBarkShadow: 0x452b20,
     currentBarkHi: 0x7c533e,
@@ -146,7 +151,7 @@ export function startingValues(state: GardenState) {
     currentMistShift: 0,
     currentWindVal: 0,
 
-    clouds: [] as CloudState[],
+    clouds: [] as Cloud[],
     grassGraphics: [] as Graphics[],
     companions: [] as Companion[],
     forestPictures: new Map<string, Texture>(),
@@ -190,17 +195,34 @@ export function buildLayers(
 
   const skyLayer = new Container();
   const skyBg = new Graphics();
-  const sunHaloG = new Graphics();
-  const sunBeams = new Graphics();
+  const moonG = new Graphics();
+  const meteorG = new Graphics();
   const starsG = new Graphics();
   const cloudsLayer = new Container();
   const birdsLayer = new Container();
-  if (skyMesh) {
-    skyBg.visible = false;
-    skyLayer.addChild(skyMesh.mesh, skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
-  } else {
-    skyLayer.addChild(skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
-  }
+  skyBg.visible = !skyMesh;
+  if (skyMesh) skyLayer.addChild(skyMesh.mesh);
+  skyLayer.addChild(skyBg, starsG, meteorG, moonG, cloudsLayer, birdsLayer);
+
+  // Rays of the sun: some behind the tree and one in front of it.
+  const beams = Array.from({ length: atlas ? 5 : 0 }, () => {
+    const beam = new Sprite(atlas!.beam);
+    beam.anchor.set(0.5, 0.02);
+    beam.blendMode = "add";
+    return beam;
+  });
+  const beamsLayer = new Container(), nearBeamsLayer = new Container();
+  beams.forEach((beam, i) => (i === 2 ? nearBeamsLayer : beamsLayer).addChild(beam));
+  const cloudShadows = Array.from({ length: atlas ? 3 : 0 }, (_, i) => {
+    const shadow = new Sprite(atlas!.glow);
+    shadow.anchor.set(0.5);
+    shadow.width = 330 + i * 60;
+    shadow.height = 46 + i * 34;
+    shadow.tint = 0x14351f;
+    return shadow;
+  });
+  const cloudShadowsLayer = new Container();
+  if (cloudShadows.length > 0) cloudShadowsLayer.addChild(...cloudShadows);
 
   const hillsLayer = new Container();
   const farHillsG = new Graphics();
@@ -275,7 +297,7 @@ export function buildLayers(
   lanternLayer.addChild(...lanterns);
   particlesLayer.addChild(lanternLayer);
 
-  scene.addChild(skyLayer, hillsLayer, heroTree, foregroundGrassLayer, fogG, particlesLayer);
+  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, cloudShadowsLayer, nearBeamsLayer, fogG, particlesLayer);
 
   const seedTrayLayer = new Container();
   const trayBgG = new Graphics();
@@ -340,6 +362,8 @@ export function buildLayers(
   const birds: Bird[] = [
     { g: new Graphics(), x: 64, y: 54, speed: 12, phase: 0.4, scale: 0.85 },
     { g: new Graphics(), x: 245, y: 74, speed: 9.5, phase: 2.1, scale: 0.68 },
+    { g: new Graphics(), x: 232, y: 81, speed: 9.5, phase: 2.6, scale: 0.56 },
+    { g: new Graphics(), x: 226, y: 69, speed: 9.5, phase: 3.3, scale: 0.6 },
   ];
   for (const b of birds) birdsLayer.addChild(b.g);
 
@@ -373,8 +397,8 @@ export function buildLayers(
   });
 
   return {
-    pixi: { Graphics, Sprite, Texture },
-    scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
+    pixi: { Container, Graphics, Sprite, Texture },
+    scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, moonG, meteorG, starsG, beams, cloudShadows, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
     rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,

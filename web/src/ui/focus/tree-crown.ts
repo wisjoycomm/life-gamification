@@ -83,9 +83,9 @@ export const girthAt = (m: number) => 0.045 + 0.955 * Math.pow(clamp(m, 0, 1), 1
 
 type CrownStyle = { gap: number; pad: number; min: number; max: number; squash: number; size: number; cover: number };
 const CROWNS: Record<Exclude<TreeSpecies, "pine">, CrownStyle> = {
-  oak: { gap: 19, pad: 8.5, min: 13.5, max: 24, squash: 0.84, size: 14.5, cover: 3.5 },
-  blossom: { gap: 19, pad: 8.5, min: 13, max: 23, squash: 0.76, size: 12.5, cover: 3.5 },
-  fruit: { gap: 17, pad: 8, min: 12.5, max: 20, squash: 0.9, size: 13, cover: 3.5 },
+  oak: { gap: 19, pad: 8.5, min: 13.5, max: 24, squash: 0.84, size: 11.4, cover: 4 },
+  blossom: { gap: 19, pad: 8.5, min: 13, max: 23, squash: 0.76, size: 10.2, cover: 4 },
+  fruit: { gap: 17, pad: 8, min: 12.5, max: 20, squash: 0.9, size: 10.6, cover: 4 },
   willow: { gap: 14, pad: 7, min: 12.5, max: 17, squash: 0.7, size: 13.5, cover: 2.4 },
 };
 /** The open middle of a Heart Arch stays free of leaves. */
@@ -189,6 +189,15 @@ export function growSkirts(
   });
 }
 
+/** How many leaves of a crown are out, 0 to 1. The first ones open while the seed leaves are still on the stem. */
+const crownAge = (m: number) => 0.5 * ease(0.1, 0.4, m) + 0.5 * ease(0.26, 0.9, m);
+
+/** How far leaf `i` of `count` is open. Several open at a time, each slowly, so that a crown fills without a jump. */
+export function leafOpen(i: number, count: number, full: number) {
+  const together = Math.max(5, count * 0.24);
+  return ease(0, 1, (full * (count + together) - i) / together);
+}
+
 /** A clump when the tree has grown to `m`. `full` says how many of its leaves are out, 0 to 1, and `leaf` how large the boughs of a pine are. */
 export type LiveClump = { x: number; y: number; rx: number; ry: number; full: number; leaf: number };
 
@@ -210,8 +219,8 @@ export function clumpAt(tree: Pick<ProceduralTree, "branches">, clump: LeafClump
     x += tip.x;
     y += tip.y;
   }
-  const size = mix(0.5, 1, ease(0.06, 0.3, m));
-  return { x: x / clump.ends.length, y: y / clump.ends.length, rx: clump.rx * size, ry: clump.ry * size, full: mix(0.12, 1, ease(0.14, 0.88, m)), leaf: 1 };
+  const size = mix(0.42, 1, ease(0.1, 0.46, m));
+  return { x: x / clump.ends.length, y: y / clump.ends.length, rx: clump.rx * size, ry: clump.ry * size, full: crownAge(m), leaf: 1 };
 }
 
 /** Where a place in a clump lies. */

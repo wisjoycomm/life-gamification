@@ -1,6 +1,7 @@
 import type { Sprite } from "pixi.js";
 import { growForest, placeForest } from "./garden-forest";
 import { drawGround } from "./garden-ground";
+import { placeCamera } from "./garden-camera";
 import { drawHills } from "./garden-hills";
 import {
   drawBreeze,
@@ -10,7 +11,6 @@ import {
   dropFromShake,
   lightTree,
   moveParticles,
-  moveSky,
   regrow,
   swayForestAndGrass,
   swayTree,
@@ -21,8 +21,6 @@ import {
   buildLayers,
   currentHour,
   H,
-  HERO_X,
-  HERO_Y,
   startingValues,
   targetGhostAlpha,
   targetMaturity,
@@ -33,11 +31,10 @@ import {
 } from "./garden-scene";
 import { moveOwl, tapOwl } from "./garden-owl";
 import { drawReactionStyle, moveReactions } from "./garden-reactions";
-import { drawSky } from "./garden-sky";
+import { drawSky, moveSky } from "./garden-sky";
 import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
 import { drawAnimatedWonders } from "./garden-wonders";
-import { crownSize } from "./tree-crown";
 
 export type GardenController = {
   update: (next: GardenState) => void;
@@ -193,61 +190,39 @@ function sizeOf(host: HTMLElement) {
 }
 
 function fitScene(garden: Garden) {
-  const { app, scene } = garden;
   const { w, h, resolution } = sizeOf(garden.host);
   garden.viewW = w;
   garden.viewH = h;
-  app.renderer.resize(w, h, resolution);
-  if (garden.state.zenMode && garden.state.closeUp) {
-    const { reach, top } = crownSize(garden.cachedTree);
-    const scale = Math.max(w / 490, Math.min((h * 0.78) / top, (w * 0.46) / reach));
-    scene.scale.set(scale);
-    scene.position.set(w / 2 - HERO_X * scale, h * 0.86 - HERO_Y * scale);
-  } else if (garden.state.zenMode || garden.state.fill) {
-    const minWidthCover = w / 420;
-    const scale = Math.max(minWidthCover, w < h ? (w / W) * 1.12 : Math.min((h * 0.72) / H, w / W));
-    scene.scale.set(scale);
-    const heroAnchorY = h * (garden.state.fill ? (w < h ? 0.54 : 0.62) : w < h ? 0.60 : 0.68);
-    scene.position.set((w - W * scale) / 2, heroAnchorY - HERO_Y * scale);
-  } else {
-    const scale = Math.max(w / W, h / H);
-    scene.scale.set(scale);
-    scene.position.set((w - W * scale) / 2, (h - H * scale) / 2);
-  }
+  garden.app.renderer.resize(w, h, resolution);
+  placeCamera(garden);
   drawSeedTray(garden);
 }
 
 /** A new tree, meadow and clouds, but only when the seed or the species is another one. */
 function ensurePCGForSeed(garden: Garden) {
-  const { Graphics, Sprite } = garden.pixi;
+  const { Container, Graphics, Sprite } = garden.pixi;
   const { knockedAdornments, cloudsLayer, atlas, grassLayer } = garden;
 
   const nextKey = `${garden.state.seed}|${garden.state.species}|${garden.state.variantIndex ?? "auto"}`;
   if (garden.cachedTreeKey !== nextKey) {
+    // Another tree shows its own age at once. It does not shrink out of the tree before it.
+    if (garden.cachedTreeKey) { garden.visualM = garden.targetM; garden.growing = 0; }
     garden.cachedTreeKey = nextKey;
     garden.cachedTree = generateProceduralTree(garden.state.seed, { species: garden.state.species, variantIndex: garden.state.variantIndex });
     garden.cachedMeadow = generateMeadowLayout(garden.state.seed);
     garden.shakeStress = 0;
     garden.dynamicFalls = [];
     knockedAdornments.clear();
-    if (garden.state.closeUp) fitScene(garden);
+    placeCamera(garden);
 
-    for (const c of garden.clouds) {
-      c.g.destroy();
-      c.sprite?.destroy();
-    }
-    cloudsLayer.removeChildren();
-    garden.clouds = garden.cachedMeadow.clouds.map((cl, idx) => {
-      const g = new Graphics();
-      let sprite: Sprite | null = null;
-      if (atlas) {
-        sprite = new Sprite(atlas.clouds[idx % atlas.clouds.length]);
-        sprite.anchor.set(0.5, 0.5);
-        cloudsLayer.addChild(sprite);
-      } else {
-        cloudsLayer.addChild(g);
-      }
-      return { g, sprite, ...cl, idx };
+    for (const { view } of garden.clouds) view.destroy({ children: true });
+    garden.clouds = !atlas ? [] : garden.cachedMeadow.clouds.map(({ kind, ...place }) => {
+      const view = new Container(), { body, lit } = atlas.clouds[kind % atlas.clouds.length];
+      const sprites = [new Sprite(body), new Sprite(lit)] as const;
+      for (const sprite of sprites) { sprite.anchor.set(0.5, 0.6); sprite.scale.set(0.5); }
+      view.addChild(...sprites);
+      cloudsLayer.addChild(view);
+      return { view, body: sprites[0], lit: sprites[1], ...place };
     });
 
     for (const g of garden.grassGraphics) g.destroy();
@@ -295,7 +270,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastDrawnStateKey = stateKey;
     garden.lastDrawnM = -1;
   }
-  if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.004 || garden.lastDrawnM < 0) {
+  if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.0012 || (garden.visualM === garden.targetM && garden.lastDrawnM !== garden.targetM) || garden.lastDrawnM < 0) {
     drawHeroTree(garden, garden.visualM);
     const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
       ? garden.state.loopTimeOverride
@@ -321,8 +296,18 @@ function stepAnimation(garden: Garden, dt: number) {
   dropFromShake(garden);
   regrow(garden, loopDt);
 
+  // The tree grows in one long breath: it never jumps, however many minutes a session has brought.
   const left = garden.targetM - garden.visualM;
-  garden.visualM = Math.abs(left) > 0.002 ? garden.visualM + left * Math.min(1, dt * 2.6) : garden.targetM;
+  const pace = clamp(left * 1.6, -0.5, garden.reducedMotion.matches ? 1 : 0.14);
+  garden.growing += (pace - garden.growing) * Math.min(1, dt * 3);
+  if (Math.abs(left) < 0.0005 && Math.abs(garden.growing) < 0.002) { garden.visualM = garden.targetM; garden.growing = 0; }
+  else garden.visualM = clamp(garden.visualM + garden.growing * dt, 0, 1);
+  // The camera follows a little later.
+  const behind = garden.visualM - garden.cameraM;
+  if (behind !== 0) {
+    garden.cameraM = Math.abs(behind) < 0.0005 ? garden.visualM : garden.cameraM + behind * Math.min(1, dt * 1.7);
+    placeCamera(garden);
+  }
   garden.ghost.alpha += (targetGhostAlpha(garden.state) - garden.ghost.alpha) * Math.min(1, dt * 2.2);
   syncStaticAndState(garden);
   growForest(garden, dt);

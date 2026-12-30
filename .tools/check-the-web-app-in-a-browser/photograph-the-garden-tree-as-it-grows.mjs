@@ -1,0 +1,116 @@
+#!/usr/bin/env node
+import { mkdirSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname } from 'node:path';
+import { parseArgs } from 'node:util';
+
+const { values } = parseArgs({ options: {
+  url: { type: 'string', default: 'http://localhost:3000' },
+  out: { type: 'string', default: '.tmp/garden-tree/growth.png' },
+  species: { type: 'string', default: 'oak,blossom,fruit,willow,pine' },
+  seed: { type: 'string', default: '7' },
+  variant: { type: 'string', default: '0' },
+  at: { type: 'string', default: '0,0.04,0.1,0.16,0.25,0.36,0.5,0.64,0.8,1' },
+  hour: { type: 'string', default: '10' },
+  biome: { type: 'string', default: 'hills' },
+  size: { type: 'string', default: '300x380' },
+  scale: { type: 'string', default: '1' },
+  withered: { type: 'boolean' },
+  forest: { type: 'string', default: '0' },
+  crop: { type: 'string' },
+  help: { type: 'boolean', short: 'h' },
+} });
+if (values.help) {
+  console.log(`node photograph-the-garden-tree-as-it-grows.mjs [--url http://localhost:3000] [--out .tmp/garden-tree/growth.png]
+
+Takes pictures of the Focus Garden in the running web app and puts them on one sheet: a row for each species, a column
+for each age. Look at it after a change to how trees, the light or the ground are drawn.
+
+--species, --seed, --variant, --at, --hour and --biome take one value or several with commas.
+  --at     ages from 0 to 1              --hour   the clock, such as 6.5 or 22
+  --size   of one picture, 300x380       --scale  pixels for each point, 2 is sharper
+  --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
+  --withered shows the tree after a session that was given up
+Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
+  process.exit(0);
+}
+
+const stop = (message) => { console.error(message); process.exit(2); };
+let chromium;
+try {
+  // From web/node_modules or NODE_PATH.
+  ({ chromium } = createRequire(new URL('../../web/package.json', import.meta.url))('playwright'));
+} catch {
+  stop('Playwright is missing. In web/: npm install --no-save playwright && npx playwright install chromium');
+}
+await fetch(values.url).catch(() => stop(`Nothing answers at ${values.url}. Start the web app first.`));
+
+// TREE_SPECIES in web/src/ui/focus/garden-pcg.ts.
+const MINUTES = { oak: 390, blossom: 210, fruit: 270, willow: 300, pine: 330 };
+const list = (text) => text.split(',');
+const [width, height] = values.size.split('x').map(Number);
+const crop = values.crop && (([x, y, w, h]) => ({ x, y, width: w, height: h }))(values.crop.split(',').map(Number));
+const rows = list(values.species).flatMap((species) => list(values.seed).flatMap((seed) => list(values.variant).flatMap((variant) =>
+  list(values.hour).flatMap((hour) => list(values.biome).map((biome) => ({ species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome }))))));
+for (const { species } of rows) if (!(species in MINUTES)) stop(`No species "${species}".`);
+
+const browser = await chromium.launch();
+const look = { viewport: { width, height }, deviceScaleFactor: Number(values.scale), locale: 'en-US' };
+// The garden opens only for a player who has a character.
+const first = await browser.newContext(look), start = await first.newPage();
+await start.goto(values.url);
+await start.waitForSelector('main.onboarding input', { timeout: 30_000 });
+await start.locator('main.onboarding .paper-actions > .ui-button:not(.paper-secondary)').first().click();
+await start.locator('main.onboarding .paper-secondary').last().click();
+await start.waitForSelector('.app-shell');
+const storageState = await first.storageState({ indexedDB: true });
+await first.close();
+
+// A busy browser sometimes gives a black picture, which is a very small file. Then take it again.
+async function picture(page) {
+  for (let turn = 0; ; turn++) {
+    const data = await page.screenshot(crop ? { clip: crop } : {});
+    if (data.length > 8000 || turn === 3) return data;
+    await page.waitForTimeout(500);
+  }
+}
+
+const shots = [];
+let errors = 0;
+const jobs = rows.flatMap((row) => list(values.at).map((at, column) => ({ row, at: Number(at), place: rows.indexOf(row) * list(values.at).length + column })));
+await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
+  for (let job = jobs.shift(); job; job = jobs.shift()) {
+    const { row, at, place } = job;
+    // A context of its own: pages in one context share the saved tree.
+    const context = await browser.newContext({ ...look, storageState }), page = await context.newPage();
+    page.on('pageerror', (error) => { errors++; console.log(`${row.species} at ${at}: ${error.message.slice(0, 200)}`); });
+    const noon = new Date();
+    noon.setHours(Math.floor(row.hour), Math.round((row.hour % 1) * 60), 0, 0);
+    await page.clock.setFixedTime(noon);
+    await page.addInitScript(({ row, at, withered, forest, target }) => {
+      const kinds = ['oak', 'blossom', 'fruit', 'willow', 'pine'];
+      localStorage.setItem('lifeos-focus', JSON.stringify({ version: 0, state: {
+        duration: 50, activity: 'deep', target: 'INT', awaySince: null, history: [], preferredSpecies: 'auto', justMatured: null,
+        session: withered ? null : { status: 'paused', remaining: 50 * 60_000 },
+        activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(withered && { withered: true }) },
+        forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
+      } }));
+      localStorage.setItem('lifeos-garden-biome', row.biome);
+    }, { row, at, withered: Boolean(values.withered), forest: Number(values.forest), target: MINUTES[row.species] });
+    await page.goto(`${values.url}/#focus`);
+    await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
+    await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
+    await page.waitForTimeout(900);
+    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${at}`, data: (await picture(page)).toString('base64') };
+    await context.close();
+  }
+}));
+const ages = list(values.at).length, columns = ages > 1 ? ages : Math.min(5, rows.length), wide = crop?.width ?? width;
+const sheet = await browser.newPage({ viewport: { width: columns * wide, height: 200 }, deviceScaleFactor: Number(values.scale) });
+await sheet.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${columns},${wide}px)">${shots.map(({ label, data }) =>
+  `<figure style="margin:0;position:relative"><img width="${wide}" style="display:block" src="data:image/png;base64,${data}"><figcaption style="position:absolute;left:4px;top:2px;font:10px sans-serif">${label}</figcaption></figure>`).join('')}`);
+mkdirSync(dirname(values.out), { recursive: true });
+await sheet.screenshot({ path: values.out, fullPage: true });
+await browser.close();
+console.log(`${shots.length} pictures in ${values.out}`);
+process.exit(errors ? 1 : 0);

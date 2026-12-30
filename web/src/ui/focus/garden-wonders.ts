@@ -14,14 +14,14 @@ function turnLeaves(garden: Garden, timeSec: number, windVal: number) {
   const { art, cachedTree: tree, treeBody, wonderActorsG } = garden;
   if (garden.state.withered) return;
   const shade = (color: number) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift);
-  const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xe5a238), 0.6);
+  const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xf0b440), 0.85);
   const seasons = garden.visualM >= 0.995 && tree.species !== "pine";
 
   art.leaves.forEach((leaf, i) => {
-    const turn = seasons && i % 7 === 0 ? evalLeafTurnover(timeSec, i, tree.seed) : undefined;
+    const turn = seasons && i % 17 === 0 ? evalLeafTurnover(timeSec, i, tree.seed) : undefined;
     if (!turn && leaf.left === 1 && leaf.sprite.tint === leaf.color) return;
     const yellow = turn?.autumnMix ?? 0, young = Math.max(turn?.sproutMix ?? 0, clamp((1 - leaf.left) * 1.15, 0, 0.88));
-    leaf.sprite.tint = yellow > 0.02 ? lerpColor(leaf.color, dry, yellow * 0.6) : young > 0.02 ? lerpColor(leaf.color, fresh, young * 0.72) : leaf.color;
+    leaf.sprite.tint = yellow > 0.02 ? lerpColor(leaf.color, dry, yellow * 0.8) : young > 0.02 ? lerpColor(leaf.color, fresh, young * 0.72) : leaf.color;
     const size = Math.max(0.08, (turn?.scale ?? 1) * leaf.left);
     leaf.sprite.scale.set(leaf.scaleX * size, leaf.scaleY * size);
     leaf.sprite.alpha = 0.18 + leaf.left * 0.82;
