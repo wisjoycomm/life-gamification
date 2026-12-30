@@ -107,6 +107,7 @@
   position: absolute;
   inset: auto 8px 8px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
   max-width: 430px;
   max-block-size: 70%;
@@ -116,7 +117,7 @@
   border-radius: 22px;
 }
 .focus-targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.focus-targets .ui-button, .focus-durations .ui-button {
+.focus-targets .ui-button {
   min-block-size: 36px;
   min-height: 36px;
   padding: 4px 12px;
@@ -144,12 +145,55 @@
 .focus-places .focus-launch .ui-button:not(.focus-start) { flex: 1; min-block-size: 40px; background: var(--bg-card); border-color: var(--border-hairline); color: var(--ink-primary); }
 .focus-places .focus-launch .focus-start { flex-basis: 100%; }
 .focus-launch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
-.focus-durations { display: flex; gap: 4px; }
-.focus-durations .ui-button { padding-inline: 8px; min-inline-size: 42px; white-space: nowrap; }
-.focus-durations .ui-button[aria-pressed="true"] { color: var(--bg-card); background: var(--ink-primary); border-color: var(--ink-primary); }
+/* One line: what it is for, how long, and start. */
+.focus-dock:has(.focus-wheel), .focus-dock:has(.focus-run) { padding: 8px; border-radius: 34px; }
+.focus-launch:has(.focus-wheel) { flex-wrap: nowrap; }
+.focus-wheel + .focus-start.ui-button { flex: 0 0 auto; min-inline-size: 104px; padding-inline: 18px; }
+.focus-kind.ui-button { position: relative; flex: none; inline-size: 48px; min-block-size: 48px; padding: 0; border-color: var(--border-hairline); border-radius: 50%; background: var(--bg-card); color: var(--ink-primary); }
+.focus-kind.ui-button[aria-expanded="true"] { background: var(--accent-sage-bg); border-color: var(--accent-sage); color: var(--accent-sage); }
+.focus-kind[data-news]::after { position: absolute; inset: 1px 1px auto auto; inline-size: 10px; block-size: 10px; border: 2px solid var(--bg-card); border-radius: 50%; background: var(--accent-ochre); content: ""; }
+.focus-icon { inline-size: 22px; block-size: 22px; }
+.focus-glass .focus-icon, .focus-targets .focus-icon { inline-size: 18px; block-size: 18px; }
+.focus-glass { gap: 6px; }
+.focus-targets .ui-button:has(.focus-icon) { gap: 6px; }
+.focus-wheel { position: relative; flex: 1; min-inline-size: 0; block-size: 52px; }
+.focus-wheel > div {
+  display: flex;
+  block-size: 100%;
+  padding-inline: calc(50% - 24px);
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scrollbar-width: none;
+  border-radius: 16px;
+  cursor: grab;
+  user-select: none;
+  touch-action: pan-x;
+  mask-image: linear-gradient(90deg, transparent, #000 24%, #000 76%, transparent);
+}
+.focus-wheel > div::-webkit-scrollbar { display: none; }
+.focus-wheel > div[data-drag] { scroll-snap-type: none; cursor: grabbing; }
+.focus-wheel > div:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -2px; mask-image: none; }
+.focus-wheel span {
+  flex: 0 0 48px;
+  padding-block-end: 12px;
+  scroll-snap-align: center;
+  color: var(--ink-secondary);
+  font: 600 17px/40px var(--font-metrics);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+.focus-wheel span[data-on] { color: var(--ink-primary); font-weight: 700; transform: scale(1.55); }
+.focus-wheel small { position: absolute; inset: auto 0 2px; color: var(--ink-secondary); font-size: 11px; line-height: 12px; text-align: center; pointer-events: none; }
+.focus-wheel[data-disabled] { opacity: 0.5; }
 .focus-start.ui-button { flex: 1; min-inline-size: 120px; white-space: nowrap; min-block-size: 48px; border-radius: 999px; font-size: 15px; }
 .focus-for { text-align: center; color: var(--ink-secondary); overflow-wrap: anywhere; }
-.focus-clock { text-align: center; font: 700 48px/52px var(--font-metrics); font-variant-numeric: tabular-nums; }
+.focus-clock { text-align: center; font: 700 40px/48px var(--font-metrics); font-variant-numeric: tabular-nums; }
+/* The clock stands in the middle, with a button on each side. */
+.focus-run { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
+.focus-pause.ui-button { justify-self: end; inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%; }
+.focus-run .focus-abandon.ui-button { justify-self: start; inline-size: auto; min-block-size: 48px; }
 .focus-mutation-pill {
   display: inline-flex;
   align-items: center;
@@ -196,4 +240,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   .focus-toast span, .focus-bubble[data-fades] { animation: none; }
+  .focus-wheel span { transition: none; }
 }

@@ -2,6 +2,7 @@ import { create } from "zustand";
 import type { Lang } from "../core-engine/text";
 import { db } from "./store";
 import { api, ApiError, sync } from "./syncWorker";
+import { newId } from "./new-id";
 
 export type ReminderProblem = "denied" | "offline" | "blocked";
 
@@ -85,7 +86,7 @@ export function calendarFile(time: string, title: string, now = new Date()) {
   const today = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}`;
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LifeOS RPG//Reminder//EN",
-    "BEGIN:VEVENT", `UID:${crypto.randomUUID()}`, `DTSTAMP:${now.toISOString().replace(/\.\d+|[-:]/g, "")}`,
+    "BEGIN:VEVENT", `UID:${newId()}`, `DTSTAMP:${now.toISOString().replace(/\.\d+|[-:]/g, "")}`,
     // No time zone: the event stays at this time of day wherever the player is.
     `DTSTART:${today}T${time.replace(":", "")}00`, "DURATION:PT15M", "RRULE:FREQ=DAILY", "TRANSP:TRANSPARENT",
     `SUMMARY:${title}`, `DESCRIPTION:${location.origin}/#plan`,

@@ -86,7 +86,7 @@ export type Intent = {
   occurredAt: string;    // ISO-8601. A time in the future or before 2020 counts as now
 } & (
   | { kind: 'quest_complete'; questId: string; proofType: ProofType; score?: number }
-  | { kind: 'focus_complete'; statKey: StatKey; durationMinutes: 25 | 50 | 90 }
+  | { kind: 'focus_complete'; statKey: StatKey; durationMinutes: number }   // 10 to 90 in steps of 5
   | { kind: 'soul_step_meta'; score: number } // SOUL check-in, paid once per UTC day
   | { kind: 'rank_up_attempt'; statKey: StatKey; sessionId: string; score: number }
   | { kind: 'focus_abandon' }   // A session that was given up: -0.1 WIS, once per UTC day. The app no longer sends it

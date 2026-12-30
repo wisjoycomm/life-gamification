@@ -5,6 +5,7 @@ import { ANSWER_PASS } from "../core-engine/scoring";
 import type { LangText } from "../core-engine/text";
 import { createRemote } from "./remote";
 import { api, ApiError } from "./syncWorker";
+import { newId } from "./new-id";
 
 /** What AI can do for this player today (server/internal/api/ai.go). */
 export interface Ai {
@@ -56,7 +57,7 @@ export const aiProvider: QuestionAIProvider = {
     const { questions } = await call("test", { stat, level }) as {
       questions: { kind: "mcq" | "rubric"; prompt: string; hint?: string; options?: { label: string; score: number }[] }[];
     };
-    const id = crypto.randomUUID();
+    const id = newId();
     return questions.map(({ kind, prompt, hint, options }, n) => ({
       id: `ai:${id}:${n}`, statKey: stat, kind, prompt: written(prompt),
       ...(kind === "mcq" ? { options: options!.map(({ label, score }) => ({ label: written(label), score })) } : { hint: written(hint) }),

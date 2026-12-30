@@ -2,15 +2,15 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
-import { focusXp } from "../core-engine/intents";
+import { focusDurations } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
 import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
 import { act, useStore } from "./store";
+import { newId } from "./new-id";
 
-export const focusDurations = [25, 50, 90] as const;
-type Duration = keyof typeof focusXp;
+export { focusDurations };
 export type FocusTarget = StatKey;
 export const strictLimitMs = 25_000;
 export const focusNoteLimit = 240;
@@ -41,7 +41,7 @@ type Reward = { xp: number; locked: boolean };
 /** Sessions saved before rewards existed have no minutes or reward. */
 type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered" };
 type FocusData = PlaceData & {
-  duration: Duration;
+  duration: number;
   activity: ActivityId;
   /** The stat of the running or last session. The activity decides it. */
   target: FocusTarget;
@@ -91,7 +91,7 @@ export function focusRemaining({ session, duration }: Pick<FocusData, "session" 
   return session ? 0 : duration * 60_000;
 }
 
-function rewardSession(target: FocusTarget, duration: Duration, now: number, id: string | undefined): Reward | undefined {
+function rewardSession(target: FocusTarget, duration: number, now: number, id: string | undefined): Reward | undefined {
   const { engine } = useStore.getState();
   if (!engine) return undefined;
   act({ kind: "focus_complete", statKey: target, durationMinutes: duration }, new Date(now), id);
@@ -162,6 +162,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
   return {
     ...currentState,
     ...p,
+    duration: focusDurations.includes(p.duration as number) ? p.duration as number : currentState.duration,
     activity: isActivity(p.activity) ? p.activity : currentState.activity,
     preferredSpecies: p.preferredSpecies ?? currentState.preferredSpecies,
     activeTree,
@@ -253,7 +254,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     const remaining = focusRemaining(state, now);
     set({
       session: {
-        id: session ? session.id : crypto.randomUUID(),
+        id: session ? session.id : newId(),
         ...(session?.status === "running" ? { status: "paused", remaining } : { status: "running", endsAt: now + remaining }),
       },
       awaySince: null,

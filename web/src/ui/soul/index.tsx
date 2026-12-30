@@ -17,6 +17,7 @@ import { useStore } from "../../store/store";
 import { Button, ButtonLink, Card, StatValue, TextField } from "../primitives";
 import { OctagonMirror } from "../status/OctagonStage";
 import { VaultGate, useVault, useVaultDocument } from "../vault";
+import { newId } from "../../store/new-id";
 
 type Completion = { clientEventId: string; occurredAt: string };
 type Dream = { id: string; title: string; steps: string[]; memory?: Completion & { text: string; rankPassed?: boolean } };
@@ -244,7 +245,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
     const title = goalDraft.title.trim();
     if (!title) return;
     const nextGoal: Goal = {
-      id: crypto.randomUUID(),
+      id: newId(),
       title,
       progress: 0,
       outcome: goalDraft.outcome.trim() || undefined,
@@ -263,7 +264,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
   async function adoptStarterDream(item: BucketStarterItem) {
     if (!data || disabled || hasStarter(item)) return;
     const nextDream: Dream = {
-      id: crypto.randomUUID(),
+      id: newId(),
       title: item.title[lang],
       steps: [item.firstStep[lang]],
     };
@@ -303,7 +304,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
       if (xpToGrant > 0 && hasEngine) {
         try {
           await dispatch({
-            clientEventId: crypto.randomUUID(),
+            clientEventId: newId(),
             occurredAt: new Date().toISOString(),
             kind: "soul_step_meta",
             score: evalRes.rubric.score,
@@ -673,7 +674,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
                           }
                           const memory = {
                             text: note,
-                            clientEventId: crypto.randomUUID(),
+                            clientEventId: newId(),
                             occurredAt: new Date().toISOString(),
                           };
                           return {
@@ -702,7 +703,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
                 className="paper-form"
                 onSubmit={edit((fields) => {
                   const title = field(fields, "title");
-                  return title ? { ...data, dreams: [...data.dreams, { id: crypto.randomUUID(), title, steps: [] }] } : null;
+                  return title ? { ...data, dreams: [...data.dreams, { id: newId(), title, steps: [] }] } : null;
                 })}
               >
                 <TextField label={t.dream} name="title" maxLength={160} required />

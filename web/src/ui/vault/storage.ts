@@ -1,5 +1,6 @@
 import Dexie, { type Table } from "dexie";
 import type { Scope, VaultEnvelope, VaultSetup, createVaultSession } from "../../vault";
+import { newId } from "../../store/new-id";
 
 /** The vault belongs to this device. It does not follow the signed-in account. */
 export const LOCAL_ACCOUNT = "local";
@@ -86,7 +87,7 @@ export async function disableVaultStorage(
   }
   await db.transaction("rw", db.setups, db.entries, db.plain, db.prefs, async () => {
     for (const { scope, data } of decrypted) {
-      await db.plain.put({ data, rev: crypto.randomUUID() }, [accountId, scope]);
+      await db.plain.put({ data, rev: newId() }, [accountId, scope]);
       await db.entries.delete([accountId, scope]);
     }
     await db.setups.delete(accountId);
@@ -115,7 +116,7 @@ export async function writePlainDocument<T>(
   expectedRev: string | undefined,
   db: VaultDB = vaultDb,
 ): Promise<string> {
-  const nextRev = crypto.randomUUID();
+  const nextRev = newId();
   const key: [string, Scope] = [accountId, scope];
   await db.transaction("rw", db.plain, async () => {
     if ((await db.plain.get(key))?.rev !== expectedRev) throw new Error("Conflict");
