@@ -2,7 +2,7 @@ import { GARDEN_BIOMES, type GardenBiome } from "./garden-pcg";
 
 const KEY = "lifeos-garden-biome";
 
-/** The scene that the player chose for the garden on this device. */
+/** The scene that the player had chosen on this device before places had their own land. New choices are in the Focus store. */
 export function savedBiome(): GardenBiome {
   try {
     const saved = window.localStorage.getItem(KEY);
@@ -10,10 +10,4 @@ export function savedBiome(): GardenBiome {
   } catch {
     return "hills";
   }
-}
-
-export function saveBiome(biome: GardenBiome) {
-  try {
-    window.localStorage.setItem(KEY, biome);
-  } catch {}
 }

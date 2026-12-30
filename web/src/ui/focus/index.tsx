@@ -1,9 +1,10 @@
 "use client";
 
-import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
 import { focusDurations, focusNoteLimit, focusRemaining, isRooted, useFocusStore, type FocusTarget } from "../../store/focus";
+import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
 import {
@@ -20,7 +21,6 @@ import { Button, TextField } from "../primitives";
 import { useVaultDocument } from "../vault";
 import {
   COLOR_SHOWS,
-  GARDEN_BIOMES,
   generateProceduralTree,
   growthStage,
   GROWTH_STAGES,
@@ -28,10 +28,10 @@ import {
   RARITY_LABELS,
   shownRarity,
   TREE_SPECIES,
-  type GardenBiome,
 } from "./garden-pcg";
 import { gardenMood } from "./garden-mood";
-import { saveBiome, savedBiome } from "./saved-biome";
+import { placeName, type Place } from "./garden-place";
+import { PlacePanel } from "./place-panel";
 import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
 import "./focus.css";
 
@@ -63,7 +63,7 @@ const text = {
     plantSeed: (count: number) => `Plant a Mystery Seed (${count})`, seedHint: "An Epic or Mythic form in colors no other tree has. The tree keeps its minutes.",
     seedGrows: "Your Mystery Seed is growing.",
     ready: "Time is up. Complete the session.",
-    grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`, seeIt: "See it in the collection",
+    grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`, seeIt: "See it in the collection", opened: (place: string) => `New place: ${place}`,
     added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
   },
   vi: {
@@ -90,7 +90,7 @@ const text = {
     plantSeed: (count: number) => `Trồng Hạt giống bí ẩn (${count})`, seedHint: "Cây mang dáng Sử thi hoặc Thần thoại với màu không cây nào khác có. Số phút đã lớn được giữ nguyên.",
     seedGrows: "Hạt giống bí ẩn của bạn đang lớn.",
     ready: "Hết giờ. Bấm hoàn thành phiên.",
-    grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`, seeIt: "Xem trong bộ sưu tập",
+    grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`, seeIt: "Xem trong bộ sưu tập", opened: (place: string) => `Mở vùng đất mới: ${place}`,
     added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
   },
 };
@@ -121,6 +121,7 @@ export type FocusBuddy = { id: string; name: string; minutes: number; target?: F
 export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly FocusBuddy[]; online?: number }) {
   const lang = useLang();
   const t = text[lang];
+  const focus = useFocusStore();
   const {
     duration,
     activity,
@@ -138,12 +139,15 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     observe,
     abandon,
     complete,
-  } = useFocusStore();
+    visit,
+  } = focus;
   const engine = useStore((state) => state.engine);
   const [now, setNow] = useState(() => Date.now());
   const [loaded, setLoaded] = useState(false);
   const [note, setNote] = useState("");
-  const [biome, setBiome] = useState<GardenBiome>("hills");
+  const [placesOpen, setPlacesOpen] = useState(false);
+  /** Land that the player looks at before buying it. */
+  const [preview, setPreview] = useState<Place | null>(null);
   /** The SOUL goal that this session is for. It stays in memory: its title belongs to the vault. */
   const [goalId, setGoalId] = useState<string>();
   const [touches, setTouches] = useState(0);
@@ -156,10 +160,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
   const loopSpeed = useSyncExternalStore(subscribeDevLoop, getDevLoopSpeed, () => 1);
   const loopTimeOverride = useSyncExternalStore(subscribeDevLoop, getDevLoopTimeOverride, () => null);
-  const chooseBiome = (next: GardenBiome) => {
-    setBiome(next);
-    saveBiome(next);
-  };
 
   useEffect(() => {
     return subscribeDevShake(() => setShakeNonce((n) => n + 1));
@@ -189,8 +189,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       await audio?.start();
     }
   };
-
-  useEffect(() => setBiome(savedBiome()), []);
 
   useEffect(() => {
     let mounted = true;
@@ -235,12 +233,16 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   useScreenOn(loaded && session?.status === "running");
 
+  const shownPlace = preview ?? currentPlace(focus);
+  const closePlaces = useCallback(() => { setPlacesOpen(false); setPreview(null); }, []);
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
   const seeds = engine?.profile.mysterySeeds ?? 0;
   const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
+  /** The kind of place that the newest tree has opened. */
+  const opened = grownDone ? PLACE_KINDS.find(({ id }) => TREES_TO_OPEN[id] === forest.length && !focus.kept.includes(id)) : undefined;
   // The tree that has just grown up stands in front until the next session starts.
   const soul = useVaultDocument("soul_chronicle", NO_GOALS).data;
   const goalsDone = [...(soul?.goals ?? []).map((goal) => goal.progress >= 100), ...(soul?.dreams ?? []).map((dream) => Boolean(dream.memory))];
@@ -305,7 +307,9 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             preferredSpecies={preferredSpecies}
             rooted={isRooted(activeTree)}
             variantIndex={shownTree.variantIndex}
-            biome={biome}
+            biome={shownPlace.biome}
+            land={shownPlace.land}
+            covered={placesOpen}
             withered={withered}
             running={running}
             hasSession={Boolean(session)}
@@ -322,7 +326,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             fog={mood.fog}
             bloomNonce={bloomNonce}
             onSelectSpecies={selectSpecies}
-            onSelectBiome={chooseBiome}
+            onOpenPlaces={() => setPlacesOpen(true)}
             onTouch={() => setTouches((n) => n + 1)}
             onPopupChange={setGardenPopupOpen}
           />
@@ -337,18 +341,15 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             ))}
           </div>
         )}
-        <div className="focus-sr" role="group" aria-label={t.chooseBiome}>
-          {GARDEN_BIOMES.map((item) => (
-            <button key={item.id} type="button" aria-pressed={biome === item.id} onClick={() => chooseBiome(item.id)}>
-              {item.label[lang]}
-            </button>
-          ))}
+        <div className="focus-sr">
+          <button type="button" aria-expanded={placesOpen} onClick={() => setPlacesOpen(true)}>{t.chooseBiome}</button>
         </div>
       </div>
       {/* The tree shows how far it is. These words are for whoever cannot see it. */}
       <progress className="sr-only" aria-label={t.maturity} value={treeProgress} max={1} />
 
-      {!gardenPopupOpen && (
+      {placesOpen && <PlacePanel preview={preview} onPreview={setPreview} onClose={closePlaces} />}
+      {!gardenPopupOpen && !placesOpen && (
         <>
           <div className="focus-corner">
             {/* Another screen counts as being away, and that withers the tree. */}
@@ -362,6 +363,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
           <div className="focus-notices">
             <p className="focus-toast" role="status">{message && <span key={message}>{message}</span>}</p>
             {grownDone && <a className="focus-glass" href="#trees">{t.seeIt} &rarr;</a>}
+            {opened && <button type="button" className="focus-glass" onClick={() => visit(firstPlace(focus.home, opened.id))}>{t.opened(placeName(firstPlace(focus.home, opened.id))[lang])} &rarr;</button>}
             {/* Only in the first session: later the player knows it. */}
             {running && history.length === 0 && <p className="focus-bubble">{t.stay}</p>}
             {/* It fades by itself and comes back when the tree is touched or the choice changes. */}

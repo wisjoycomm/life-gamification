@@ -1,15 +1,16 @@
 import type { Graphics } from "pixi.js";
 import { drawAnimatedTreeWonder } from "./garden-wonder-shapes";
 import type { ProceduralTree, TreeWonder } from "./garden-pcg";
-import { drawCone, drawFallingLeafShape, drawFlower, drawFruit, drawGrassBladeCluster } from "./garden-shapes";
+import { drawFallingLeafShape, drawGrassBladeCluster } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
+import { drawBears } from "./tree-bears";
 import { createTreeArt, trunkRadius, type TreeArt, type TreeLook } from "./tree-art";
 import { ease, mix } from "./tree-crown";
 
 /** The colors of the ground at the foot of a tree. */
 export type FootColors = { soil: number; soilLight: number; stone: number; grass: readonly [base: number, middle: number, tip: number] };
 /** A tree in full daylight on a warm meadow. */
-export const DAYLIGHT = { light: { x: -0.55, y: -0.83 }, shadow: 0x55684a, foot: { soil: 0x7c644d, soilLight: 0x967b60, stone: 0xb2a594, grass: [0x3f6d4c, 0x4b7f5d, 0x7fae74] } } as const;
+export const DAYLIGHT = { light: { x: -0.55, y: -0.83 }, shadow: 0x55684a, foot: { soil: 0x7c644d, soilLight: 0x967b60, stone: 0xb2a594, grass: [0x476f35, 0x648f40, 0x9dba58] } } as const;
 
 /** What a picture of a tree shows on the grid of the garden. The foot of the trunk is at (0, 0). */
 export const FRAME = { x: -124, y: -164, width: 248, height: 176 } as const;
@@ -58,25 +59,25 @@ export function drawDecor(g: Graphics, art: TreeArt, tree: ProceduralTree, m: nu
     const open = ease(item.appearM, item.appearM + 0.07, m);
     if (open <= 0) continue;
     const { x, y } = art.placeOf(tree, item);
-    drawAdornment(g, tree, item, x, y, item.r * art.scale * open, item.rot, [item.color, item.secondary, item.center].map(shade) as [number, number, number], 1);
+    drawAdornment(g, tree, x, y, item.r * art.scale * open, item.rot, [item.color, item.secondary, item.center].map(shade) as [number, number, number], 1, shade);
   }
   drawOrbs(g, tree, m, art.scale, string, shade);
 }
 
 /** The shadow of the crown on the ground. `aside` is how far the light pushes it. */
 export function drawShadow(g: Graphics, reach: number, color: number, aside = 0) {
-  g.ellipse(aside, 2.8, reach, 3 + reach * 0.08).fill({ color, alpha: 0.16 })
-    .ellipse(aside * 0.65, 2.2, reach * 0.72, 2.2 + reach * 0.055).fill({ color, alpha: 0.24 })
-    .ellipse(aside * 0.3, 1.8, reach * 0.42, 1.6 + reach * 0.03).fill({ color, alpha: 0.34 });
+  // Many thin layers, so that the shadow has a dark heart and no edge.
+  for (let i = 0; i < 24; i++) {
+    const part = 1.12 - i * 0.042;
+    g.ellipse(aside * part, 2.8 - i * 0.045, reach * part, (3 + reach * 0.08) * part).fill({ color, alpha: 0.03 });
+  }
 }
 
 export function drawAdornment(
-  g: Graphics, tree: ProceduralTree, { kind }: { kind: "flower" | "fruit" }, x: number, y: number, r: number, rot: number,
-  [color, second, middle]: readonly [number, number, number], alpha: number,
+  g: Graphics, tree: ProceduralTree, x: number, y: number, r: number, rot: number, colors: readonly [number, number, number], alpha: number,
+  shade: (color: number) => number,
 ) {
-  if (tree.species === "pine") drawCone(g, x, y, r, color, alpha);
-  else if (kind === "fruit") drawFruit(g, x, y, r, color, second, middle, alpha);
-  else drawFlower(g, x, y, r, rot, color, second, middle, alpha);
+  drawBears(g, tree.colors.bears, x, y, r, rot, colors, alpha, shade(tree.colors.foliage[2]), shade(tree.colors.bark[1]), shade);
 }
 
 /** Lanterns on a string, and lights that float. They shine more at `night`, 0 to 1. */

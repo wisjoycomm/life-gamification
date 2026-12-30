@@ -67,13 +67,35 @@ function paintLeaf(ctx: Ctx, shape: Exclude<LeafShape, "blossom" | "needle">, x:
   ctx.rotate(angle);
   ctx.scale(length, length);
   for (const side of [-1, 1] as const) {
-    ctx.fillStyle = grey(side < 0 ? light : light * 0.86);
+    // It is darker at the stalk, where the next leaf covers it, and one half catches less light.
+    const half = side < 0 ? light : light * 0.84, shine = ctx.createLinearGradient(0, 0, 1, 0);
+    shine.addColorStop(0, grey(half * 0.7));
+    shine.addColorStop(0.45, grey(half * 0.95));
+    shine.addColorStop(1, grey(half * 1.04));
+    ctx.fillStyle = shine;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     OUTLINES[shape](ctx, side);
     ctx.lineTo(1, side * -0.012); // The halves overlap a little, so that no seam shows between them.
     ctx.lineTo(0, side * -0.012);
     ctx.fill();
+  }
+  if (shape !== "willow") {
+    // The midrib shines, and the veins that leave it lie in fine shade.
+    ctx.lineCap = "round";
+    ctx.strokeStyle = grey(light * 0.72);
+    ctx.lineWidth = 0.02;
+    ctx.beginPath();
+    for (const [at, out] of [[0.26, 0.13], [0.44, 0.2], [0.62, 0.15]] as const) {
+      for (const side of [-1, 1]) { ctx.moveTo(at, 0); ctx.quadraticCurveTo(at + 0.09, side * out * 0.4, at + 0.16, side * out); }
+    }
+    ctx.stroke();
+    ctx.strokeStyle = grey(Math.min(1, light * 1.16));
+    ctx.lineWidth = 0.03;
+    ctx.beginPath();
+    ctx.moveTo(0.02, 0);
+    ctx.lineTo(0.88, 0);
+    ctx.stroke();
   }
   ctx.restore();
 }
@@ -84,7 +106,11 @@ function paintBloom(ctx: Ctx, x: number, y: number, r: number, turn: number, lig
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(angle);
-    ctx.fillStyle = grey(light - (k % 2) * 0.04);
+    const petal = ctx.createLinearGradient(0, 0, r, 0);
+    petal.addColorStop(0, grey(light * 0.76));
+    petal.addColorStop(0.5, grey(light - (k % 2) * 0.04));
+    petal.addColorStop(1, grey(light * 1.04));
+    ctx.fillStyle = petal;
     ctx.beginPath();
     ctx.moveTo(0, 0);
     ctx.bezierCurveTo(r * 0.25, -r * 0.6, r * 0.95, -r * 0.55, r * 0.9, -r * 0.06);
@@ -94,9 +120,15 @@ function paintBloom(ctx: Ctx, x: number, y: number, r: number, turn: number, lig
     ctx.fill();
     ctx.restore();
   }
-  ctx.fillStyle = grey(light * 0.86);
+  // Fine threads around the heart of the flower.
+  ctx.strokeStyle = grey(light * 0.68);
+  ctx.lineWidth = r * 0.035;
   ctx.beginPath();
-  ctx.arc(x, y, r * 0.2, 0, Math.PI * 2);
+  for (let k = 0; k < 9; k++) { const a = turn + k * 0.7; ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * r * 0.36, y + Math.sin(a) * r * 0.36); }
+  ctx.stroke();
+  ctx.fillStyle = grey(light * 0.8);
+  ctx.beginPath();
+  ctx.arc(x, y, r * 0.15, 0, Math.PI * 2);
   ctx.fill();
 }
 

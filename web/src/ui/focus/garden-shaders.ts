@@ -9,6 +9,11 @@ export type SkyShaderParams = {
   horizonColor: number;
   horizonStrength: number;
   nightFactor: number;
+  /** How much of the disc of the sun shows, 0 to 1. The moon is drawn apart. */
+  sun: number;
+  /** The color of the thin high clouds, and how many there are. */
+  cirrusColor: number;
+  cirrus: number;
   time: number;
 };
 
@@ -74,41 +79,84 @@ uniform float uHaloStrength;
 uniform vec3 uHorizonColor;
 uniform float uHorizonStrength;
 uniform float uNightFactor;
+uniform float uSun;
+uniform vec3 uCirrusColor;
+uniform float uCirrus;
 uniform float uTime;
 
-vec3 sampleSkyRamp(float t) {
-  float c = clamp(t, 0.0, 1.0) * 3.0;
-  float idx = floor(c);
-  float f = smoothstep(0.0, 1.0, c - idx);
-  if (idx < 0.5) return mix(uSky0, uSky1, f);
-  if (idx < 1.5) return mix(uSky1, uSky2, f);
-  return mix(uSky2, uSky3, f);
+float hash(vec2 p) {
+  vec3 q = fract(vec3(p.xyx) * 0.1031);
+  q += dot(q, q.yzx + 33.33);
+  return fract((q.x + q.y) * q.z);
+}
+
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+
+float cloudy(vec2 p) {
+  return noise(p) * 0.55 + noise(p * 2.13 + 7.1) * 0.29 + noise(p * 4.31 + 3.7) * 0.16;
+}
+
+// One star in some of the cells of a grid. Each twinkles in its own time.
+float stars(vec2 p, float size, float few) {
+  vec2 cell = floor(p / size), at = fract(p / size);
+  float roll = hash(cell + 11.0);
+  if (roll < few) return 0.0;
+  vec2 middle = 0.2 + 0.6 * vec2(hash(cell + 3.0), hash(cell + 5.0));
+  float bright = (roll - few) / (1.0 - few);
+  float far = length(at - middle) * size;
+  float twinkle = 0.62 + 0.38 * sin(uTime * (0.7 + bright * 1.9) + roll * 90.0);
+  return (exp(-far * far * (5.5 - bright * 2.5)) + exp(-far * 1.7) * 0.16 * bright) * (0.25 + 0.75 * bright) * twinkle;
 }
 
 void main(void) {
-  // Smooth vertical atmospheric sky ramp across the visible sky zone (-20..210)
-  float skyT = clamp((vWorldPos.y + 24.0) / 225.0, 0.0, 1.0);
-  vec3 col = sampleSkyRamp(skyT);
+  vec2 p = vWorldPos;
+  // From the top of a tall screen to the horizon behind the hills. The steps overlap, so that no band shows.
+  float t = clamp((p.y + 190.0) / 335.0, 0.0, 1.0);
+  vec3 col = mix(uSky0, uSky1, smoothstep(0.0, 0.52, t));
+  col = mix(col, uSky2, smoothstep(0.4, 0.84, t));
+  col = mix(col, uSky3, smoothstep(0.72, 1.0, t));
 
-  // Subtle diagonal Milky Way stardust veil on deep nights
-  float band = exp(-pow((vWorldPos.x * 0.0042 - vWorldPos.y * 0.0065 - 0.35), 2.0) * 5.2);
-  float shimmer = 0.5 + 0.5 * sin(vWorldPos.x * 0.032 + vWorldPos.y * 0.025 + uTime * 0.25);
-  col += vec3(0.07, 0.09, 0.16) * band * (0.55 + 0.45 * shimmer) * uNightFactor * (1.0 - skyT * 0.65);
+  if (uNightFactor > 0.02) {
+    float across = p.x * 0.55 - p.y * 0.83 + 12.0;
+    float band = exp(-across * across * 0.00026);
+    float dust = cloudy(p * 0.024 + 4.0), veil = cloudy(p * vec2(0.05, 0.043) + 20.0);
+    float high = uNightFactor * (1.0 - smoothstep(0.5, 0.98, t));
+    col += (vec3(0.2, 0.23, 0.42) * dust + vec3(0.24, 0.13, 0.27) * veil * veil) * band * high * 0.85 * smoothstep(0.2, 0.75, veil + 0.18);
+    float light = stars(p, 11.0, 0.55) + stars(p + 40.0, 5.5, 0.8 - band * 0.28) * 0.6;
+    col += vec3(0.93, 0.95, 1.0) * light * high;
+  }
 
-  // Atmospheric Rayleigh / Mie celestial bloom around Sun or Moon
-  float dist = length((vWorldPos - uLightPos) * vec2(1.0, 1.15));
-  float mie = exp(-dist * 0.0135) * 0.55 + exp(-dist * 0.0052) * 0.28;
-  col = mix(col, uHaloColor, clamp(mie * uHaloStrength, 0.0, 0.68));
+  // Thin high clouds, drawn out by the wind.
+  if (uCirrus > 0.01) {
+    vec2 q = vec2(p.x * 0.0085 - uTime * 0.0045, p.y * 0.034 + p.x * 0.004);
+    float bend = noise(q * 1.7 + 2.0);
+    float wisp = cloudy(q + vec2(bend * 1.3, bend * 0.8)) * 0.78 + noise(vec2(p.x * 0.03 - uTime * 0.012, p.y * 0.21 + bend * 5.0)) * 0.22;
+    float thick = smoothstep(0.46, 0.86, wisp) * (1.0 - smoothstep(0.62, 0.98, t));
+    col = mix(col, uCirrusColor, thick * uCirrus);
+  }
 
-  // Soft warm/misty horizon atmospheric wash
-  float horizonMask = smoothstep(0.48, 0.96, skyT);
-  col = mix(col, uHorizonColor, horizonMask * clamp(uHorizonStrength, 0.0, 0.45));
+  // The horizon lies in haze.
+  col = mix(col, uHorizonColor, smoothstep(0.7, 1.0, t) * clamp(uHorizonStrength, 0.0, 0.6));
 
-  finalColor = vec4(col, 1.0);
+  // The sun or the moon lights the air around it, a little more on the hazy side below.
+  vec2 away = (p - uLightPos) * vec2(1.0, 1.08);
+  float dist = length(away);
+  float glow = exp(-dist * 0.062) * 0.6 + exp(-dist * 0.02) * 0.4 + exp(-dist * 0.0075) * 0.3;
+  vec3 shine = uHaloColor * clamp(glow * uHaloStrength, 0.0, 1.0);
+  col = 1.0 - (1.0 - col) * (1.0 - shine);
+  float disc = smoothstep(14.0, 10.0, dist);
+  col = mix(col, mix(vec3(1.0, 0.99, 0.95), uHaloColor, 0.1 + 0.14 * smoothstep(4.0, 13.0, dist)), disc * uSun);
+
+  // A little grain hides the steps between two colors.
+  finalColor = vec4(col + (hash(gl_FragCoord.xy) - 0.5) / 160.0, 1.0);
 }
 `;
 
-/** Fullscreen continuous atmospheric sky gradient + Rayleigh celestial scatter + night nebula veil. */
+/** The whole sky on one surface: its colors, the sun and its glow, high clouds, stars and the Milky Way. */
 export function createAtmosphericSkyMesh(pixi: {
   Geometry: typeof Geometry;
   Mesh: typeof Mesh;
@@ -118,7 +166,7 @@ export function createAtmosphericSkyMesh(pixi: {
     const geometry = new pixi.Geometry({
       attributes: {
         aPosition: {
-          buffer: new Float32Array([-180, -380, 530, -380, 530, 270, -180, 270]),
+          buffer: new Float32Array([-420, -480, 770, -480, 770, 300, -420, 300]),
           format: "float32x2",
         },
         aUV: {
@@ -146,6 +194,9 @@ export function createAtmosphericSkyMesh(pixi: {
           uHorizonColor: { value: new Float32Array([0.9, 0.88, 0.82]), type: "vec3<f32>" },
           uHorizonStrength: { value: 0.16, type: "f32" },
           uNightFactor: { value: 0, type: "f32" },
+          uSun: { value: 0, type: "f32" },
+          uCirrusColor: { value: new Float32Array([1, 1, 1]), type: "vec3<f32>" },
+          uCirrus: { value: 0, type: "f32" },
           uTime: { value: 0, type: "f32" },
         },
       },
@@ -166,6 +217,9 @@ export function createAtmosphericSkyMesh(pixi: {
           uHorizonColor: Float32Array;
           uHorizonStrength: number;
           uNightFactor: number;
+          uSun: number;
+          uCirrusColor: Float32Array;
+          uCirrus: number;
           uTime: number;
         };
         writeRgb(u.uSky0, params.stops[0]);
@@ -179,6 +233,9 @@ export function createAtmosphericSkyMesh(pixi: {
         writeRgb(u.uHorizonColor, params.horizonColor);
         u.uHorizonStrength = params.horizonStrength;
         u.uNightFactor = params.nightFactor;
+        u.uSun = params.sun;
+        writeRgb(u.uCirrusColor, params.cirrusColor);
+        u.uCirrus = params.cirrus;
         u.uTime = params.time;
       },
       destroy() {

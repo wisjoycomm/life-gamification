@@ -17,7 +17,7 @@ export function placeForest(garden: Garden, celestial: CelestialState) {
   const first = Math.max(0, forest.length - MAX_FOREST_TREES);
   forest.slice(first).forEach((tree, i) => { standing[(first + i) % MAX_FOREST_TREES] = tree; });
   const { farY, midY } = garden.cachedMeadow;
-  const slots = generateForestSlots(standing.length, standing.map(({ seed }) => seed), { farY, midY, biome });
+  const slots = generateForestSlots(standing.length, standing.map(({ seed }) => seed), { farY, midY, biome, islets: garden.shape.islets, headlands: garden.shape.headlands });
   const night = lerpColor(0xffffff, 0x8f9bc0, 1 - celestial.daylight);
 
   garden.companions = standing.map(({ seed, species, variantIndex }, i) => {
@@ -34,7 +34,7 @@ export function placeForest(garden: Garden, celestial: CelestialState) {
     const draw = () => {
       still.paint(generateProceduralTree(seed, { species, variantIndex }), {
         m: 1, light: DAYLIGHT.light, shade, shadow: p.meadowShadow,
-        foot: { soil: shade(p.mound), soilLight: shade(p.moundHighlight), stone: shade(p.pebble), grass: [shade(p.meadowShadow), shade(p.grass), shade(p.foliageLight)] },
+        foot: { soil: shade(p.mound), soilLight: shade(p.moundHighlight), stone: shade(p.pebble), grass: [shade(p.meadowShadow), shade(p.blades[1][1]), shade(p.blades[1][2])] },
       });
       return garden.app.renderer.generateTexture({ target: still.root, frame: still.frame, resolution: SHARPNESS[tier], antialias: true });
     };

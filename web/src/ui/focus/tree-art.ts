@@ -3,7 +3,7 @@ import { lerpColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, type BranchSegment, type ProceduralTree, type TreeAdornment } from "./garden-pcg";
 import { drawSeedVectorIcon } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
-import { branchGrowth, clamp, clumpAt, ease, girthAt, mix, placeIn, pointOnQuad, tipAt, treeScaleAt, type LiveClump, type WillowStrand } from "./tree-crown";
+import { branchGrowth, clamp, clumpAt, ease, girthAt, leafOpen, mix, placeIn, pointOnQuad, tipAt, treeScaleAt, type LiveClump, type WillowStrand } from "./tree-crown";
 
 export type TreeLook = {
   /** Growth, 0 to 1. */
@@ -16,7 +16,7 @@ export type TreeLook = {
 };
 
 /** A leaf sprite and where it rests. `left` is how much of it was not shaken off, and `wait` the seconds until that grows again. */
-export type LeafView = { sprite: Sprite; x: number; y: number; rot: number; scaleX: number; scaleY: number; color: number; left: number; wait: number };
+export type LeafView = { sprite: Sprite; x: number; y: number; rot: number; scaleX: number; scaleY: number; color: number; left: number; wait: number; clump: number };
 export type ClumpView = { view: Container; x: number; y: number; r: number };
 export type StrandView = { sprite: Sprite; phase: number; length: number };
 
@@ -30,10 +30,17 @@ const FIRST_LEAVES = [0x3b7a48, 0x5a9e54, 0x86c169, 0xb8df8c] as const;
 /** The same number for the same tree every time, without a list of dice. */
 const dice = (n: number) => { const v = Math.sin(n * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
 
-/** From the shade of a leaf color to its light. */
-function ramp(colors: readonly number[], light: number) {
-  const v = clamp(light, 0, 1);
-  return v < 0.36 ? lerpColor(colors[0], colors[1], v / 0.36) : v < 0.68 ? lerpColor(colors[1], colors[2], (v - 0.36) / 0.32) : lerpColor(colors[2], colors[3], (v - 0.68) / 0.32);
+/** Where each color of a leaf lies between the cool shadow inside a crown and the sun on top of it. */
+const STEPS = [-0.02, 0.14, 0.36, 0.6, 0.82, 1.08] as const;
+/** The four colors of a leaf with a cool shadow under them and warm sunlight over them. */
+function lightScale(colors: readonly number[], shade: (color: number) => number, withered: boolean, sun = 0xf6f07c) {
+  const cool = lerpColor(colors[0], 0x0f2a3d, withered ? 0.1 : 0.34), warm = lerpColor(colors[3], sun, withered ? 0.12 : 0.36);
+  return [cool, ...colors, warm].map(shade);
+}
+function ramp(scale: readonly number[], light: number) {
+  let i = 0;
+  while (i < STEPS.length - 2 && light > STEPS[i + 1]) i++;
+  return lerpColor(scale[i], scale[i + 1], clamp((light - STEPS[i]) / (STEPS[i + 1] - STEPS[i]), 0, 1));
 }
 
 /** `fork` is where the last limb leaves a branch, and how thick that limb is. The branch ends there and hands its wood on. */
@@ -168,48 +175,62 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
 
     const shape = leafShapeOf(tree.species, tree.colors);
     const { sprays, single, strands } = stamps.of(shape);
-    const leafColors = (withered ? DEAD_LEAVES : tree.colors.foliage).map(shade), firstColors = (withered ? DEAD_LEAVES : FIRST_LEAVES).map(shade);
+    const leafColors = lightScale(withered ? DEAD_LEAVES : tree.colors.foliage, shade, withered, shape === "blossom" ? 0xfffaf8 : undefined), firstColors = lightScale(withered ? DEAD_LEAVES : FIRST_LEAVES, shade, withered);
+    const greenSprays = shape === "blossom" ? stamps.of("leaf").sprays : sprays;
     const [bark, barkDark, barkLight] = (withered ? [WITHERED_COLORS.trunk, WITHERED_COLORS.trunkShadow, WITHERED_COLORS.trunkHighlight] : tree.colors.bark).map(shade);
     // A stem is green until it turns to wood.
-    const green = withered ? 0 : 1 - ease(0.13, 0.32, m);
-    const base = lerpColor(bark, firstColors[1], green), dark = lerpColor(barkDark, firstColors[0], green), light = lerpColor(barkLight, firstColors[3], green);
+    const green = withered ? 0 : 1 - ease(0.15, 0.42, m);
+    const base = lerpColor(bark, firstColors[2], green), dark = lerpColor(barkDark, firstColors[1], green), light = lerpColor(barkLight, firstColors[4], green);
     const bow = withered && m < 0.3 ? hangHead(tree, m) : undefined;
     const live = art.live = tree.clumps.map((clump) => { const place = clumpAt(tree, clump, m); return bow?.(place) ?? place; });
 
     paintWood(tree, m, scale, girth, base, dark, light, lx, ly, bow);
-    if (m < 0.34) paintSeedling(tree, m, scale, firstColors, single, withered, (color) => shade(withered ? lerpColor(color, WITHERED_COLORS.leafDark, 0.72) : color), bow);
+    if (m < 0.36) paintSeedling(tree, m, scale, firstColors, single, withered, (color) => shade(withered ? lerpColor(color, WITHERED_COLORS.leafDark, 0.72) : color), bow);
 
     // How far each clump is from the middle of the crown decides how much light reaches it.
     const shown = live.filter(({ full }) => full > 0);
     const left = Math.min(...shown.map(({ x, rx }) => x - rx)), right = Math.max(...shown.map(({ x, rx }) => x + rx));
     const top = Math.min(...shown.map(({ y, ry }) => y - ry)), bottom = Math.max(...shown.map(({ y, ry }) => y + ry));
     const lit = (clump: LiveClump) =>
-      0.17 * (((clump.x - (left + right) / 2) / Math.max(1, (right - left) / 2)) * lx + ((clump.y - (top + bottom) / 2) / Math.max(1, (bottom - top) / 2)) * ly);
+      0.25 * (((clump.x - (left + right) / 2) / Math.max(1, (right - left) / 2)) * lx + ((clump.y - (top + bottom) / 2) / Math.max(1, (bottom - top) / 2)) * ly);
     art.reach = Math.max(trunkRadius(tree, m) * 1.6, 5 + 20 * m, ...shown.map(({ x, rx }) => (Math.abs(x) + rx) * scale * 0.86));
-    const out = ease(COLOR_SHOWS - 0.03, COLOR_SHOWS + 0.04, m), young = mix(1.45, 1, ease(0.12, 0.7, m)), long = ease(0.2, 0.92, m);
+    const young = mix(1.38, 1, ease(0.12, 0.7, m)), long = ease(0.2, 0.92, m);
 
     tree.clumps.forEach((clump, k) => {
       const place = live[k];
-      if (place.full <= 0 || out <= 0) return;
-      const { skirt } = clump, open = lit(place);
-      const count = clamp(place.full * clump.sprays.length, 3, clump.sprays.length) * (withered ? skirt ? 0.45 : 0.3 : 1);
+      if (place.full <= 0) return;
+      const { skirt } = clump, open = lit(place), all = clump.sprays.length;
+      // A pine opens its needles ring by ring. Another crown gets more leaves for as long as it grows.
+      const out = skirt ? ease(0.1, 0.27, m) : 1;
+      if (out <= 0) return;
+      const count = withered ? Math.max(3, all * Math.max(0.3, place.full) * (skirt ? 0.45 : 0.3)) : all;
       const grown = skirt ? place.leaf * mix(1.12, 1, m) : young;
-      const list = clump.sprays.slice(0, Math.ceil(count)).map((spray, i) => {
+      const list = clump.sprays.slice(0, Math.ceil(count)).flatMap((spray, i) => {
+        const opened = out * (skirt || withered ? clamp(count - i, 0, 1) : leafOpen(i, all, place.full));
+        if (opened <= 0) return [];
         const { x, y } = placeIn(place, spray.u, spray.v, skirt?.droop);
         const ball = Math.sqrt(Math.max(0, 1 - spray.u * spray.u - spray.v * spray.v));
         // The tips of a pine's boughs are light and lie on the shadow under the next ring.
         const value = skirt
-          ? 0.13 + 0.42 * spray.v + 0.24 * (spray.u * lx + 0.3) + spray.tone * 0.14 + 0.1 * (k / tree.clumps.length) + open * 0.6
-          : 0.35 + 0.56 * (spray.u * lx + spray.v * ly + ball * lz) + open + spray.tone * 0.16;
-        return { spray, x: x * scale, y: y * scale + (withered ? 2.5 * scale : 0), value, size: spray.size * scale * grown * out * clamp(count - i, 0, 1) };
+          ? 0.05 + 0.5 * spray.v + 0.3 * (spray.u * lx + 0.3) + spray.tone * 0.2 + 0.12 * (k / tree.clumps.length) + open * 0.6
+          : 0.33 + 0.62 * (spray.u * lx + spray.v * ly + ball * lz) + open + spray.tone * 0.26;
+        // Every leaf comes out in fresh green and takes the color of the tree in its own time.
+        const from = COLOR_SHOWS + 0.2 * (spray.tone + 0.5), own = withered ? 1 : ease(from, from + 0.1, m);
+        // A green leaf makes room for a flower.
+        const flower = shape !== "blossom" || own > 0.5, turning = shape === "blossom" && !withered ? 1 - 0.45 * Math.sin(own * Math.PI) : 1;
+        return [{
+          spray, x: x * scale, y: y * scale + (withered ? 2.5 * scale : 0), value, picture: (flower ? sprays : greenSprays)[spray.stamp],
+          color: own >= 1 ? ramp(leafColors, value) : own <= 0 ? ramp(firstColors, value + 0.12) : shape === "blossom" ? ramp(flower ? leafColors : firstColors, value + 0.06) : lerpColor(ramp(firstColors, value + 0.12), ramp(leafColors, value), own),
+          size: spray.size * scale * grown * opened * turning,
+        }];
       });
       if (!skirt && !withered && m > 0.3) {
         // Leaves behind the branches close the gaps with shadow.
         const far = ease(0.3, 0.6, m);
-        for (const { spray, size } of list.slice(0, Math.ceil(clump.rx / 3.2))) {
+        for (const { spray, size, picture } of list.slice(0, Math.ceil(clump.rx / 1.7))) {
           if (spray.v < -0.3) continue; // Above the crown there is only sky.
           const { x, y } = placeIn(place, spray.u * 0.86, spray.v * 0.8 + 0.1);
-          put(back, sprays[spray.stamp], x * scale, y * scale, size * 1.45 * far, spray.rot + 1, ramp(leafColors, 0.03 + open * 0.5 + spray.tone * 0.06));
+          put(back, picture, x * scale, y * scale, size * 1.5 * far, spray.rot + 1, ramp(leafColors, 0.04 + open * 0.4 + spray.tone * 0.12));
         }
       }
       const view = new pixi.Container();
@@ -220,24 +241,25 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       art.clumps.push({ view, x: cx, y: cy, r: place.rx * scale });
       for (const strand of tree.strands) if (strand.clump === k) hang(strand, place, view, open);
       list.sort(skirt ? (a, b) => b.spray.v - a.spray.v : (a, b) => a.value - b.value);
-      for (const { spray, x, y, value, size } of list) {
-        if (size <= 0) continue;
-        const rot = withered && !skirt ? spray.rot * 0.4 + 0.5 : spray.rot, color = ramp(leafColors, value);
-        const sprite = put(view, sprays[spray.stamp], x, y, size, rot, color);
-        art.leaves.push({ sprite, x, y, rot, scaleX: sprite.scale.x, scaleY: sprite.scale.y, color, left: 1, wait: 0 });
+      for (const { spray, x, y, size, color, picture } of list) {
+        const rot = withered && !skirt ? spray.rot * 0.4 + 0.5 : spray.rot;
+        const sprite = put(view, picture, x, y, size, rot, color);
+        art.leaves.push({ sprite, x, y, rot, scaleX: sprite.scale.x, scaleY: sprite.scale.y, color, left: 1, wait: 0, clump: art.clumps.length - 1 });
       }
     });
 
     function hang(strand: WillowStrand, place: LiveClump, view: Container, open: number) {
       if (long <= 0 || withered && strand.stamp > 0) return;
       const { x, y } = placeIn(place, strand.u, strand.v);
-      const length = Math.min(strand.length * mix(0.4, 1, long) * scale * (withered ? 0.8 : 1), -y * scale - 1.5);
-      if (length < 4) return;
-      const wide = 8.6 * scale * mix(1.4, 1, long);
+      // Each twig comes out in its own time, short and in fresh green like the leaves.
+      const from = COLOR_SHOWS + 0.03 + 0.2 * Math.abs((strand.phase * 7.3) % 1), out = ease(from, from + 0.2, m), own = withered ? 1 : ease(from, from + 0.16, m);
+      const length = Math.min(strand.length * mix(0.4, 1, long) * out * scale * (withered ? 0.8 : 1), -y * scale - 1.5);
+      if (length < 1.5) return;
+      const wide = 8.6 * scale * mix(1.4, 1, long) * ease(0, 9, length);
       // The leaves of a short twig are as large as those of a long one, so it needs a picture of its own length.
-      const texture = strands.reduce((best, next) => Math.abs(next.height / next.width - length / wide) < Math.abs(best.height / best.width - length / wide) ? next : best);
+      const thin = length / wide, texture = strands.reduce((best, next) => Math.abs(next.height / next.width - thin) < Math.abs(best.height / best.width - thin) ? next : best);
       const value = strand.back ? 0.08 + strand.tone * 0.12 : 0.46 + open * 1.4 + 0.2 * strand.u * lx + strand.tone * 0.42;
-      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, ramp(leafColors, value));
+      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, own < 1 ? lerpColor(ramp(firstColors, value + 0.12), ramp(leafColors, value), own) : ramp(leafColors, value));
       sprite.anchor.set(0.5, 0);
       sprite.height = length;
       if (strand.stamp > 1) sprite.scale.x *= -1;
@@ -298,6 +320,8 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       }
     }
 
+    paintAge(tree, m, grown.map(({ seg, cuts }) => ({ depth: seg.depth, cuts })), dark, light, lx);
+
     // The roots that an old tree lets down from its boughs.
     const drop = ease(0.6, 0.9, m);
     if (drop > 0) {
@@ -315,6 +339,30 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     }
   }
 
+  /** What years leave on a trunk: moss in the shade, a knot where a limb was, and spots of sun that fall through the leaves. */
+  function paintAge(tree: ProceduralTree, m: number, limbs: readonly { depth: number; cuts: readonly Cut[] }[], dark: number, light: number, lx: number) {
+    const old = ease(0.4, 0.8, m);
+    if (old <= 0) return;
+    limbs.forEach(({ depth, cuts }, k) => {
+      const middle = cuts[Math.floor(cuts.length * 0.45)];
+      if (depth > 1 || middle.left < 1.8) return;
+      const spots = depth === 0 ? 9 : 5, seed = (tree.seed % 97) + k * 13.7;
+      for (let i = 0; i < spots; i++) {
+        const at = mix(0.12, 0.9, dice(seed + i * 3.1)), cut = cuts[Math.round(at * (cuts.length - 1))], place = across(cut, mix(-0.55, 0.65, dice(seed + i * 5.7))), r = mix(0.7, 1.7, dice(seed + i)) * old;
+        wood.ellipse(place.x, place.y, r * 1.15, r * 0.8).fill({ color: light, alpha: 0.34 }).ellipse(place.x, place.y, r * 0.6, r * 0.42).fill({ color: 0xffedc0, alpha: 0.16 });
+      }
+      if (depth > 0 || tree.species === "pine") return;
+      const knot = across(cuts[Math.round(cuts.length * 0.5)], lx > 0 ? -0.2 : 0.25), size = clamp(middle.left * 0.3, 0.8, 2.3) * old;
+      wood.ellipse(knot.x, knot.y, size, size * 1.35).fill({ color: dark, alpha: 0.5 }).ellipse(knot.x, knot.y, size * 0.62, size * 0.9).fill({ color: light, alpha: 0.32 }).ellipse(knot.x, knot.y + size * 0.1, size * 0.34, size * 0.5).fill({ color: dark, alpha: 0.85 });
+      const mossy = lerpColor(dark, 0x7f9a3c, 0.62);
+      for (let i = 0; i < 26; i++) {
+        const at = dice(seed + i * 2.9) ** 1.8 * 0.5, cut = cuts[Math.round(3 + at * (cuts.length - 4))], side = -Math.sign(lx || 1);
+        const place = across(cut, side * mix(0.36, 0.94, dice(seed + i * 7.3))), r = mix(0.6, 1.5, dice(seed + i * 1.7)) * old * (1 - at);
+        wood.ellipse(place.x, place.y, r * 1.2, r * 0.75).fill({ color: i % 3 ? mossy : lerpColor(mossy, 0xc4d46a, 0.4), alpha: 0.62 });
+      }
+    });
+  }
+
   /** The seed in the ground, its first leaves, and how they make room for the crown. */
   function paintSeedling(tree: ProceduralTree, m: number, scale: number, colors: readonly number[], leaf: Texture, withered: boolean, dye: (color: number) => number, bow?: Bow) {
     const seedGone = ease(0.06, 0.14, m), lift = seedTop(m);
@@ -322,7 +370,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     if (m < 0.015) return;
     const pine = tree.species === "pine";
     const tips = pine ? tree.clumps.flatMap(({ skirt, ends }) => skirt?.top ? ends : []) : tree.branches.flatMap((seg, index) => seg.depth === 0 ? [index] : []);
-    const gone = 1 - ease(0.15, 0.27, m);
+    const gone = 1 - ease(0.17, 0.33, m);
     const limp = withered ? 1.1 : 0;
     for (const index of tips.slice(0, 2)) {
       const small = index === tips[0] ? 1 : 0.8;

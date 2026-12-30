@@ -4,6 +4,7 @@ import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene"
 import { drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
+import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
 import { fallingShapeOf } from "./tree-still";
 import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
@@ -21,12 +22,8 @@ export function drawParticlesStyle(garden: Garden) {
   const col = garden.state.withered ? WITHERED_COLORS.leaf : fireflies ? 0xe4f77a : p.mote;
   for (const m of motes) {
     m.g.clear();
-    if (fireflies) m.g.circle(0, 0, 6 * m.scale).fill({ color: col, alpha: 0.12 });
-    m.g
-      .circle(0, 0, 3.2 * m.scale)
-      .fill({ color: col, alpha: fireflies ? 0.34 : 0.16 })
-      .circle(0, 0, 1.3 * m.scale)
-      .fill({ color: col, alpha: 0.9 });
+    for (let i = 0; i < 12; i++) m.g.circle(0, 0, (fireflies ? 7.5 : 3.6) * (1 - i / 12.5) * m.scale).fill({ color: col, alpha: fireflies ? 0.02 + i * 0.007 : 0.012 + i * 0.006 });
+    m.g.circle(0, 0, (fireflies ? 1.1 : 0.7) * m.scale).fill({ color: fireflies ? 0xfbffd6 : 0xfffbe6, alpha: 0.95 });
   }
 
   // Leaves in the air must not tell the color of a tree that is still a seed.
@@ -250,53 +247,6 @@ export function regrow(garden: Garden, loopDt: number) {
   }
 }
 
-export function moveSky(garden: Garden, dt: number) {
-  const { skyMesh, birds, butterflyG } = garden;
-  const windActive = Boolean(garden.state.windActive);
-  const motionScale = motionScaleOf(garden);
-
-  garden.clouds.forEach((c, idx) => {
-    c.x += c.speed * (1.45 + (windActive ? 0.85 : 0)) * motionScale * dt;
-    if (c.x > W + 120) c.x = -120;
-    const cy = c.y + Math.sin(garden.elapsed * 0.45 + idx * 1.9) * 1.6;
-    if (c.sprite) c.sprite.position.set(c.x, cy);
-    else c.g.position.set(c.x, cy);
-  });
-
-  if (skyMesh) {
-    skyMesh.update({
-      stops: garden.currentSkyStops,
-      lightX: garden.currentCelestial.x,
-      lightY: garden.currentCelestial.y,
-      haloColor: garden.currentHaloColor,
-      haloStrength: garden.currentHaloStrength,
-      horizonColor: garden.currentHorizonColor,
-      horizonStrength: garden.currentHorizonStrength,
-      nightFactor: 1 - garden.currentCelestial.daylight,
-      time: garden.elapsed,
-    });
-  }
-
-  // Gliding distant birds (transform-only wing flap)
-  for (const b of birds) {
-    b.x += b.speed * (1.15 + (windActive ? 0.45 : 0)) * motionScale * dt;
-    if (b.x > W + 110) b.x = -110;
-    const by = b.y + Math.sin(garden.elapsed * 1.1 + b.phase) * 3;
-    b.g.position.set(b.x, by);
-    b.g.scale.y = Math.sin(garden.elapsed * 5.2 + b.phase);
-  }
-
-  // Meadow butterfly (Lissajous flight)
-  butterflyG.visible = !garden.state.withered;
-  if (!garden.state.withered) {
-    const bx = HERO_X + Math.sin(garden.elapsed * 0.72) * 62 + Math.cos(garden.elapsed * 1.45) * 14;
-    const by = 164 + Math.sin(garden.elapsed * 1.35) * 14 + Math.cos(garden.elapsed * 2.1) * 5;
-    butterflyG.position.set(bx, by);
-    butterflyG.scale.x = 0.35 + Math.abs(Math.sin(garden.elapsed * 12)) * 0.65;
-    butterflyG.rotation = Math.cos(garden.elapsed * 0.72) * 0.25;
-  }
-}
-
 /** Returns the strength of the breeze, for all that sways with the tree. */
 export function swayTree(garden: Garden, dt: number, speedMul: number) {
   const { treeBody, art } = garden;
@@ -308,19 +258,23 @@ export function swayTree(garden: Garden, dt: number, speedMul: number) {
   const breezeWave = (0.82 + 0.48 * Math.sin(garden.elapsed * 0.58)) * windBoost * motionScale;
   const wind = (Math.sin(garden.elapsed * 1.45) * 0.036 + Math.sin(garden.elapsed * 2.8) * 0.014) * breezeWave + Math.sin(garden.elapsed * 11) * garden.gust * 0.05;
   garden.currentWindVal = wind;
-  treeBody.rotation = wind * 0.34;
+  // A gust that runs over the grass takes the crown along, clump after clump.
+  const foot = gustAt(HERO_X, HERO_Y, garden.elapsed);
+  treeBody.rotation = wind * 0.34 + (foot - 0.3) * 0.011 * breezeWave;
 
   // On top of that each clump nods, its leaves tremble, and the twigs of a willow swing behind the wind.
   const nod = (0.3 + garden.gust * 0.7) * breezeWave;
-  art.clumps.forEach(({ view, x, y, r }, i) => {
-    const swing = Math.sin(garden.elapsed * 1.7 + i * 1.9) * nod;
-    view.position.set(x + swing, y + Math.cos(garden.elapsed * 1.3 + i * 2.3) * nod * 0.5);
-    view.rotation = swing / Math.max(12, r);
+  const pushes = art.clumps.map(({ view, x, y, r }, i) => {
+    const push = gustAt(HERO_X + x, HERO_Y, garden.elapsed - 0.15) * breezeWave;
+    const swing = Math.sin(garden.elapsed * 1.7 + i * 1.9) * nod + push * (0.7 + Math.min(1.1, -y / 90));
+    view.position.set(x + swing, y + Math.cos(garden.elapsed * 1.3 + i * 2.3) * nod * 0.5 + push * 0.4);
+    view.rotation = swing / Math.max(12, r) * 0.7;
+    return push;
   });
   const tremble = 0.03 + Math.abs(wind) * 0.6;
-  art.leaves.forEach(({ sprite, rot }, i) => { sprite.rotation = rot + Math.sin(garden.elapsed * 2.9 + i * 0.91) * tremble; });
+  art.leaves.forEach(({ sprite, rot, clump }, i) => { sprite.rotation = rot + Math.sin(garden.elapsed * (2.9 + (i % 5) * 0.5) + i * 0.91) * (tremble + pushes[clump] * 0.09); });
   for (const { sprite, phase, length } of art.strands) {
-    sprite.rotation = -wind * 1.5 - Math.sin(garden.elapsed * 2.1 + phase) * (2.4 + garden.gust * 5) / Math.max(24, length);
+    sprite.rotation = -wind * 1.5 - foot * 0.09 * breezeWave - Math.sin(garden.elapsed * 2.1 + phase) * (2.4 + garden.gust * 5) / Math.max(24, length);
   }
 
   const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
@@ -372,7 +326,7 @@ export function swayForestAndGrass(garden: Garden, breezeWave: number) {
   const windActive = Boolean(garden.state.windActive);
   const motionScale = motionScaleOf(garden);
 
-  farForestLayer.x = Math.sin(garden.elapsed * 0.85) * 0.7 * motionScale;
+  farForestLayer.x = HERO_X + Math.sin(garden.elapsed * 0.85) * 0.7 * motionScale;
   for (const comp of garden.companions) {
     comp.sprite.rotation = Math.sin(garden.elapsed * 1.15 + comp.swayOffset) * comp.swayAmp * breezeWave + Math.sin(garden.elapsed * 9 + comp.swayOffset) * garden.gust * comp.swayAmp;
   }
@@ -394,66 +348,83 @@ export function swayForestAndGrass(garden: Garden, breezeWave: number) {
   }
 }
 
-export function drawBreeze(garden: Garden) {
-  const { windRibbonsG } = garden;
-  const windActive = Boolean(garden.state.windActive);
-  const motionScale = motionScaleOf(garden);
+/** The way of a breath of wind: a long soft wave, and on some a curl at the end. Made once, as points around (0, 0). */
+const BREATHS = Array.from({ length: 5 }, (_, i) => {
+  const points: { x: number; y: number }[] = [];
+  let x = 0, y = 0, turn = 0;
+  for (let k = 0; k < 64; k++) {
+    const curl = i % 2 === 0 ? Math.max(0, k - 46) : 0;
+    turn = curl > 0 ? turn - 0.15 - curl * 0.014 : Math.sin(k * 0.13 + i * 1.7) * 0.34;
+    const step = curl > 0 ? 3.4 - curl * 0.1 : 3.4;
+    x += Math.cos(turn) * step;
+    y += Math.sin(turn) * step;
+    points.push({ x, y });
+  }
+  return points;
+});
 
-  // Flowing translucent breeze ribbons drifting smoothly across sky & canopy
+/** Thin strands of air. Each runs along its way with a pointed head and tail, and then another one starts elsewhere. */
+export function drawBreeze(garden: Garden) {
+  const { windRibbonsG, elapsed } = garden;
+  const windActive = Boolean(garden.state.windActive), motionScale = motionScaleOf(garden);
   windRibbonsG.clear();
-  if (!garden.state.withered && (windActive || !garden.state.zenMode)) {
-    const ribbonCol = garden.palette.night ? 0xe2e8f0 : 0xfffdf8;
-    const ribbonCount = windActive ? 5 : 3;
-    const speedMul = windActive ? 1.18 : 0.75;
-    for (let i = 0; i < ribbonCount; i++) {
-      const cycle = ((garden.elapsed * (0.16 + i * 0.025) * speedMul + i * 0.23) % 1);
-      const rx = -80 + cycle * (W + 160);
-      const baseY = 46 + i * 26 + Math.sin(garden.elapsed * 0.95 + i * 1.5) * 6;
-      const len = 46 + (i % 3) * 14;
-      const fade = Math.sin(cycle * Math.PI);
-      const baseAlpha = fade * ((windActive ? 0.24 : 0.12) + 0.14 * Math.sin(garden.elapsed * 0.6 + i) ** 2 + garden.gust * 0.10) * motionScale;
-      if (baseAlpha <= 0.015) continue;
-      // Soft outer breeze halo + crisp inner wind strand
-      windRibbonsG
-        .moveTo(rx - len * 0.5, baseY + 3)
-        .quadraticCurveTo(rx, baseY - 7, rx + len * 0.5, baseY + 1)
-        .stroke({ color: ribbonCol, width: 2.8, cap: "round", alpha: Math.min(0.28, baseAlpha * 0.52) })
-        .moveTo(rx - len * 0.5, baseY + 3)
-        .quadraticCurveTo(rx, baseY - 7, rx + len * 0.5, baseY + 1)
-        .stroke({ color: ribbonCol, width: 1.4, cap: "round", alpha: Math.min(0.55, baseAlpha) });
-      if (i % 2 === 0) {
-        windRibbonsG
-          .moveTo(rx + len * 0.18, baseY - 2)
-          .quadraticCurveTo(rx + len * 0.48, baseY - 8, rx + len * 0.36, baseY - 12)
-          .stroke({ color: ribbonCol, width: 1.1, cap: "round", alpha: Math.min(0.42, baseAlpha * 0.85) });
-      }
+  if (garden.state.withered || !windActive && garden.state.zenMode) return;
+  const color = lerpColor(0xaec4ee, 0xffffff, garden.currentCelestial.daylight), long = 38;
+  for (let i = 0; i < (windActive ? 5 : 3); i++) {
+    const seconds = (windActive ? 5.2 : 8) + i * 1.3, run = elapsed / seconds + i * 0.37, turn = Math.floor(run);
+    const roll = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, place = roll - Math.floor(roll);
+    const left = -70 + place * 210, top = 22 + ((i * 53 + turn * 31) % 140), points = BREATHS[(i + turn) % BREATHS.length];
+    const head = (run - turn) * (points.length + long), strength = ((windActive ? 0.62 : 0.4) + garden.gust * 0.2) * motionScale;
+    // One ribbon, thin at both ends. Many short lines would show a bead at every joint.
+    const upper: number[] = [], lower: number[] = [];
+    for (let k = Math.max(0, Math.ceil(head - long)); k < Math.min(points.length, head); k++) {
+      const a = points[Math.max(0, k - 1)], b = points[Math.min(points.length - 1, k + 1)], far = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+      const thin = 0.08 + 0.5 * Math.sin(clamp((head - k) / long, 0, 1) * Math.PI) * Math.min(1, (points.length - k) / 8, (k + 1) / 8), x = left + points[k].x, y = top + points[k].y;
+      const nx = (-(b.y - a.y) / far) * thin, ny = ((b.x - a.x) / far) * thin;
+      upper.push(x + nx, y + ny);
+      lower.unshift(x - nx, y - ny);
     }
+    // It fades in and out, for the ribbon has one strength over its whole length.
+    const fade = Math.min(1, head / long, (points.length + long - head) / long);
+    if (upper.length > 4) windRibbonsG.poly([...upper, ...lower]).fill({ color, alpha: strength * 0.8 * fade });
   }
 }
 
 export function drawWaterGlints(garden: Garden) {
-  const { waterFxG } = garden;
-  const activeBiome = garden.state.biome ?? "hills";
+  const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY } } = garden;
+  const biome = garden.state.biome ?? "hills", glint = garden.palette.sunCore;
   waterFxG.clear();
-  if (activeBiome === "lake" || activeBiome === "beach") {
-    const baseRipY = activeBiome === "lake" ? garden.cachedMeadow.farY + 20 : garden.cachedMeadow.farY + 22;
-    const glintCol = garden.palette.sunCore;
-    for (let r = 0; r < 5; r++) {
-      const rx = 50 + ((r * 67 + garden.elapsed * (8 + r)) % 270);
-      const ry = baseRipY + r * 6;
-      waterFxG
-        .ellipse(rx, ry, 7 + Math.sin(garden.elapsed * 2 + r) * 2.5, 0.9)
-        .fill({ color: glintCol, alpha: 0.22 });
+  if (biome === "lake" || biome === "beach") {
+    // Sparks come and go on the ripples, most of them under the sun or the moon.
+    const top = farY + 13, deep = biome === "lake" ? 26 : 22;
+    for (let i = 0; i < 54; i++) {
+      const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, turn = Math.floor(life), shine = Math.sin((life - turn) * Math.PI) ** 2;
+      const a = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, b = a - Math.floor(a), c = (b * 97.13) % 1, t = (i * 0.381) % 1;
+      const y = top + t * deep, x = i % 3 ? lightX + (b - c) * (30 + t * 40) : -80 + b * (W + 160);
+      if (biome === "lake" && y > garden.shape.bank(x) - 2) continue;
+      waterFxG.ellipse(x, y, (0.8 + t * 2.4) * (0.4 + shine), 0.2 + t * 0.35).fill({ color: glint, alpha: shine * (i % 3 ? 0.85 : 0.5) });
     }
-  } else if (activeBiome === "cliff") {
-    const wispCol = garden.palette.night ? 0x2c3759 : garden.palette.cloud;
-    for (let cIdx = 0; cIdx < 3; cIdx++) {
-      const wx = ((garden.elapsed * (4.5 + cIdx * 1.5) + cIdx * 130) % (W + 100)) - 50;
-      waterFxG.ellipse(wx, 156 + cIdx * 6, 36, 7).fill({ color: wispCol, alpha: 0.35 });
+  }
+  if (biome === "beach") {
+    // Three waves roll in. Each gets higher, breaks into foam at the sand and fades.
+    for (let wave = 0; wave < 3; wave++) {
+      const t = (elapsed * 0.075 + wave / 3) % 1, away = (1 - t) ** 1.5 * 17 - 1.5, strength = Math.min(1, t * 3) * Math.min(1, (1 - t) * 5) * (0.45 + 0.55 * daylight);
+      for (let x = -160; x < W + 160; x += 9) {
+        const yAt = (at: number) => garden.shape.tide(at) - away + Math.sin(at * 0.05 + wave * 2 + elapsed * 0.2) * (0.6 + away * 0.06), swell = 0.6 + 0.4 * Math.sin(x * 0.043 + wave * 3.1);
+        waterFxG.moveTo(x, yAt(x)).lineTo(x + 9.3, yAt(x + 9.3)).stroke({ color: 0xffffff, width: (0.35 + t * 1.5) * swell, alpha: strength * 0.8 * swell })
+          .moveTo(x, yAt(x) + 0.9 + t).lineTo(x + 9.3, yAt(x + 9.3) + 0.9 + t).stroke({ color: 0x2f8496, width: 0.5 + t * 0.8, alpha: strength * 0.24 });
+      }
     }
-  } else if (activeBiome === "zen") {
-    const glowPulse = 0.22 + 0.1 * Math.sin(garden.elapsed * 2.4);
-    waterFxG.circle(216, 169, 13).fill({ color: 0xfde68a, alpha: glowPulse });
+  } else if (biome === "cliff") {
+    // Shreds of cloud drift past below the ledge.
+    const wisp = lerpColor(0x6f83b4, garden.palette.cloud, daylight);
+    for (let i = 0; i < 6; i++) {
+      const x = ((elapsed * (3.5 + i * 0.8) + i * 97) % (W + 300)) - 150, y = farY + 19 + (i * 7) % 26, wide = 30 + (i * 17) % 30;
+      for (const part of [1, 0.8, 0.6, 0.42, 0.26]) waterFxG.ellipse(x + (1 - part) * 9, y - (1 - part) * 1.5, wide * part, wide * 0.15 * part).fill({ color: wisp, alpha: 0.09 });
+    }
+  } else if (biome === "zen") {
+    const pulse = 0.8 + 0.2 * Math.sin(elapsed * 2.4) * Math.sin(elapsed * 0.9);
+    for (const r of [16, 11, 7, 4]) waterFxG.circle(garden.shape.lanternX, 169, r).fill({ color: 0xfde68a, alpha: pulse * (0.05 + (1 - daylight) * 0.11) });
   }
 }
 
@@ -494,9 +465,12 @@ export function moveParticles(garden: Garden, dt: number) {
     if (!l.active) return;
     const flies = l.y < HERO_Y + 5 + ((i * 7) % 5) * 5;
     if (flies) {
-      l.x += (l.vx * wind + Math.sin(garden.elapsed * 2.4 + l.spin) * 14) * dt;
-      l.y += l.vy * dt;
-      l.g.rotation = garden.elapsed * 2.2 + l.spin;
+      // It rocks like a small boat, and a gust carries it off.
+      const gust = gustAt(l.x, l.y, garden.elapsed), rock = garden.elapsed * 2.4 + l.spin;
+      l.x += (l.vx * wind * (0.45 + 1.5 * gust) + Math.sin(rock) * 16) * dt;
+      l.y += l.vy * (0.75 + 0.5 * Math.abs(Math.cos(rock)) - 0.55 * gust) * dt;
+      l.g.rotation = Math.sin(rock) * 0.9 + l.spin;
+      l.g.scale.x = 0.35 + 0.65 * Math.abs(Math.cos(garden.elapsed * 1.7 + l.spin * 2));
     }
     l.g.position.set(l.x, l.y);
     // On the ground it fades, and the next one comes off.

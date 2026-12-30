@@ -1,0 +1,57 @@
+/** Which places a player has, and what another one costs. Pure. */
+import { GARDEN_BIOMES, type GardenBiome } from "../ui/focus/garden-pcg";
+import { placeWord, type Place } from "../ui/focus/garden-place";
+
+export type PlaceData = {
+  /** The player's own number. The first place of every kind comes from it, so no two players have the same. 0: not chosen yet. */
+  home: number;
+  /** Places that were paid for, the oldest first. */
+  bought: Place[];
+  /** Kinds that stay open although not enough trees have grown: they were in use before kinds had to be opened. */
+  kept: GardenBiome[];
+  /** Dew that is gone. */
+  spent: number;
+  /** Where the garden is now. */
+  place: Place | null;
+};
+type Grown = { forest: readonly { targetMinutes: number }[]; activeTree: { grownMinutes: number } };
+
+/** How many grown trees open a kind of place. */
+export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8 };
+/** The kinds in the order in which they open. */
+export const PLACE_KINDS = [...GARDEN_BIOMES].sort((a, b) => TREES_TO_OPEN[a.id] - TREES_TO_OPEN[b.id]);
+
+export const samePlace = (a: Place, b: Place) => a.biome === b.biome && a.land === b.land;
+export const isUnlocked = ({ kept, forest }: Pick<PlaceData, "kept"> & Pick<Grown, "forest">, biome: GardenBiome) =>
+  forest.length >= TREES_TO_OPEN[biome] || kept.includes(biome);
+
+/** The land of a kind that belongs to the player from the start. */
+export const firstPlace = (home: number, biome: GardenBiome): Place =>
+  ({ biome, land: home && ((Math.imul(home, 0x9e3779b1) ^ Math.imul(GARDEN_BIOMES.findIndex(({ id }) => id === biome) + 1, 0x85ebca6b)) >>> 1 || 1) });
+
+export function ownedPlaces(data: Pick<PlaceData, "home" | "bought" | "kept"> & Pick<Grown, "forest">): Place[] {
+  return PLACE_KINDS.filter(({ id }) => isUnlocked(data, id)).flatMap(({ id }) => [firstPlace(data.home, id), ...data.bought.filter(({ biome }) => biome === id)]);
+}
+
+export function currentPlace(data: PlaceData & Pick<Grown, "forest">): Place {
+  const owned = ownedPlaces(data);
+  return owned.find((own) => data.place && samePlace(own, data.place)) ?? owned[0];
+}
+
+/** Every minute that a tree has grown gives one drop of dew. */
+export const dewOf = ({ forest, activeTree, spent }: Pick<PlaceData, "spent"> & Grown) =>
+  Math.max(0, Math.floor(forest.reduce((sum, { targetMinutes }) => sum + targetMinutes, activeTree.grownMinutes)) - spent);
+
+/** Each place costs more than the one before it, up to a limit. */
+export const placePrice = ({ bought }: Pick<PlaceData, "bought">) => Math.min(800, 200 + bought.length * 100);
+
+/** Some land of this kind that the player does not have, with a name that is still free where there is one. */
+export function findLand(biome: GardenBiome, owned: readonly Place[], random = Math.random): Place {
+  const names = new Set(owned.filter((own) => own.biome === biome).map(({ land }) => placeWord(land)));
+  let land = 0;
+  for (let i = 0; i < 40; i++) {
+    land = Math.floor(random() * 0x7fffffff) + 1;
+    if (!names.has(placeWord(land))) break;
+  }
+  return { biome, land };
+}

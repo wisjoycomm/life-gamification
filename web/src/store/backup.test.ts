@@ -89,6 +89,7 @@ it("rejects files that are not a usable backup", async () => {
     (b) => { b.plan.quests = {}; },
     (b) => { b.vault.plain[0].scope = "other"; },
     (b) => { b.local["lifeos-focus"] = forest({ ...tree, species: "palm" }); },
+    (b) => { const saved = JSON.parse(forest(tree)); saved.state.bought = [{ biome: "moon", land: 3 }]; b.local["lifeos-focus"] = JSON.stringify(saved); },
     (b) => { b.local["lifeos-focus"] = forest({ ...tree, sessions: [{ at: 1, minutes: "25", note: "x" }] }); },
     (b) => { b.outbox[0].clientEventId = "other"; },
     // The server refuses to read a request with one of these, which would stop sync for good.

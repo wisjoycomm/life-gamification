@@ -2,7 +2,7 @@ import { MAX_STAT, STAT_KEYS, TEMPO_MODES, type StatKey } from "../core-engine";
 import { isActivity } from "../core-engine/activities";
 import { focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
-import { TREE_SPECIES } from "../ui/focus/garden-pcg";
+import { GARDEN_BIOMES, TREE_SPECIES } from "../ui/focus/garden-pcg";
 import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
 import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
 import { takeTempo, upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
@@ -150,20 +150,25 @@ function isTree(v: unknown) {
     && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note)));
 }
 
+const isBiome = (v: unknown) => GARDEN_BIOMES.some(({ id }) => id === v);
+const isPlace = (v: unknown) => isObject(v) && isBiome(v.biome) && isCount(v.land);
+
 /** The Focus store loads this text without checks, so a bad value would break the Focus screen on every visit. */
 function isFocusText(text: unknown) {
   if (!isText(text)) return false;
   try {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
-    const { duration, target, activity, session, history, forest, activeTree, justMatured } = saved.state;
+    const { duration, target, activity, session, history, forest, activeTree, justMatured, home, bought, kept, spent, place } = saved.state;
     return [25, 50, 90].includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
       && (session === null || isObject(session) && optional(session.id, isEventId) && (session.status === "ready"
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining)))
       && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
       && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree)
-      && optional(justMatured, (tree) => tree === null || isTree(tree));
+      && optional(justMatured, (tree) => tree === null || isTree(tree))
+      && [home, spent].every((count) => optional(count, isCount)) && optional(bought, (places) => listOf(places, isPlace))
+      && optional(kept, (kinds) => listOf(kinds, isBiome)) && optional(place, (now) => now === null || isPlace(now));
   } catch { return false; }
 }
 

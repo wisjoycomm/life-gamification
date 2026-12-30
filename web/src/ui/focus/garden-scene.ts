@@ -2,13 +2,15 @@ import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js"
 import type { StatKey } from "../../core-engine";
 import type { Lang } from "../../core-engine/text";
 import { clamp, PALETTE } from "./garden-palette";
-import { computeCelestial, GARDEN_BIOMES, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
+import { computeCelestial, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
+import { landShape } from "./garden-place";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
 import { createGrassFieldMesh, type GrassFieldMeshHandle } from "./grass-shader";
 import { createLeafStamps } from "./leaf-stamps";
 import { createTreeArt } from "./tree-art";
 import { createTreeStill } from "./tree-still";
+import type { Cloud } from "./garden-sky";
 import type { FallingBody } from "./wonder-loops";
 
 /** A grown tree in the forest behind the one of the session. */
@@ -26,10 +28,14 @@ export type GardenState = {
   rooted?: boolean;
   variantIndex?: number;
   biome: GardenBiome;
+  /** Which land of this kind, see garden-place.ts. Without a number it is the plain one. */
+  land?: number;
   withered: boolean;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
+  /** Something else is on the garden, so its own buttons are away. */
+  covered?: boolean;
   /** The garden is the whole screen, with its buttons on it and room below for the controls. */
   fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
@@ -51,7 +57,8 @@ export type GardenState = {
 export type GardenSceneCallbacks = {
   onUnavailable?: () => void;
   onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
-  onSelectBiome?: (biome: GardenBiome) => void;
+  /** The button with the picture of the landscape. */
+  onOpenPlaces?: () => void;
   onPopupChange?: (open: boolean) => void;
 };
 
@@ -60,8 +67,6 @@ export const W = 350;
 export const H = 236;
 export const HERO_X = 175;
 export const HERO_Y = 183;
-
-type CloudState = { g: Graphics; sprite: Sprite | null; x: number; y: number; speed: number; scale: number; lobes: number; idx: number };
 
 /** A tree of the forest. Its picture is made once, by `draw`, and then kept under `key`. */
 type Companion = { sprite: Sprite; key: string; draw: () => Texture; swayOffset: number; swayAmp: number };
@@ -107,12 +112,18 @@ export function startingValues(state: GardenState) {
     cachedTreeKey: "",
     cachedTree: generateProceduralTree(state.seed, { species: state.species, variantIndex: state.variantIndex }),
     cachedMeadow: generateMeadowLayout(state.seed),
+    shape: landShape(state.land ?? 0),
 
     // Growth, 0 to 1: `visualM` moves to `targetM`.
     visualM,
     targetM: visualM,
+    /** How fast it moves now, in growth for each second. */
+    growing: 0,
+    /** The growth for which the camera stands where it is. */
+    cameraM: visualM,
     lastDrawnM: -1,
     lastDrawnStateKey: "",
+    lastPlaceKey: "",
     lastForest: null as readonly ForestTree[] | null,
     lastHasSession: state.hasSession,
     lastZenMode: Boolean(state.zenMode),
@@ -138,6 +149,8 @@ export function startingValues(state: GardenState) {
     currentHaloStrength: 0.36,
     currentHorizonColor: 0xe4d6bc,
     currentHorizonStrength: 0.16,
+    currentCirrusColor: 0xffffff,
+    currentCirrus: 0.4,
     currentSkyStops: [0x0f172a, 0x1e293b, 0x334155, 0x475569] as readonly [number, number, number, number],
     currentBarkShadow: 0x452b20,
     currentBarkHi: 0x7c533e,
@@ -146,7 +159,7 @@ export function startingValues(state: GardenState) {
     currentMistShift: 0,
     currentWindVal: 0,
 
-    clouds: [] as CloudState[],
+    clouds: [] as Cloud[],
     grassGraphics: [] as Graphics[],
     companions: [] as Companion[],
     forestPictures: new Map<string, Texture>(),
@@ -160,14 +173,13 @@ export function startingValues(state: GardenState) {
     // The size on the page, and the buttons and the popup on it.
     viewW: W,
     viewH: H,
-    activePopup: "none" as "none" | "seed" | "biome",
-    hoveredTarget: null as TreeSpecies | "auto" | GardenBiome | "trigger-seed" | "trigger-biome" | "close" | null,
+    activePopup: "none" as "none" | "seed",
+    hoveredTarget: null as TreeSpecies | "auto" | "trigger-seed" | "trigger-biome" | "close" | null,
     triggerSeedRect: null as HitRect | null,
     triggerBiomeRect: null as HitRect | null,
     popupRect: null as HitRect | null,
     closeRect: null as HitRect | null,
     slotRects: [] as ({ id: TreeSpecies | "auto" } & HitRect)[],
-    biomeRects: [] as ({ id: GardenBiome } & HitRect)[],
   };
 }
 
@@ -190,17 +202,34 @@ export function buildLayers(
 
   const skyLayer = new Container();
   const skyBg = new Graphics();
-  const sunHaloG = new Graphics();
-  const sunBeams = new Graphics();
+  const moonG = new Graphics();
+  const meteorG = new Graphics();
   const starsG = new Graphics();
   const cloudsLayer = new Container();
   const birdsLayer = new Container();
-  if (skyMesh) {
-    skyBg.visible = false;
-    skyLayer.addChild(skyMesh.mesh, skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
-  } else {
-    skyLayer.addChild(skyBg, starsG, sunBeams, sunHaloG, cloudsLayer, birdsLayer);
-  }
+  skyBg.visible = !skyMesh;
+  if (skyMesh) skyLayer.addChild(skyMesh.mesh);
+  skyLayer.addChild(skyBg, starsG, meteorG, moonG, cloudsLayer, birdsLayer);
+
+  // Rays of the sun: some behind the tree and one in front of it.
+  const beams = Array.from({ length: atlas ? 5 : 0 }, () => {
+    const beam = new Sprite(atlas!.beam);
+    beam.anchor.set(0.5, 0.02);
+    beam.blendMode = "add";
+    return beam;
+  });
+  const beamsLayer = new Container(), nearBeamsLayer = new Container();
+  beams.forEach((beam, i) => (i === 2 ? nearBeamsLayer : beamsLayer).addChild(beam));
+  const cloudShadows = Array.from({ length: atlas ? 3 : 0 }, (_, i) => {
+    const shadow = new Sprite(atlas!.glow);
+    shadow.anchor.set(0.5);
+    shadow.width = 330 + i * 60;
+    shadow.height = 46 + i * 34;
+    shadow.tint = 0x14351f;
+    return shadow;
+  });
+  const cloudShadowsLayer = new Container();
+  if (cloudShadows.length > 0) cloudShadowsLayer.addChild(...cloudShadows);
 
   const hillsLayer = new Container();
   const farHillsG = new Graphics();
@@ -275,7 +304,12 @@ export function buildLayers(
   lanternLayer.addChild(...lanterns);
   particlesLayer.addChild(lanternLayer);
 
-  scene.addChild(skyLayer, hillsLayer, heroTree, foregroundGrassLayer, fogG, particlesLayer);
+  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, cloudShadowsLayer, nearBeamsLayer, fogG, particlesLayer);
+
+  // The picture of the place before, which fades out over the new one.
+  const veil = new Sprite(Texture.EMPTY);
+  veil.alpha = 0;
+  stage.addChild(veil);
 
   const seedTrayLayer = new Container();
   const trayBgG = new Graphics();
@@ -324,22 +358,15 @@ export function buildLayers(
       },
     }),
   }));
-  const biomeSlotTexts = GARDEN_BIOMES.map(() => new Text({
-    style: {
-      fontFamily,
-      fontSize: 10.5,
-      fontWeight: "700",
-      fill: 0x1c1917,
-    },
-  }));
   seedTrayLayer.addChild(trayBgG, popupHeaderText, closeText, seedNoteText);
   for (const st of seedSlotTexts) seedTrayLayer.addChild(st.title, st.sub);
-  for (const bt of biomeSlotTexts) seedTrayLayer.addChild(bt);
   stage.addChild(seedTrayLayer);
 
   const birds: Bird[] = [
     { g: new Graphics(), x: 64, y: 54, speed: 12, phase: 0.4, scale: 0.85 },
     { g: new Graphics(), x: 245, y: 74, speed: 9.5, phase: 2.1, scale: 0.68 },
+    { g: new Graphics(), x: 232, y: 81, speed: 9.5, phase: 2.6, scale: 0.56 },
+    { g: new Graphics(), x: 226, y: 69, speed: 9.5, phase: 3.3, scale: 0.6 },
   ];
   for (const b of birds) birdsLayer.addChild(b.g);
 
@@ -373,13 +400,13 @@ export function buildLayers(
   });
 
   return {
-    pixi: { Graphics, Sprite, Texture },
-    scene, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, sunHaloG, sunBeams, starsG, cloudsLayer, birdsLayer, hillsLayer,
+    pixi: { Container, Graphics, Rectangle, Sprite, Texture },
+    scene, veil, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, moonG, meteorG, starsG, beams, cloudShadows, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
     rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
-    seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts, birds, motes, leaves,
+    seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, birds, motes, leaves,
   };
 }
 

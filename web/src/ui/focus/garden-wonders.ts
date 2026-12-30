@@ -14,14 +14,14 @@ function turnLeaves(garden: Garden, timeSec: number, windVal: number) {
   const { art, cachedTree: tree, treeBody, wonderActorsG } = garden;
   if (garden.state.withered) return;
   const shade = (color: number) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift);
-  const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xe5a238), 0.6);
+  const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xf0b440), 0.85);
   const seasons = garden.visualM >= 0.995 && tree.species !== "pine";
 
   art.leaves.forEach((leaf, i) => {
-    const turn = seasons && i % 7 === 0 ? evalLeafTurnover(timeSec, i, tree.seed) : undefined;
+    const turn = seasons && i % 17 === 0 ? evalLeafTurnover(timeSec, i, tree.seed) : undefined;
     if (!turn && leaf.left === 1 && leaf.sprite.tint === leaf.color) return;
     const yellow = turn?.autumnMix ?? 0, young = Math.max(turn?.sproutMix ?? 0, clamp((1 - leaf.left) * 1.15, 0, 0.88));
-    leaf.sprite.tint = yellow > 0.02 ? lerpColor(leaf.color, dry, yellow * 0.6) : young > 0.02 ? lerpColor(leaf.color, fresh, young * 0.72) : leaf.color;
+    leaf.sprite.tint = yellow > 0.02 ? lerpColor(leaf.color, dry, yellow * 0.8) : young > 0.02 ? lerpColor(leaf.color, fresh, young * 0.72) : leaf.color;
     const size = Math.max(0.08, (turn?.scale ?? 1) * leaf.left);
     leaf.sprite.scale.set(leaf.scaleX * size, leaf.scaleY * size);
     leaf.sprite.alpha = 0.18 + leaf.left * 0.82;
@@ -57,11 +57,11 @@ function drawAdornments(garden: Garden, timeSec: number) {
     let colors = [item.color, item.secondary, item.center].map(shade) as Colors;
     if (young > 0.02) colors = [lerpColor(colors[0], bud, young * 0.65), lerpColor(colors[1], bud, young * 0.55), colors[2]];
     else if (old > 0.02) colors = colors.map((color, k) => lerpColor(color, SOIL[k], old * 0.78)) as Colors;
-    if (!life || life.onBranch) return drawAdornment(blossomsG, tree, item, x, y, r, rot, colors, life?.alpha ?? 1);
+    if (!life || life.onBranch) return drawAdornment(blossomsG, tree, x, y, r, rot, colors, life?.alpha ?? 1, shade);
 
     const [fromX, fromY] = wonderWorldPoint(x, y, treeBody.rotation), rest = 2 + (i % 5) * 1.3;
     const fallX = fromX + life.driftX * scale, fallY = fromY + (rest - fromY) * life.dropT - life.bounceY * scale;
-    drawAdornment(wonderActorsG, tree, item, fallX, fallY, r, rot, colors, 0.96 * life.alpha);
+    drawAdornment(wonderActorsG, tree, fallX, fallY, r, rot, colors, 0.96 * life.alpha, shade);
     if (life.stage === "decay" && old < 0.85) {
       wonderActorsG.circle(fallX + Math.sin(i + timeSec * 2) * 2, fallY - old * 11 * scale, 0.85).fill({ color: 0xd9f99d, alpha: (1 - old) * 0.45 });
     }
@@ -99,7 +99,7 @@ function drawFallingBodies(garden: Garden) {
       const near = clamp(1 - Math.max(0, body.groundY - y) / 22, 0.1, 1);
       wonderActorsG.ellipse(x, body.groundY + body.size * 0.55, body.size * 1.15, body.size * 0.4).fill({ color: 0x0f172a, alpha: near * (1 - decay) * 0.28 });
     }
-    drawAdornment(wonderActorsG, tree, { kind }, x, y, size, body.rot, colors, alpha);
+    drawAdornment(wonderActorsG, tree, x, y, size, body.rot, colors, alpha, (color) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift));
     if (kind === "fruit" && body.settled && decay < 0.85) {
       wonderActorsG.circle(x + Math.sin(body.phase + garden.elapsed * 2) * 2, y - decay * 10 * garden.art.scale, 0.85).fill({ color: 0xd9f99d, alpha: (1 - decay) * 0.45 });
     }
