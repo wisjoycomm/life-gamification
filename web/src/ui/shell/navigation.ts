@@ -1,19 +1,16 @@
 import { isInvite } from "../../store/party";
 
-/** The two tabs. The app opens on the first one, the Garden. */
-export const primaryViews = [
-  ["focus", { en: "Garden", vi: "Vườn" }], ["soul", { en: "SOUL", vi: "SOUL" }],
+/** The three tabs, the same on every screen size. The app opens on the first one, the Garden. */
+export const tabs = [
+  ["focus", { en: "Garden", vi: "Vườn" }], ["soul", { en: "SOUL", vi: "SOUL" }], ["settings", { en: "Settings", vi: "Cài đặt" }],
 ] as const;
 
-/** What the menu leads to. Plan stays here until the Garden shows the day's tasks itself. */
-export const menuViews = [
-  ["plan", { en: "Plan", vi: "Kế hoạch" }], ["friends", { en: "Friends", vi: "Bạn bè" }], ["settings", { en: "Settings", vi: "Cài đặt" }],
-] as const;
+/** Screens without a tab. Settings leads to Plan and Friends. Status, Hub, PROF and Rank-Up are frozen: only their address opens them. */
+const innerViews = ["plan", "friends", "vault", "trees", "reports", "status", "hub", "prof", "rankup"] as const;
+export type View = (typeof tabs)[number][0] | (typeof innerViews)[number];
 
-/** Screens without a tab or a menu entry. Status, Hub, PROF and Rank-Up are frozen: only their address opens them. */
-const innerViews = ["vault", "trees", "reports", "status", "hub", "prof", "rankup"] as const;
-const listedViews = [...primaryViews, ...menuViews] as const;
-export type View = (typeof listedViews)[number][0] | (typeof innerViews)[number];
+/** The tab that a screen without a tab belongs to. */
+export const tabOf: Partial<Record<View, View>> = { trees: "focus", reports: "soul", plan: "settings", friends: "settings", vault: "settings" };
 
 export function viewHref(view: View) {
   return `/#${view}`;
@@ -25,5 +22,5 @@ export const settingsTab = (hash: string) => hash === "account" || hash === "rem
 export function resolveView(hash: string) {
   if (settingsTab(hash)) return "settings";
   if (isInvite(hash)) return "friends";
-  return innerViews.find((key) => key === hash) ?? listedViews.find(([key]) => key === hash)?.[0] ?? "focus";
+  return innerViews.find((key) => key === hash) ?? tabs.find(([key]) => key === hash)?.[0] ?? "focus";
 }

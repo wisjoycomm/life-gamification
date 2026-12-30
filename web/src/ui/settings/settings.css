@@ -42,13 +42,30 @@
   gap: 14px;
 }
 
+.settings-screens,
 .language-switch {
   display: flex;
   gap: 6px;
 }
 
+.settings-screens > a,
 .language-switch > button {
   flex: 1;
+}
+
+.language-switch > button {
+  min-height: 40px;
+  border: 1px solid var(--border-hairline);
+  border-radius: 14px;
+  background: var(--bg-card);
+  color: var(--ink-secondary);
+  font: 700 12px/1.2 var(--font-body);
+  cursor: pointer;
+}
+
+.language-switch > button[aria-pressed="true"] {
+  border-color: var(--ink-primary);
+  color: var(--ink-primary);
 }
 
 .settings-links .paper-actions .ui-button {
