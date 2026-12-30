@@ -112,7 +112,7 @@ export function drawFallingLeafShape(
   g.moveTo(p0x, p0y).lineTo(p3x, p3y).stroke({ color: secondary, width: 0.6, alpha: alpha * 0.48 });
 }
 
-export function drawFlower(
+function drawFlower(
   g: Graphics,
   x: number,
   y: number,
@@ -131,37 +131,6 @@ export function drawFlower(
     g.circle(px, py, Math.max(0.85, r * 0.42)).fill({ color: k % 2 === 0 ? primary : secondary, alpha });
   }
   g.circle(x, y, Math.max(0.7, r * 0.22)).fill({ color: center, alpha });
-}
-
-export function drawFruit(
-  g: Graphics,
-  x: number,
-  y: number,
-  r: number,
-  primary: number,
-  secondary: number,
-  center: number,
-  alpha = 0.98,
-) {
-  g.moveTo(x, y - r * 0.85)
-    .lineTo(x + 0.8, y - r * 1.45)
-    .stroke({ color: 0x3b2a1e, width: Math.max(0.75, r * 0.24), cap: "round", alpha });
-  g.ellipse(x + r * 0.48, y - r * 1.15, Math.max(1.1, r * 0.45), Math.max(0.65, r * 0.22)).fill({ color: 0x3b8c52, alpha });
-  g.circle(x + r * 0.1, y + r * 0.1, r * 0.96).fill({ color: 0x1e293b, alpha: alpha * 0.18 });
-  g.circle(x, y, r).fill({ color: primary, alpha });
-  g.circle(x - r * 0.22, y - r * 0.18, r * 0.62).fill({ color: secondary, alpha: alpha * 0.50 });
-  g.circle(x - r * 0.34, y - r * 0.34, Math.max(0.7, r * 0.22)).fill({ color: center, alpha: alpha * 0.92 });
-}
-
-/** A pine cone that hangs from (x, y). */
-export function drawCone(g: Graphics, x: number, y: number, r: number, color: number, alpha = 1) {
-  const wood = lerpColor(color, 0x9a6a3e, 0.72), gap = lerpColor(color, 0x3c2516, 0.78);
-  g.ellipse(x, y + r * 1.15, r * 0.82, r * 1.4).fill({ color: gap, alpha });
-  // Scales in rows, those of the next row between them.
-  for (let row = 0; row < 5; row++) {
-    const cy = y + r * (0.1 + row * 0.5), half = r * [0.42, 0.62, 0.64, 0.5, 0.26][row], count = row % 2 ? 3 : 2;
-    for (let k = 0; k < count; k++) g.ellipse(x + half * ((k + 0.5) / count * 2 - 1), cy, half / count * 0.92, r * 0.26).fill({ color: lerpColor(wood, 0xd9a066, k === 0 ? 0.32 : 0.08), alpha });
-  }
 }
 
 export function drawSeedVectorIcon(

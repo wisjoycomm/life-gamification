@@ -4,8 +4,6 @@ import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene"
 import { drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
-import { tideY } from "./garden-biomes";
-import { bankY } from "./garden-land";
 import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
 import { fallingShapeOf } from "./tree-still";
@@ -403,7 +401,7 @@ export function drawWaterGlints(garden: Garden) {
       const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, turn = Math.floor(life), shine = Math.sin((life - turn) * Math.PI) ** 2;
       const a = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, b = a - Math.floor(a), c = (b * 97.13) % 1, t = (i * 0.381) % 1;
       const y = top + t * deep, x = i % 3 ? lightX + (b - c) * (30 + t * 40) : -80 + b * (W + 160);
-      if (biome === "lake" && y > bankY(x) - 2) continue;
+      if (biome === "lake" && y > garden.shape.bank(x) - 2) continue;
       waterFxG.ellipse(x, y, (0.8 + t * 2.4) * (0.4 + shine), 0.2 + t * 0.35).fill({ color: glint, alpha: shine * (i % 3 ? 0.85 : 0.5) });
     }
   }
@@ -412,7 +410,7 @@ export function drawWaterGlints(garden: Garden) {
     for (let wave = 0; wave < 3; wave++) {
       const t = (elapsed * 0.075 + wave / 3) % 1, away = (1 - t) ** 1.5 * 17 - 1.5, strength = Math.min(1, t * 3) * Math.min(1, (1 - t) * 5) * (0.45 + 0.55 * daylight);
       for (let x = -160; x < W + 160; x += 9) {
-        const yAt = (at: number) => tideY(at) - away + Math.sin(at * 0.05 + wave * 2 + elapsed * 0.2) * (0.6 + away * 0.06), swell = 0.6 + 0.4 * Math.sin(x * 0.043 + wave * 3.1);
+        const yAt = (at: number) => garden.shape.tide(at) - away + Math.sin(at * 0.05 + wave * 2 + elapsed * 0.2) * (0.6 + away * 0.06), swell = 0.6 + 0.4 * Math.sin(x * 0.043 + wave * 3.1);
         waterFxG.moveTo(x, yAt(x)).lineTo(x + 9.3, yAt(x + 9.3)).stroke({ color: 0xffffff, width: (0.35 + t * 1.5) * swell, alpha: strength * 0.8 * swell })
           .moveTo(x, yAt(x) + 0.9 + t).lineTo(x + 9.3, yAt(x + 9.3) + 0.9 + t).stroke({ color: 0x2f8496, width: 0.5 + t * 0.8, alpha: strength * 0.24 });
       }
@@ -426,7 +424,7 @@ export function drawWaterGlints(garden: Garden) {
     }
   } else if (biome === "zen") {
     const pulse = 0.8 + 0.2 * Math.sin(elapsed * 2.4) * Math.sin(elapsed * 0.9);
-    for (const r of [16, 11, 7, 4]) waterFxG.circle(216, 169, r).fill({ color: 0xfde68a, alpha: pulse * (0.05 + (1 - daylight) * 0.11) });
+    for (const r of [16, 11, 7, 4]) waterFxG.circle(garden.shape.lanternX, 169, r).fill({ color: 0xfde68a, alpha: pulse * (0.05 + (1 - daylight) * 0.11) });
   }
 }
 

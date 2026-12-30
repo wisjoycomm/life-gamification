@@ -4,6 +4,7 @@ import { clamp, lerpColor, WITHERED_COLORS } from "./garden-palette";
 import type { Graphics } from "pixi.js";
 import { inRootClearing, meadowCarpet, type Flower } from "./garden-flora";
 import type { CelestialState } from "./garden-pcg";
+import { choicesOf } from "./garden-place";
 import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
 import type { SkyLight } from "./garden-sky";
@@ -39,10 +40,23 @@ function drawWildflower(g: Graphics, { x, y, r, kind }: Flower, color: number, h
 const STONES = [[-48, 236, 13], [-30, 239, 6], [396, 252, 14], [377, 255, 6], [38, 262, 8], [49, 264, 4.4], [322, 318, 12], [340, 321, 6]] as const;
 const CRAGS = [...STONES, [12, 224, 12], [27, 227, 6], [336, 226, 13], [318, 229, 7], [60, 330, 17], [84, 334, 8], [288, 288, 7]] as const;
 
+/** The four kinds of flowers in the colors of a land. The first land has the usual ones. */
+const FLOWERS: readonly (readonly number[])[] = [[], [0xf6e08a, 0xf2a25c, 0xe9785a, 0xf7f0d8], [0xdfe9ff, 0x9fb9f0, 0xb79cf0, 0x8aa6e8], [0xffd9e6, 0xf59ab8, 0xe06a92, 0xf4c2f0]];
+
+/** Every land has its own groups of stones. They leave the tree and its flowers free. */
+function stonesOf({ shape: { land } }: Garden, plain: readonly (readonly [number, number, number])[]) {
+  if (!land) return plain;
+  const { at, often } = choicesOf(land, 0x2b3e6c1f);
+  return Array.from({ length: Math.ceil(plain.length / 2) }, (_, i) => {
+    const y = at(0, 212, 336), r = at(0, 4, 8) * (0.6 + (y - 180) / 110), away = at(0, 66, 190), x = HERO_X + (i % 2 ? away : -away);
+    return often(0.6, false) ? [[x, y, r], [x + r * 1.5, y + r * 0.25, r * 0.5]] as const : [[x, y, r]] as const;
+  }).flat();
+}
+
 /** The meadow around the tree: soil, stones, flowers and grass. */
 export function drawGround(garden: Garden, celestial: CelestialState, light: SkyLight, bottomFillColor: number) {
   const { meadowG, backGrassField, backGrassG, foregroundGrassG, frontGrassField, horizonMistG } = garden;
-  const p = garden.palette;
+  const p = garden.palette, { shape } = garden;
   const withered = garden.state.withered;
   const fy = garden.cachedMeadow.farY;
   const biome = garden.state.biome ?? "hills";
@@ -80,8 +94,8 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
 
   // Flowers grow in drifts of one color.
   const accentFlower = garden.state.target === "PROF" ? p.blossomProf : p.blossomInt;
-  const petals = [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
-  const carpet = meadowCarpet(garden.state.seed, biome, !withered && garden.state.lush);
+  const petals = shape.flowers ? FLOWERS[shape.flowers] : [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
+  const carpet = meadowCarpet(shape.land || garden.state.seed, biome, !withered && garden.state.lush);
 
   const toneColors = withered
     ? [0, 1, 2].map(() => [WITHERED_COLORS.leafDark, WITHERED_COLORS.leaf, WITHERED_COLORS.leaf] as const)
@@ -115,7 +129,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   // Stones lie on the grass that they press down, and some blades stand in front of them.
   if (biome !== "beach") {
     const sun = celestial.x < HERO_X ? -1 : 1, stones = stoneColors(garden, light);
-    for (const [x, y, r] of biome === "cliff" ? CRAGS : STONES) {
+    for (const [x, y, r] of stonesOf(garden, biome === "cliff" ? CRAGS : STONES)) {
       boulder(foregroundGrassG, x, y, r, stones, sun);
       for (let i = 0; i < 7; i++) drawGrassBladeCluster(foregroundGrassG, x + (i / 6 - 0.5) * r * 2.3, y + r * (0.12 + (i % 3) * 0.09), 0.34 + r * 0.028, Math.sin(i * 2.4 + x) * 0.3, 3, ...toneColors[i % 2], 0.95);
     }

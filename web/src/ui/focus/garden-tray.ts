@@ -1,16 +1,16 @@
 import type { Graphics } from "pixi.js";
-import { GARDEN_BIOMES, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
+import { TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import type { Garden, HitRect } from "./garden-scene";
 import { drawSeedVectorIcon } from "./garden-shapes";
 
 const trayText = {
   en: {
-    seed: "Choose a seed", nextSeed: "Seed for the next tree", biome: "Garden Biome", random: "Random", anyKind: "any kind", minutes: (count: number) => `${count}m`,
+    seed: "Choose a seed", nextSeed: "Seed for the next tree", random: "Random", anyKind: "any kind", minutes: (count: number) => `${count}m`,
     note: "Every seed is different. Its color and its form show while the tree grows.",
     nextNote: "The tree that grows now keeps its kind. This seed goes into the ground after it.",
   },
   vi: {
-    seed: "Chọn hạt giống", nextSeed: "Hạt cho cây tiếp theo", biome: "Cảnh vườn", random: "Ngẫu nhiên", anyKind: "loài bất kỳ", minutes: (count: number) => `${count} phút`,
+    seed: "Chọn hạt giống", nextSeed: "Hạt cho cây tiếp theo", random: "Ngẫu nhiên", anyKind: "loài bất kỳ", minutes: (count: number) => `${count} phút`,
     note: "Mỗi hạt một khác. Màu và dáng sẽ lộ ra khi cây lớn dần.",
     nextNote: "Cây đang lớn giữ nguyên loài. Hạt này sẽ được trồng sau cây đó.",
   },
@@ -99,17 +99,17 @@ function pointInRect(x: number, y: number, rect: HitRect | null): boolean {
 
 /** The two buttons on the garden and the popup that one of them opens. */
 export function drawSeedTray(garden: Garden) {
-  const { seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, biomeSlotTexts } = garden;
-  if (garden.state.zenMode) setPopup(garden, "none");
+  const { seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts } = garden;
+  const away = Boolean(garden.state.zenMode || garden.state.covered);
+  if (away) setPopup(garden, "none");
   if (garden.state.hasSession && garden.activePopup === "seed") setPopup(garden, "none");
-  seedTrayLayer.visible = !garden.state.zenMode;
-  if (garden.state.zenMode) {
+  seedTrayLayer.visible = !away;
+  if (away) {
     garden.triggerSeedRect = null;
     garden.triggerBiomeRect = null;
     garden.popupRect = null;
     garden.closeRect = null;
     garden.slotRects = [];
-    garden.biomeRects = [];
     return;
   }
 
@@ -127,11 +127,9 @@ export function drawSeedTray(garden: Garden) {
       st.title.visible = false;
       st.sub.visible = false;
     }
-    for (const bt of biomeSlotTexts) bt.visible = false;
     garden.popupRect = null;
     garden.closeRect = null;
     garden.slotRects = [];
-    garden.biomeRects = [];
 
     const btnSize = 38;
     const bx = garden.viewW - 11 - btnSize;
@@ -171,93 +169,6 @@ export function drawSeedTray(garden: Garden) {
   // Dim scrim
   trayBgG.rect(0, 0, garden.viewW, garden.viewH).fill({ color: 0x0f172a, alpha: dark ? 0.52 : 0.36 });
 
-  if (garden.activePopup === "biome") {
-    garden.slotRects = [];
-    for (const st of seedSlotTexts) {
-      st.title.visible = false;
-      st.sub.visible = false;
-    }
-    for (const bt of biomeSlotTexts) bt.visible = true;
-
-    const popW = Math.min(Math.max(garden.viewW - 24, 240), 340);
-    const popH = Math.min(Math.max(garden.viewH - 20, 186), 196);
-    const popX = (garden.viewW - popW) * 0.5;
-    const popY = (garden.viewH - popH) * 0.5;
-    garden.popupRect = { x: popX, y: popY, w: popW, h: popH };
-
-    trayBgG
-      .roundRect(popX, popY, popW, popH, 16)
-      .fill({ color: dark ? 0x0f172a : 0xfbf8f1, alpha: 0.98 })
-      .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1.4, alpha: 0.95 });
-
-    const activeLabel = (GARDEN_BIOMES.find((item) => item.id === activeBiome) ?? GARDEN_BIOMES[0]).label[garden.state.lang];
-    popupHeaderText.text = `${t.biome} \u00b7 ${activeLabel}`;
-    popupHeaderText.style.fill = dark ? 0xf1f5f9 : 0x1c1917;
-    popupHeaderText.position.set(popX + 14, popY + 12);
-
-    const closeSize = 24;
-    const cx = popX + popW - closeSize - 10;
-    const cy = popY + 9;
-    garden.closeRect = { x: cx, y: cy, w: closeSize, h: closeSize };
-    const closeHover = garden.hoveredTarget === "close";
-    trayBgG
-      .circle(cx + closeSize * 0.5, cy + closeSize * 0.5, closeSize * 0.5)
-      .fill({ color: dark ? 0x1e293b : 0xf3eee3, alpha: closeHover ? 1 : 0.85 })
-      .stroke({ color: dark ? 0x475569 : 0xd6cfc2, width: 1, alpha: 0.9 });
-    closeText.style.fill = dark ? 0xe2e8f0 : 0x44403c;
-    closeText.position.set(cx + (closeSize - closeText.width) * 0.5, cy + (closeSize - closeText.height) * 0.5 - 0.5);
-
-    const padX = 12;
-    const gridX = popX + padX;
-    const gridY = popY + 42;
-    const gridW = popW - padX * 2;
-    const gridH = popH - 56;
-    const gap = 8;
-    const tileW = (gridW - gap * 2) / 3;
-    const tileH = (gridH - gap) / 2;
-    const nextBiomeRects: ({ id: GardenBiome } & HitRect)[] = [];
-
-    GARDEN_BIOMES.forEach((item, i) => {
-      const row = i < 3 ? 0 : 1;
-      const col = i < 3 ? i : i - 3;
-      const rowStartX = row === 0 ? gridX : popX + (popW - (tileW * 2 + gap)) * 0.5;
-      const bx = rowStartX + col * (tileW + gap);
-      const by = gridY + row * (tileH + gap);
-      nextBiomeRects.push({ id: item.id, x: bx, y: by, w: tileW, h: tileH });
-
-      const selected = activeBiome === item.id;
-      const hovered = garden.hoveredTarget === item.id;
-      const bgCol = selected
-        ? (dark ? 0x1e293b : 0xffffff)
-        : hovered
-          ? (dark ? 0x1e293b : 0xf3eee3)
-          : (dark ? 0x172033 : 0xf4efe4);
-      const borderCol = selected
-        ? 0x2d6a4f
-        : hovered
-          ? (dark ? 0x64748b : 0xa8a29e)
-          : (dark ? 0x334155 : 0xe2dbce);
-
-      trayBgG
-        .roundRect(bx, by, tileW, tileH, 12)
-        .fill({ color: bgCol, alpha: selected ? 1 : hovered ? 0.95 : 0.84 })
-        .stroke({ color: borderCol, width: selected ? 1.6 : 1, alpha: 0.95 });
-
-      drawBiomeVectorIcon(trayBgG, item.id, bx + tileW * 0.5, by + tileH * 0.36, 1.15, selected || hovered ? 1 : 0.86);
-
-      const bt = biomeSlotTexts[i];
-      bt.text = item.label[garden.state.lang];
-      bt.style.fill = selected
-        ? (dark ? 0xa7f3d0 : 0x14532d)
-        : (dark ? 0xe2e8f0 : 0x292524);
-      bt.position.set(bx + (tileW - bt.width) * 0.5, by + tileH * 0.65);
-    });
-    garden.biomeRects = nextBiomeRects;
-    return;
-  }
-
-  garden.biomeRects = [];
-  for (const bt of biomeSlotTexts) bt.visible = false;
   for (const st of seedSlotTexts) {
     st.title.visible = true;
     st.sub.visible = true;
@@ -355,19 +266,13 @@ export function drawSeedTray(garden: Garden) {
 }
 
 function hitTargetAt(garden: Garden, localX: number, localY: number): Garden["hoveredTarget"] {
-  if (garden.state.zenMode) return null;
+  if (garden.state.zenMode || garden.state.covered) return null;
   if (garden.activePopup === "none") {
     if (!garden.state.hasSession && pointInRect(localX, localY, garden.triggerSeedRect)) return "trigger-seed";
     if (pointInRect(localX, localY, garden.triggerBiomeRect)) return "trigger-biome";
     return null;
   }
   if (pointInRect(localX, localY, garden.closeRect)) return "close";
-  if (garden.activePopup === "biome") {
-    for (const rect of garden.biomeRects) {
-      if (pointInRect(localX, localY, rect)) return rect.id;
-    }
-    return null;
-  }
   for (const rect of garden.slotRects) {
     if (pointInRect(localX, localY, rect)) return rect.id;
   }
@@ -377,7 +282,7 @@ function hitTargetAt(garden: Garden, localX: number, localY: number): Garden["ho
 /** Whether the tap was meant for a button or a popup. */
 export function tapTray(garden: Garden, localX: number, localY: number): boolean {
   const { reducedMotion, app, callbacks } = garden;
-  if (garden.state.zenMode) return false;
+  if (garden.state.zenMode || garden.state.covered) return false;
   if (garden.activePopup === "none") {
     if (!garden.state.hasSession && pointInRect(localX, localY, garden.triggerSeedRect)) {
       setPopup(garden, "seed");
@@ -386,9 +291,7 @@ export function tapTray(garden: Garden, localX: number, localY: number): boolean
       return true;
     }
     if (pointInRect(localX, localY, garden.triggerBiomeRect)) {
-      setPopup(garden, "biome");
-      drawSeedTray(garden);
-      if (reducedMotion.matches) app.render();
+      callbacks.onOpenPlaces?.();
       return true;
     }
     return false;
@@ -398,18 +301,6 @@ export function tapTray(garden: Garden, localX: number, localY: number): boolean
     setPopup(garden, "none");
     drawSeedTray(garden);
     if (reducedMotion.matches) app.render();
-    return true;
-  }
-
-  if (garden.activePopup === "biome") {
-    const hitBiome = garden.biomeRects.find((rect) => pointInRect(localX, localY, rect));
-    if (hitBiome) {
-      callbacks.onSelectBiome?.(hitBiome.id);
-      setPopup(garden, "none");
-      drawSeedTray(garden);
-      garden.redraw();
-      return true;
-    }
     return true;
   }
 

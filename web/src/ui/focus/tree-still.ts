@@ -1,8 +1,9 @@
 import type { Graphics } from "pixi.js";
 import { drawAnimatedTreeWonder } from "./garden-wonder-shapes";
 import type { ProceduralTree, TreeWonder } from "./garden-pcg";
-import { drawCone, drawFallingLeafShape, drawFlower, drawFruit, drawGrassBladeCluster } from "./garden-shapes";
+import { drawFallingLeafShape, drawGrassBladeCluster } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
+import { drawBears } from "./tree-bears";
 import { createTreeArt, trunkRadius, type TreeArt, type TreeLook } from "./tree-art";
 import { ease, mix } from "./tree-crown";
 
@@ -58,7 +59,7 @@ export function drawDecor(g: Graphics, art: TreeArt, tree: ProceduralTree, m: nu
     const open = ease(item.appearM, item.appearM + 0.07, m);
     if (open <= 0) continue;
     const { x, y } = art.placeOf(tree, item);
-    drawAdornment(g, tree, item, x, y, item.r * art.scale * open, item.rot, [item.color, item.secondary, item.center].map(shade) as [number, number, number], 1);
+    drawAdornment(g, tree, x, y, item.r * art.scale * open, item.rot, [item.color, item.secondary, item.center].map(shade) as [number, number, number], 1, shade);
   }
   drawOrbs(g, tree, m, art.scale, string, shade);
 }
@@ -73,12 +74,10 @@ export function drawShadow(g: Graphics, reach: number, color: number, aside = 0)
 }
 
 export function drawAdornment(
-  g: Graphics, tree: ProceduralTree, { kind }: { kind: "flower" | "fruit" }, x: number, y: number, r: number, rot: number,
-  [color, second, middle]: readonly [number, number, number], alpha: number,
+  g: Graphics, tree: ProceduralTree, x: number, y: number, r: number, rot: number, colors: readonly [number, number, number], alpha: number,
+  shade: (color: number) => number,
 ) {
-  if (tree.species === "pine") drawCone(g, x, y, r, color, alpha);
-  else if (kind === "fruit") drawFruit(g, x, y, r, color, second, middle, alpha);
-  else drawFlower(g, x, y, r, rot, color, second, middle, alpha);
+  drawBears(g, tree.colors.bears, x, y, r, rot, colors, alpha, shade(tree.colors.foliage[2]), shade(tree.colors.bark[1]), shade);
 }
 
 /** Lanterns on a string, and lights that float. They shine more at `night`, 0 to 1. */

@@ -4,6 +4,9 @@ import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusXp } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
+import type { Place } from "../ui/focus/garden-place";
+import { savedBiome } from "../ui/focus/saved-biome";
+import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
 import { act, useStore } from "./store";
 
 export const focusDurations = [25, 50, 90] as const;
@@ -37,7 +40,7 @@ type Session = ({ status: "running"; endsAt: number } | { status: "paused"; rema
 type Reward = { xp: number; locked: boolean };
 /** Sessions saved before rewards existed have no minutes or reward. */
 type Outcome = { status: "grown"; target: FocusTarget; note: string; minutes?: number; reward?: Reward } | { status: "withered" };
-type FocusData = {
+type FocusData = PlaceData & {
   duration: Duration;
   activity: ActivityId;
   /** The stat of the running or last session. The activity decides it. */
@@ -51,6 +54,8 @@ type FocusData = {
   justMatured: MatureTreeRecord | null;
 };
 
+const newLand = () => Math.floor(Math.random() * 0x7fffffff) + 1;
+
 interface FocusStore extends FocusData {
   select: (selection: Partial<Pick<FocusData, "duration" | "activity">>) => void;
   /** Changes the seed in the ground. A tree with roots stays what it is, and the choice is for the next one. */
@@ -63,6 +68,10 @@ interface FocusStore extends FocusData {
   observe: (now: number, away: boolean) => void;
   abandon: (now: number) => void;
   complete: (note: string, now?: number) => void;
+  /** Goes to a place that the player has. */
+  visit: (place: Place) => void;
+  /** Pays with dew for one more place of a kind that is open, and goes there. */
+  buyPlace: (place: Place) => void;
 }
 
 const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id : choice;
@@ -113,6 +122,8 @@ function advance(state: FocusData, now: number) {
     : state;
 }
 
+const isLand = (land: unknown): land is number => Number.isInteger(land) && (land as number) > 0;
+
 export function mergeFocusData(persistedState: unknown, currentState: FocusData): FocusData {
   const p = (persistedState ?? {}) as Partial<FocusData>;
   const legacyHistory = Array.isArray(p.history) ? p.history : currentState.history;
@@ -156,6 +167,11 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
     activeTree,
     forest: migratedForest,
     justMatured: p.justMatured ?? null,
+    home: isLand(p.home) ? p.home : currentState.home,
+    bought: Array.isArray(p.bought) ? p.bought : [],
+    kept: Array.isArray(p.kept) ? p.kept : [],
+    spent: Number(p.spent) || 0,
+    place: p.place ?? null,
   };
 }
 
@@ -171,6 +187,19 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   activeTree: createActiveTree("willow", 42),
   forest: [],
   justMatured: null,
+  home: 0,
+  bought: [],
+  kept: [],
+  spent: 0,
+  place: null,
+  visit: (place) => {
+    if (ownedPlaces(get()).some((own) => samePlace(own, place))) set({ place });
+  },
+  buyPlace: (place) => {
+    const state = get(), price = placePrice(state);
+    if (!isUnlocked(state, place.biome) || dewOf(state) < price || ownedPlaces(state).some((own) => samePlace(own, place))) return;
+    set({ bought: [...state.bought, place], spent: state.spent + price, place });
+  },
   select: (selection) => {
     if (!get().session) set(selection.activity ? { ...selection, target: statFor(selection.activity) } : selection);
   },
@@ -271,6 +300,12 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
 }), {
   name: "lifeos-focus",
   skipHydration: true,
+  onRehydrateStorage: () => (state) => {
+    if (!state || state.home) return;
+    // The first start with places. Whoever had chosen another scene before keeps it, whatever has grown so far.
+    const home = newLand(), kept = savedBiome();
+    useFocusStore.setState({ home, kept: [kept], place: firstPlace(home, kept) });
+  },
   merge: (persistedState, currentState) => ({
     ...currentState,
     ...mergeFocusData(persistedState, currentState),

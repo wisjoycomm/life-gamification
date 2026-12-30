@@ -13,6 +13,7 @@ const { values } = parseArgs({ options: {
   at: { type: 'string', default: '0,0.04,0.1,0.16,0.25,0.36,0.5,0.64,0.8,1' },
   hour: { type: 'string', default: '10' },
   biome: { type: 'string', default: 'hills' },
+  land: { type: 'string', default: '1' },
   size: { type: 'string', default: '300x380' },
   scale: { type: 'string', default: '1' },
   withered: { type: 'boolean' },
@@ -26,8 +27,9 @@ if (values.help) {
 Takes pictures of the Focus Garden in the running web app and puts them on one sheet: a row for each species, a column
 for each age. Look at it after a change to how trees, the light or the ground are drawn.
 
---species, --seed, --variant, --at, --hour and --biome take one value or several with commas.
+--species, --seed, --variant, --at, --hour, --biome and --land take one value or several with commas.
   --at     ages from 0 to 1              --hour   the clock, such as 6.5 or 22
+  --land   the number of the land, which decides its mountains, shores and landmarks
   --size   of one picture, 300x380       --scale  pixels for each point, 2 is sharper
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
   --withered shows the tree after a session that was given up
@@ -51,7 +53,7 @@ const list = (text) => text.split(',');
 const [width, height] = values.size.split('x').map(Number);
 const crop = values.crop && (([x, y, w, h]) => ({ x, y, width: w, height: h }))(values.crop.split(',').map(Number));
 const rows = list(values.species).flatMap((species) => list(values.seed).flatMap((seed) => list(values.variant).flatMap((variant) =>
-  list(values.hour).flatMap((hour) => list(values.biome).map((biome) => ({ species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome }))))));
+  list(values.hour).flatMap((hour) => list(values.biome).flatMap((biome) => list(values.land).map((land) => ({ species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome, land: Number(land) })))))));
 for (const { species } of rows) if (!(species in MINUTES)) stop(`No species "${species}".`);
 
 const browser = await chromium.launch();
@@ -91,17 +93,17 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
       const kinds = ['oak', 'blossom', 'fruit', 'willow', 'pine'];
       localStorage.setItem('lifeos-focus', JSON.stringify({ version: 0, state: {
         duration: 50, activity: 'deep', target: 'INT', awaySince: null, history: [], preferredSpecies: 'auto', justMatured: null,
+        home: 1, bought: [{ biome: row.biome, land: row.land }], kept: [row.biome], spent: 0, place: { biome: row.biome, land: row.land },
         session: withered ? null : { status: 'paused', remaining: 50 * 60_000 },
         activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(withered && { withered: true }) },
         forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
-      localStorage.setItem('lifeos-garden-biome', row.biome);
     }, { row, at, withered: Boolean(values.withered), forest: Number(values.forest), target: MINUTES[row.species] });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
     await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
     await page.waitForTimeout(900);
-    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${at}`, data: (await picture(page)).toString('base64') };
+    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}`, data: (await picture(page)).toString('base64') };
     await context.close();
   }
 }));

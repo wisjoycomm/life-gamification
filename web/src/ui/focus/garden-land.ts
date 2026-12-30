@@ -1,26 +1,29 @@
 /** The shapes that every landscape of the garden is made of: hills, woods, water and stones. */
+import type { Line } from "./garden-place";
 import { mulberry32 } from "./garden-pcg";
 import { lerpColor } from "./garden-palette";
-import { HERO_X, W, type Garden } from "./garden-scene";
+import { W, type Garden } from "./garden-scene";
 import type { SkyLight } from "./garden-sky";
 import type { Graphics } from "pixi.js";
 
-export type Line = (x: number) => number;
 
 /** Pines and round trees from `from` to `to`, standing on the line `yAt`. `lit` is the color of the side to the sun, and `sun` that side, -1 or 1. */
-export function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, lit, sun, alpha }: {
-  from: number; to: number; step: number; size: number; yAt: Line; colors: readonly [number, number]; lit?: number; sun: number; alpha: number;
+export function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, lit, firs, sun, alpha }: {
+  from: number; to: number; step: number; size: number; yAt: Line; colors: readonly [number, number]; lit?: number;
+  /** The color of the firs, where the other trees are in bloom. */
+  firs?: number; sun: number; alpha: number;
 }) {
   const stand: { x: number; h: number; pine: boolean; color: number; roll: number }[] = [];
   for (let x = from; x <= to; x += step * (0.55 + rng() * 0.75)) stand.push({ x, h: size * (0.55 + rng() * 0.9), pine: rng() < 0.62, color: colors[rng() < 0.5 ? 0 : 1], roll: rng() });
   // The large ones stand behind the small ones, so that a wood has depth.
-  for (const { x, h, pine, color, roll } of stand.sort((a, b) => b.h - a.h)) {
+  for (const { x, h, pine, color: plain, roll } of stand.sort((a, b) => b.h - a.h)) {
+    const color = pine ? firs ?? plain : plain;
     const y = yAt(x) + 2;
     if (pine) {
       for (let tier = 0; tier < 5; tier++) {
         const base = y - tier * h * 0.19, half = h * (0.31 - tier * 0.05), top = base - h * 0.36;
         g.poly([x - half, base + h * 0.03, x - half * 0.5, base - h * 0.03, x, top, x + half * 0.5, base - h * 0.03, x + half, base + h * 0.03, x, base - h * 0.02]).fill({ color, alpha });
-        if (lit !== undefined) g.poly([x, top, x + sun * half * 0.92, base + h * 0.02, x + sun * half * 0.34, base - h * 0.05]).fill({ color: lit, alpha: alpha * 0.42 });
+        if (lit !== undefined && firs === undefined) g.poly([x, top, x + sun * half * 0.92, base + h * 0.02, x + sun * half * 0.34, base - h * 0.05]).fill({ color: lit, alpha: alpha * 0.42 });
       }
       continue;
     }
@@ -90,11 +93,6 @@ export function grassySlope(g: Graphics, rng: () => number, yAt: Line, light: nu
   }
 }
 
-const step = (t: number) => { const c = Math.max(0, Math.min(1, t)); return c * c * (3 - 2 * c); };
-
-/** The bank of the lake and of the raked sand: land on both sides, where the grown trees stand, and an open bay behind the tree. */
-export const bankY: Line = (x) => 178 - 21 * step((Math.abs(x - HERO_X) - 38) / 34) + Math.sin(x * 0.09) * 0.9 + Math.sin(x * 0.23) * 0.5;
-
 /** Water from the far shore at `top` down to `floor`. It takes the color of the sky far away and gets deeper toward the front. */
 export function water(g: Graphics, rng: () => number, { top, floor, far, near, glint }: { top: number; floor: number; far: number; near: (t: number) => number; glint: number }) {
   const bands = 16, yOf = (i: number) => top + (floor - top) * (i / bands) ** 1.4;
@@ -118,6 +116,11 @@ export function glitter(g: Graphics, rng: () => number, x: number, top: number, 
 /** The color of the near meadow. After a session that was given up it is dry. */
 export const meadowColor = ({ palette: p, state }: Garden, { tint }: SkyLight) =>
   (state.withered ? lerpColor(tint(p.meadow, 0.82), tint(0xa08d58, 0.85), 0.72) : tint(p.meadow, 0.82));
+
+/** Dark, light and sunlit color of the woods of a land: summer green, autumn, blue firs, and trees in bloom. */
+const WOODS = [[0x44724f, 0x5b8348, 0xa9bf63], [0x9a5b38, 0xb98540, 0xf0c56a], [0x2f5f66, 0x43787a, 0x93c4b2], [0x4f7f5c, 0xb87592, 0xf6c9d6]] as const;
+export const woodColors = ({ shape }: Garden) => WOODS[shape.woods];
+export const inBloom = ({ shape }: Garden) => shape.woods === 3;
 
 export type StoneColors = { stone: number; lit: number; dark: number; moss: number };
 
@@ -152,4 +155,60 @@ export function reeds(g: Graphics, rng: () => number, x: number, y: number, size
     g.poly([foot - size * 0.028, y, foot + lean * 0.35 - size * 0.02, y - tall * 0.55, foot + lean, y - tall, foot + lean * 0.35 + size * 0.025, y - tall * 0.55, foot + size * 0.028, y]).fill({ color: i % 3 ? green : light, alpha: 0.95 });
     if (i % 4 === 0) g.ellipse(foot + lean * 0.8, y - tall * 0.9, size * 0.045, size * 0.13).fill(brown);
   }
+}
+
+/** Snow on everything that is higher than `line`. */
+export function snowCaps(g: Graphics, yAt: Line, from: number, color: number, alpha: number) {
+  for (const deep of [1, 0.72, 0.45]) {
+    const top: number[] = [], low: number[] = [];
+    for (let x = -220; x <= W + 220; x += 3) {
+      const y = yAt(x), snow = Math.max(0, from - y) * deep;
+      top.push(x, y - 0.2);
+      low.unshift(x, y + snow * (0.62 + 0.3 * Math.sin(x * 0.9) + 0.18 * Math.sin(x * 0.37)));
+    }
+    g.poly([...top, ...low]).fill({ color, alpha });
+  }
+}
+
+/** A palm that leans over the sand. */
+export function palm(g: Graphics, rng: () => number, x: number, y: number, tall: number, way: number, colors: { bark: number; barkLit: number; leaf: number; leafLit: number }) {
+  const bend = way * tall * (0.26 + rng() * 0.16), at = (t: number) => ({ x: x + bend * t * t, y: y - tall * t * (1 - 0.06 * t) });
+  for (let i = 0; i < 16; i++) {
+    const a = at(i / 16), b = at((i + 1) / 16), w = tall * (0.036 - i * 0.0011);
+    g.poly([a.x - w, a.y, b.x - w * 0.9, b.y, b.x + w * 0.9, b.y, a.x + w, a.y]).fill(i % 2 ? colors.bark : colors.barkLit);
+  }
+  const top = at(1), size = tall * 0.5;
+  for (let i = 0; i < 11; i++) {
+    // Each leaf is a bow with fingers that hang down.
+    const turn = -0.35 + (i / 10) * (Math.PI + 0.7), dx = Math.cos(turn), rise = 0.34 + 0.4 * Math.sin(turn), long = size * (0.8 + rng() * 0.3);
+    const on = (t: number) => ({ x: top.x + dx * long * t, y: top.y - long * (rise * t * 1.5 - (0.75 + 0.35 * Math.abs(dx)) * t * t) });
+    for (let k = 1; k < 12; k++) {
+      const a = on(k / 12), b = on((k + 0.9) / 12), hang = size * 0.26 * Math.sin((k / 12) * Math.PI) + 0.8;
+      g.poly([a.x, a.y - 0.4, b.x, b.y - 0.4, b.x + dx * hang * 0.45, b.y + hang, a.x + dx * hang * 0.1, a.y + hang * 0.35]).fill(i % 2 ? colors.leaf : colors.leafLit);
+    }
+  }
+  for (const dx of [-1.4, 0.2, 1.6]) g.circle(top.x + dx, top.y + 1.6, tall * 0.026).fill(colors.bark);
+}
+
+export type HutColors = { wall: number; roof: number; lit: number; glow: number };
+
+/** A landmark on a far hill: a cottage, a windmill or an old tower. A window shines in the evening. */
+export function homestead(g: Graphics, kind: number, x: number, y: number, { wall, roof, lit, glow }: HutColors) {
+  if (kind === 1) {
+    g.poly([x - 4, y + 1, x - 2.6, y - 13, x + 2.6, y - 13, x + 4, y + 1]).fill(wall).poly([x - 3.4, y - 12.6, x, y - 17.5, x + 3.4, y - 12.6]).fill(roof);
+    for (let i = 0; i < 4; i++) {
+      const a = 0.5 + (i * Math.PI) / 2, cx = Math.cos(a), cy = Math.sin(a), hy = y - 12.5;
+      g.moveTo(x, hy).lineTo(x + cx * 10, hy + cy * 10).stroke({ color: roof, width: 0.6 }).poly([x + cx * 2.4, hy + cy * 2.4, x + cx * 10, hy + cy * 10, x + cx * 10 - cy * 2.3, hy + cy * 10 + cx * 2.3, x + cx * 2.4 - cy * 1.9, hy + cy * 2.4 + cx * 1.9]).fill({ color: lit, alpha: 0.92 });
+    }
+  } else if (kind === 2) {
+    g.rect(x - 3.6, y - 17, 7.2, 18).fill(wall).rect(x + 3, y - 8, 8, 9).fill(wall);
+    for (const dx of [-3.8, -1.1, 1.6]) g.rect(x + dx, y - 19, 1.9, 2.4).fill(wall);
+    for (const dx of [4.2, 7, 9.6]) g.rect(x + dx, y - 9.6, 1.5, 1.8).fill(wall);
+    g.rect(x - 3.6, y - 17, 2, 18).fill({ color: lit, alpha: 0.4 });
+  } else {
+    g.rect(x - 5.5, y - 5, 11, 6.2).fill(wall).poly([x - 7, y - 5, x, y - 10.5, x + 7, y - 5]).fill(roof).rect(x + 2.2, y - 10.2, 2.2, 4.2).fill(wall);
+  }
+  const wy = kind === 1 ? y - 7 : kind === 2 ? y - 11 : y - 2.3;
+  g.circle(x - 1.2, wy, 1.25).fill({ color: 0xfef08a, alpha: 0.65 + glow * 0.32 });
+  for (const r of [2.6, 4.2, 6]) g.circle(x - 1.2, wy, r).fill({ color: 0xfde68a, alpha: 0.05 + glow * 0.09 });
 }

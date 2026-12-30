@@ -3,6 +3,7 @@ import { growForest, placeForest } from "./garden-forest";
 import { drawGround } from "./garden-ground";
 import { placeCamera } from "./garden-camera";
 import { drawHills } from "./garden-hills";
+import { landShape } from "./garden-place";
 import {
   drawBreeze,
   drawParticlesStyle,
@@ -166,6 +167,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       document.removeEventListener("visibilitychange", onVisibility);
       app.ticker.remove(tick);
       for (const picture of mounted.forestPictures.values()) picture.destroy(true);
+      if (mounted.veil.texture !== Texture.EMPTY) mounted.veil.texture.destroy(true);
       if (mounted.ghostSpecies) mounted.ghost.texture.destroy(true);
       mounted.still.destroy();
       mounted.art.destroy();
@@ -234,6 +236,15 @@ function ensurePCGForSeed(garden: Garden) {
   }
 }
 
+/** Keeps a picture of the place that is left, so that the next one appears softly. */
+function leavePlace(garden: Garden) {
+  const { veil, app, viewW, viewH, pixi: { Rectangle, Texture } } = garden, before = veil.texture;
+  veil.alpha = 0;
+  veil.texture = app.renderer.generateTexture({ target: garden.scene.parent!, frame: new Rectangle(0, 0, viewW, viewH), resolution: 1, antialias: false });
+  if (before !== Texture.EMPTY) before.destroy(true);
+  veil.alpha = 1;
+}
+
 function drawSkyAndBackdrop(garden: Garden, celestial: CelestialState) {
   const light = drawSky(garden, celestial);
   drawGround(garden, celestial, light, drawHills(garden, celestial, light));
@@ -245,7 +256,13 @@ function syncStaticAndState(garden: Garden) {
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
   const biome = garden.state.biome ?? "hills";
-  const stateKey = `${garden.state.lang}|${biome}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const land = garden.state.land ?? 0, placeKey = `${biome}|${land}`;
+  if (garden.lastPlaceKey !== placeKey) {
+    if (garden.lastPlaceKey && !garden.reducedMotion.matches) leavePlace(garden);
+    garden.lastPlaceKey = placeKey;
+    garden.shape = landShape(land);
+  }
+  const stateKey = `${garden.state.lang}|${placeKey}|${Boolean(garden.state.covered)}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWindActive !== Boolean(garden.state.windActive)) {
@@ -292,6 +309,7 @@ function stepAnimation(garden: Garden, dt: number) {
     garden.sampledHour = currentHour(garden.state);
   }
   garden.gust = Math.max(0, garden.gust - dt * 1.25);
+  if (garden.veil.alpha > 0) garden.veil.alpha = Math.max(0, garden.veil.alpha - dt * 1.5);
 
   dropFromShake(garden);
   regrow(garden, loopDt);

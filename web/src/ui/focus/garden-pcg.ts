@@ -1,3 +1,4 @@
+import type { Bears } from "./tree-bears";
 import type { LangText } from "../../core-engine/text";
 import type { LeafShape } from "./leaf-stamps";
 import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand } from "./tree-crown";
@@ -18,6 +19,8 @@ export type TreeColorVariant = {
   name: LangText;
   bark: readonly [number, number, number];
   foliage: readonly [number, number, number, number];
+  /** Which flowers, fruit or cones it bears, see tree-bears.ts. */
+  bears: Bears;
   adornmentKind: "flower" | "fruit";
   adornmentPrimary: number;
   adornmentSecondary: number;
@@ -203,15 +206,17 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Emerald Oak", vi: "Sồi lục bảo" },
       bark: [0x5c4433, 0x3f2d21, 0x7d604b],
       foliage: [0x1c4a39, 0x2d6d50, 0x45966f, 0x7dcf9e],
-      adornmentKind: "flower",
-      adornmentPrimary: 0xf7d66a,
-      adornmentSecondary: 0xfff5d6,
-      adornmentCenter: 0xd97706,
+      bears: "acorn",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x9a7a35,
+      adornmentSecondary: 0xd8bd72,
+      adornmentCenter: 0xfff5d6,
     },
     {
       name: { en: "Crimson Maple", vi: "Phong đỏ thẫm" },
       bark: [0x543c39, 0x372523, 0x765853],
       foliage: [0x781d26, 0xa82a34, 0xd9483b, 0xf58458],
+      bears: "keys",
       adornmentKind: "fruit",
       adornmentPrimary: 0xf97316,
       adornmentSecondary: 0xfdba74,
@@ -222,6 +227,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Golden Ginkgo", vi: "Bạch quả vàng" },
       bark: [0x614e3d, 0x423428, 0x856d57],
       foliage: [0x926114, 0xba821b, 0xe0aa26, 0xf7d24c],
+      bears: "ginkgo",
       adornmentKind: "fruit",
       adornmentPrimary: 0xfacc15,
       adornmentSecondary: 0xfef08a,
@@ -232,15 +238,17 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Autumn Copper", vi: "Sồi thu ánh đồng" },
       bark: [0x573b2c, 0x3a261b, 0x795642],
       foliage: [0x7c3718, 0xa84c1f, 0xd46d2c, 0xf09c48],
+      bears: "acorn",
       adornmentKind: "fruit",
-      adornmentPrimary: 0xef4444,
-      adornmentSecondary: 0xfca5a5,
+      adornmentPrimary: 0x9c5427,
+      adornmentSecondary: 0xe0a060,
       adornmentCenter: 0xfffbeb,
     },
     {
       name: { en: "Jade Banyan", vi: "Đa ngọc bích" },
       bark: [0x5a4c42, 0x3b312a, 0x7a685b],
       foliage: [0x134e4a, 0x1d7066, 0x2c9c8c, 0x62cfb8],
+      bears: "fig",
       adornmentKind: "fruit",
       adornmentPrimary: 0xf43f5e,
       adornmentSecondary: 0xfda4af,
@@ -251,6 +259,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Twilight Indigo", vi: "Sồi chàm hoàng hôn" },
       bark: [0x463d52, 0x2d2636, 0x635873],
       foliage: [0x29326b, 0x3b4991, 0x5669ba, 0x899fe3],
+      bears: "oakStar",
       adornmentKind: "flower",
       adornmentPrimary: 0xe9d5ff,
       adornmentSecondary: 0xf5d0fe,
@@ -262,6 +271,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Sakura Rose", vi: "Anh đào hồng" },
       bark: [0x593d44, 0x3a262b, 0x7a5760],
       foliage: [0xc75c79, 0xe07b95, 0xf2a0b5, 0xfde0e8],
+      bears: "cherry",
       adornmentKind: "flower",
       adornmentPrimary: 0xfef0f4,
       adornmentSecondary: 0xf9a8d4,
@@ -271,15 +281,17 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Wisteria Violet", vi: "Tử đằng tím" },
       bark: [0x524256, 0x362a39, 0x725e78],
       foliage: [0x543884, 0x714fae, 0x9474d1, 0xc3adeb],
+      bears: "wisteria",
       adornmentKind: "flower",
-      adornmentPrimary: 0xede9fe,
-      adornmentSecondary: 0xd8b4fe,
+      adornmentPrimary: 0xa98be8,
+      adornmentSecondary: 0xdcc8fb,
       adornmentCenter: 0xfef08a,
     },
     {
       name: { en: "Flame Poinciana", vi: "Phượng vĩ đỏ" },
       bark: [0x573f33, 0x3a2920, 0x785949],
       foliage: [0x1f593b, 0x2f7d52, 0x48a36c, 0x78c78d],
+      bears: "flame",
       adornmentKind: "flower",
       adornmentPrimary: 0xf97316,
       adornmentSecondary: 0xef4444,
@@ -290,6 +302,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Golden Cassia", vi: "Muồng hoàng yến" },
       bark: [0x5d4b37, 0x3f3223, 0x806950],
       foliage: [0x275d3b, 0x388253, 0x52a86e, 0x86d195],
+      bears: "cassia",
       adornmentKind: "flower",
       adornmentPrimary: 0xfacc15,
       adornmentSecondary: 0xfef08a,
@@ -300,15 +313,17 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Azure Jacaranda", vi: "Phượng tím" },
       bark: [0x4c4759, 0x322e3c, 0x6b647c],
       foliage: [0x3b429f, 0x525cc7, 0x7580e6, 0xaab4fc],
+      bears: "bells",
       adornmentKind: "flower",
-      adornmentPrimary: 0xe0e7ff,
-      adornmentSecondary: 0xc7d2fe,
+      adornmentPrimary: 0xa5aef5,
+      adornmentSecondary: 0xd3d9ff,
       adornmentCenter: 0xfef9c3,
     },
     {
       name: { en: "Ivory Magnolia", vi: "Mộc lan ngà" },
       bark: [0x5c4c45, 0x3f332d, 0x7c6860],
       foliage: [0x1b4d3e, 0x296b57, 0x3b9177, 0x6cc4a8],
+      bears: "magnolia",
       adornmentKind: "flower",
       adornmentPrimary: 0xfffcf5,
       adornmentSecondary: 0xfde2e4,
@@ -321,6 +336,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Ruby Apple", vi: "Táo hồng ngọc" },
       bark: [0x5a3e2e, 0x3b281c, 0x7c5944],
       foliage: [0x1e4d33, 0x2d6e49, 0x439664, 0x78c790],
+      bears: "apple",
       adornmentKind: "fruit",
       adornmentPrimary: 0xe11d48,
       adornmentSecondary: 0xfb7185,
@@ -330,6 +346,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Mandarin Citrus", vi: "Quýt hồng" },
       bark: [0x594230, 0x3a2b1e, 0x785b44],
       foliage: [0x1b4a34, 0x2a6b4a, 0x3e9165, 0x6ec292],
+      bears: "mandarin",
       adornmentKind: "fruit",
       adornmentPrimary: 0xf97316,
       adornmentSecondary: 0xfdba74,
@@ -339,6 +356,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Sunburst Lemon", vi: "Chanh vàng" },
       bark: [0x5c4836, 0x3e3023, 0x7d644d],
       foliage: [0x245736, 0x357a4c, 0x4ca366, 0x82cf8f],
+      bears: "lemon",
       adornmentKind: "fruit",
       adornmentPrimary: 0xeab308,
       adornmentSecondary: 0xfef08a,
@@ -348,6 +366,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Velvet Peach", vi: "Đào nhung" },
       bark: [0x573c38, 0x3a2623, 0x785650],
       foliage: [0x22543e, 0x337557, 0x499c74, 0x7fd1a5],
+      bears: "peach",
       adornmentKind: "fruit",
       adornmentPrimary: 0xfb7185,
       adornmentSecondary: 0xfdba74,
@@ -357,6 +376,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Royal Plum", vi: "Mận hoàng gia" },
       bark: [0x4c3a44, 0x31242b, 0x6b5360],
       foliage: [0x1a473f, 0x28695c, 0x3b917f, 0x6dc4b0],
+      bears: "plum",
       adornmentKind: "fruit",
       adornmentPrimary: 0x9333ea,
       adornmentSecondary: 0xc084fc,
@@ -366,10 +386,11 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Golden Pear", vi: "Lê vàng" },
       bark: [0x594635, 0x3b2e22, 0x7a624b],
       foliage: [0x265432, 0x397848, 0x52a362, 0x88d18f],
+      bears: "pear",
       adornmentKind: "fruit",
-      adornmentPrimary: 0x84cc16,
-      adornmentSecondary: 0xfde047,
-      adornmentCenter: 0xf7fee7,
+      adornmentPrimary: 0xb9c23a,
+      adornmentSecondary: 0xf3dc62,
+      adornmentCenter: 0xfffde7,
     },
   ],
   willow: [
@@ -377,6 +398,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Jade Willow", vi: "Liễu ngọc bích" },
       bark: [0x57483b, 0x3a2f26, 0x786554],
       foliage: [0x1d4d3e, 0x2d7059, 0x459978, 0x7cd1a8],
+      bears: "catkin",
       adornmentKind: "flower",
       adornmentPrimary: 0xfef08a,
       adornmentSecondary: 0xd9f99d,
@@ -386,6 +408,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Golden Willow", vi: "Liễu vàng" },
       bark: [0x614e3a, 0x423426, 0x826b52],
       foliage: [0x4d6b1f, 0x71942c, 0x99bf3f, 0xcbe86b],
+      bears: "catkin",
       adornmentKind: "flower",
       adornmentPrimary: 0xfde047,
       adornmentSecondary: 0xfef9c3,
@@ -395,6 +418,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Blossom Willow", vi: "Liễu hoa" },
       bark: [0x543c44, 0x37262c, 0x745560],
       foliage: [0x24594c, 0x367d6a, 0x50a68d, 0x86d4ba],
+      bears: "pussy",
       adornmentKind: "flower",
       adornmentPrimary: 0xfbcfe8,
       adornmentSecondary: 0xf472b6,
@@ -404,6 +428,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Moonlight Willow", vi: "Liễu ánh trăng" },
       bark: [0x474a5c, 0x2e303d, 0x656982],
       foliage: [0x1e4e5f, 0x2c7085, 0x4199b0, 0x75cfe0],
+      bears: "pussy",
       adornmentKind: "flower",
       adornmentPrimary: 0xe0f2fe,
       adornmentSecondary: 0xa5f3fc,
@@ -415,6 +440,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Forest Cedar", vi: "Tuyết tùng rừng" },
       bark: [0x573b2c, 0x3a261b, 0x785440],
       foliage: [0x143d32, 0x1e5c4a, 0x2e8267, 0x59b895],
+      bears: "barrel",
       adornmentKind: "fruit",
       adornmentPrimary: 0xb45309,
       adornmentSecondary: 0xf59e0b,
@@ -424,15 +450,17 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Blue Spruce", vi: "Vân sam xanh" },
       bark: [0x4c423b, 0x322b26, 0x6b5d54],
       foliage: [0x183c4f, 0x245a73, 0x357d9c, 0x62add1],
+      bears: "longCone",
       adornmentKind: "fruit",
-      adornmentPrimary: 0x0ea5e9,
-      adornmentSecondary: 0xbae6fd,
+      adornmentPrimary: 0xb07a4a,
+      adornmentSecondary: 0xe2b884,
       adornmentCenter: 0xf0f9ff,
     },
     {
       name: { en: "Golden Larch", vi: "Thông rụng lá vàng" },
       bark: [0x5e4736, 0x402f23, 0x80634c],
       foliage: [0x6e5418, 0x997521, 0xc79b30, 0xf2c952],
+      bears: "rosette",
       adornmentKind: "fruit",
       adornmentPrimary: 0xd97706,
       adornmentSecondary: 0xfcd34d,
@@ -442,6 +470,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       name: { en: "Jade Cypress", vi: "Bách ngọc bích" },
       bark: [0x4e4237, 0x332b23, 0x6e5e4f],
       foliage: [0x13473a, 0x1c6956, 0x2b9176, 0x56c4a4],
+      bears: "globes",
       adornmentKind: "fruit",
       adornmentPrimary: 0x84cc16,
       adornmentSecondary: 0xd9f99d,
@@ -456,6 +485,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     name: { en: "Nebula Oak", vi: "Sồi tinh vân" },
     bark: [0x3a3350, 0x241f36, 0x5b5078],
     foliage: [0x2f1663, 0x53249a, 0x8f45d6, 0xdc92ff],
+    bears: "oakStar",
     adornmentKind: "flower",
     adornmentPrimary: 0xffd75e,
     adornmentSecondary: 0xfff3c4,
@@ -465,6 +495,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     name: { en: "Aurora Blossom", vi: "Hoa cực quang" },
     bark: [0x3d4a55, 0x27313a, 0x5f707d],
     foliage: [0x0f6f78, 0x1fa9ad, 0x5fe0d2, 0xc9fff2],
+    bears: "lotus",
     adornmentKind: "flower",
     adornmentPrimary: 0xff9ad5,
     adornmentSecondary: 0xffe0f3,
@@ -474,6 +505,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     name: { en: "Stardust Fruit Tree", vi: "Cây quả bụi sao" },
     bark: [0x4a4d5c, 0x30323e, 0x6d7185],
     foliage: [0x3c4f6b, 0x5c7797, 0x8fb0cc, 0xd6ecfa],
+    bears: "starfruit",
     adornmentKind: "fruit",
     adornmentPrimary: 0xffc93c,
     adornmentSecondary: 0xffefb0,
@@ -483,6 +515,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     name: { en: "Phoenix Willow", vi: "Liễu phượng hoàng" },
     bark: [0x4b2e2a, 0x301b19, 0x70463f],
     foliage: [0x7a1420, 0xc2321f, 0xf07a2a, 0xffd36b],
+    bears: "plume",
     adornmentKind: "flower",
     adornmentPrimary: 0xffe27a,
     adornmentSecondary: 0xfff6d0,
@@ -492,6 +525,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     name: { en: "Rose Quartz Pine", vi: "Thông thạch anh hồng" },
     bark: [0x51404a, 0x352831, 0x765e6c],
     foliage: [0x7d2a5a, 0xb8488a, 0xe583b8, 0xffd3ea],
+    bears: "crystal",
     adornmentKind: "fruit",
     adornmentPrimary: 0x9be7ff,
     adornmentSecondary: 0xe2f9ff,
@@ -1668,12 +1702,18 @@ export const BEACH_HEADLANDS = {
 export function generateForestSlots(
   count: number,
   seeds: readonly number[],
-  terrain?: { farY: number; midY: number; biome?: GardenBiome },
+  terrain?: {
+    farY: number; midY: number; biome?: GardenBiome;
+    /** Where the islands of the cliff and the capes of the beach are, when the land has its own. */
+    islets?: readonly { xMin: number; xMax: number; topOffset: number }[];
+    headlands?: Record<"left" | "right", { xMin: number; xMax: number; topOffset: number }>;
+  },
 ): ForestSlot[] {
   const total = Math.max(0, Math.min(Math.floor(count), MAX_FOREST_TREES));
   const farY = terrain?.farY ?? 134;
   const midY = terrain?.midY ?? 154;
   const biome = terrain?.biome ?? "hills";
+  const islets = terrain?.islets ?? CLIFF_ISLETS, headlands = terrain?.headlands ?? BEACH_HEADLANDS;
   const curves = getHillCurves(farY, midY);
   const slots: ForestSlot[] = [];
 
@@ -1731,11 +1771,11 @@ export function generateForestSlots(
         if (x >= 38 && x <= 74) x = x < 56 ? 26 : 86;
         y = farSurface + 4 + d * 6;
       } else if (biome === "cliff") {
-        const islet = CLIFF_ISLETS[farIdx % CLIFF_ISLETS.length];
+        const islet = islets[farIdx % islets.length];
         x = range(rng, islet.xMin + 8, islet.xMax - 8);
         y = farY + islet.topOffset + 2 + d * 3;
       } else if (biome === "beach") {
-        const side = farIdx % 2 === 0 ? BEACH_HEADLANDS.left : BEACH_HEADLANDS.right;
+        const side = farIdx % 2 === 0 ? headlands.left : headlands.right;
         x = range(rng, side.xMin + 8, side.xMax - 8);
         y = farY + side.topOffset + 3 + d * 4;
       } else {

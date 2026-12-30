@@ -3,6 +3,7 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { isRooted, useFocusStore } from "../../store/focus";
+import { currentPlace } from "../../store/places";
 import {
   growthStage,
   GROWTH_STAGES,
@@ -14,7 +15,6 @@ import {
   variantColors,
   type TreeSpecies,
 } from "../focus/garden-pcg";
-import { savedBiome } from "../focus/saved-biome";
 import { Button } from "../primitives";
 import { isKind, oneIn, traitMeta, traitsFor, treeOf, type GrownTree, type Kind, type Trait, type Traits, type TreeSeed } from "./kinds";
 import { TreePicture } from "./tree-picture";
@@ -66,7 +66,7 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
   const [age, setAge] = useState(1);
   const [growing, setGrowing] = useState(false);
   const [night, setNight] = useState(false);
-  const [biome] = useState(savedBiome);
+  const [place] = useState(() => currentPlace(useFocusStore.getState()));
   const stage = growthStage(age);
 
   useEffect(() => {
@@ -97,7 +97,7 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
             <Suspense fallback={null}>
               <GardenStage
                 progress={age} forest={NO_FOREST} seed={tree.seed} species={tree.species} preferredSpecies={tree.species} rooted
-                variantIndex={tree.variantIndex} biome={biome} withered={false} running={false} hasSession zenMode closeUp windActive={false}
+                variantIndex={tree.variantIndex} biome={place.biome} land={place.land} withered={false} running={false} hasSession zenMode closeUp windActive={false}
                 target="INT" hourOverride={night ? 21.5 : 10}
               />
             </Suspense>

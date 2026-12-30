@@ -1,8 +1,9 @@
-import { clamp, lerpColor } from "./garden-palette";
-import { drawBeach, drawCliff, drawLake, drawZen } from "./garden-biomes";
-import { grassySlope, hazeUnder, meadowColor, range, roundHill, slopes, treeline, type Line } from "./garden-land";
-import { getHillCurves, mulberry32, sampleFarHillY, sampleMidHillY, type CelestialState, type GardenBiome } from "./garden-pcg";
-import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
+import { drawBeach, drawCliff, drawLake, drawZen, randomOf, stoneColors } from "./garden-biomes";
+import { boulder, grassySlope, hazeUnder, homestead, inBloom, meadowColor, range, roundHill, slopes, snowCaps, treeline, woodColors } from "./garden-land";
+import { lerpColor } from "./garden-palette";
+import type { CelestialState, GardenBiome } from "./garden-pcg";
+import { choicesOf, type Line } from "./garden-place";
+import { HERO_X, W, type Garden } from "./garden-scene";
 import type { SkyLight } from "./garden-sky";
 
 /** Where the small cairns of the SOUL goals stand on the near range, the first ones beside the crown. */
@@ -24,101 +25,68 @@ function drawMilestones(garden: Garden, yAt: (x: number) => number, light: SkyLi
 }
 
 function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyLight): number {
-  const { farHillsG, midHillsG, meadowG } = garden;
-  const p = garden.palette;
-  const fy = garden.cachedMeadow.farY;
-  const curves = getHillCurves(garden.cachedMeadow.farY, garden.cachedMeadow.midY);
-  const { tint } = light;
-
-  farHillsG
-    .moveTo(curves.far.left.x0, 240)
-    .lineTo(curves.far.left.x0, curves.far.left.y0)
-    .quadraticCurveTo(curves.far.left.cx, curves.far.left.cy, curves.far.left.x1, curves.far.left.y1)
-    .quadraticCurveTo(curves.far.right.cx, curves.far.right.cy, curves.far.right.x1, curves.far.right.y1)
-    .lineTo(curves.far.right.x1, 240)
-    .closePath()
-    .fill(tint(p.farHill))
-    .moveTo(curves.far.left.x0, curves.far.left.y0)
-    .quadraticCurveTo(curves.far.left.cx, curves.far.left.cy, curves.far.left.x1, curves.far.left.y1)
-    .quadraticCurveTo(curves.far.right.cx, curves.far.right.cy, curves.far.right.x1, curves.far.right.y1)
-    .stroke({ color: tint(p.farTree), width: 1.1, alpha: p.night ? 0.65 : 0.45 });
+  const { farHillsG, midHillsG, meadowG, shape, palette: p, cachedMeadow: { farY: fy, midY }, currentHorizonColor: haze } = garden;
+  const { tint } = light, { at, often, pick } = choicesOf(shape.land, 0x45d9f3b), m = shape.mirror;
 
   const sun = celestial.x < HERO_X ? -1 : 1, daylit = 0.35 + celestial.daylight * 0.65;
-  const farLine: Line = (x) => sampleFarHillY(clamp(x, 0, W), fy);
-  const forestRng = mulberry32(((garden.state.seed ^ 0x45d9f3b) >>> 0) || 1);
-  const ridgeCol = tint(p.farTree);
-  const ridgeDark = lerpColor(ridgeCol, tint(p.farHill), 0.32);
+  const farLine: Line = (x) => shape.farHill(x, fy), midLine: Line = (x) => shape.midHill(x, midY);
+  const forestRng = randomOf(garden, 0x45d9f3b), [deep, fresh, sunny] = woodColors(garden);
+  const ridgeCol = lerpColor(tint(p.farTree), tint(deep), shape.woods ? 0.3 : 0), ridgeDark = lerpColor(ridgeCol, tint(p.farHill), 0.32);
+  range(farHillsG, farLine, tint(p.farHill), 1, 0, 200);
   // A far wood along the ridge, in two rows, and haze in the valley under it.
-  treeline(farHillsG, forestRng, { from: -190, to: W + 190, step: 5, size: 11, yAt: farLine, colors: [lerpColor(ridgeCol, garden.currentHorizonColor, 0.4), lerpColor(ridgeDark, garden.currentHorizonColor, 0.4)], sun, alpha: 0.8 });
+  treeline(farHillsG, forestRng, { from: -190, to: W + 190, step: 5, size: 11, yAt: farLine, colors: [lerpColor(ridgeCol, haze, 0.4), lerpColor(ridgeDark, haze, 0.4)], sun, alpha: 0.8 });
   range(farHillsG, farLine, tint(p.farHill), 0.9, 2, 182);
-  treeline(farHillsG, forestRng, { from: -190, to: W + 190, step: 6, size: 9, yAt: (x) => farLine(x) + 4, colors: [ridgeCol, ridgeDark], lit: lerpColor(ridgeCol, garden.currentHorizonColor, 0.6), sun, alpha: 0.86 });
-  hazeUnder(farHillsG, farLine, garden.currentHorizonColor, 0.06, 6, 3, 182);
+  treeline(farHillsG, forestRng, { from: -190, to: W + 190, step: 6, size: 9, yAt: (x) => farLine(x) + 4, colors: [ridgeCol, ridgeDark], lit: lerpColor(ridgeCol, haze, 0.6), sun, alpha: 0.86 });
+  hazeUnder(farHillsG, farLine, haze, 0.06, 6, 3, 182);
 
-  // Tiny distant hillside cottage silhouette perched gracefully on left meadow ridge
-  const cotX = 52;
-  const cotY = sampleFarHillY(cotX, fy) - 1;
-  const wallC = tint(p.farTree, 0.85);
-  farHillsG
-    .rect(cotX - 5.5, cotY - 5, 11, 6.2).fill({ color: wallC, alpha: 0.9 })
-    .poly([cotX - 7, cotY - 5, cotX, cotY - 10.5, cotX + 7, cotY - 5]).fill({ color: lerpColor(wallC, 0x3b2f2f, 0.35), alpha: 0.92 })
-    .rect(cotX + 2.2, cotY - 10.2, 2.2, 4.2).fill({ color: wallC, alpha: 0.9 })
-    .circle(cotX - 1.4, cotY - 2.3, 1.25).fill({ color: 0xfef08a, alpha: 0.65 + (1 - celestial.daylight) * 0.32 })
-    .circle(cotX - 1.4, cotY - 2.3, 4.2).fill({ color: 0xfde68a, alpha: 0.14 + (1 - celestial.daylight) * 0.22 });
+  const homeX = m(at(52, 88, 128)), homeY = farLine(homeX) + (shape.land ? 4 : -1), wall = tint(shape.land ? 0xcdbf9f : p.farTree, 0.85);
+  const kind = pick(3);
+  homestead(farHillsG, kind, homeX, homeY, { wall: kind === 2 ? tint(0x9a9a92, 0.88) : wall, roof: lerpColor(shape.land ? tint(0x8a4f3c, 0.85) : wall, 0x3b2f2f, 0.35), lit: tint(0xf4ead2, 0.8), glow: 1 - celestial.daylight });
 
-  midHillsG
-    .moveTo(curves.mid.left.x0, 240)
-    .lineTo(curves.mid.left.x0, curves.mid.left.y0)
-    .quadraticCurveTo(curves.mid.left.cx, curves.mid.left.cy, curves.mid.left.x1, curves.mid.left.y1)
-    .quadraticCurveTo(curves.mid.right.cx, curves.mid.right.cy, curves.mid.right.x1, curves.mid.right.y1)
-    .lineTo(curves.mid.right.x1, 240)
-    .closePath()
-    .fill(tint(p.midHill));
-
-  // Woods on both sides; the view behind the tree stays open.
-  const midY = garden.cachedMeadow.midY;
-  const midLine: Line = (x) => sampleMidHillY(clamp(x, 0, W), midY);
-  const woodCols = [tint(0x44724f), tint(0x5b8348)] as const, woodLit = tint(0xa9bf63);
+  range(midHillsG, midLine, tint(p.midHill), 1, 0, 240);
   roundHill(midHillsG, midLine, tint(0xd9dc84), tint(p.meadowShadow), daylit);
   grassySlope(midHillsG, forestRng, midLine, tint(0xb9c766), tint(p.meadowShadow));
-  for (const [from, to] of [[-150, 92], [262, W + 150]] as const) {
-    treeline(midHillsG, forestRng, { from, to, step: 13, size: 14, yAt: (x) => midLine(x) - 1, colors: [lerpColor(woodCols[0], garden.currentHorizonColor, 0.25), lerpColor(woodCols[1], garden.currentHorizonColor, 0.25)], sun, alpha: 0.95 });
-    treeline(midHillsG, forestRng, { from, to, step: 11, size: 19, yAt: (x) => midLine(x) + 4, colors: woodCols, lit: woodLit, sun, alpha: 0.98 });
+
+  if (often(0.45, false)) {
+    // A brook winds down the slope and gets wider toward the front.
+    const from = m(at(0, 196, 244)), bend = at(0, 14, 30) * shape.side, sky = garden.currentSkyStops[2], left: number[] = [], right: number[] = [];
+    for (let i = 0; i <= 26; i++) {
+      const t = i / 26, y = midLine(from) + 0.6 + t * (184 - midLine(from)), x = from + Math.sin(t * 5.2) * bend * t + shape.side * t * 12, wide = 0.7 + t * t * 7;
+      left.push(x - wide, y);
+      right.unshift(x + wide, y);
+    }
+    midHillsG.poly([...left.map((v, i) => (i % 2 ? v : v - 1.1)), ...right.map((v, i) => (i % 2 ? v : v + 1.1))]).fill(tint(0x7f7a52, 0.85)).poly([...left, ...right]).fill(lerpColor(tint(0x5fa9bb, 0.8), sky, 0.4));
+    for (let i = 4; i < 24; i += 3) midHillsG.ellipse((left[i * 2] + right[right.length - 2 - i * 2]) / 2, left[i * 2 + 1], 0.8 + i * 0.13, 0.3).fill({ color: 0xffffff, alpha: 0.2 + celestial.daylight * 0.35 });
   }
 
-  // Soft layered midground shrub groves & mossy boulders on both flanks
-  const midSlopeCol = tint(p.meadowShadow, 0.88);
-  const shrubCol = tint(p.grass, 0.72);
-  const rockCol = tint(p.pebble, 0.8);
-  const fenceCol = tint(p.mound, 0.82);
+  // Woods on both sides; the view behind the tree stays open.
+  const woodCols = [tint(deep), tint(fresh)] as const, woodLit = tint(sunny), firs = inBloom(garden) ? woodCols[0] : undefined;
+  for (const [from, to] of [[-150, at(92, 66, 118)], [at(262, 234, 286), W + 150]] as const) {
+    treeline(midHillsG, forestRng, { from, to, step: 13, size: 14, yAt: (x) => midLine(x) - 1, colors: [lerpColor(woodCols[0], haze, 0.25), lerpColor(woodCols[1], haze, 0.25)], firs, sun, alpha: 0.95 });
+    treeline(midHillsG, forestRng, { from, to, step: 11, size: 19, yAt: (x) => midLine(x) + 4, colors: woodCols, lit: woodLit, firs, sun, alpha: 0.98 });
+  }
+
+  const midSlopeCol = tint(p.meadowShadow, 0.88), shrubCol = tint(p.grass, 0.72), fenceCol = tint(p.mound, 0.82);
   for (const [sx, sy, sr] of [[28, 166, 7.5], [40, 169, 5.5], [312, 164, 8], [326, 167, 6], [-24, 170, 9], [374, 168, 8.5]] as const) {
+    const x = m(sx + at(0, -14, 14));
     midHillsG
-      .ellipse(sx, sy, sr * 1.45, sr * 0.72).fill({ color: midSlopeCol, alpha: 0.72 })
-      .ellipse(sx - sr * 0.35, sy - sr * 0.28, sr * 0.85, sr * 0.56).fill({ color: shrubCol, alpha: 0.68 });
+      .ellipse(x, sy, sr * 1.45, sr * 0.72).fill({ color: midSlopeCol, alpha: 0.72 })
+      .ellipse(x - sr * 0.35, sy - sr * 0.28, sr * 0.85, sr * 0.56).fill({ color: shrubCol, alpha: 0.68 });
   }
-  // Gentle winding hillside footpath & rustic wooden fence posts curving behind the tree meadow
+  // A path comes down from the house, and a fence stands on the other side.
   midHillsG
-    .moveTo(cotX + 3, 152)
-    .quadraticCurveTo(84, 164, 118, 178)
+    .moveTo(homeX + 3 * shape.side, midLine(homeX) + 2)
+    .quadraticCurveTo(homeX + 32 * shape.side, 164, homeX + (shape.land ? 26 : 66) * shape.side, 178)
     .stroke({ color: tint(p.moundHighlight, 0.65), width: 2.8, cap: "round", alpha: 0.32 });
-  for (const fx of [246, 258, 270, 282]) {
-    const fyPost = 166 + ((fx - 246) * 0.08);
-    midHillsG.rect(fx, fyPost - 5.5, 1.5, 5.8).fill({ color: fenceCol, alpha: 0.72 });
-  }
-  midHillsG
-    .moveTo(245, 163).lineTo(284, 165.8).stroke({ color: fenceCol, width: 0.9, alpha: 0.65 })
-    .ellipse(98, 172, 5.2, 2.8).fill({ color: rockCol, alpha: 0.85 })
-    .ellipse(104, 173.5, 3.2, 1.9).fill({ color: rockCol, alpha: 0.8 })
-    .ellipse(254, 174, 4.4, 2.3).fill({ color: rockCol, alpha: 0.82 });
+  const fence = at(246, 216, 262), posts = [0, 12, 24, 36].map((dx) => ({ x: m(fence + dx), y: 166 + dx * 0.08 }));
+  for (const { x, y } of posts) midHillsG.rect(x - 0.75, y - 5.5, 1.5, 5.8).fill({ color: fenceCol, alpha: 0.72 });
+  for (const up of [3, 1.2]) midHillsG.moveTo(posts[0].x, posts[0].y - up).lineTo(posts[3].x, posts[3].y - up).stroke({ color: fenceCol, width: 0.8, alpha: 0.65 });
+  const stones = stoneColors(garden, light);
+  for (const [x, y, r] of [[98, 174, 4.6], [105, 175.5, 2.8], [254, 175.5, 4]] as const) boulder(midHillsG, m(x + at(0, -12, 12)), y, r, stones, sun);
 
-  meadowG
-    .moveTo(curves.meadow.left.x0, 250)
-    .lineTo(curves.meadow.left.x0, curves.meadow.left.y0)
-    .quadraticCurveTo(curves.meadow.left.cx, curves.meadow.left.cy, curves.meadow.left.x1, curves.meadow.left.y1)
-    .quadraticCurveTo(curves.meadow.right.cx, curves.meadow.right.cy, curves.meadow.right.x1, curves.meadow.right.y1)
-    .lineTo(curves.meadow.right.x1, 250)
-    .closePath()
-    .fill(meadowColor(garden, light));
-  return meadowColor(garden, light);
+  const ground = meadowColor(garden, light);
+  range(meadowG, shape.meadow, ground, 1, 0, 250);
+  return ground;
 }
 
 const biomes: Record<GardenBiome, typeof drawRollingHills> = { hills: drawRollingHills, lake: drawLake, zen: drawZen, cliff: drawCliff, beach: drawBeach };
@@ -138,9 +106,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
   waterFxG.clear();
 
   // Three mountain ranges, the farthest almost lost in the sky. One side of each lies in the sun.
-  const farthest: Line = (x) => fy - 50 - 13 * Math.sin(x * 0.017 + 0.6) - 8 * Math.abs(Math.sin(x * 0.036 + 1.2)) - 2 * Math.sin(x * 0.13);
-  const farRange: Line = (x) => fy - 36 - 12 * Math.sin(x * 0.022 + 2.4) - 7 * Math.abs(Math.sin(x * 0.046 + 0.4)) - 2.4 * Math.sin(x * 0.15) - 0.9 * Math.sin(x * 0.37);
-  const nearRange: Line = (x) => fy - 17 - 9 * Math.sin(x * 0.031 + 0.7) - 5 * Math.sin(x * 0.083 + 2.1) - 1.5 * Math.sin(x * 0.21) - 0.6 * Math.sin(x * 0.47);
+  const [farthest, farRange, nearRange] = garden.shape.ranges.map((line): Line => (x) => fy + line(x));
   const faint = biome === "beach" ? 0.5 : 1, haze = garden.currentHorizonColor, sun = celestial.x < HERO_X ? -1 : 1;
   const bluish = lerpColor(tint(0x7fa0b4, 0.8), garden.currentSkyStops[1], 0.25), rangeCol = tint(p.farHill, 0.85);
   const sunny = lerpColor(garden.currentHaloColor, haze, 0.4), shaded = lerpColor(bluish, tint(0x4b6480), 0.45);
@@ -155,6 +121,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
     // Uphill to the right means that the slope looks to the left.
     slopes(farHillsG, line, sun, sunny, light * faint * (0.25 + 0.75 * celestial.daylight), deep);
     slopes(farHillsG, line, -sun, shaded, dark * faint, deep);
+    if (garden.shape.snow && line !== nearRange) snowCaps(farHillsG, line, fy - (line === farthest ? 52 : 40), lerpColor(tint(0xffffff, 0.75), haze, 0.18), 0.3 * faint);
     hazeUnder(farHillsG, line, haze, mist, 12, 4, floor);
   }
   drawMilestones(garden, nearRange, light);

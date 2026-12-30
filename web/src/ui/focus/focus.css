@@ -129,6 +129,20 @@
 .focus-targets .ui-button[aria-pressed="true"] { background: var(--accent-sage-bg); color: var(--accent-sage); border-color: var(--accent-sage); }
 .focus-targets .focus-goal { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .focus-targets .focus-seed { border-color: var(--accent-ochre); color: var(--accent-ochre); }
+/* The garden behind shows the place, so the panel stays low and leaves the picture free. */
+.focus-places { font-size: 12px; color: var(--ink-secondary); background: color-mix(in srgb, var(--bg-card) 90%, transparent); }
+/* Two and a half rows, so that one sees that more places follow. */
+.focus-places .focus-targets { max-block-size: 116px; overflow-y: auto; }
+.focus-places > p { text-align: center; }
+.focus-places-head { display: flex; align-items: center; gap: 8px; }
+.focus-places-head h2 { flex: 1; color: var(--ink-primary); font: 700 17px/22px var(--font-display); outline: none; }
+.focus-places-head .ui-button { inline-size: 40px; min-block-size: 40px; min-height: 40px; padding: 0; border-color: transparent; border-radius: 50%; background: transparent; color: var(--ink-primary); font-size: 20px; }
+.focus-dew { padding: 4px 10px; border-radius: 999px; background: var(--accent-sage-bg); color: var(--accent-sage); font-weight: 700; font-variant-numeric: tabular-nums; }
+.focus-locked { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; list-style: none; }
+.focus-locked:empty { display: none; }
+.focus-places .focus-launch .ui-button { min-block-size: 44px; border-radius: 999px; }
+.focus-places .focus-launch .ui-button:not(.focus-start) { flex: 1; min-block-size: 40px; background: var(--bg-card); border-color: var(--border-hairline); color: var(--ink-primary); }
+.focus-places .focus-launch .focus-start { flex-basis: 100%; }
 .focus-launch { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; }
 .focus-durations { display: flex; gap: 4px; }
 .focus-durations .ui-button { padding-inline: 8px; min-inline-size: 42px; white-space: nowrap; }

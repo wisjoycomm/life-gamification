@@ -1,4 +1,6 @@
 import type { BranchSegment, ProceduralTree, TreeAdornment, TreeColorVariant, TreeMutation, TreeSpecies } from "./garden-pcg";
+import { lerpColor } from "./garden-palette";
+import { bearsOf } from "./tree-bears";
 
 type Rng = () => number;
 type Point = { x: number; y: number };
@@ -253,8 +255,9 @@ export function hangStrands(clumps: readonly LeafClump[], rng: Rng): WillowStran
 /** Hangs flowers and fruit in the crown. They keep a little away from each other. */
 export function decorate(clumps: readonly LeafClump[], species: TreeSpecies, colors: TreeColorVariant, rng: Rng): TreeAdornment[] {
   const fruit = colors.adornmentKind === "fruit";
-  const most = species === "blossom" ? 58 : species === "fruit" ? 34 : species === "pine" ? 11 : 16;
-  const apart = species === "blossom" ? 6.5 : species === "fruit" ? 9.5 : 13;
+  const { size, many } = bearsOf(colors.bears);
+  const most = Math.round((species === "blossom" ? 58 : species === "fruit" ? 34 : species === "pine" ? 11 : 16) * many);
+  const apart = (species === "blossom" ? 6.5 : species === "fruit" ? 9.5 : 13) / Math.sqrt(many);
   const found: TreeAdornment[] = [];
   if (clumps.length === 0) return found;
   const sum = clumps.reduce((total, clump) => total + clump.rx * clump.ry, 0);
@@ -267,12 +270,13 @@ export function decorate(clumps: readonly LeafClump[], species: TreeSpecies, col
     const v = skirt ? mix(0.62, 1.02, rng()) : (fruit ? mix(-0.25, 0.9, rng()) : mix(-0.85, 0.6, rng())) * Math.sqrt(1 - u * u);
     const { x, y } = placeIn(clumps[clump], u, v, skirt?.droop);
     if (found.some((other) => Math.hypot(other.x - x, other.y - y) < apart)) continue;
-    const swap = rng() < 0.38;
+    // Flowers have two colors on one tree. Fruit has one, and is more or less ripe.
+    const roll = rng(), swap = !fruit && roll < 0.38, first = fruit ? lerpColor(colors.adornmentPrimary, colors.adornmentSecondary, roll * 0.32) : colors.adornmentPrimary;
     found.push({
       kind: colors.adornmentKind, x, y, clump, u, v,
-      r: species === "pine" ? mix(1.8, 2.4, rng()) : fruit ? mix(2.8, 3.8, rng()) : species === "blossom" ? mix(2.5, 3.8, rng()) : mix(1.7, 2.4, rng()),
+      r: size * (species === "pine" ? mix(1.8, 2.4, rng()) : fruit ? mix(2.8, 3.8, rng()) : species === "blossom" ? mix(2.5, 3.8, rng()) : mix(1.7, 2.4, rng())),
       rot: rng() * Math.PI * 2,
-      color: swap ? colors.adornmentSecondary : colors.adornmentPrimary,
+      color: swap ? colors.adornmentSecondary : first,
       secondary: swap ? colors.adornmentPrimary : colors.adornmentSecondary,
       center: colors.adornmentCenter,
       appearM: mix(0.66, 0.92, rng()),
