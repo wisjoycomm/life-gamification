@@ -1,6 +1,6 @@
 import { MAX_STAT, STAT_KEYS, TEMPO_MODES, type StatKey } from "../core-engine";
 import { isActivity } from "../core-engine/activities";
-import { focusXp, type Intent } from "../core-engine/intents";
+import { focusDurations, focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { GARDEN_BIOMES, TREE_SPECIES } from "../ui/focus/garden-pcg";
 import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
@@ -160,7 +160,7 @@ function isFocusText(text: unknown) {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
     const { duration, target, activity, session, history, forest, activeTree, justMatured, home, bought, kept, spent, place } = saved.state;
-    return [25, 50, 90].includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
+    return focusDurations.includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
       && (session === null || isObject(session) && optional(session.id, isEventId) && (session.status === "ready"
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining)))

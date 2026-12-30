@@ -6,6 +6,7 @@ import { Button, ButtonLink, Card, TextField } from "../primitives";
 import { useVault, useVaultDocument, VaultGate } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
 import { PartyPanel } from "./party-panel";
+import { newId } from "../../store/new-id";
 
 type Contact = { id: string; name: string; href: string; closeness: number; sentiment: string; addedAt: string;
   interactions: { at: string; note: string }[] };
@@ -106,7 +107,7 @@ function Diary({ adding, close }: { adding: boolean; close: () => void }) {
     const link = httpsLink(String(fields.get("link")));
     if (!name || !link) return setInputError("contact");
     setInputError(undefined);
-    if (await save([...data, { id: crypto.randomUUID(), name, href: link.href, closeness,
+    if (await save([...data, { id: newId(), name, href: link.href, closeness,
       sentiment: String(fields.get("sentiment")), addedAt: new Date().toISOString(), interactions: [] }])) {
       setCloseness(3);
       close();

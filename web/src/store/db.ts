@@ -4,6 +4,7 @@ import { focusXp, replay, type Intent } from "../core-engine/intents";
 import { ANSWER_PASS, TRIAL_PASS } from "../core-engine/scoring";
 import type { Lang } from "../core-engine/text";
 import type { Plan } from "./plan";
+import { newId } from "./new-id";
 
 // Map/Set are not structured-clone friendly to query, so store them as arrays.
 export interface SnapshotRow {
@@ -67,7 +68,7 @@ export function takeTempo(plan: Plan & { tempo?: unknown }): OutboxRow[] {
   const tempoMode = TEMPO_MODES.find((mode) => mode === plan.tempo);
   delete plan.tempo;
   if (!tempoMode || tempoMode === "normal") return []; // Every character starts at normal.
-  const clientEventId = crypto.randomUUID();
+  const clientEventId = newId();
   return [{ clientEventId, intent: { clientEventId, occurredAt: new Date().toISOString(), kind: "tempo_change", tempoMode } }];
 }
 

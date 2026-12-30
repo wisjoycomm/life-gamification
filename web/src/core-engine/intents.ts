@@ -5,8 +5,10 @@ import {
 import { findQuest } from "./quest-generator";
 import { ANSWER_PASS, calculateActionXp, PROOF_MULTIPLIER, TRIAL_PASS, type ProofType } from "./scoring";
 
-/** Stat-XP for one finished Focus Garden session, by minutes. Daily caps in the engine still apply. */
-export const focusXp = { 25: 100, 50: 200, 90: 360 } as const;
+/** How long a Focus Garden session may be: 10 to 90 minutes in steps of 5. */
+export const focusDurations: readonly number[] = Array.from({ length: 17 }, (_, i) => 10 + i * 5);
+/** Stat-XP for one finished Focus Garden session, by minutes: 4 for each. Daily caps in the engine still apply. */
+export const focusXp: Readonly<Record<number, number>> = Object.fromEntries(focusDurations.map((minutes) => [minutes, minutes * 4]));
 
 /**
  * What the player did, never what it is worth. The app applies an intent at once and the server applies it again;
@@ -14,7 +16,7 @@ export const focusXp = { 25: 100, 50: 200, 90: 360 } as const;
  */
 export type Intent = { clientEventId: string; occurredAt: string } & (
   | { kind: "quest_complete"; questId: string; proofType: ProofType; score?: number }
-  | { kind: "focus_complete"; statKey: StatKey; durationMinutes: keyof typeof focusXp }
+  | { kind: "focus_complete"; statKey: StatKey; durationMinutes: number }
   | { kind: "soul_step_meta"; score: number }
   | { kind: "rank_up_attempt"; statKey: StatKey; sessionId: string; score: number }
   /** A Focus session that was given up or left for too long. */

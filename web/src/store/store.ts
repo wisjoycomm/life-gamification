@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { initialState, settle, type EngineState, type Profile } from "../core-engine";
 import { applyIntent, replay, type Intent } from "../core-engine/intents";
 import { LifeDB, readCharacter, toRow } from "./db";
+import { newId } from "./new-id";
 
 export const db = new LifeDB();
 
@@ -74,7 +75,7 @@ export const useStore = create<Store>((set, get) => ({
 
 type What = Intent extends infer I ? I extends Intent ? Omit<I, "clientEventId" | "occurredAt"> : never : never;
 /** Applies something the player does at this moment. The screens show it at once; the next action retries a failed write. */
-export function act(what: What, now = new Date(), clientEventId: string = crypto.randomUUID()) {
+export function act(what: What, now = new Date(), clientEventId: string = newId()) {
   const intent = { clientEventId, occurredAt: now.toISOString(), ...what } as Intent;
   void useStore.getState().dispatch(intent).catch(() => {});
 }

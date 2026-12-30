@@ -21,6 +21,7 @@ import { useSync } from "../../store/syncWorker";
 import { Button, ButtonLink, Card } from "../primitives";
 import { CalibrationForm } from "./calibration";
 import { decimal, levelNumber, summarizeStats } from "../status/status-data";
+import { newId } from "../../store/new-id";
 
 const text = {
   en: {
@@ -158,7 +159,7 @@ export function RankUp({ profile }: { profile: Profile }) {
     if (res.passed && lockedStat && hasEngine) {
       try {
         await dispatch({
-          clientEventId: crypto.randomUUID(),
+          clientEventId: newId(),
           occurredAt: new Date().toISOString(),
           kind: "rank_up_attempt",
           statKey: trial.statKey,
