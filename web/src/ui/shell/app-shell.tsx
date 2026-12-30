@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
-import { cheatDayStatus, usePlanStore } from "../../store/plan";
+import { usePlanStore } from "../../store/plan";
 import { keepReminder } from "../../store/reminder";
 import { useStore } from "../../store/store";
 import { startSyncWorker, syncLabel, useSync } from "../../store/syncWorker";
@@ -16,7 +16,6 @@ import { FriendsScreen } from "../friends";
 import { Onboarding } from "../onboarding";
 import dynamic from "next/dynamic";
 import { WeeklyPlan } from "../plan";
-import { Card } from "../primitives";
 import { PortfolioScreen } from "../prof";
 import { RankUp } from "../rankup/rankup";
 import { ChronicleReportsScreen } from "../reports";
@@ -28,7 +27,7 @@ import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { menuViews, primaryViews, resolveView, settingsTab, viewHref, type View } from "./navigation";
+import { resolveView, settingsTab, tabOf, tabs, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
@@ -39,23 +38,15 @@ const text = {
   en: {
     loadingHub: "Loading Game Hub…",
     noLocal: "Local unavailable", loadingLocal: "Loading local",
-    vaultOff: "Off", vaultOpen: "Unlocked", vaultLocked: "Locked",
-    plan: "Weekly Plan", friends: "Co-op \u00b7 Vault", friendsOpen: "Co-op & Diary", settings: "Account, backup, reminder",
-    slogan: "Paper Journal", nav: "Main", more: "Menu",
-    vaultShort: "Vault", tempoAndVault: "Tempo & Vault", cheatOn: "Cheat Day On", cheatOff: "Cheat Day Off", vault: "Personal Vault",
+    nav: "Main", stopped: "sync stopped",
     warning: "Local data is unavailable. Showing an empty profile; progress may not be saved.",
-    moreScreens: "Menu", allScreens: "Menu", close: "Close menu",
     cheers: (name: string) => `${name} cheers for you!`, cheered: (name: string) => `You cheered for ${name}.`,
   },
   vi: {
     loadingHub: "Đang tải Game Hub…",
     noLocal: "Không đọc được dữ liệu trên máy", loadingLocal: "Đang tải dữ liệu trên máy",
-    vaultOff: "Tắt", vaultOpen: "Đang mở", vaultLocked: "Đang khóa",
-    plan: "Kế hoạch tuần", friends: "Co-op \u00b7 Kho", friendsOpen: "Co-op & Nhật ký", settings: "Tài khoản, sao lưu, nhắc việc",
-    slogan: "Nhật ký giấy", nav: "Màn hình chính", more: "Menu",
-    vaultShort: "Kho", tempoAndVault: "Nhịp độ & Kho", cheatOn: "Cheat Day: bật", cheatOff: "Cheat Day: tắt", vault: "Kho cá nhân",
+    nav: "Màn hình chính", stopped: "đồng bộ đã dừng",
     warning: "Không đọc được dữ liệu trên máy. Đang hiện hồ sơ trống; tiến trình có thể không được lưu.",
-    moreScreens: "Menu", allScreens: "Menu", close: "Đóng menu",
     cheers: (name: string) => `${name} đang cổ vũ bạn!`, cheered: (name: string) => `Bạn đã cổ vũ ${name}.`,
   },
 };
@@ -94,7 +85,6 @@ function Shell() {
   const loadPlan = usePlanStore((store) => store.load);
   const vault = useVault();
   const [unavailable, setUnavailable] = useState(false);
-  const [moreOpen, setMoreOpen] = useState(false);
   const main = useRef<HTMLElement>(null);
   const previous = useRef(view);
   useEffect(() => {
@@ -117,21 +107,12 @@ function Shell() {
   const now = useNow();
   useEffect(() => look(), [look, now]); // A day can end while the page is open.
   useEffect(() => {
-    setMoreOpen(false);
     if (previous.current !== view) {
       previous.current = view;
       main.current?.focus();
       window.scrollTo(0, 0);
     }
   }, [view]);
-  useEffect(() => {
-    if (!moreOpen) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setMoreOpen(false);
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [moreOpen]);
 
   const state = engine ?? blankState;
   const { profile } = state;
@@ -144,13 +125,6 @@ function Shell() {
   const buddies = focusingFriends(party, now.getTime());
   const vaultDisabled = vault?.disabled === true;
   const vaultOpen = vaultDisabled || Boolean(vault?.unlocked && !vault.recoveryPhrase);
-  const vaultLabel = vaultDisabled ? t.vaultOff : vaultOpen ? t.vaultOpen : t.vaultLocked;
-  const isMoreView = menuViews.some(([key]) => key === view);
-  const moreItems = menuViews.map(([key, label]) => ({
-    key, title: label[lang], subtitle: key === "friends" && vaultDisabled ? t.friendsOpen : t[key],
-  }));
-  // Where a screen without a tab belongs.
-  const parent = view === "trees" ? "focus" : view === "reports" ? "soul" : undefined;
   const screens = {
     status: <Status profile={profile} before={saved?.profile} name={plan?.playerName} local={local} tempo={tempo} vaultDisabled={vaultDisabled} />,
     plan: <WeeklyPlan />,
@@ -171,57 +145,19 @@ function Shell() {
   if (fresh) return <Onboarding />;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
-      <aside className="shell-sidebar">
-        <header className="shell-brand"><p>LifeOS RPG</p><span className="paper-kicker">{t.slogan}</span></header>
-        <nav className="shell-nav" aria-label={t.nav}>
-          {[...primaryViews, ...menuViews].map(([key, label]) => (
-            <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : parent === key ? "true" : undefined} className={primaryViews.some(([tab]) => tab === key) ? undefined : "desktop-only"}>
-              <span aria-hidden="true" />{label[lang]}{(key === "friends" || key === "soul") && !vaultDisabled && <small className="desktop-only"> &middot; {t.vaultShort}</small>}
-            </a>
-          ))}
-          <button
-            type="button"
-            className="shell-more-btn mobile-only"
-            aria-expanded={moreOpen}
-            aria-controls="mobile-more-sheet"
-            data-active={isMoreView || moreOpen || undefined}
-            onClick={() => setMoreOpen((open) => !open)}
-          >
-            <span aria-hidden="true" className="shell-more-dots" />{t.more}
-          </button>
-        </nav>
-        <Card className="shell-footer">
-          <p className="paper-kicker">{t.tempoAndVault}</p>
-          <p className="paper-pill">{tempo} &middot; {plan && cheatDayStatus(plan, now) === "active" ? t.cheatOn : t.cheatOff}</p>
-          <p className="status-local" role="status">{local}</p>
-          <a href={viewHref("vault")} aria-current={view === "vault" ? "page" : undefined}>{t.vault}: {vaultLabel}</a>
-        </Card>
-      </aside>
+      <nav className="shell-nav" aria-label={t.nav}>
+        {tabs.map(([key, label]) => (
+          <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : tabOf[view] === key ? "true" : undefined}
+            aria-label={key === "settings" && syncStopped ? `${label[lang]}, ${t.stopped}` : undefined} data-news={(key === "settings" && syncStopped) || undefined}>
+            <span aria-hidden="true" />{label[lang]}
+          </a>
+        ))}
+      </nav>
       <main className={view === "status" ? "shell-main shell-workspace" : "shell-main"} tabIndex={-1} ref={main}>
         {unavailable && !engine && <p className="shell-warning" role="alert">{t.warning}</p>}
         {screens[view]}
         {view === "status" && <WorkspacePreview engine={state} now={now} buddies={buddies} />}
       </main>
-      {moreOpen && (
-        <>
-          <div className="shell-sheet-backdrop mobile-only" onClick={() => setMoreOpen(false)} aria-hidden="true" />
-          <div id="mobile-more-sheet" className="shell-sheet mobile-only" role="dialog" aria-label={t.moreScreens}>
-            <div className="shell-sheet-head">
-              <span className="paper-kicker">{t.allScreens}</span>
-              <button type="button" className="shell-sheet-close" aria-label={t.close} onClick={() => setMoreOpen(false)}>&times;</button>
-            </div>
-            <p className="status-local" role="status">{local}</p>
-            <div className="shell-sheet-grid">
-              {moreItems.map(({ key, title, subtitle }) => (
-                <a key={key} href={viewHref(key)} aria-current={view === key ? "page" : undefined} onClick={() => setMoreOpen(false)}>
-                  <strong>{title}</strong>
-                  <span>{subtitle}</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        </>
-      )}
       <p className="shell-toast" role="status">{cheer && t[cheer.sent ? "cheered" : "cheers"](cheer.name)}</p>
       {devPanel}
     </div>

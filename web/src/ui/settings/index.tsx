@@ -25,7 +25,7 @@ type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 
 const text = {
   en: {
-    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", back: "Back", tabs: "Settings groups",
+    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", plan: "Weekly plan", friends: "Friends", more: "More screens", tabs: "Settings groups",
     groups: { vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
     vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
     vaultStatus: {
@@ -41,7 +41,7 @@ const text = {
     vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
   },
   vi: {
-    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", back: "Quay lại", tabs: "Nhóm cài đặt",
+    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", plan: "Kế hoạch tuần", friends: "Bạn bè", more: "Màn hình khác", tabs: "Nhóm cài đặt",
     groups: { vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
     vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
     vaultStatus: {
@@ -119,8 +119,12 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
           <h1>{t.title}</h1>
           <p className="paper-meta">{t.subtitle}</p>
         </div>
-        <ButtonLink href="#focus" className="paper-secondary">{t.back}</ButtonLink>
       </header>
+
+      <nav className="settings-screens" aria-label={t.more}>
+        <ButtonLink href="#plan" className="paper-secondary">{t.plan}</ButtonLink>
+        <ButtonLink href="#friends" className="paper-secondary">{t.friends}</ButtonLink>
+      </nav>
 
       <LanguageSwitch />
 

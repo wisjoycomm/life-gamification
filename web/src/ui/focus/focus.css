@@ -235,9 +235,6 @@
 .focus-controls .ui-button { min-block-size: 48px; border-radius: 999px; }
 .focus-abandon.ui-button { inline-size: 100%; min-block-size: 36px; min-height: 36px; border-color: transparent; background: transparent; color: var(--accent-brick); font-size: 12px; }
 
-@media (min-width: 760px) {
-  .focus-garden, .focus-garden[data-session="running"] { block-size: 100dvh; }
-}
 @media (prefers-reduced-motion: reduce) {
   .focus-toast span, .focus-bubble[data-fades] { animation: none; }
   .focus-wheel span { transition: none; }

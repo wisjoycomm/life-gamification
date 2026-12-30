@@ -12,7 +12,7 @@ export function LanguageSwitch() {
   return (
     <div className="language-switch" role="group" aria-label="Language · Ngôn ngữ">
       {languages.map((id) => (
-        <button key={id} type="button" className="octagon-pill-btn" lang={id} aria-pressed={lang === id} onClick={() => setLanguage(id)}>
+        <button key={id} type="button" lang={id} aria-pressed={lang === id} onClick={() => setLanguage(id)}>
           {names[id]}
         </button>
       ))}
