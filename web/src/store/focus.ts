@@ -11,7 +11,13 @@ import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type
 import { act, useStore } from "./store";
 import { newId } from "./new-id";
 
-export { focusDurations };
+/**
+ * The minutes to choose from: 15 is a small first step, 30 the default, and 45 to 90 are for work that takes long to get
+ * into. Why: .docs/game-design.md.
+ */
+export const focusChoices: readonly number[] = [15, 30, 45, 60, 90];
+/** The offered length closest to one that an older version saved. */
+export const nearestChoice = (minutes: number) => focusChoices.reduce((best, choice) => Math.abs(choice - minutes) < Math.abs(best - minutes) ? choice : best);
 export type FocusTarget = StatKey;
 export const strictLimitMs = 25_000;
 export const holdLimitMs = 15_000;
@@ -258,7 +264,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
 
 // ponytail: the server trusts the reported session up to its daily limits; the server Focus timer needs a connection from start to end.
 export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
-  duration: 50,
+  duration: 30,
   activity: "deep",
   target: "INT",
   session: null,

@@ -5,7 +5,7 @@ import {
 import { findQuest } from "./quest-generator";
 import { ANSWER_PASS, calculateActionXp, PROOF_MULTIPLIER, TRIAL_PASS, type ProofType } from "./scoring";
 
-/** How long a Focus Garden session may be: 10 to 90 minutes in steps of 5. */
+/** How long a Focus Garden session may be: 10 to 90 minutes in steps of 5. The app offers fewer; saved data and older versions have the rest. */
 export const focusDurations: readonly number[] = Array.from({ length: 17 }, (_, i) => 10 + i * 5);
 /** Stat-XP for one finished Focus Garden session, by minutes: 4 for each. Daily caps in the engine still apply. */
 export const focusXp: Readonly<Record<number, number>> = Object.fromEntries(focusDurations.map((minutes) => [minutes, minutes * 4]));
