@@ -16,6 +16,7 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 | [`data-contracts.md`](./data-contracts.md) | Shared TypeScript interfaces, Go structs, API endpoints (`/api/v1/...`), WebSocket events, Golden Vector JSON schemas | Backend Go, TS Engine, Store, Hub SDK |
 | [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, typography, languages and how to add a text, synced component specs for `S1–S10`, desktop, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
 | [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S0–S13` and `D1–D3` | UI / CSS workers |
+| [`mobile-app.md`](./mobile-app.md) | Kế hoạch app Android và iPhone: Capacitor, báo thức, widget, nhận app khác, các chặng và chỗ khó | Mobile |
 | [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules, how to run `web` and `server` yourself (Docker, variables, HTTPS, backup) | Backend, Store/Migrations, DevOps, Maintainers |
 
 ## Target Monorepo Layout
