@@ -9,7 +9,7 @@
 /* The garden takes the whole screen; the tabs lie on it like glass, and step aside during a session. */
 .app-shell[data-view="focus"] .shell-main { max-width: none; padding: 0; }
 .app-shell[data-view="focus"] .shell-nav { background: color-mix(in srgb, var(--bg-card) 88%, transparent); backdrop-filter: blur(10px); }
-.app-shell:has(.focus-garden[data-session="running"]) .shell-nav { display: none; }
+.app-shell:has(.focus-garden:is([data-session="running"], [data-session="paused"])) .shell-nav { display: none; }
 .app-shell .desktop-only { display: none; }
 .shell-nav { display: grid; grid-template-columns: repeat(3, 1fr); position: fixed; inset: auto 0 0; z-index: 20; background: var(--bg-card); border-top: 1px solid var(--border-hairline); /* On a wide screen the tabs stay together in the middle. */ padding: 0 max(0px, 50% - 240px) env(safe-area-inset-bottom); }
 .shell-nav a { display: flex; position: relative; align-items: center; flex-direction: column; gap: 8px; min-height: 68px; padding: 14px 0 16px; border: 0; background: transparent; font: 500 11px/14px var(--font-body); color: var(--ink-muted); cursor: pointer; }

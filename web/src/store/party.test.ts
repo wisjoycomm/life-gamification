@@ -104,7 +104,7 @@ it("tells friends only about a session that runs on screen", async () => {
   await wait(5_000);
   observe(Date.now(), false);
   toggle(Date.now());
-  await wait(minute);
+  await wait(10_000); // Within the pause that a session has.
   toggle(Date.now());
   const off = { type: "focus", active: false }, on = { type: "focus", active: true, target: "INT", elapsed: 305 };
   expect(Socket.last.sent).toEqual([off, on, off, on]);

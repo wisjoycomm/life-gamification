@@ -121,7 +121,9 @@ export function startingValues(state: GardenState) {
     wilt: state.wilt,
     lastDrawnWilt: -1,
     /** See TreeLook. A tree on the way to dead has 0, one that a session brings back 1. */
-    fresh: Number(state.wilt < 1),
+    fresh: Number(state.running),
+    /** A session brings it back. In a pause and after it is given up it withers. */
+    reviving: state.running,
     lastDrawnFresh: -1,
     lastDrawnStateKey: "",
     lastPlaceKey: "",

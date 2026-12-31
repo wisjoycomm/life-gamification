@@ -16,8 +16,9 @@ export const screens = {
   S3c: { name: 'Vừa cộng phút', view: 'focus', focus: () => ({ activeTree: tree(200, { sessions: [{ at: now(), minutes: 50, note: '' }] }), forest: forest(7) }) },
   S3d: { name: 'Cây trưởng thành', view: 'focus', focus: () => { const grown = forest(3); return { activeTree: { ...tree(20), species: 'willow', seed: 12 }, forest: grown, justMatured: grown[2], kept: [] }; }, press: ['.focus-tools a[href="#trees"]', '[data-opens=places]'] },
   S3e: { name: 'Chọn việc', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await page.locator('.focus-kind').click(); } },
-  S3f: { name: 'Tạm dừng', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await page.locator('.focus-start').click(); await page.locator('.focus-pause').click(); }, press: ['.focus-pause'] },
-  S3g: { name: 'Cây héo', view: 'focus', focus: { activeTree: tree(150, { withered: true }), forest: forest(7), history: [{ status: 'withered' }] }, press: ['.focus-start'] },
+  S3f: { name: 'Tạm dừng', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await page.locator('.focus-start').click(); await page.locator('.focus-pause').click(); }, press: ['.focus-resume', '.focus-replant'] },
+  S3g: { name: 'Cây héo', view: 'focus', focus: { activeTree: tree(150, { withered: true, withers: 1 }), forest: forest(7), history: [{ status: 'withered' }] }, press: ['.focus-start'] },
+  S3l: { name: 'Cây đã chết', view: 'focus', focus: () => { const died = { ...tree(150), completedAt: now() }; return { activeTree: { ...tree(0), species: 'willow', seed: 12 }, forest: forest(7), dead: [died], justDied: { ...died, wis: true }, history: [{ status: 'withered' }] }; }, press: ['.focus-start', '.focus-tools a[href="#trees"]'] },
   S3h: { name: 'Hạt giống', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: open('seeds') },
   S3i: { name: 'Vùng đất', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: open('places'), press: ['.focus-places .focus-start'] },
   S3j: { name: 'Tìm vùng đất mới', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await open('places')(page); await page.locator('.focus-places .focus-start').click(); } },
@@ -50,7 +51,7 @@ export const pages = [
     name: '01 · Luồng trên điện thoại', title: 'LifeOS RPG · Luồng của app', note: 'Vẽ từ app đang chạy, 390 × 844. Chấm số trên màn hình là chỗ bấm; mũi tên cùng số cho biết nó dẫn tới đâu.',
     rows: [
       { title: 'A · Một phiên tập trung', note: 'Đường chính. Mở app là vào thẳng Vườn.', screens: ['S0', 'S3', 'S3a', 'S3b', 'S3c', 'S3d'] },
-      { title: 'B · Khi phiên bị gián đoạn, và việc của phiên', note: 'Cây héo không mất phút nào.', screens: [null, 'S3e', 'S3f', 'S3g'] },
+      { title: 'B · Khi phiên bị gián đoạn, và việc của phiên', note: 'Tạm dừng thì cây héo dần. Héo 3 lần thì cây chết.', screens: [null, 'S3e', 'S3f', 'S3g', 'S3l'] },
       { title: 'C · Hàng nút ở dưới Vườn', note: 'Mỗi bảng mở ngay tại chỗ hàng nút. Đóng bằng × là về lại Vườn.', screens: ['S3h', 'S3i', 'S3j', 'S3k', 'S13', 'S13a'], from: 'S3' },
       { title: 'D · Tab SOUL và tab Cài đặt', note: 'Ba tab: Vườn, SOUL, Cài đặt. Kế hoạch và Bạn bè nằm trong Cài đặt.', screens: ['S7', 'S7a', 'S9', 'S11', 'S2', 'S5'], from: 'tab' },
       { title: 'E · Các nhóm trong Cài đặt, Kho cá nhân, bài đánh giá', note: 'S6 là khóa Kho, hiện cả trong SOUL và Bạn bè.', screens: ['S11a', 'S11b', 'S11c', 'S11d', 'S6', 'S0a'] },
@@ -58,13 +59,13 @@ export const pages = [
     // [from, number of what is pressed or 0, to, words]
     arrows: [
       ['S0', 1, 'S3', 'Vào luôn'], ['S3', 1, 'S3a', 'Bắt đầu'], ['S3a', 0, 'S3b', 'Đủ giờ'], ['S3b', 1, 'S3c', 'Hoàn thành'], ['S3c', 0, 'S3d', 'Đủ phút'],
-      ['S3', 2, 'S3e', 'Chọn việc'], ['S3a', 1, 'S3f', 'Tạm dừng'], ['S3a', 2, 'S3g', 'Bỏ cuộc, hoặc rời quá 25 giây'],
+      ['S3', 2, 'S3e', 'Chọn việc'], ['S3a', 1, 'S3f', 'Tạm dừng'], ['S3a', 2, 'S3g', 'Bỏ cuộc, hoặc rời quá 25 giây'], ['S3g', 0, 'S3l', 'Héo lần thứ 3'],
       ['S3i', 1, 'S3j', 'Tìm đất'], ['S13', 1, 'S13a', 'Chạm cây'], ['S7', 1, 'S7a', 'Bỏ qua kho'], ['S11', 1, 'S2', 'Kế hoạch'],
     ],
     // What leads to a screen from far away stands above it.
     ways: {
       S3h: 'S3 ④ Hạt giống', S3i: 'S3 ⑤ Vùng đất', S3k: 'S3 ⑥ Thời tiết', S13: 'S3 ③ Bộ sưu tập', S7: 'Tab SOUL', S9: 'Từ Kế hoạch: Xem Báo cáo', S11: 'Tab Cài đặt', S5: 'S11 ② Bạn bè',
-      S3f: '① quay lại phiên', S3g: '① Bắt đầu: cây sống lại', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3e: 'Chọn xong tự đóng',
+      S3f: '① quay lại phiên · ② cây này chết, trồng cây mới', S3g: '① Bắt đầu: cây hồi lại dần', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3e: 'Chọn xong tự đóng',
       S11a: 'S11 · nhóm Tài khoản', S11b: 'S11 · nhóm Kho', S11c: 'S11 · nhóm Nhắc việc', S11d: 'S11 · nhóm AI', S6: 'Tạo hoặc mở khóa', S0a: 'S0 ② Làm bài đánh giá (không bắt buộc)',
     },
   },

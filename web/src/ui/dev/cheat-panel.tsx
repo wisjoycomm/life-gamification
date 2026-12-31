@@ -204,18 +204,15 @@ export function CheatPanel() {
           completedAt: Date.now(),
         };
       });
-      return { session: null, awaySince: null, justMatured: null, forest: [...state.forest, ...added] };
+      return { session: null, awaySince: null, justMatured: null, justDied: null, forest: [...state.forest, ...added] };
     });
   }
 
+  /** The way of a player who gives up, so that the last time kills the tree. */
   function witherNow() {
-    useFocusStore.setState((state) => ({
-      session: null,
-      awaySince: null,
-      justMatured: null,
-      history: [...state.history, { status: "withered" }],
-      activeTree: { ...state.activeTree, withered: true },
-    }));
+    const { session, toggle, abandon } = useFocusStore.getState(), now = Date.now();
+    if (!session) toggle(now);
+    abandon(now);
   }
 
   function resetGarden() {
@@ -224,8 +221,9 @@ export function CheatPanel() {
       awaySince: null,
       history: [],
       forest: [],
-      justMatured: null,
-      activeTree: { ...state.activeTree, grownMinutes: 0 },
+      dead: [],
+      justMatured: null, justDied: null,
+      activeTree: { ...state.activeTree, grownMinutes: 0, withered: undefined, withers: undefined },
     }));
   }
 
@@ -236,7 +234,7 @@ export function CheatPanel() {
       return {
         session: null,
         awaySince: null,
-        justMatured: null,
+        justMatured: null, justDied: null,
         history: state.history.at(-1)?.status === "withered" ? state.history.slice(0, -1) : state.history,
         activeTree: {
           ...state.activeTree,

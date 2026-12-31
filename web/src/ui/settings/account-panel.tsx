@@ -40,7 +40,7 @@ const text = {
     copyFirst: "To keep a copy of this device\u2019s character, cancel and download a backup first (Data tab).",
     combine: "Combine both", useAccount: "Use the account\u2019s character", cancel: "Cancel",
     quest: "Quest", focus: (minutes: number) => `Focus ${minutes} min`, checkIn: "SOUL check-in",
-    left: "Focus session given up", tempo: "Tempo", rest: "Rest Day", seed: "Mystery Seed planted",
+    left: "A Focus tree died", tempo: "Tempo", rest: "Rest Day", seed: "Mystery Seed planted",
     reasons: {
       already_claimed: "Already rewarded, for example on another device.",
       daily_limit: "Over the daily limit.",
@@ -86,7 +86,7 @@ const text = {
     copyFirst: "Để giữ một bản nhân vật của máy này, hãy hủy rồi tải bản sao lưu trước (thẻ Dữ liệu).",
     combine: "Gộp cả hai", useAccount: "Dùng nhân vật của tài khoản", cancel: "Hủy",
     quest: "Nhiệm vụ", focus: (minutes: number) => `Tập trung ${minutes} phút`, checkIn: "Check-in SOUL",
-    left: "Bỏ dở phiên tập trung", tempo: "Nhịp độ", rest: "Ngày nghỉ", seed: "Trồng Hạt giống bí ẩn",
+    left: "Một cây tập trung đã chết", tempo: "Nhịp độ", rest: "Ngày nghỉ", seed: "Trồng Hạt giống bí ẩn",
     reasons: {
       already_claimed: "Đã nhận thưởng rồi, ví dụ trên một máy khác.",
       daily_limit: "Vượt giới hạn trong ngày.",
