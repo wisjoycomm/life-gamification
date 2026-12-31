@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Usage: node extract.js <document.json> <outDir>   (unzip the .figcraft first: it is a zip)
-// Writes one markdown layout spec per top-level frame (S1..S10, D1, D2) plus tokens.md.
+// Writes one markdown layout spec per top-level frame (S1, S3a, D1...) plus tokens.md.
 const fs = require('fs'), path = require('path');
 if (process.argv.includes('-h') || process.argv.length < 4) { console.log('node extract.js <document.json> <outDir>: per-screen layout spec from figcraft'); process.exit(0); }
 const d = JSON.parse(fs.readFileSync(process.argv[2], 'utf8')), n = d.nodes, out = process.argv[3];
@@ -21,11 +21,11 @@ function line(x, ox, oy, depth) {
   if (x.type === 'ellipse' && x.sweep < 6.28) s += ` arc${+x.start.toFixed(2)}→${+x.sweep.toFixed(2)}`;
   return s;
 }
-function walk(id, depth, lines) { const x = n[id]; lines.push(line(x, 0, 0, depth)); (x.children || []).forEach(c => walk(c, depth + 1, lines)); }
-const pages = [1, 579, 859].map(i => n[i]);
+function walk(id, depth, lines) { const x = n[id]; lines.push(line(x, 0, 0, depth)); if (x.name === 'Picture') { lines.push(`${'  '.repeat(depth + 1)}- (a painted picture: ${(x.children || []).length} flat shapes)`); return; } (x.children || []).forEach(c => walk(c, depth + 1, lines)); }
+const pages = d.pages.map(i => n[i]);
 for (const p of pages) for (const c of p.children) {
   const x = n[c]; if (x.type !== 'frame') continue;
-  const m = x.name.match(/^(S\d+|D\d)\b/); if (!m) continue;
+  const m = x.name.match(/^(S\d+[a-z]?|D\d)\b/); if (!m) continue;
   const lines = []; walk(c, 0, lines);
   fs.writeFileSync(path.join(out, `${m[1]}.generated.md`), `# ${x.name}\nCoordinates are relative to the parent. Root ${x.width}×${x.height}. Frames are absolutely positioned (no auto-layout in source).\n\n${lines.join('\n')}\n`);
 }

@@ -1,0 +1,74 @@
+# S3h · Hạt giống
+Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
+
+- frame `S3h · Hạt giống` @(0,2338) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 296 flat shapes)
+      - frame `Chọn hạt giống` @(8,642) 374×126 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
+        - text `Cho cây tiếp theo` @(112.7,13) 118.7×18 fill #1C1917 "Cho cây tiếp theo" Inter Bold 13/18px center
+        - frame `button` @(11,39) 52×74 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(11,8) 30×30
+            - vector `circle` @(0.8,0.8) 28.3×28.3 fill #8B5CF6/0.22 stroke #8B5CF6 0.1px
+            - vector `ellipse` @(7.7,6.5) 14.7×18.6 fill #6D28D9 stroke #FDE68A 1.83px
+            - vector `path` @(10,9.7) 10×11.7 fill #FEF3C7 stroke #FEF3C7 0.1px
+          - text `Bất kỳ` @(7,41) 38×12 fill #2D6A4F "Bất kỳ" Inter Semi Bold 10/12px center
+          - text `mọi loài` @(3.5,56) 45×12 fill #2D6A4F "mọi loài" Inter Medium 9.99/11.99px center
+        - frame `Icon` @(76,47) 30×30
+          - vector `path` @(15,2.7) 1.3×4.8 stroke #5C4033 2.33px
+          - vector `ellipse` @(7.8,8.5) 14.3×17 fill #B47B48 stroke #B47B48 0.1px
+          - vector `ellipse` @(10.7,12) 4.3×7.3 fill #DCA56C/0.7 stroke #DCA56C 0.1px
+          - vector `ellipse` @(6.8,6.5) 16.3×8.3 fill #5C4033 stroke #5C4033 0.1px
+        - text `Sồi` @(79.4,80) 23.2×12 fill #57534E "Sồi" Inter Semi Bold 10/12px center
+        - text `390p` @(74.4,95) 33.2×12.1 fill #57534E "390p" Inter Medium 10.09/12.11px center
+        - frame `Icon` @(130,47) 30×30
+          - vector `ellipse` @(8.7,9.3) 12.7×16 fill #E69DB0 stroke #E69DB0 0.1px
+          - vector `ellipse` @(11.5,12.5) 3.6×7.7 fill #FCE7F3/0.85 stroke #FCE7F3 0.1px
+          - vector `circle` @(16,3.2) 5.3×5.3 fill #F9A8D4 stroke #F9A8D4 0.1px
+          - vector `circle` @(19.3,5.6) 5.3×5.3 fill #F9A8D4 stroke #F9A8D4 0.1px
+          - vector `circle` @(18.1,9.5) 5.3×5.3 fill #F9A8D4 stroke #F9A8D4 0.1px
+          - vector `circle` @(13.9,9.5) 5.3×5.3 fill #F9A8D4 stroke #F9A8D4 0.1px
+          - vector `circle` @(12.7,5.6) 5.3×5.3 fill #F9A8D4 stroke #F9A8D4 0.1px
+          - vector `circle` @(16.9,7.5) 3.6×3.6 fill #FACC15 stroke #FACC15 0.1px
+        - text `Hoa` @(131.3,80) 27.4×12 fill #57534E "Hoa" Inter Semi Bold 10/12px center
+        - text `210p` @(129.5,95) 30.9×12 fill #57534E "210p" Inter Medium 9.98/11.98px center
+        - frame `Icon` @(184,47) 30×30
+          - vector `path` @(15,3.7) 0.7×5.3 stroke #5C4033 2.17px
+          - vector `ellipse` @(15.7,4.2) 8.7×4.3 fill #22C55E stroke #22C55E 0.1px
+          - vector `circle` @(6.8,9.2) 16.3×16.3 fill #E11D48 stroke #E11D48 0.1px
+          - vector `circle` @(9.5,11.8) 6×6 fill #FDA4AF/0.6 stroke #FDA4AF 0.1px
+        - text `Ăn quả` @(178,80) 42×12 fill #57534E "Ăn quả" Inter Semi Bold 10/12px center
+        - text `270p` @(182.8,94.9) 32.4×12.2 fill #57534E "270p" Inter Medium 10.15/12.18px center
+        - frame `Icon` @(238,47) 30×30
+          - vector `path` @(11.3,6) 7.3×18.3 fill #3B8C66 stroke #3B8C66 0.1px
+          - vector `path` @(13,10.7) 4.7×18.7 stroke #7FDCB0 1.67px
+        - text `Liễu` @(238.8,80) 28.3×12 fill #57534E "Liễu" Inter Semi Bold 10/12px center
+        - text `300p` @(236.3,94.9) 33.4×12.2 fill #57534E "300p" Inter Medium 10.15/12.18px center
+        - frame `Icon` @(292,47) 30×30
+          - vector `path` @(7.5,2.7) 14.9×22.5 fill #4F2D1A stroke #4F2D1A 0.1px
+          - vector `ellipse` @(12.5,6) 5×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(10.2,9.9) 4.8×5 fill #A86D42 stroke #A86D42 0.1px
+          - vector `ellipse` @(15,9.9) 4.8×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(8.2,13.8) 4.6×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(12.7,13.8) 4.6×5 fill #A86D42 stroke #A86D42 0.1px
+          - vector `ellipse` @(17.3,13.8) 4.6×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(7.2,17.8) 5.2×5 fill #A86D42 stroke #A86D42 0.1px
+          - vector `ellipse` @(12.4,17.8) 5.2×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(17.6,17.8) 5.2×5 fill #A86D42 stroke #A86D42 0.1px
+          - vector `ellipse` @(8.2,21.7) 4.6×5 fill #8F5835 stroke #8F5835 0.1px
+          - vector `ellipse` @(12.7,21.7) 4.6×5 fill #A86D42 stroke #A86D42 0.1px
+          - vector `ellipse` @(17.3,21.7) 4.6×5 fill #8F5835 stroke #8F5835 0.1px
+        - text `Thông` @(287.4,80) 39.2×12 fill #57534E "Thông" Inter Semi Bold 10/12px center
+        - text `330p` @(290.4,95) 33.2×12.1 fill #57534E "330p" Inter Medium 10.08/12.09px center
+        - text `×` @(339.9,11.3) 20.1×25.2 fill #57534E "×" Inter Semi Bold 18/25.2px center
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
+    - frame `canvas` @(0,0) 390×844 clip
