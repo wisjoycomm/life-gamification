@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readScreen, tracePicture } from './read-one-screen.mjs';
+import { drawStatesAndCases, screensOfCases } from './draw-states-and-cases.mjs';
 import { pages, screens } from './screens-and-flow.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -22,10 +23,11 @@ if (values.help) {
 
 Opens every screen of the running web app in Vietnamese and draws it into the design file as frames, texts and
 shapes, with arrows that show how one gets from screen to screen. It replaces the pages with screens; other pages
-(System, Octalysis & Flow) stay as they are. The list of screens and arrows is in screens-and-flow.mjs.
+(System, Octalysis & Flow) stay as they are. The list of screens and arrows is in screens-and-flow.mjs, and the words
+of the two pages about the states and cases of a session are in states-and-cases.mjs.
 --only S3,S7  reads only these screens and writes nothing but <work>/document.json, to try something out.
 --times       prints the seconds each screen took.
---work        a folder for what it needs on the way. Takes about a minute.
+--work        a folder for what it needs on the way. Takes about three minutes.
 Needs the app at --url, Playwright, and the commands zip and unzip.`);
   process.exit(0);
 }
@@ -49,6 +51,9 @@ await begin.locator('.focus-start').waitFor();
 await begin.waitForTimeout(500);
 const storageState = await first.storageState({ indexedDB: true });
 await first.close();
+
+/** A young tree in the middle of the garden, on a phone. */
+const byYoungTree = ({ points }) => points.every(([x, y]) => x > 110 && x < 280 && y > 380 && y < 580);
 
 async function read(id, browser, tracer) {
   const started = performance.now(), screen = screens[id], view = screen.wide ? desktop : phone;
@@ -90,7 +95,11 @@ async function read(id, browser, tracer) {
     const src = `data:image/png;base64,${(await page.screenshot({ clip })).toString('base64')}`;
     await only.evaluate((style) => style.remove());
     // The page allows no images from data: addresses in every place, so an empty page does the work.
-    pictures.push(await tracer.evaluate(tracePicture, { src, width: clip.width, height: clip.height, ...(big ? { step: screen.wide ? 4 : 2.2, colors: 22, smallest: 16 } : clip.width > 200 ? { step: 1, colors: 14, smallest: 5 } : { step: 2, colors: 10, smallest: 8 }) }));
+    const trace = (how) => tracer.evaluate(tracePicture, { src, width: clip.width, height: clip.height, ...how });
+    const shapes = await trace(big ? { step: screen.wide ? 4 : 2.2, colors: 22, smallest: 16 } : clip.width > 200 ? { step: 1, colors: 14, smallest: 5 } : { step: 2, colors: 10, smallest: 8 });
+    // The rough picture would lose a young tree, so that part lies on top once more with more detail.
+    if (big && screen.fine) shapes.push(...(await trace({ step: 1.2, colors: 26, smallest: 5 })).filter(byYoungTree));
+    pictures.push(shapes);
   }
   const drawn = await page.evaluate(readScreen, { pictures, height });
   const spots = [];
@@ -100,7 +109,7 @@ async function read(id, browser, tracer) {
   await context.close();
   return { ...drawn, width: view.width, height, spots };
 }
-const wanted = values.only?.split(',') ?? pages.flatMap((page) => page.rows.flatMap((row) => row.screens.filter(Boolean)));
+const wanted = values.only?.split(',') ?? [...new Set([...pages.flatMap((page) => page.rows.flatMap((row) => row.screens.filter(Boolean))), ...screensOfCases])];
 const drawn = {}, queue = [...wanted];
 await Promise.all([browser, ...more].map(async (own) => { const tracer = await own.newPage(); for (let id = queue.shift(); id; id = queue.shift()) try { drawn[id] = await read(id, own, tracer); } catch (error) { errors.push(`${id}: ${error.message.split('\n').slice(0, 3).join(' ')}`); } }));
 await Promise.all([browser, ...more].map((own) => own.close()));
@@ -174,11 +183,16 @@ const arrow = (parent, points, text, number, at) => {
 };
 
 const written = [];
-if (!values.only) for (const page of pages) {
-  const id = ++last, wide = page.rows[0].screens.some((name) => screens[name]?.wide), step = (wide ? desktop.width : phone.width) + (wide ? 100 : 150);
-  nodes[id] = { id, name: page.name, type: 'page', background: { r: 0.9098039, g: 0.8901961, b: 0.8509804, a: 1 }, flows: [], prototype: { device: 'None', background: { r: 0, g: 0, b: 0, a: 1 }, rotation: 'portrait' }, ...(!written.length && { opening: true }), children: [], width: 0, height: 0 };
+function newPage(name) {
+  const id = ++last;
+  nodes[id] = { id, name, type: 'page', background: { r: 0.9098039, g: 0.8901961, b: 0.8509804, a: 1 }, flows: [], prototype: { device: 'None', background: { r: 0, g: 0, b: 0, a: 1 }, rotation: 'portrait' }, ...(!written.length && { opening: true }), children: [], width: 0, height: 0 };
   Object.assign(nodes[id].prototype, oldPages.find(({ name }) => name) && structuredClone(kept[0].prototype));
   written.push(id);
+  return id;
+}
+if (!values.only) drawStatesAndCases({ newPage, write, words, hex, drawn, screens });
+if (!values.only) for (const page of pages) {
+  const id = newPage(page.name), wide = page.rows[0].screens.some((name) => screens[name]?.wide), step = (wide ? desktop.width : phone.width) + (wide ? 100 : 150);
   words(id, page.title, 0, -190, 1600, 40, { family: 'Playfair Display', weight: 700 });
   words(id, page.note, 0, -128, 1900, 18, { weight: 500, color: soft });
   const places = {};
