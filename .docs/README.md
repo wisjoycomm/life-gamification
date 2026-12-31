@@ -16,14 +16,14 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 | [`data-contracts.md`](./data-contracts.md) | Shared TypeScript interfaces, Go structs, API endpoints (`/api/v1/...`), WebSocket events, Golden Vector JSON schemas | Backend Go, TS Engine, Store, Hub SDK |
 | [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, typography, languages and how to add a text, synced component specs for `S1–S10`, desktop, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
 | [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S0–S13` and `D1–D3` | UI / CSS workers |
-| [`mobile-app.md`](./mobile-app.md) | Kế hoạch app Android và iPhone: Capacitor, báo thức, widget, nhận app khác, các chặng và chỗ khó | Mobile |
+| [`mobile-app.md`](./mobile-app.md) | App Android và iPhone: cách dựng và cài thử, kế hoạch, báo thức, widget, nhận app khác, các chặng và chỗ khó | Mobile |
 | [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules, how to run `web` and `server` yourself (Docker, variables, HTTPS, backup) | Backend, Store/Migrations, DevOps, Maintainers |
 
 ## Target Monorepo Layout
 
 ```text
 life-gamification/
-├── .github/workflows/ci.yml      # Checks on every push: types, tests, Docker start
+├── .github/workflows/            # ci.yml: checks on every push. android.yml: APK of the phone app
 ├── .docs/                        # Product, architecture, security, audit & layout specs
 │   └── design-layout/            # Generated FigCraft frame trees (S0–S13, D1–D3)
 ├── design/                       # FigCraft UI design screens
@@ -32,6 +32,7 @@ life-gamification/
 │   └── src/
 │       ├── core-engine/          # Pure TS RPG math, scoring, quest-generator, question-engine, soul-guide
 │       ├── vault/                # WebAuthn + AES-256-GCM Personal Vault (RAM-only key)
+│       ├── platform/             # The one way from web code to the phone app. Does nothing on the web
 │       ├── store/                # Zustand + Dexie IndexedDB + syncOutbox, sign-in & sync, backup, focus, plan, party & reminder stores
 │       ├── pixi-engine/          # Event Bus + Layer 1 Auto-Sleep FX Overlay
 │       ├── game-hub/             # Roblox-style Game Hub SDK & sandboxed iframe bridge
@@ -39,6 +40,7 @@ life-gamification/
 │       ├── config/themes/        # The one palette of the app and its fonts
 │       ├── config/language.ts    # English or Vietnamese: which one is on, and the switch
 │       └── ui/                   # AppShell, S1–S10, Focus Garden PCG/shaders, tree collection & Dev sandbox
+├── mobile/                       # Phone app: Capacitor around the static build of web/ (android/)
 ├── server/                       # Go 1.27 API + WebSocket Realtime + Dual DB (SQLite/Postgres)
 │   ├── cmd/server/
 │   ├── internal/

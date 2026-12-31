@@ -6,6 +6,7 @@
     "test": "vitest run",
     "dev": "next dev --turbopack",
     "build": "next build --webpack",
+    "build:app": "LIFEOS_APP=1 next build --webpack && rm -f out-app/sw.js*",
     "start": "next start",
     "typecheck": "tsc --noEmit"
   },
@@ -14,6 +15,10 @@
   "license": "AGPL-3.0-only",
   "type": "module",
   "dependencies": {
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3",
     "@serwist/next": "^9.6.0",
     "dexie": "^4.4.7",
     "next": "^16.5.0",

@@ -9,6 +9,8 @@
   font: 500 13px/1.4 var(--font-body);
 }
 .focus-garden[data-session="running"] { block-size: 100dvh; }
+/* The tab bar is gone then, and with it the space above the edge of the phone. */
+.focus-garden[data-session="running"] .focus-dock { inset-block-end: calc(8px + env(safe-area-inset-bottom)); }
 .focus-stage { position: absolute; inset: 0; }
 .focus-art { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; cursor: pointer; }
 .focus-art canvas { display: block; inline-size: 100%; block-size: 100%; }

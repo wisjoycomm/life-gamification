@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
+import { isApp, startApp } from "../../platform";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
 import { usePlanStore } from "../../store/plan";
 import { keepReminder } from "../../store/reminder";
@@ -63,8 +64,11 @@ function subscribe(callback: () => void) {
 
 export function AppShell() {
   usePaperFx();
+  const [starting, setStarting] = useState(isApp);
+  useEffect(() => { void startApp().catch(() => {}).finally(() => setStarting(false)); }, []);
   // The script in <head> hides the page until its texts are in the player's language (config/language.ts).
   useEffect(() => { delete document.documentElement.dataset.untranslated; }, []);
+  if (starting) return null; // The phone app first puts back what the phone has thrown away.
   // ponytail: one vault per device, whoever is signed in; use the account ID here when vaults sync.
   return <VaultProvider accountId={LOCAL_ACCOUNT}><Shell /></VaultProvider>;
 }

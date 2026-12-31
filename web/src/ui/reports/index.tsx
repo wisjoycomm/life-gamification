@@ -4,6 +4,7 @@ import { useId, useRef, useState } from "react";
 import { useLang } from "../../config/language";
 import { useStore } from "../../store/store";
 import { Button, Card } from "../primitives";
+import { isApp } from "../../platform";
 import { buildChronicle, partyInvite, periods, type ChroniclePeriod, type PublicHighlights } from "./chronicle";
 import { downloadPaperCard, PaperCard } from "./paper-card";
 import "./reports.css";
@@ -89,8 +90,8 @@ export function ChronicleReportsScreen({ publicHighlights, partyInviteUrl }: {
       </fieldset>
       {report ? <PaperCard report={report} cardRef={card} /> : <Card>{t.unavailable}</Card>}
       <Button className="chronicle-save" onClick={save} disabled={!report || saving}>{t.save}</Button>
-      <Button className="chronicle-invite" onClick={copyInvite} disabled={!invite}>{t.copy}</Button>
-      {!invite && <p className="chronicle-unavailable">{t.noInvite}</p>}
+      {!isApp && <Button className="chronicle-invite" onClick={copyInvite} disabled={!invite}>{t.copy}</Button>}
+      {!isApp && !invite && <p className="chronicle-unavailable">{t.noInvite}</p>}
       <p className="chronicle-notice" role="status">{notice && t.notices[notice]}</p>
     </section>
   );

@@ -1,11 +1,18 @@
 # App điện thoại (Android và iPhone): kế hoạch
 
-Trạng thái: **kế hoạch, chưa có code.** Các việc cụ thể nằm trong [`PLAN.md`](../PLAN.md), từ T-101.
+Trạng thái: **đang làm chặng 1.** Code của app Android đã có trong `mobile/`, chưa chạy thử trên điện thoại thật. Các việc cụ thể nằm trong [`PLAN.md`](../PLAN.md), từ T-101.
 
 ## 1. Cách làm
 Giữ một bộ code. App web hiện tại được đóng gói vào app native bằng **Capacitor 9**. Phần web không làm được thì viết native: Kotlin cho Android, Swift cho iPhone. Không viết lại Vườn, vì phần đó là PixiJS và chạy được trong khung web của app.
 
-Đã thử ngày 2026-12-31: app xuất thành file tĩnh được (`output: "export"`), khoảng 3 MB. Mở bằng một máy chủ file thường, không có máy chủ của app: vào Vườn, bấm Bắt đầu và mở Cài đặt đều chạy. Bản thử bỏ `proxy.ts` và thêm `dynamic = "force-static"` vào `manifest.ts`. **Chưa thử** trên điện thoại thật hay trong khung Capacitor.
+`npm run build:app` trong `web/` dựng app web thành file tĩnh ở `web/out-app/` (khoảng 3 MB), không cần máy chủ. Lệnh này ghi đè `web/.next`, nên chạy lại `npm run build` trước khi `npm start` bản web. Khác với bản web:
+- không có service worker và `proxy.ts`; quy tắc CSP nằm ngay trong trang;
+- chưa có tài khoản, nên ẩn các phần cần tài khoản: đăng nhập, nhắc mỗi ngày, AI, nhóm bạn. Mở Kho bằng vân tay của web cũng ẩn;
+- lưu file bằng bảng chia sẻ của máy, vì app không có mục tải xuống.
+
+**Cài thử:** mỗi lần đẩy code đổi `web/` hoặc `mobile/`, GitHub Actions (`.github/workflows/android.yml`) dựng một file APK. Vào Actions → Android → lần chạy mới nhất → Artifacts → `lifeos-android-test`, giải nén rồi cài. Đây là bản thử, ký bằng khóa tạm giữ trong bộ nhớ đệm của Actions. Khóa này có thể đổi. Khi đó máy không cho cài đè: phải lưu bản sao lưu, xóa app rồi cài lại. Khóa cố định làm ở chặng 4.
+
+**Dựng tại máy:** cần Node 24 và Android SDK. Chạy `npm ci` trong `web/` và `mobile/`, rồi `npm run apk` trong `mobile/`.
 
 ## 2. Người dùng được gì
 
@@ -38,7 +45,7 @@ Android đi trước vì cả bốn điều ở mục 2 đều làm được ở
 
 | Chỗ khó | Vì sao | Cách xử lý |
 |---|---|---|
-| Mất dữ liệu | Hệ điều hành có thể xóa `localStorage` và (ít nhất trên iPhone) IndexedDB khi máy hết chỗ ([Capacitor](https://capacitorjs.com/docs/guides/storage)). Vườn đang nằm trong `localStorage` | Tự lưu bản sao lưu có sẵn (`web/src/store/backup.ts`) ra file của app, và đọc lại khi kho trống |
+| Mất dữ liệu | Hệ điều hành có thể xóa `localStorage` và (ít nhất trên iPhone) IndexedDB khi máy hết chỗ ([Capacitor](https://capacitorjs.com/docs/guides/storage)). Vườn đang nằm trong `localStorage` | Đã làm (`web/src/store/safe-copy.ts`): app tự ghi bản sao lưu ra hai file luân phiên, 2 giây sau mỗi thay đổi và khi app bị ẩn. Khi kho trống thì đọc lại bản mới nhất |
 | Chuyển vườn từ web sang app | Vườn không nằm trên máy chủ, đăng nhập cũng không mang theo | Dùng file sao lưu: Cài đặt → Dữ liệu trên web, rồi khôi phục trong app |
 | Đăng nhập | App không cùng địa chỉ với máy chủ, nên cookie và WebSocket hiện tại không dùng thẳng được | Gọi API qua phần native. WebSocket của nhóm dùng vé vào một lần. Để ở chặng 4, bản đầu dùng không cần tài khoản |
 | Máy chủ công khai | Máy chủ hiện tự chạy tại nhà, app cần một địa chỉ HTTPS cố định | Cần quyết định trước chặng 4 |

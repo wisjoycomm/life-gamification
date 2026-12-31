@@ -1,0 +1,50 @@
+name: Android
+
+# Builds the phone app (mobile/) as an APK to try out. Not signed for a store.
+on:
+  push:
+    paths: ["mobile/**", "web/**", ".github/workflows/android.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            mobile/package-lock.json
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      # A phone only updates an app that was signed with the same key, so all builds share the key the first one made.
+      - uses: actions/cache@v5
+        with:
+          path: ~/.android/debug.keystore
+          key: android-test-key
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: mobile
+      - run: npm run sync
+        working-directory: mobile
+      - run: ./gradlew --quiet assembleDebug
+        working-directory: mobile/android
+      - uses: actions/upload-artifact@v6
+        with:
+          name: lifeos-android-test
+          path: mobile/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error

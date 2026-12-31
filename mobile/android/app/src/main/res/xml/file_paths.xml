@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Only the cache, where web/src/platform/native.ts puts a file that the player shares. -->
+    <cache-path name="shared" path="." />
+</paths>

@@ -73,7 +73,7 @@
 .tree-dialog {
   --stage: clamp(200px, 44dvh, 420px);
   inline-size: min(1000px, 100% - 20px);
-  max-block-size: calc(100dvh - 20px);
+  max-block-size: calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
   margin: auto;
   padding: 0;
   overflow: auto;

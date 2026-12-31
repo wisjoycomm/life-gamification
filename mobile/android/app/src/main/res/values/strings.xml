@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">LifeOS RPG</string>
+    <string name="title_activity_main">LifeOS RPG</string>
+    <string name="package_name">app.lifeos.rpg</string>
+    <string name="custom_url_scheme">app.lifeos.rpg</string>
+</resources>

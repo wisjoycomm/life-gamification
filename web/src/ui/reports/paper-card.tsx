@@ -1,5 +1,6 @@
 import type { Ref } from "react";
 import { useLang } from "../../config/language";
+import { saveFile } from "../../platform";
 import type { buildChronicle } from "./chronicle";
 
 const width = 350, height = 502;
@@ -80,15 +81,7 @@ export async function downloadPaperCard(card: SVGSVGElement, filename: string) {
     const blob = await new Promise<Blob>((resolve, reject) => canvas.toBlob(
       (png) => png ? resolve(png) : reject(new Error("PNG encoding failed")), "image/png",
     ));
-    const url = URL.createObjectURL(blob);
-    try {
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = filename;
-      link.click();
-    } finally {
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-    }
+    await saveFile(filename, blob);
   } finally {
     URL.revokeObjectURL(source);
   }

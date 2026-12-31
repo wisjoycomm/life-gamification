@@ -3,6 +3,7 @@
 # Made again inside the image
 node_modules
 .next
+out-app
 public/sw.js*
 public/swe-worker-*
 *.tsbuildinfo

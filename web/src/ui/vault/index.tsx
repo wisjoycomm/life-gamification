@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { useLang } from "../../config/language";
+import { isApp } from "../../platform";
 import type { LangText } from "../../core-engine/text";
 import { createVault, createVaultSession, type Biometric, type Scope, type VaultSetup } from "../../vault";
 import { Button, ButtonLink, Card } from "../primitives";
@@ -261,10 +262,11 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
         <ButtonLink href="#friends" className="paper-secondary">{t.openFriends} &rarr;</ButtonLink>
         <Button onClick={vault.lock}>{t.lock}</Button>
       </div> : <>
-        <Button className="paper-biometric" disabled={!ready || !setup || !vault?.biometric || busy} onClick={() => void unlock("biometric")}>
+        {/* Needs a passkey, which belongs to the address of a website. */}
+        {!isApp && <><Button className="paper-biometric" disabled={!ready || !setup || !vault?.biometric || busy} onClick={() => void unlock("biometric")}>
           {t.biometric}
         </Button>
-        {!vault?.biometric && <p className="paper-meta">{t.noBiometric}</p>}
+        {!vault?.biometric && <p className="paper-meta">{t.noBiometric}</p>}</>}
         {!ready ? <p role="status">{vault?.session && vault.accountId.trim() ? t.loading : t.unavailable}</p> :
           <form className="paper-form paper-lock-password" onSubmit={submit}>
             <label htmlFor={passwordId}>{recovery ? t.recoveryKey : setup ? t.password : t.newPassword}</label>
@@ -288,7 +290,7 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
       </>}
       {error && <p role="alert">{t.errors[error]}</p>}
       <div className="paper-note paper-lock-secnote">
-        {(disabled ? t.offNotes : t.notes).map(note => <p key={note}>&bull; {note}</p>)}
+        {(disabled ? t.offNotes : t.notes).map(note => <p key={note}>&bull; {isApp ? note.replace("WebAuthn + ", "") : note}</p>)}
       </div>
     </Card>
   );

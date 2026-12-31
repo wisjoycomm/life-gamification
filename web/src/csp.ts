@@ -1,5 +1,6 @@
 // ponytail: 'unsafe-inline' for scripts/styles (Next inline hydration data). Upgrade to per-request nonces when the Vault/auth pages land.
-export function buildCsp(): string {
+/** `inPage`: for a <meta> tag, where browsers do not know frame-ancestors. */
+export function buildCsp(inPage = false): string {
   const dev = process.env.NODE_ENV === "development";
   return [
     "default-src 'self'",
@@ -11,7 +12,7 @@ export function buildCsp(): string {
     "worker-src 'self'",
     "manifest-src 'self'",
     "frame-src 'self'",
-    "frame-ancestors 'none'",
+    ...(inPage ? [] : ["frame-ancestors 'none'"]),
     "object-src 'none'",
     "base-uri 'self'",
     "form-action 'self'",
