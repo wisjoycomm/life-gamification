@@ -35,7 +35,9 @@ import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky, moveSky } from "./garden-sky";
 import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
+import { moveRunningWater, moveWeather } from "./garden-weather";
 import { drawAnimatedWonders } from "./garden-wonders";
+import { isWindy } from "./weather";
 
 export type GardenController = {
   update: (next: GardenState) => void;
@@ -87,7 +89,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
   };
 
   async function init() {
-    const { Application, Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert } = await import("pixi.js");
+    const { Application, Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert } = await import("pixi.js");
     await import("pixi.js/unsafe-eval");
     if (disposed) return;
 
@@ -119,7 +121,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     // The same object as `live`, now with the layers.
     const mounted: Garden = Object.assign(
       live,
-      buildLayers({ Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert }, app.stage, live.state, resolution),
+      buildLayers({ Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert }, app.stage, live.state, resolution),
       {
         app,
         host,
@@ -177,6 +179,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       mounted.skyMesh?.destroy();
       mounted.treeLighting?.destroy();
       mounted.atlas?.destroy();
+      mounted.rainTexture?.destroy(true);
       app.destroy({ removeView: true }, { children: true });
     };
   }
@@ -224,7 +227,7 @@ function ensurePCGForSeed(garden: Garden) {
       for (const sprite of sprites) { sprite.anchor.set(0.5, 0.6); sprite.scale.set(0.5); }
       view.addChild(...sprites);
       cloudsLayer.addChild(view);
-      return { view, body: sprites[0], lit: sprites[1], ...place };
+      return { view, body: sprites[0], lit: sprites[1], shade: 0xffffff, light: 0xffffff, ...place };
     });
 
     for (const g of garden.grassGraphics) g.destroy();
@@ -262,12 +265,12 @@ function syncStaticAndState(garden: Garden) {
     garden.lastPlaceKey = placeKey;
     garden.shape = landShape(land);
   }
-  const stateKey = `${garden.state.lang}|${placeKey}|${Boolean(garden.state.covered)}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${Boolean(garden.state.windActive)}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const stateKey = `${garden.state.lang}|${placeKey}|${Boolean(garden.state.covered)}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
-    if (garden.lastWindActive !== Boolean(garden.state.windActive)) {
-      const turnedOn = !garden.lastWindActive && Boolean(garden.state.windActive);
-      garden.lastWindActive = Boolean(garden.state.windActive);
+    if (garden.lastWeather !== garden.state.weather) {
+      const turnedOn = !isWindy(garden.lastWeather) && isWindy(garden.state.weather);
+      garden.lastWeather = garden.state.weather;
       if (turnedOn) garden.gust = Math.max(garden.gust, 0.85);
     }
     if (garden.lastHasSession !== garden.state.hasSession || garden.lastZenMode !== Boolean(garden.state.zenMode)) {
@@ -330,12 +333,14 @@ function stepAnimation(garden: Garden, dt: number) {
   syncStaticAndState(garden);
   growForest(garden, dt);
 
+  moveWeather(garden, dt);
   moveSky(garden, dt);
   const breezeWave = swayTree(garden, dt, speedMul);
   lightTree(garden);
   swayForestAndGrass(garden, breezeWave);
   drawBreeze(garden);
   drawWaterGlints(garden);
+  moveRunningWater(garden);
   moveParticles(garden, dt);
   drawRaritySparkles(garden, dt);
   moveReactions(garden, dt);

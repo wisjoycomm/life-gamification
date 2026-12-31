@@ -7,6 +7,7 @@ import { drawAnimatedWonders } from "./garden-wonders";
 import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
 import { fallingShapeOf } from "./tree-still";
+import { isWindy } from "./weather";
 import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
@@ -250,7 +251,7 @@ export function regrow(garden: Garden, loopDt: number) {
 /** Returns the strength of the breeze, for all that sways with the tree. */
 export function swayTree(garden: Garden, dt: number, speedMul: number) {
   const { treeBody, art } = garden;
-  const windActive = Boolean(garden.state.windActive);
+  const windActive = isWindy(garden.state.weather);
   const motionScale = motionScaleOf(garden);
 
   // The whole tree bends from its foot, so that branches and leaves stay together.
@@ -303,6 +304,8 @@ export function lightTree(garden: Garden) {
       : garden.currentCelestial.kind === "sun"
         ? lerpColor(garden.palette.sunCore, 0xffd6a5, garden.currentCelestial.twilight * 0.65)
         : (garden.palette.night ? 0xdbeafe : 0xe2e8f0);
+    // Under clouds the light has no color of its own.
+    const cloudy = garden.air.gloom * 0.75;
     const ambientCol = garden.state.withered
       ? 0xa8a29e
       : lerpColor(0x9cb3d1, 0x6b7aa1, nightMix * 0.72);
@@ -311,9 +314,9 @@ export function lightTree(garden: Garden) {
       : 0xbfdbfe;
     treeLighting.update({
       lightDir: [lx, ly, 0.58],
-      lightColor: lightCol,
+      lightColor: lerpColor(lightCol, 0xb9c4d2, cloudy),
       ambientColor: ambientCol,
-      rimColor: rimCol,
+      rimColor: lerpColor(rimCol, 0xaab8ca, cloudy),
       nightFactor: nightMix,
       pointColor: 0xfde68a,
       pointStrength: hasWarmWonder ? 0.35 + nightMix * 0.48 : nightMix * 0.16,
@@ -323,7 +326,7 @@ export function lightTree(garden: Garden) {
 
 export function swayForestAndGrass(garden: Garden, breezeWave: number) {
   const { farForestLayer, backGrassField, frontGrassField } = garden;
-  const windActive = Boolean(garden.state.windActive);
+  const windActive = isWindy(garden.state.weather);
   const motionScale = motionScaleOf(garden);
 
   farForestLayer.x = HERO_X + Math.sin(garden.elapsed * 0.85) * 0.7 * motionScale;
@@ -366,7 +369,7 @@ const BREATHS = Array.from({ length: 5 }, (_, i) => {
 /** Thin strands of air. Each runs along its way with a pointed head and tail, and then another one starts elsewhere. */
 export function drawBreeze(garden: Garden) {
   const { windRibbonsG, elapsed } = garden;
-  const windActive = Boolean(garden.state.windActive), motionScale = motionScaleOf(garden);
+  const windActive = isWindy(garden.state.weather), motionScale = motionScaleOf(garden);
   windRibbonsG.clear();
   if (garden.state.withered || !windActive && garden.state.zenMode) return;
   const color = lerpColor(0xaec4ee, 0xffffff, garden.currentCelestial.daylight), long = 38;
@@ -391,7 +394,7 @@ export function drawBreeze(garden: Garden) {
 }
 
 export function drawWaterGlints(garden: Garden) {
-  const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY } } = garden;
+  const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY }, air } = garden;
   const biome = garden.state.biome ?? "hills", glint = garden.palette.sunCore;
   waterFxG.clear();
   if (biome === "lake" || biome === "beach") {
@@ -402,7 +405,7 @@ export function drawWaterGlints(garden: Garden) {
       const a = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, b = a - Math.floor(a), c = (b * 97.13) % 1, t = (i * 0.381) % 1;
       const y = top + t * deep, x = i % 3 ? lightX + (b - c) * (30 + t * 40) : -80 + b * (W + 160);
       if (biome === "lake" && y > garden.shape.bank(x) - 2) continue;
-      waterFxG.ellipse(x, y, (0.8 + t * 2.4) * (0.4 + shine), 0.2 + t * 0.35).fill({ color: glint, alpha: shine * (i % 3 ? 0.85 : 0.5) });
+      waterFxG.ellipse(x, y, (0.8 + t * 2.4) * (0.4 + shine), 0.2 + t * 0.35).fill({ color: glint, alpha: shine * (i % 3 ? 0.85 : 0.5) * (1 - air.gloom * 0.75) });
     }
   }
   if (biome === "beach") {
@@ -430,7 +433,7 @@ export function drawWaterGlints(garden: Garden) {
 
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
-  const moteVisible = !garden.state.withered;
+  const moteVisible = !garden.state.withered && garden.air.rain < 0.3;
   const fireflies = isFireflyTime(garden);
   for (const [i, m] of motes.entries()) {
     m.g.visible = moteVisible;
@@ -452,7 +455,7 @@ export function moveParticles(garden: Garden, dt: number) {
   }
 
   // The larger the crown, the more leaves come off. A seed has none to lose: only a strong wind brings some along.
-  const { clumps } = garden.art, windActive = Boolean(garden.state.windActive), wind = windActive ? 1.85 : garden.state.zenMode ? 0.55 : 1;
+  const { clumps } = garden.art, windActive = isWindy(garden.state.weather), wind = windActive ? 1.85 : garden.state.zenMode ? 0.55 : 1;
   const count = windActive ? LOOSE_LEAVES : garden.visualM < COLOR_SHOWS ? 0 : Math.ceil(6 * garden.visualM);
   leaves.forEach((l, i) => {
     const loose = i < LOOSE_LEAVES;

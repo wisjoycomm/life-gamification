@@ -34,7 +34,9 @@ import { placeName, type Place } from "./garden-place";
 import { DockIcon } from "./dock-icons";
 import { PlacePanel } from "./place-panel";
 import { TimeWheel } from "./time-wheel";
-import { createGentleWindAudio, type GentleWindAudio } from "./wind-audio";
+import { AirPanel } from "./air-panel";
+import { createGardenAudio, type GardenAudio } from "./garden-audio";
+import { mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
@@ -45,7 +47,7 @@ const text = {
     minutes: (count: number) => `${count}m`,
     live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
     collection: (count: number) => count > 0 ? `Collection \u00b7 ${count} ${count === 1 ? "tree" : "trees"}` : "Collection",
-    stay: "Stay here: the tree withers after 25 seconds away.", breeze: "Toggle breeze", wind: "Wind", muted: "Muted",
+    stay: "Stay here: the tree withers after 25 seconds away.", sound: "Sound", air: (now: string) => `Weather and sounds. Now: ${now}`,
     timeLeft: (minutes: number, seconds: number) => `${minutes} minutes ${seconds} seconds remaining`,
     note: "One line about this session (optional)", complete: "Complete session", 
     chooseSeed: "Choose tree seed", chooseNextSeed: "Choose the seed for the next tree", randomSeed: "Random Seed", chooseBiome: "Choose garden biome",
@@ -72,7 +74,7 @@ const text = {
     minutes: (count: number) => `${count} phút`,
     live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
     collection: (count: number) => count > 0 ? `Bộ sưu tập \u00b7 ${count} cây` : "Bộ sưu tập",
-    stay: "Ở lại đây: rời quá 25 giây cây sẽ héo.", breeze: "Bật hoặc tắt tiếng gió", wind: "Tiếng gió", muted: "Im lặng",
+    stay: "Ở lại đây: rời quá 25 giây cây sẽ héo.", sound: "Âm thanh", air: (now: string) => `Thời tiết và âm thanh. Đang là: ${now}`,
     timeLeft: (minutes: number, seconds: number) => `Còn ${minutes} phút ${seconds} giây`,
     note: "Một dòng suy nghĩ (tùy chọn)", complete: "Hoàn thành phiên", 
     chooseSeed: "Chọn hạt giống", chooseNextSeed: "Chọn hạt cho cây tiếp theo", randomSeed: "Hạt ngẫu nhiên", chooseBiome: "Chọn cảnh vườn",
@@ -142,6 +144,9 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     abandon,
     complete,
     visit,
+    sound,
+    mix,
+    setAir,
   } = focus;
   const engine = useStore((state) => state.engine);
   const [now, setNow] = useState(() => Date.now());
@@ -156,10 +161,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const [goalId, setGoalId] = useState<string>();
   const [touches, setTouches] = useState(0);
   const [gardenPopupOpen, setGardenPopupOpen] = useState(false);
-  const [windEnabled, setWindEnabled] = useState(false);
+  const [airOpen, setAirOpen] = useState(false);
   const [shakeNonce, setShakeNonce] = useState(0);
   const [bloomNonce, setBloomNonce] = useState(0);
-  const windAudioRef = useRef<GentleWindAudio | null>(null);
+  const audioRef = useRef<GardenAudio | null>(null);
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
   const loopSpeed = useSyncExternalStore(subscribeDevLoop, getDevLoopSpeed, () => 1);
@@ -175,24 +180,18 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   }), []);
 
   useEffect(() => {
-    const wind = createGentleWindAudio();
-    windAudioRef.current = wind;
+    const audio = audioRef.current = createGardenAudio();
+    // The first tap after a visit begins also starts the sound that was on before.
+    const wake = () => { if (useFocusStore.getState().sound) audio.wake(); };
+    window.addEventListener("click", wake);
+    window.addEventListener("keydown", wake);
     return () => {
-      wind.destroy();
-      windAudioRef.current = null;
+      window.removeEventListener("click", wake);
+      window.removeEventListener("keydown", wake);
+      audio.destroy();
+      audioRef.current = null;
     };
   }, []);
-
-  const toggleWind = async () => {
-    const audio = windAudioRef.current;
-    if (windEnabled) {
-      audio?.stop();
-      setWindEnabled(false);
-    } else {
-      setWindEnabled(true);
-      await audio?.start();
-    }
-  };
 
   useEffect(() => {
     let mounted = true;
@@ -238,6 +237,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   useScreenOn(loaded && session?.status === "running");
 
   const shownPlace = preview ?? currentPlace(focus);
+  const { biome, land } = shownPlace, weather = focus.weather === "auto" ? weatherAt(shownPlace, now) : focus.weather;
+  const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), mix), [biome, land, weather, mix]);
+  useEffect(() => { audioRef.current?.set(sound, levels, weather === "storm"); }, [sound, levels, weather]);
+  const closeAir = useCallback(() => setAirOpen(false), []);
   const closePlaces = useCallback(() => { setPlacesOpen(false); setPreview(null); }, []);
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
@@ -284,6 +287,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     : t.nextStage(Math.ceil(nextStage.from * shownTree.targetMinutes - liveTreeMinutes), nextStage.label[lang]);
 
   const activityName = ACTIVITIES.find((item) => item.id === activity)!.label[lang];
+  const weatherName = WEATHERS.find(({ id }) => id === weather)!.label[lang];
   const mood = gardenMood(engine?.profile, now);
   const finish = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -316,11 +320,11 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             variantIndex={shownTree.variantIndex}
             biome={shownPlace.biome}
             land={shownPlace.land}
-            covered={placesOpen}
+            covered={placesOpen || airOpen}
             withered={withered}
             running={running}
             hasSession={Boolean(session)}
-            windActive={windEnabled}
+            weather={weather}
             target={target}
             hourOverride={hourOverride}
             moonPhaseOverride={moonPhaseOverride}
@@ -334,6 +338,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             bloomNonce={bloomNonce}
             onSelectSpecies={selectSpecies}
             onOpenPlaces={() => setPlacesOpen(true)}
+            onLightning={(far) => audioRef.current?.thunder(far)}
             onTouch={() => setTouches((n) => n + 1)}
             onPopupChange={setGardenPopupOpen}
           />
@@ -356,14 +361,18 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       <progress className="sr-only" aria-label={t.maturity} value={treeProgress} max={1} />
 
       {placesOpen && <PlacePanel preview={preview} onPreview={setPreview} onClose={closePlaces} />}
-      {!gardenPopupOpen && !placesOpen && (
+      {airOpen && !placesOpen && <AirPanel levels={levels} onClose={closeAir} />}
+      {!gardenPopupOpen && !placesOpen && !airOpen && (
         <>
           <div className="focus-corner">
             {/* Another screen counts as being away, and that withers the tree. */}
             {!running && <a className="focus-glass" href="#trees" aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>}
             {!running && online > 0 && <a className="focus-glass focus-live" href="#friends" aria-label={t.live(online)} title={t.live(online)}>{online}</a>}
-            <button type="button" className="focus-glass" aria-pressed={windEnabled} aria-label={t.breeze} title={windEnabled ? t.wind : t.muted} onClick={() => { void toggleWind(); }}>
-              <DockIcon name={windEnabled ? "wind" : "quiet"} />
+            <button type="button" className="focus-glass" aria-expanded={airOpen} aria-label={t.air(weatherName)} title={t.air(weatherName)} onClick={() => { setChoosing(false); setAirOpen(true); }}>
+              <DockIcon name={weather} />
+            </button>
+            <button type="button" className="focus-glass" aria-pressed={sound} aria-label={t.sound} title={t.sound} onClick={() => setAir({ sound: !sound })}>
+              <DockIcon name={sound ? "loud" : "quiet"} />
             </button>
           </div>
 

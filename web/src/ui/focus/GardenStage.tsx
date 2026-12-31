@@ -6,6 +6,7 @@ import type { StatKey } from "../../core-engine";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
 import type { ForestTree, GardenState } from "./garden-scene";
+import type { Weather } from "./weather";
 
 type Props = {
   progress: number;
@@ -23,7 +24,7 @@ type Props = {
   zenMode?: boolean;
   covered?: boolean;
   closeUp?: boolean;
-  windActive: boolean;
+  weather?: Weather;
   target: StatKey;
   hourOverride?: number | null;
   moonPhaseOverride?: number | null;
@@ -42,6 +43,7 @@ type Props = {
   fill?: boolean;
   /** The player touched the garden itself. */
   onTouch?: () => void;
+  onLightning?: (far: number) => void;
   onPopupChange?: (open: boolean) => void;
 };
 
@@ -84,7 +86,7 @@ export default function GardenStage({
   zenMode,
   covered,
   closeUp,
-  windActive,
+  weather,
   target,
   hourOverride,
   moonPhaseOverride,
@@ -100,18 +102,19 @@ export default function GardenStage({
   onOpenPlaces,
   fill,
   onTouch,
+  onLightning,
   onPopupChange,
 }: Props) {
   const lang = useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const callbacksRef = useRef({ onSelectSpecies, onOpenPlaces, onTouch, onPopupChange });
-  callbacksRef.current = { onSelectSpecies, onOpenPlaces, onTouch, onPopupChange };
-  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
+  const callbacksRef = useRef({ onSelectSpecies, onOpenPlaces, onTouch, onLightning, onPopupChange });
+  callbacksRef.current = { onSelectSpecies, onOpenPlaces, onTouch, onLightning, onPopupChange };
+  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
   const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
+  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -120,6 +123,7 @@ export default function GardenStage({
       onUnavailable: () => setUnavailable(true),
       onSelectSpecies: (choice) => callbacksRef.current.onSelectSpecies?.(choice),
       onOpenPlaces: () => callbacksRef.current.onOpenPlaces?.(),
+      onLightning: (far) => callbacksRef.current.onLightning?.(far),
       onPopupChange: (open) => callbacksRef.current.onPopupChange?.(open),
     });
     controllerRef.current = controller;
@@ -131,7 +135,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, windActive, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
+  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;

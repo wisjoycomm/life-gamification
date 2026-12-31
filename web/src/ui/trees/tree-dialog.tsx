@@ -97,7 +97,7 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
             <Suspense fallback={null}>
               <GardenStage
                 progress={age} forest={NO_FOREST} seed={tree.seed} species={tree.species} preferredSpecies={tree.species} rooted
-                variantIndex={tree.variantIndex} biome={place.biome} land={place.land} withered={false} running={false} hasSession zenMode closeUp windActive={false}
+                variantIndex={tree.variantIndex} biome={place.biome} land={place.land} withered={false} running={false} hasSession zenMode closeUp
                 target="INT" hourOverride={night ? 21.5 : 10}
               />
             </Suspense>

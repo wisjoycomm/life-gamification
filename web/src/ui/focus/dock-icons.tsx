@@ -1,7 +1,10 @@
 import type { ReactNode } from "react";
 import type { ActivityId } from "../../core-engine/activities";
+import type { SoundId, Weather } from "./weather";
 
-const PATHS: Record<ActivityId | "trees" | "wind" | "quiet" | "pause" | "play", ReactNode> = {
+const CLOUD = "M7.5 14.5a3.7 3.7 0 0 1-.4-7.4 5.2 5.2 0 0 1 9.9 1.1 3.2 3.2 0 0 1 .2 6.3z";
+
+const PATHS: Record<ActivityId | Weather | SoundId | "trees" | "auto" | "loud" | "quiet" | "pause" | "play", ReactNode> = {
   body: <path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" />,
   deep: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4" /><path d="M12 12h.01" /></>,
   create: <><path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" /><path d="M14.5 6.2l3.3 3.3" /></>,
@@ -11,7 +14,17 @@ const PATHS: Record<ActivityId | "trees" | "wind" | "quiet" | "pause" | "play", 
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   trees: <><path d="M12 21v-8M12 16l3-2.5" /><path d="M8 15.5a4 4 0 0 1-1.5-7.3 5.5 5.5 0 0 1 11 0A4 4 0 0 1 16 15.5z" /></>,
   wind: <path d="M3 9h10.5a2.5 2.5 0 1 0-2.4-3.2M3 13h15a2.5 2.5 0 1 1-2.4 3.2M3 17h7.5a2 2 0 1 1-1.9 2.6" />,
-  quiet: <path d="M3 9h7M13.5 9a2.5 2.5 0 1 0-2.4-3.2M3 13h11M18 13a2.5 2.5 0 1 1-2.4 3.2M4 4l16 16" />,
+  clear: <><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M18.4 5.6L17 7M7 17l-1.4 1.4" /></>,
+  mist: <path d="M4 8h12M8 12h12M4 16h9M16 16h4M19 8h1M4 12h1" />,
+  rain: <><path d={CLOUD} /><path d="M8.5 17l-1 3M12.5 17l-1 3M16.5 17l-1 3" /></>,
+  storm: <><path d={CLOUD} /><path d="M12.8 12.5L10.5 17h3L11.3 21" /></>,
+  thunder: <path d="M13.5 3L6 13.5h5L9.8 21 18 10h-5.4z" />,
+  stream: <path d="M3 8c2.2 0 2.2 2 4.5 2s2.3-2 4.5-2 2.3 2 4.5 2S18.8 8 21 8M3 15c2.2 0 2.2 2 4.5 2s2.3-2 4.5-2 2.3 2 4.5 2 2.3-2 4.5-2" />,
+  falls: <path d="M4 5h16M8 5v9M12 5v11M16 5v9M5 19c1.2-1.3 2.5-1.3 3.7 0 1.2 1.3 2.4 1.3 3.6 0 1.2-1.3 2.5-1.3 3.7 0 1 1 2 1.2 3 .6" />,
+  waves: <path d="M3 17c4 0 4.5-9 10-9 3.6 0 5 2.5 5 4.3 0 1.6-1.2 2.5-2.4 2.5-1.3 0-2-.9-2-1.8M3 20h18" />,
+  auto: <><path d="M19.5 12a7.5 7.5 0 0 1-13.2 4.9M4.5 12a7.5 7.5 0 0 1 13.2-4.9" /><path d="M18 3v4.3h-4.3M6 21v-4.3h4.3" /></>,
+  loud: <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.7 7.7 0 0 1 0 11" />,
+  quiet: <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM16 9.5l5 5M21 9.5l-5 5" />,
 };
 
 /** Small line pictures for buttons without words. The button carries the name. */

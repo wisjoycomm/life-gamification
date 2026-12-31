@@ -2,7 +2,7 @@ import { drawBeach, drawCliff, drawLake, drawZen, randomOf, stoneColors } from "
 import { boulder, grassySlope, hazeUnder, homestead, inBloom, meadowColor, range, roundHill, slopes, snowCaps, treeline, woodColors } from "./garden-land";
 import { lerpColor } from "./garden-palette";
 import type { CelestialState, GardenBiome } from "./garden-pcg";
-import { choicesOf, type Line } from "./garden-place";
+import { hillPlan, type Line } from "./garden-place";
 import { HERO_X, W, type Garden } from "./garden-scene";
 import type { SkyLight } from "./garden-sky";
 
@@ -26,7 +26,7 @@ function drawMilestones(garden: Garden, yAt: (x: number) => number, light: SkyLi
 
 function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, midHillsG, meadowG, shape, palette: p, cachedMeadow: { farY: fy, midY }, currentHorizonColor: haze } = garden;
-  const { tint } = light, { at, often, pick } = choicesOf(shape.land, 0x45d9f3b), m = shape.mirror;
+  const { tint } = light, { home, house: kind, brook, choices: { at } } = hillPlan(shape.land), m = shape.mirror;
 
   const sun = celestial.x < HERO_X ? -1 : 1, daylit = 0.35 + celestial.daylight * 0.65;
   const farLine: Line = (x) => shape.farHill(x, fy), midLine: Line = (x) => shape.midHill(x, midY);
@@ -39,19 +39,20 @@ function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyL
   treeline(farHillsG, forestRng, { from: -190, to: W + 190, step: 6, size: 9, yAt: (x) => farLine(x) + 4, colors: [ridgeCol, ridgeDark], lit: lerpColor(ridgeCol, haze, 0.6), sun, alpha: 0.86 });
   hazeUnder(farHillsG, farLine, haze, 0.06, 6, 3, 182);
 
-  const homeX = m(at(52, 88, 128)), homeY = farLine(homeX) + (shape.land ? 4 : -1), wall = tint(shape.land ? 0xcdbf9f : p.farTree, 0.85);
-  const kind = pick(3);
+  const homeX = m(home), homeY = farLine(homeX) + (shape.land ? 4 : -1), wall = tint(shape.land ? 0xcdbf9f : p.farTree, 0.85);
   homestead(farHillsG, kind, homeX, homeY, { wall: kind === 2 ? tint(0x9a9a92, 0.88) : wall, roof: lerpColor(shape.land ? tint(0x8a4f3c, 0.85) : wall, 0x3b2f2f, 0.35), lit: tint(0xf4ead2, 0.8), glow: 1 - celestial.daylight });
 
   range(midHillsG, midLine, tint(p.midHill), 1, 0, 240);
   roundHill(midHillsG, midLine, tint(0xd9dc84), tint(p.meadowShadow), daylit);
   grassySlope(midHillsG, forestRng, midLine, tint(0xb9c766), tint(p.meadowShadow));
 
-  if (often(0.45, false)) {
+  if (brook) {
     // A brook winds down the slope and gets wider toward the front.
     const from = m(at(0, 196, 244)), bend = at(0, 14, 30) * shape.side, sky = garden.currentSkyStops[2], left: number[] = [], right: number[] = [];
+    const way = (t: number) => ({ x: from + Math.sin(t * 5.2) * bend * t + shape.side * t * 12, y: midLine(from) + 0.6 + t * (184 - midLine(from)), wide: 0.7 + t * t * 7 });
+    garden.brook = way;
     for (let i = 0; i <= 26; i++) {
-      const t = i / 26, y = midLine(from) + 0.6 + t * (184 - midLine(from)), x = from + Math.sin(t * 5.2) * bend * t + shape.side * t * 12, wide = 0.7 + t * t * 7;
+      const { x, y, wide } = way(i / 26);
       left.push(x - wide, y);
       right.unshift(x + wide, y);
     }
@@ -104,6 +105,8 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
   midHillsG.clear();
   meadowG.clear();
   waterFxG.clear();
+  garden.brook = null;
+  garden.waterfalls = [];
 
   // Three mountain ranges, the farthest almost lost in the sky. One side of each lies in the sun.
   const [farthest, farRange, nearRange] = garden.shape.ranges.map((line): Line => (x) => fy + line(x));

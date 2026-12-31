@@ -16,6 +16,7 @@ const { values } = parseArgs({ options: {
   land: { type: 'string', default: '1' },
   size: { type: 'string', default: '300x380' },
   scale: { type: 'string', default: '1' },
+  weather: { type: 'string', default: 'clear' },
   withered: { type: 'boolean' },
   forest: { type: 'string', default: '0' },
   crop: { type: 'string' },
@@ -32,6 +33,7 @@ for each age. Look at it after a change to how trees, the light or the ground ar
   --land   the number of the land, which decides its mountains, shores and landmarks
   --size   of one picture, 300x380       --scale  pixels for each point, 2 is sharper
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
+  --weather one of clear, wind, mist, rain, storm
   --withered shows the tree after a session that was given up
 Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
@@ -89,16 +91,16 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
     const noon = new Date();
     noon.setHours(Math.floor(row.hour), Math.round((row.hour % 1) * 60), 0, 0);
     await page.clock.setFixedTime(noon);
-    await page.addInitScript(({ row, at, withered, forest, target }) => {
+    await page.addInitScript(({ row, at, withered, forest, target, weather }) => {
       const kinds = ['oak', 'blossom', 'fruit', 'willow', 'pine'];
       localStorage.setItem('lifeos-focus', JSON.stringify({ version: 0, state: {
         duration: 50, activity: 'deep', target: 'INT', awaySince: null, history: [], preferredSpecies: 'auto', justMatured: null,
-        home: 1, bought: [{ biome: row.biome, land: row.land }], kept: [row.biome], spent: 0, place: { biome: row.biome, land: row.land },
+        home: 1, bought: [{ biome: row.biome, land: row.land }], kept: [row.biome], spent: 0, place: { biome: row.biome, land: row.land }, weather,
         session: withered ? null : { status: 'paused', remaining: 50 * 60_000 },
         activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(withered && { withered: true }) },
         forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
-    }, { row, at, withered: Boolean(values.withered), forest: Number(values.forest), target: MINUTES[row.species] });
+    }, { row, at, withered: Boolean(values.withered), forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
     await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });

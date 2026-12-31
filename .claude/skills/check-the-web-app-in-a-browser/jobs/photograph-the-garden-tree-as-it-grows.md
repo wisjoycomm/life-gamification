@@ -15,6 +15,7 @@ Drawing code cannot be checked by a test. This puts pictures of the garden on on
    - The five landscapes by day and night: `--at 1 --biome hills,lake,zen,cliff,beach --hour 10,17.6,21 --size 390x760 --forest 14`
    - Several lands of one landscape: `--at 0.5 --biome lake --land 11,222,3333,44444`
    - Details: `--scale 2 --crop 0,150,420,330`
+   - Weather: `--weather rain` (or `wind`, `mist`, `storm`)
    - A tree that was given up: `--withered`
 4. Stop the app, and run `git checkout -- web/next-env.d.ts` if it changed.
 
