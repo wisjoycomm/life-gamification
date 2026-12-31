@@ -57,12 +57,12 @@ function stonesOf({ shape: { land } }: Garden, plain: readonly (readonly [number
 export function drawGround(garden: Garden, celestial: CelestialState, light: SkyLight, bottomFillColor: number) {
   const { meadowG, backGrassField, backGrassG, foregroundGrassG, frontGrassField, horizonMistG } = garden;
   const p = garden.palette, { shape } = garden;
-  const withered = garden.state.withered;
+  const { wilt } = garden;
   const fy = garden.cachedMeadow.farY;
   const biome = garden.state.biome ?? "hills";
   const { tint, mistCol } = light;
 
-  const groundShade = biome === "beach" ? lerpColor(bottomFillColor, 0x9c8253, 0.22) : withered ? tint(0x6f5f3c, 0.9) : tint(p.meadowShadow, 0.85);
+  const groundShade = biome === "beach" ? lerpColor(bottomFillColor, 0x9c8253, 0.22) : lerpColor(tint(p.meadowShadow, 0.85), tint(0x6f5f3c, 0.9), wilt);
 
   meadowG.rect(-140, 240, W + 280, 440).fill(bottomFillColor);
 
@@ -86,20 +86,19 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   if (biome === "beach") drawSand(garden, light, celestial);
   else {
     // A sunlit clearing under the tree. It has no edge.
-    for (let i = 0; !withered && i < 8; i++) {
+    for (let i = 0; wilt < 1 && i < 8; i++) {
       const part = 1 - i / 8;
-      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(0xe2dc7c, 0.9), alpha: 0.02 + celestial.daylight * 0.035 });
+      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(0xe2dc7c, 0.9), alpha: (0.02 + celestial.daylight * 0.035) * (1 - wilt) });
     }
   }
 
   // Flowers grow in drifts of one color.
   const accentFlower = garden.state.target === "PROF" ? p.blossomProf : p.blossomInt;
   const petals = shape.flowers ? FLOWERS[shape.flowers] : [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
-  const carpet = meadowCarpet(shape.land || garden.state.seed, biome, !withered && garden.state.lush);
+  const carpet = meadowCarpet(shape.land || garden.state.seed, biome, garden.state.lush);
 
-  const toneColors = withered
-    ? [0, 1, 2].map(() => [WITHERED_COLORS.leafDark, WITHERED_COLORS.leaf, WITHERED_COLORS.leaf] as const)
-    : p.blades.map(([base, mid, top]) => [tint(base, 0.85), tint(mid, 0.85), tint(top, 0.85)] as const);
+  const dry = (color: number, dead: number) => lerpColor(tint(color, 0.85), dead, wilt);
+  const toneColors = p.blades.map(([base, mid, top]) => [dry(base, WITHERED_COLORS.leafDark), dry(mid, WITHERED_COLORS.leaf), dry(top, WITHERED_COLORS.leaf)] as const);
   const backClusters: GrassClusterSpec[] = [];
   const frontClusters: GrassClusterSpec[] = [];
 
@@ -135,9 +134,11 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
     }
   }
 
-  if (!withered) {
-    for (const flower of carpet.flowers) {
-      drawWildflower(flower.y < HERO_Y + 3 ? backGrassG : foregroundGrassG, flower, tint(petals[flower.kind], 0.55), tint(0xf2b134, 0.4), toneColors[1][1]);
+  if (wilt < 1) {
+    for (const [i, flower] of carpet.flowers.entries()) {
+      // One flower after the other closes, and comes out again.
+      const from = ((i * 7) % 11) * 0.05, open = 1 - clamp((wilt - from) / 0.45, 0, 1);
+      if (open > 0.05) drawWildflower(flower.y < HERO_Y + 3 ? backGrassG : foregroundGrassG, { ...flower, r: flower.r * open }, tint(petals[flower.kind], 0.55), tint(0xf2b134, 0.4), toneColors[1][1]);
     }
   }
 

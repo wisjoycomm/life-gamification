@@ -52,7 +52,7 @@ function drawOwl(garden: Garden, blink: boolean, flap: number) {
 export function moveOwl(garden: Garden) {
   const { owlG, owlPostG, elapsed } = garden;
   const night = garden.currentCelestial.daylight < 0.35;
-  const visit = garden.state.withered ? null : owlVisit(elapsed, night);
+  const visit = garden.wilt >= 1 ? null : owlVisit(elapsed, night);
   const gone = garden.owlGoneAt !== null ? elapsed - garden.owlGoneAt : null;
   if (!visit || (gone !== null && visit.cycle !== garden.owlGoneCycle)) garden.owlGoneAt = null;
   const flying = garden.owlGoneAt !== null && gone !== null ? gone / FLIGHT : null;
@@ -61,7 +61,7 @@ export function moveOwl(garden: Garden) {
   if (!visit || !owlG.visible) return;
 
   const spot = perch(garden);
-  const fade = Math.min(1, visit.since * 1.2, (visit.stay - visit.since) * 1.2);
+  const fade = Math.min(1, visit.since * 1.2, (visit.stay - visit.since) * 1.2) * (1 - garden.wilt);
   const move = garden.reducedMotion.matches || flying === null ? 0 : flying;
   drawOwl(garden, visit.since % 4.3 < 0.16, move ? Math.sin(elapsed * 22) : 0);
   owlG.position.set(spot.x + move * 70, spot.y - move * move * 90);

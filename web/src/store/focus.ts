@@ -27,7 +27,7 @@ export type ActiveTree = {
   targetMinutes: number;
   /** Oldest first. Trees planted before the app kept this list have none, or only the later sessions. */
   sessions?: TreeSession[];
-  /** The last session was given up. The minutes stay, and the next session brings the tree back. */
+  /** The last session was given up. The minutes stay. The next session brings the tree back little by little (`wiltAt`), and its end clears this. */
   withered?: true;
 };
 
@@ -110,6 +110,17 @@ const statFor = (activity: ActivityId) => activityStat(activity, useStore.getSta
 
 function settle(state: FocusData, outcome: Outcome) {
   return { session: null, awaySince: null, history: [...state.history, outcome] };
+}
+
+/** A tree needs this long to come back, or half of a short session. */
+const reviveMs = 5 * 60_000;
+
+/** How withered the tree is, from 0 to 1. It starts to recover at once and takes longer for the rest. */
+export function wiltAt({ activeTree, duration, session }: Pick<FocusData, "activeTree" | "duration" | "session">, now: number) {
+  if (!activeTree.withered) return 0;
+  if (!session) return 1;
+  const passed = duration * 60_000 - focusRemaining({ duration, session }, now);
+  return 1 - Math.min(1, Math.max(0, passed / Math.min(reviveMs, duration * 30_000))) ** 0.7;
 }
 
 /** A session that was given up costs nothing: the tree keeps its minutes and the next session brings it back. */
@@ -272,7 +283,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
         ...(session?.status === "running" ? { status: "paused", remaining } : { status: "running", endsAt: now + remaining }),
       },
       awaySince: null,
-      ...(session ? {} : { justMatured: null, target: statFor(state.activity), activeTree: { ...state.activeTree, withered: undefined } }),
+      ...(session ? {} : { justMatured: null, target: statFor(state.activity) }),
     });
   },
   observe: (now, away) => {

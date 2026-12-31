@@ -16,7 +16,8 @@ type Props = {
   variantIndex?: number;
   biome: GardenBiome;
   land?: number;
-  withered: boolean;
+  /** How withered the tree is, 0 to 1. */
+  wilt: number;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
@@ -41,7 +42,7 @@ type Props = {
   onLightning?: (far: number) => void;
 };
 
-function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "withered"> & { grown: number }) {
+function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress"> & { withered: boolean; grown: number }) {
   const scale = 0.24 + progress * 0.76;
   return (
     <svg className="focus-art" viewBox="0 0 350 236" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
@@ -73,7 +74,7 @@ export default function GardenStage({
   variantIndex,
   biome,
   land,
-  withered,
+  wilt,
   running,
   hasSession,
   zenMode,
@@ -98,10 +99,10 @@ export default function GardenStage({
   const controllerRef = useRef<GardenController | null>(null);
   const callbacksRef = useRef({ onTouch, onLightning });
   callbacksRef.current = { onTouch, onLightning };
-  const latestRef = useRef({ progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
+  const latestRef = useRef({ progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
 
-  latestRef.current = { progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
+  latestRef.current = { progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -119,7 +120,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
+  }, [progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;
@@ -141,7 +142,7 @@ export default function GardenStage({
     controllerRef.current?.rustle(normX, normY, true);
   }
 
-  if (unavailable) return <FallbackGarden progress={progress} grown={forest.length} withered={withered} />;
+  if (unavailable) return <FallbackGarden progress={progress} grown={forest.length} withered={wilt > 0.5} />;
 
   return (
     <div

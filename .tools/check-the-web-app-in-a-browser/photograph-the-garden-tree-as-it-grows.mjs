@@ -18,6 +18,7 @@ const { values } = parseArgs({ options: {
   scale: { type: 'string', default: '1' },
   weather: { type: 'string', default: 'clear' },
   withered: { type: 'boolean' },
+  wilt: { type: 'string' },
   forest: { type: 'string', default: '0' },
   crop: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
@@ -35,6 +36,7 @@ for each age. Look at it after a change to how trees, the light or the ground ar
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
   --weather one of clear, wind, mist, rain, storm
   --withered shows the tree after a session that was given up
+  --wilt   how withered, from 1 to 0, such as 1,0.75,0.5,0.25,0: the columns are then these, for the first --at
 Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
 }
@@ -81,35 +83,37 @@ async function picture(page) {
 
 const shots = [];
 let errors = 0;
-const jobs = rows.flatMap((row) => list(values.at).map((at, column) => ({ row, at: Number(at), place: rows.indexOf(row) * list(values.at).length + column })));
+const columnsOf = values.wilt ? list(values.wilt).map((wilt) => ({ at: Number(list(values.at)[0]), wilt: Number(wilt) })) : list(values.at).map((at) => ({ at: Number(at), wilt: values.withered ? 1 : 0 }));
+const jobs = rows.flatMap((row) => columnsOf.map((column, i) => ({ row, ...column, place: rows.indexOf(row) * columnsOf.length + i })));
 await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
-    const { row, at, place } = job;
+    const { row, at, wilt, place } = job;
     // A context of its own: pages in one context share the saved tree.
     const context = await browser.newContext({ ...look, storageState }), page = await context.newPage();
     page.on('pageerror', (error) => { errors++; console.log(`${row.species} at ${at}: ${error.message.slice(0, 200)}`); });
     const noon = new Date();
     noon.setHours(Math.floor(row.hour), Math.round((row.hour % 1) * 60), 0, 0);
     await page.clock.setFixedTime(noon);
-    await page.addInitScript(({ row, at, withered, forest, target, weather }) => {
+    await page.addInitScript(({ row, at, wilt, forest, target, weather }) => {
       const kinds = ['oak', 'blossom', 'fruit', 'willow', 'pine'];
       localStorage.setItem('lifeos-focus', JSON.stringify({ version: 0, state: {
         duration: 50, activity: 'deep', target: 'INT', awaySince: null, history: [], preferredSpecies: 'auto', justMatured: null,
         home: 1, bought: [{ biome: row.biome, land: row.land }], kept: [row.biome], spent: 0, place: { biome: row.biome, land: row.land }, weather,
-        session: withered ? null : { status: 'paused', remaining: 50 * 60_000 },
-        activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(withered && { withered: true }) },
+        // A tree comes back in the first five minutes of a session (wiltAt in web/src/store/focus.ts).
+        session: wilt === 1 ? null : { status: 'paused', remaining: 50 * 60_000 - (wilt ? 5 * 60_000 * (1 - wilt) ** (1 / 0.7) : 0) },
+        activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(wilt && { withered: true }) },
         forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
-    }, { row, at, withered: Boolean(values.withered), forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
+    }, { row, at, wilt, forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
     await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
     await page.waitForTimeout(900);
-    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}`, data: (await picture(page)).toString('base64') };
+    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}${values.wilt ? ` wilt ${wilt}` : ''}`, data: (await picture(page)).toString('base64') };
     await context.close();
   }
 }));
-const ages = list(values.at).length, columns = ages > 1 ? ages : Math.min(5, rows.length), wide = crop?.width ?? width;
+const ages = columnsOf.length, columns = ages > 1 ? ages : Math.min(5, rows.length), wide = crop?.width ?? width;
 const sheet = await browser.newPage({ viewport: { width: columns * wide, height: 200 }, deviceScaleFactor: Number(values.scale) });
 await sheet.setContent(`<body style="margin:0;display:grid;grid-template-columns:repeat(${columns},${wide}px)">${shots.map(({ label, data }) =>
   `<figure style="margin:0;position:relative"><img width="${wide}" style="display:block" src="data:image/png;base64,${data}"><figcaption style="position:absolute;left:4px;top:2px;font:10px sans-serif">${label}</figcaption></figure>`).join('')}`);

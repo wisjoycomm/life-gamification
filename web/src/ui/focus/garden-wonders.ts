@@ -12,7 +12,7 @@ type Colors = [color: number, second: number, middle: number];
 /** Some leaves of a grown tree turn yellow, fall and come out again. So do those that were shaken off a tree of any age. */
 function turnLeaves(garden: Garden, timeSec: number, windVal: number) {
   const { art, cachedTree: tree, treeBody, wonderActorsG } = garden;
-  if (garden.state.withered) return;
+  if (garden.wilt >= 1) return;
   const shade = (color: number) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift);
   const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xf0b440), 0.85);
   const seasons = garden.visualM >= 0.995 && tree.species !== "pine";
@@ -38,15 +38,15 @@ function turnLeaves(garden: Garden, timeSec: number, windVal: number) {
 function drawAdornments(garden: Garden, timeSec: number) {
   const { art, cachedTree: tree, knockedAdornments, blossomsG, treeBody, wonderActorsG, visualM: m } = garden;
   const grown = m >= 0.995;
-  if (!garden.refreshAdornments && (garden.state.withered || !grown && knockedAdornments.size === 0)) return;
+  if (!garden.refreshAdornments && (garden.wilt >= 1 || !grown && knockedAdornments.size === 0)) return;
   garden.refreshAdornments = false;
   blossomsG.clear();
-  if (garden.state.withered) return;
+  if (garden.wilt >= 1) return;
 
   const shade = (color: number) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift);
   const bud = shade(0xa6d96a), { scale } = art;
   tree.adornments.forEach((item, i) => {
-    const open = ease(item.appearM, item.appearM + 0.07, m), gone = knockedAdornments.get(i) ?? 0;
+    const lasts = 0.1 + ((i * 7) % 10) * 0.05, open = ease(item.appearM, item.appearM + 0.07, m) * (1 - ease(lasts, lasts + 0.3, garden.wilt)), gone = knockedAdornments.get(i) ?? 0;
     if (open <= 0 || gone >= 4) return;
     const life = grown ? evalAdornmentLifecycle(timeSec, i, tree.seed, item.kind) : undefined;
     if (life && (life.stage === "rest" || life.alpha <= 0.02 || life.scale <= 0.05)) return;
@@ -66,13 +66,13 @@ function drawAdornments(garden: Garden, timeSec: number) {
       wonderActorsG.circle(fallX + Math.sin(i + timeSec * 2) * 2, fallY - old * 11 * scale, 0.85).fill({ color: 0xd9f99d, alpha: (1 - old) * 0.45 });
     }
   });
-  drawOrbs(blossomsG, tree, m, scale, garden.currentBarkShadow, shade, garden.currentNightFactor);
+  drawOrbs(blossomsG, tree, m, scale, garden.currentBarkShadow, shade, garden.currentNightFactor, 1 - garden.wilt);
 }
 
 function drawWonders(garden: Garden, timeSec: number, windVal: number, gustVal: number) {
   const { art: { scale }, cachedTree: tree, wondersGroundG, wondersTrunkG, wondersCrownG, wonderActorsG, treeBody } = garden;
   tree.wonders.forEach((wonder, i) => {
-    const open = ease(wonder.appearM - 0.01, wonder.appearM + 0.12, garden.visualM);
+    const open = ease(wonder.appearM - 0.01, wonder.appearM + 0.12, garden.visualM) * (1 - ease(0.2, 0.8, garden.wilt));
     if (open <= 0) return;
     drawAnimatedTreeWonder(
       { ground: wondersGroundG, trunk: wondersTrunkG, crown: wondersCrownG }[wonder.attach], wonderActorsG,
@@ -112,7 +112,6 @@ export function drawAnimatedWonders(garden: Garden, timeSec: number, windVal: nu
   for (const g of [wondersGroundG, wondersTrunkG, wondersCrownG, wonderActorsG]) g.clear();
   turnLeaves(garden, timeSec, windVal);
   drawAdornments(garden, timeSec);
-  if (garden.state.withered) return;
-  drawWonders(garden, timeSec, windVal, gustVal);
+  if (garden.wilt < 1) drawWonders(garden, timeSec, windVal, gustVal);
   drawFallingBodies(garden);
 }
