@@ -3,7 +3,7 @@
 LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<50ms` UI responsiveness, `60fps` PixiJS visuals, strict Server Authority, and Zero-Knowledge privacy for sensitive personal reflections.
 
 ## Design Reference
-- Visual layout & screen reference: [`design/lifeos-rpg-screens.figcraft`](../design/lifeos-rpg-screens.figcraft) (Simple Warm Paper & Ink default theme, 10 Mobile screens `S1–S10`, 2 Desktop shells `D1–D2`, Octalysis map & system flow).
+- Visual layout & screen reference: [`design/lifeos-rpg-screens.figcraft`](../design/lifeos-rpg-screens.figcraft) (drawn from the running app: the flow of all phone screens with arrows, desktop `D1–D3`, the frozen screens, Octalysis map & system flow).
 
 ## Documentation Map (Read Only What Your Task Needs)
 
@@ -14,8 +14,8 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 | [`architecture.md`](./architecture.md) | Monorepo layout (`web/`, `server/`, `spec/`), `<50ms` Local-First optimistic UI + Go reconciliation, Dual-Engine parity vectors, PixiJS v8 Dual-Layer FX & Living Focus Garden, Roblox-style Game Hub SDK, outside services (Health, Steam & AI) | Full-stack workers, PixiJS, Store, Game Hub |
 | [`security-and-vault.md`](./security-and-vault.md) | Server Authority rules, `HttpOnly` Cookie auth, Rate Limiting, CSP, URL sanitization, Session-locked Personal Vault (`WebAuthn` + `AES-256-GCM` RAM-only key) for `CHA` Friends Diary & `SOUL` Chronicle | Auth, Go API, Personal Vault, Friends, SOUL, Reports |
 | [`data-contracts.md`](./data-contracts.md) | Shared TypeScript interfaces, Go structs, API endpoints (`/api/v1/...`), WebSocket events, Golden Vector JSON schemas | Backend Go, TS Engine, Store, Hub SDK |
-| [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, 6 switchable app skins, 5 customizable Octagon radar skins & geometry presets, typography, languages and how to add a text, synced component specs for `S1–S10`, `D1–D2`, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
-| [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S1–S10` and `D1–D2` | UI / CSS workers |
+| [`ui-design.md`](./ui-design.md) | Warm Paper & Ink CSS tokens, typography, languages and how to add a text, synced component specs for `S1–S10`, desktop, `Settings` & `Dev` tools, 60fps & accessibility rules | UI / PixiJS / Theme workers |
+| [`design-layout/README.md`](./design-layout/README.md) | Extracted FigCraft frame trees & design tokens for `S0–S13` and `D1–D3` | UI / CSS workers |
 | [`self-host-and-monetization.md`](./self-host-and-monetization.md) | Why Go 1.27 over Rust, Dual-DB (`SQLite` Self-Host + `PostgreSQL` Cloud), AGPLv3 Open-Core vs Cloud Subscription boundary, Community PR rules, how to run `web` and `server` yourself (Docker, variables, HTTPS, backup) | Backend, Store/Migrations, DevOps, Maintainers |
 
 ## Target Monorepo Layout
@@ -24,7 +24,7 @@ LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<5
 life-gamification/
 ├── .github/workflows/ci.yml      # Checks on every push: types, tests, Docker start
 ├── .docs/                        # Product, architecture, security, audit & layout specs
-│   └── design-layout/            # Generated FigCraft frame trees (S1–S10, D1–D2)
+│   └── design-layout/            # Generated FigCraft frame trees (S0–S13, D1–D3)
 ├── design/                       # FigCraft UI design screens
 ├── spec/                         # Shared golden test vectors (TS & Go engine parity)
 ├── web/                          # Next.js App Router Client Shell PWA (TypeScript + PixiJS v8)
@@ -37,7 +37,7 @@ life-gamification/
 │       ├── games/                # Native PixiJS game cartridges (e.g., ink-dungeon)
 │       ├── config/themes/        # The one palette of the app and its fonts
 │       ├── config/language.ts    # English or Vietnamese: which one is on, and the switch
-│       └── ui/                   # AppShell, S1–S10, D1–D2, Focus Garden PCG/shaders, tree collection & Dev sandbox
+│       └── ui/                   # AppShell, S1–S10, Focus Garden PCG/shaders, tree collection & Dev sandbox
 ├── server/                       # Go 1.27 API + WebSocket Realtime + Dual DB (SQLite/Postgres)
 │   ├── cmd/server/
 │   ├── internal/

@@ -1,0 +1,39 @@
+# S3f · Tạm dừng
+Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
+
+- frame `S3f · Tạm dừng` @(1080,1214) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 302 flat shapes)
+      - frame `focus-bubble` @(89.2,12) 211.6×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
+        - text `Ra nhánh · Phong đỏ thẫm` @(11,9) 189.6×20 fill #1C1917 "Ra nhánh · Phong đỏ thẫm" Playfair Display Bold 14.97/19.96px center
+        - text `Còn 100p: Sum suê` @(46.4,30.1) 118.8×16.8 fill #57534E "Còn 100p: Sum suê" Inter Medium 11.97/16.76px center
+      - frame `focus-dock` @(8,654) 374×114 fill #FFFFFF/0.8 stroke #E5E0D3 1px r34 clip
+        - frame `Icon` @(42,19) 20×20
+          - vector `path` @(10,10.9) 2.5×6.6 stroke #57534E 1.5px
+          - vector `path` @(3.9,2.3) 12.2×10.7 stroke #57534E 1.5px
+        - text `7` @(67,21.1) 12.9×14.4 fill #57534E "7" Inter Semi Bold 12/14.4px
+        - frame `Icon` @(134,19) 20×20
+          - vector `path` @(2.1,6.8) 15.7×9 stroke #57534E 1.5px
+          - vector `circle` @(12.9,3.4) 3.3×3.3 stroke #57534E 1.5px
+        - frame `Icon` @(220,19) 20×20
+          - vector `circle` @(6.7,6.7) 6.7×6.6 stroke #57534E 1.5px
+          - vector `path` @(2.7,2.5) 14.5×14.5 stroke #57534E 1.5px
+        - frame `Icon` @(306,19) 20×20
+          - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
+        - text `Bỏ cuộc` @(18,71.7) 54.9×16.8 fill #B91C1C "Bỏ cuộc" Inter Semi Bold 11.98/16.77px center
+        - text `49:59` @(125.9,56.5) 122.2×48.1 fill #1C1917 "49:59" Inter Bold 40.07/48.08px center
+        - frame `Tiếp tục` @(317,57) 48×48 fill #1C1917 stroke #1C1917 1px r24
+          - frame `Icon` @(13,13) 22×22
+            - vector `path` @(7.3,5) 9.4×11.8 fill #FFFFFF stroke #FFFFFF 1.65px
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
+    - frame `canvas` @(0,0) 390×844 clip

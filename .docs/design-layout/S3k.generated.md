@@ -1,0 +1,71 @@
+# S3k · Thời tiết và âm thanh
+Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
+
+- frame `S3k · Thời tiết và âm thanh` @(1620,2338) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 297 flat shapes)
+      - frame `Thời tiết và âm thanh` @(8,632) 374×136 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
+        - frame `Icon` @(26,21) 22×22
+          - vector `path` @(4.2,4.1) 13.7×13.8 stroke #57534E 1.65px
+          - vector `path` @(5.5,2.8) 11×16.2 stroke #57534E 1.65px
+        - text `Tự động` @(12.8,46) 48.3×12 fill #57534E "Tự động" Inter Semi Bold 10/12px center
+        - frame `Icon` @(80,21) 22×22
+          - vector `circle` @(7.3,7.3) 7.3×7.3 stroke #57534E 1.65px
+          - vector `path` @(3.3,2.8) 15.6×16.3 stroke #57534E 1.65px
+        - text `Nắng` @(74.1,46) 33.7×12 fill #57534E "Nắng" Inter Semi Bold 10/12px center
+        - frame `Icon` @(134,21) 22×22
+          - vector `path` @(2.8,3.7) 16×15.6 stroke #57534E 1.65px
+        - text `Gió` @(132.9,46) 24.2×12 fill #57534E "Gió" Inter Semi Bold 10/12px center
+        - frame `Icon` @(188,21) 22×22
+          - vector `path` @(3.7,7.3) 14.7×7.3 stroke #57534E 1.65px
+        - text `Sương` @(179.5,46) 38.9×12 fill #57534E "Sương" Inter Semi Bold 10/12px center
+        - frame `button` @(227,13) 52×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(15,8) 22×22
+            - vector `path` @(3.3,3.6) 14.8×9.7 stroke #2D6A4F 1.65px
+            - vector `path` @(7,15.6) 8.1×2.8 stroke #2D6A4F 1.65px
+          - text `Mưa` @(11.3,33) 29.4×12 fill #2D6A4F "Mưa" Inter Semi Bold 10/12px center
+        - frame `Icon` @(296,21) 22×22
+          - vector `path` @(3.3,3.6) 14.8×9.7 stroke #57534E 1.65px
+          - vector `path` @(9.8,11.5) 2.6×7.8 stroke #57534E 1.65px
+        - text `Giông` @(288.7,46) 36.6×12 fill #57534E "Giông" Inter Semi Bold 10/12px center
+        - frame `Âm thanh theo khu vườn` @(11,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(11.1,8) 22×22
+            - vector `path` @(4.2,4.1) 13.7×13.8 stroke #2D6A4F 1.65px
+            - vector `path` @(5.5,2.8) 11×16.2 stroke #2D6A4F 1.65px
+          - text `Tự động` @(-2,33) 48.3×12.1 fill #2D6A4F "Tự động" Inter Semi Bold 10.06/12.08px center
+        - frame `button` @(57.3,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(11.1,8) 22×22
+            - vector `path` @(3.3,3.6) 14.8×9.7 stroke #2D6A4F 1.65px
+            - vector `path` @(7,15.6) 8.1×2.8 stroke #2D6A4F 1.65px
+          - text `Mưa` @(7.4,33) 29.4×12.1 fill #2D6A4F "Mưa" Inter Semi Bold 10.07/12.08px center
+        - frame `Icon` @(114.7,80) 22×22
+          - vector `path` @(2.8,7.3) 16.5×8.3 stroke #57534E 1.65px
+        - text `Suối` @(111,105) 29.3×12.1 fill #57534E "Suối" Inter Semi Bold 10.06/12.08px center
+        - frame `Icon` @(161,80) 22×22
+          - vector `path` @(3.7,4.6) 14.5×13.7 stroke #57534E 1.65px
+        - text `Thác` @(155.9,105) 32.3×12.1 fill #57534E "Thác" Inter Semi Bold 10.07/12.08px center
+        - frame `Icon` @(207.3,80) 22×22
+          - vector `path` @(2.8,7.3) 16.5×11 stroke #57534E 1.65px
+        - text `Sóng` @(201.8,105) 33×12.1 fill #57534E "Sóng" Inter Semi Bold 10.06/12.08px center
+        - frame `button` @(242.4,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(11.1,8) 22×22
+            - vector `path` @(2.8,3.7) 16×15.6 stroke #2D6A4F 1.65px
+          - text `Gió` @(10,33) 24.2×12.1 fill #2D6A4F "Gió" Inter Semi Bold 10.06/12.08px center
+        - frame `Icon` @(299.9,80) 22×22
+          - vector `path` @(5.5,2.8) 10.7×16.3 stroke #57534E 1.65px
+        - text `Sấm` @(296.2,105) 29.3×12.1 fill #57534E "Sấm" Inter Semi Bold 10.06/12.08px center
+        - frame `Icon` @(341,88) 18×18
+          - vector `path` @(3,4.4) 12.2×9.3 stroke #2D6A4F 1.35px
+        - text `×` @(339.9,11.3) 20.1×25.2 fill #57534E "×" Inter Semi Bold 18/25.2px center
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
+    - frame `canvas` @(0,0) 390×844 clip

@@ -1,0 +1,39 @@
+# S3j · Tìm vùng đất mới
+Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
+
+- frame `S3j · Tìm vùng đất mới` @(1080,2338) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 268 flat shapes)
+      - frame `Vùng đất của bạn` @(8,537.2) 374×230.8 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
+        - text `Tìm vùng đất mới` @(11,20) 143.3×21.9 fill #1C1917 "Tìm vùng đất mới" Playfair Display Bold 16.96/21.95px
+        - frame `focus-dew` @(194.6,18.6) 116.4×24.8 fill #E9F5EE r12.4
+          - text `2250 giọt sương` @(10,3.1) 102.4×16.9 fill #2D6A4F "2250 giọt sương" Inter Bold 12.05/16.86px
+        - text `×` @(330.3,17) 21.5×28 fill #1C1917 "×" Inter Semi Bold 20/28px center
+        - text `Bạn đang xem thử Đồi cỏ Sương Sớm.` @(75.2,58.1) 223.6×16.8 fill #57534E "Bạn đang xem thử Đồi cỏ Sương Sớm." Inter Medium 12/16.8px center
+        - frame `Tìm vùng đất mới` @(11,83.8) 352×36 clip
+          - frame `ui-button` @(21.6,0) 62.8×36 fill #E9F5EE stroke #2D6A4F 1px r18
+            - text `Đồi cỏ` @(9,8.7) 44.8×16.8 fill #2D6A4F "Đồi cỏ" Inter Semi Bold 11.96/16.75px center
+          - frame `ui-button` @(90.4,0) 74.1×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Hồ nước` @(9,8.7) 56.1×16.8 fill #57534E "Hồ nước" Inter Semi Bold 12.01/16.82px center
+          - frame `ui-button` @(170.5,0) 81.8×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Vườn Zen` @(9,8.7) 63.8×16.8 fill #57534E "Vườn Zen" Inter Semi Bold 11.97/16.76px center
+          - frame `ui-button` @(258.3,0) 72×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Bãi biển` @(9,8.7) 54×16.8 fill #57534E "Bãi biển" Inter Semi Bold 12.01/16.81px center
+        - frame `ui-button` @(11,127.8) 172×40 fill #FFFFFF stroke #E5DFD3 1px r20
+          - text `Quay lại` @(58.7,10.7) 54.6×16.8 fill #1C1917 "Quay lại" Inter Semi Bold 12/16.8px center
+        - frame `ui-button` @(191,127.8) 172×40 fill #FFFFFF stroke #E5DFD3 1px r20
+          - text `Xem chỗ khác` @(41,10.7) 90×16.8 fill #1C1917 "Xem chỗ khác" Inter Semi Bold 12/16.8px center
+        - frame `ui-button` @(11,175.8) 352×44 fill #1C1917 stroke #1C1917 1px r22
+          - text `Nhận nơi này · 200 giọt` @(88.3,11.5) 175.5×21 fill #FFFFFF "Nhận nơi này · 200 giọt" Inter Semi Bold 15/21px center
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
+    - frame `canvas` @(0,0) 390×844 clip
