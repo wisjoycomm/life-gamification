@@ -19,7 +19,7 @@
 .focus-crown { fill: var(--accent-sage); stroke: var(--ink-primary); }
 .focus-wilt { fill: var(--accent-ochre); opacity: 0.65; }
 
-.focus-dock, .focus-bubble, .focus-toast span {
+.focus-dock, .focus-bubble {
   border: 1px solid color-mix(in srgb, var(--border-hairline) 70%, transparent);
   background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   backdrop-filter: blur(10px);
@@ -44,8 +44,6 @@
   text-align: center;
   pointer-events: none;
 }
-.focus-toast:empty { display: none; }
-.focus-toast span { display: inline-block; max-width: 340px; padding: 8px 14px; border-radius: 18px; font-weight: 600; animation: focus-fade 12s ease forwards; }
 .focus-bubble { display: grid; justify-items: center; gap: 2px; max-width: 290px; padding: 8px 14px; border-radius: 18px; color: var(--ink-secondary); font-size: 12px; }
 .focus-bubble strong { color: var(--ink-primary); font: 700 15px/20px var(--font-display); }
 .focus-bubble[data-fades] { animation: focus-fade 7s ease forwards; }
@@ -237,6 +235,6 @@
 .focus-mute[aria-pressed="true"] { color: var(--accent-sage); }
 .focus-mute .focus-icon { inline-size: 18px; block-size: 18px; }
 @media (prefers-reduced-motion: reduce) {
-  .focus-toast span, .focus-bubble[data-fades] { animation: none; }
+  .focus-bubble[data-fades] { animation: none; }
   .focus-wheel span { transition: none; }
 }
