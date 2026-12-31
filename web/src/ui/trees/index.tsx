@@ -28,6 +28,7 @@ const text = {
     none: "No tree of yours is like this yet.", longAgo: "Your first days",
     albumHint: "Tap any of them to see it at every age, and mix species, colors, forms and wonders.",
     sections: { forms: "Rare forms", wonders: "Wonders" }, times: (count: number) => `\u00d7${count}`, missing: "Not grown yet",
+    dead: "Dead trees", survived: (grown: number, dead: number) => `${grown} of ${grown + dead} trees grew up`, diedAt: (minutes: number, date: string) => `${minutes}m \u00b7 died ${date}`,
   },
   vi: {
     title: "Bộ sưu tập", subtitle: "Cây của bạn và mọi loại cây.", back: "Khu vườn", parts: "Các phần của bộ sưu tập",
@@ -39,6 +40,7 @@ const text = {
     none: "Bạn chưa có cây nào như vậy.", longAgo: "Những ngày đầu",
     albumHint: "Chạm vào một cây để xem cây ở mọi tuổi, rồi tự phối loài, màu, dáng và điều kỳ diệu.",
     sections: { forms: "Dáng hiếm", wonders: "Điều kỳ diệu" }, times: (count: number) => `\u00d7${count}`, missing: "Chưa trồng được",
+    dead: "Cây đã chết", survived: (grown: number, dead: number) => `${grown}/${grown + dead} cây lớn tới nơi`, diedAt: (minutes: number, date: string) => `${minutes} phút \u00b7 chết ${date}`,
   },
 };
 
@@ -118,8 +120,35 @@ function MyTrees({ trees, onAlbum }: { trees: ReturnType<typeof describeForest>;
         </div>
       )}
       {trees.length > 0 && shown.length === 0 && <p className="tree-empty">{t.none}</p>}
+      {filter === "all" && <DeadTrees grown={trees.length} />}
       {at >= 0 && <GrownTreeDialog trees={shown} at={at} onMove={setOpen} onClose={() => setOpen(undefined)} />}
     </>
+  );
+}
+
+/** Trees that withered too often, or were left for another one. They stay as they were. */
+function DeadTrees({ grown }: { grown: number }) {
+  const lang = useLang(), t = text[lang];
+  const dead = useFocusStore((state) => state.dead);
+  if (dead.length === 0) return null;
+  return (
+    <section className="tree-section" aria-labelledby="dead-trees">
+      <h2 id="dead-trees">{t.dead} <span className="paper-meta">{dead.length} &middot; {t.survived(grown, dead.length)}</span></h2>
+      <ul className="tree-grid">
+        {dead.toReversed().map((tree) => {
+          const progress = tree.grownMinutes / tree.targetMinutes;
+          const name = progress < COLOR_SHOWS ? TREE_SPECIES.find(({ id }) => id === tree.species)!.label : describeTree(tree).name;
+          return (
+            <li key={`${tree.completedAt}-${tree.seed}`}>
+              <div className="tree-tile tree-tile-dead">
+                <TreePicture shot={{ seed: tree.seed, species: tree.species, variantIndex: tree.variantIndex, progress: Math.max(0.06, progress), withered: true }} />
+                <TileText name={name[lang]} note={t.diedAt(Math.round(tree.grownMinutes), new Date(tree.completedAt).toLocaleString(lang, { day: "numeric", month: "short" }))} />
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 

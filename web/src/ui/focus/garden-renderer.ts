@@ -334,7 +334,8 @@ function stepAnimation(garden: Garden, dt: number) {
   const change = garden.state.wilt - garden.wilt, most = dt * (garden.reducedMotion.matches ? 1 : 0.13);
   garden.wilt = Math.abs(change) < 0.002 ? garden.state.wilt : garden.wilt + clamp(change * dt * 2.5, -most, most);
   // While all leaves are down nobody sees this change.
-  garden.fresh = garden.wilt >= 1 ? Number(garden.state.wilt < 1) : clamp(garden.fresh + (garden.state.wilt < 1 ? dt : -dt) / 1.5, 0, 1);
+  if (change !== 0) garden.reviving = change < 0;
+  garden.fresh = garden.wilt >= 1 ? Number(garden.reviving) : clamp(garden.fresh + (garden.reviving ? dt : -dt) / 1.5, 0, 1);
   shedLeaves(garden, dt);
   // The camera follows a little later.
   const behind = garden.visualM - garden.cameraM;

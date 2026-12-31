@@ -146,7 +146,7 @@ function isVault(v: unknown) {
 
 function isTree(v: unknown) {
   return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
-    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes)
+    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes) && optional(v.withers, isCount)
     && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note)));
 }
 
@@ -159,14 +159,15 @@ function isFocusText(text: unknown) {
   try {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
-    const { duration, target, activity, session, history, forest, activeTree, justMatured, home, bought, kept, spent, place } = saved.state;
+    const { duration, target, activity, session, history, forest, activeTree, justMatured, dead, justDied, home, bought, kept, spent, place } = saved.state;
     return focusDurations.includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
-      && (session === null || isObject(session) && optional(session.id, isEventId) && (session.status === "ready"
+      && (session === null || isObject(session) && optional(session.id, isEventId) && optional(session.held, isNumber)
+        && optional(session.dry, (dry) => isObject(dry) && isNumber(dry.wilt) && isNumber(dry.remaining)) && (session.status === "ready"
         || session.status === "running" && isNumber(session.endsAt)
-        || session.status === "paused" && isNumber(session.remaining)))
+        || session.status === "paused" && isNumber(session.remaining) && optional(session.pausedAt, isNumber)))
       && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
       && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree)
-      && optional(justMatured, (tree) => tree === null || isTree(tree))
+      && [justMatured, justDied].every((last) => optional(last, (tree) => tree === null || isTree(tree))) && optional(dead, (trees) => listOf(trees, isTree))
       && [home, spent].every((count) => optional(count, isCount)) && optional(bought, (places) => listOf(places, isPlace))
       && optional(kept, (kinds) => listOf(kinds, isBiome)) && optional(place, (now) => now === null || isPlace(now));
   } catch { return false; }

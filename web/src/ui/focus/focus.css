@@ -8,9 +8,9 @@
   background: var(--bg-garden);
   font: 500 13px/1.4 var(--font-body);
 }
-.focus-garden[data-session="running"] { block-size: 100dvh; }
+.focus-garden:is([data-session="running"], [data-session="paused"]) { block-size: 100dvh; }
 /* The tab bar is gone then, and with it the space above the edge of the phone. */
-.focus-garden[data-session="running"] .focus-dock { inset-block-end: calc(8px + env(safe-area-inset-bottom)); }
+.focus-garden:is([data-session="running"], [data-session="paused"]) .focus-dock { inset-block-end: calc(8px + env(safe-area-inset-bottom)); }
 .focus-stage { position: absolute; inset: 0; }
 .focus-art { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; cursor: pointer; }
 .focus-art canvas { display: block; inline-size: 100%; block-size: 100%; }
@@ -164,6 +164,15 @@
 .focus-run { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .focus-run-end { display: flex; justify-self: end; align-items: center; gap: 6px; }
 .focus-pause.ui-button { inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%; }
+.focus-pause.ui-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
+/* A pause: go on with this tree, or leave it for another one. */
+.focus-choice { display: flex; grid-column: 1 / -1; gap: 8px; margin-block-start: 6px; }
+.focus-choice .ui-button { flex: 1 1 0; min-inline-size: 0; min-block-size: 48px; border-radius: 999px; }
+.focus-replant.ui-button { border-color: var(--border-hairline); background: var(--bg-card); color: var(--ink-primary); }
+.focus-replant.ui-button[data-sure] { border-color: var(--accent-brick); color: var(--accent-brick); }
+.focus-resume.ui-button { gap: 6px; }
+.focus-resume .focus-icon { inline-size: 18px; block-size: 18px; }
+.focus-left { min-inline-size: 3ch; font-variant-numeric: tabular-nums; text-align: start; }
 .focus-run .focus-abandon.ui-button { justify-self: start; inline-size: auto; min-block-size: 48px; }
 .focus-mutation-pill {
   display: inline-flex;
