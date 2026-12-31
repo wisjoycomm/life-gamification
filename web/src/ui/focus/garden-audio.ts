@@ -1,5 +1,5 @@
 import { renderSound, SOUND_RATE, type LoopId, type SoundJob, type Stereo } from "./sound-render";
-import type { SoundId, SoundLevels } from "./weather";
+import type { SoundLevels } from "./weather";
 
 export type GardenAudio = {
   /** What is to be heard, from now on. `flashes`: the garden shows the lightning and calls `thunder` itself. */

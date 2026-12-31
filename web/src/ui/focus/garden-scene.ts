@@ -1,8 +1,7 @@
 import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { StatKey } from "../../core-engine";
-import type { Lang } from "../../core-engine/text";
 import { clamp, PALETTE } from "./garden-palette";
-import { computeCelestial, generateMeadowLayout, generateProceduralTree, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "./garden-pcg";
+import { computeCelestial, generateMeadowLayout, generateProceduralTree, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import { landShape } from "./garden-place";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
@@ -19,13 +18,11 @@ import type { FallingBody } from "./wonder-loops";
 export type ForestTree = { seed: number; species: TreeSpecies; variantIndex?: number };
 
 export type GardenState = {
-  lang: Lang;
   progress: number;
   /** The grown trees, the oldest first. */
   forest: readonly ForestTree[];
   seed: number;
   species: TreeSpecies;
-  preferredSpecies?: TreeSpecies | "auto";
   /** The tree already lives from sessions of its own, so another seed is for the tree after it. */
   rooted?: boolean;
   variantIndex?: number;
@@ -36,9 +33,7 @@ export type GardenState = {
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
-  /** Something else is on the garden, so its own buttons are away. */
-  covered?: boolean;
-  /** The garden is the whole screen, with its buttons on it and room below for the controls. */
+  /** The garden is the whole screen, with room below for the controls. */
   fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
@@ -58,10 +53,6 @@ export type GardenState = {
 
 export type GardenSceneCallbacks = {
   onUnavailable?: () => void;
-  onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
-  /** The button with the picture of the landscape. */
-  onOpenPlaces?: () => void;
-  onPopupChange?: (open: boolean) => void;
   /** `far` from 0, right here, to 1, behind the hills. The thunder follows. */
   onLightning?: (far: number) => void;
 };
@@ -83,11 +74,10 @@ type LeafParticle = { g: Graphics; x: number; y: number; vx: number; vy: number;
 
 type Bird = { g: Graphics; x: number; y: number; speed: number; phase: number; scale: number };
 
-export type HitRect = { x: number; y: number; w: number; h: number };
 
 type Pixi = Pick<
   typeof import("pixi.js"),
-  "Container" | "Filter" | "Geometry" | "Graphics" | "Mesh" | "Rectangle" | "Shader" | "Sprite" | "Text" | "Texture" | "TilingSprite" | "defaultFilterVert"
+  "Container" | "Filter" | "Geometry" | "Graphics" | "Mesh" | "Rectangle" | "Shader" | "Sprite" | "Texture" | "TilingSprite" | "defaultFilterVert"
 >;
 
 export function currentHour(state: GardenState): number {
@@ -186,22 +176,15 @@ export function startingValues(state: GardenState) {
     /** Whether the flowers and fruit must be drawn again. On a grown tree they are in every frame. */
     refreshAdornments: false,
 
-    // The size on the page, and the buttons and the popup on it.
+    // The size on the page.
     viewW: W,
     viewH: H,
-    activePopup: "none" as "none" | "seed",
-    hoveredTarget: null as TreeSpecies | "auto" | "trigger-seed" | "trigger-biome" | "close" | null,
-    triggerSeedRect: null as HitRect | null,
-    triggerBiomeRect: null as HitRect | null,
-    popupRect: null as HitRect | null,
-    closeRect: null as HitRect | null,
-    slotRects: [] as ({ id: TreeSpecies | "auto" } & HitRect)[],
   };
 }
 
 /** Every layer of the picture, in the order in which they lie on each other. The names that end in G are drawings. */
 export function buildLayers(
-  { Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert }: Pixi,
+  { Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Texture, TilingSprite, defaultFilterVert }: Pixi,
   stage: Container,
   state: GardenState,
   resolution: number,
@@ -214,7 +197,6 @@ export function buildLayers(
   const treeLighting: TreeLightingHandle | null = createTreeLightingFilter({ Filter, defaultFilterVert }, resolution);
 
   // The words in the picture use the same letters as the buttons around it.
-  const fontFamily = typeof document === "undefined" ? "sans-serif" : getComputedStyle(document.body).fontFamily;
 
   const skyLayer = new Container();
   const skyBg = new Graphics();
@@ -355,57 +337,6 @@ export function buildLayers(
   veil.alpha = 0;
   stage.addChild(veil);
 
-  const seedTrayLayer = new Container();
-  const trayBgG = new Graphics();
-  const popupHeaderText = new Text({
-    style: {
-      fontFamily,
-      fontSize: 12,
-      fontWeight: "700",
-      fill: 0x1c1917,
-    },
-  });
-  const closeText = new Text({
-    text: "\u00d7",
-    style: {
-      fontFamily,
-      fontSize: 14,
-      fontWeight: "700",
-      fill: 0x57534e,
-    },
-  });
-  const seedNoteText = new Text({
-    style: {
-      fontFamily,
-      fontSize: 10,
-      lineHeight: 13,
-      fill: 0x57534e,
-      align: "center",
-      wordWrap: true,
-    },
-  });
-  const seedSlotTexts = ["auto", ...TREE_SPECIES].map(() => ({
-    title: new Text({
-      style: {
-        fontFamily,
-        fontSize: 10.5,
-        fontWeight: "700",
-        fill: 0x1c1917,
-      },
-    }),
-    sub: new Text({
-      style: {
-        fontFamily,
-        fontSize: 8.5,
-        fontWeight: "600",
-        fill: 0x57534e,
-      },
-    }),
-  }));
-  seedTrayLayer.addChild(trayBgG, popupHeaderText, closeText, seedNoteText);
-  for (const st of seedSlotTexts) seedTrayLayer.addChild(st.title, st.sub);
-  stage.addChild(seedTrayLayer);
-
   const birds: Bird[] = [
     { g: new Graphics(), x: 64, y: 54, speed: 12, phase: 0.4, scale: 0.85 },
     { g: new Graphics(), x: 245, y: 74, speed: 9.5, phase: 2.1, scale: 0.68 },
@@ -451,7 +382,7 @@ export function buildLayers(
     rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
     boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
-    seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, birds, motes, leaves,
+    birds, motes, leaves,
   };
 }
 

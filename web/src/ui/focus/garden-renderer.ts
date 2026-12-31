@@ -1,4 +1,3 @@
-import type { Sprite } from "pixi.js";
 import { growForest, placeForest } from "./garden-forest";
 import { drawGround } from "./garden-ground";
 import { placeCamera } from "./garden-camera";
@@ -33,7 +32,6 @@ import {
 import { moveOwl, tapOwl } from "./garden-owl";
 import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky, moveSky } from "./garden-sky";
-import { closeTray, drawSeedTray, hoverTray, tapTray } from "./garden-tray";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
 import { moveRunningWater, moveWeather } from "./garden-weather";
 import { drawAnimatedWonders } from "./garden-wonders";
@@ -45,8 +43,6 @@ export type GardenController = {
   /** A session is done: the garden glows for a moment. */
   bloom: () => void;
   tap: (localX: number, localY: number) => boolean;
-  hover: (localX: number, localY: number) => boolean;
-  closePopup: () => boolean;
   destroy: () => void;
 };
 
@@ -62,6 +58,8 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
 
   return {
     update(next) {
+      // Another seed goes into the ground.
+      if (!next.rooted && next.seed !== live.state.seed) live.seedBurst = 1;
       live.state = { ...next };
       live.targetM = targetMaturity(live.state);
       live.sampledHour = currentHour(live.state);
@@ -77,9 +75,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       live.bloom = 1;
       live.gust = Math.min(1.35, live.gust + 0.85);
     },
-    tap: (localX, localY) => (garden ? tapTray(garden, localX, localY) || tapOwl(garden, localX, localY) : false),
-    hover: (localX, localY) => (garden ? hoverTray(garden, localX, localY) : false),
-    closePopup: () => (garden ? closeTray(garden) : false),
+    tap: (localX, localY) => (garden ? tapOwl(garden, localX, localY) : false),
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -89,7 +85,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
   };
 
   async function init() {
-    const { Application, Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert } = await import("pixi.js");
+    const { Application, Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Texture, TilingSprite, defaultFilterVert } = await import("pixi.js");
     await import("pixi.js/unsafe-eval");
     if (disposed) return;
 
@@ -121,7 +117,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     // The same object as `live`, now with the layers.
     const mounted: Garden = Object.assign(
       live,
-      buildLayers({ Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert }, app.stage, live.state, resolution),
+      buildLayers({ Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Texture, TilingSprite, defaultFilterVert }, app.stage, live.state, resolution),
       {
         app,
         host,
@@ -200,7 +196,6 @@ function fitScene(garden: Garden) {
   garden.viewH = h;
   garden.app.renderer.resize(w, h, resolution);
   placeCamera(garden);
-  drawSeedTray(garden);
 }
 
 /** A new tree, meadow and clouds, but only when the seed or the species is another one. */
@@ -265,7 +260,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastPlaceKey = placeKey;
     garden.shape = landShape(land);
   }
-  const stateKey = `${garden.state.lang}|${placeKey}|${Boolean(garden.state.covered)}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${garden.state.preferredSpecies ?? "auto"}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWeather !== garden.state.weather) {
@@ -286,7 +281,6 @@ function syncStaticAndState(garden: Garden) {
     drawGhostPreview(garden);
     drawParticlesStyle(garden);
     drawReactionStyle(garden);
-    drawSeedTray(garden);
     garden.lastDrawnStateKey = stateKey;
     garden.lastDrawnM = -1;
   }
