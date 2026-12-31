@@ -81,11 +81,9 @@
 .focus-run .focus-tool { flex: none; inline-size: 40px; }
 .focus-tools > [aria-pressed="true"] { color: var(--accent-sage); }
 .focus-tools > :hover, .focus-tool:hover { background: var(--bg-well); }
-.focus-tools > :focus-visible, .focus-tool:focus-visible, .focus-mute:focus-visible, .focus-news > :focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -1px; }
+.focus-tools > :focus-visible, .focus-tool:focus-visible, .focus-mute:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -1px; }
 .focus-tools .focus-icon, .focus-tool .focus-icon { inline-size: 20px; block-size: 20px; }
 .focus-live::before { margin-inline-end: 0; }
-.focus-news { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
-.focus-news > * { min-block-size: 40px; padding: 11px 16px; border: 1px solid var(--accent-sage-border); border-radius: 999px; background: var(--accent-sage-bg); color: var(--accent-sage); font: 600 12px/16px var(--font-body); cursor: pointer; }
 .focus-targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .focus-targets .ui-button {
   min-block-size: 36px;
@@ -121,6 +119,8 @@
 .focus-kind.ui-button { position: relative; flex: none; inline-size: 48px; min-block-size: 48px; padding: 0; border-color: var(--border-hairline); border-radius: 50%; background: var(--bg-card); color: var(--ink-primary); }
 .focus-kind.ui-button[aria-expanded="true"] { background: var(--accent-sage-bg); border-color: var(--accent-sage); color: var(--accent-sage); }
 .focus-tools [data-news]::after { left: calc(50% + 6px); position: absolute; inset-block-start: 6px; inline-size: 10px; block-size: 10px; border: 2px solid var(--bg-card); border-radius: 50%; background: var(--accent-ochre); content: ""; }
+/* Its number stands to the right of the picture. */
+.focus-tools a[data-news]::after { left: calc(50% - 4px); }
 .focus-icon { inline-size: 22px; block-size: 22px; }
 .focus-targets .focus-icon { inline-size: 18px; block-size: 18px; }
 .focus-targets .ui-button:has(.focus-icon) { gap: 6px; }

@@ -66,7 +66,7 @@ const text = {
     abandoned: "Tree withered.",
     seedGrows: "Mystery Seed",
     ready: "Time is up. Complete the session.",
-    grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`, seeIt: "See the tree", newPlace: "New place", timeUp: "Time is up", gained: (minutes: number) => `+${minutes}m`,
+    grown: (tree: string, minutes: number) => `${tree} reached 100% (${minutes}m) and joined your forest!`, newPlace: "New place", timeUp: "Time is up", gained: (minutes: number) => `+${minutes}m`,
     added: (minutes: number, tree: string, grown: number, target: number) => `+${minutes}m added to ${tree} (${grown}/${target}m).`,
   },
   vi: {
@@ -91,7 +91,7 @@ const text = {
     abandoned: "Cây đã héo.",
     seedGrows: "Hạt bí ẩn",
     ready: "Hết giờ. Bấm hoàn thành phiên.",
-    grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`, seeIt: "Xem cây", newPlace: "Đất mới", timeUp: "Hết giờ", gained: (minutes: number) => `+${minutes}p`,
+    grown: (tree: string, minutes: number) => `${tree} đã lớn 100% (${minutes} phút) và vào khu rừng của bạn!`, newPlace: "Đất mới", timeUp: "Hết giờ", gained: (minutes: number) => `+${minutes}p`,
     added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
   },
 };
@@ -137,7 +137,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     observe,
     abandon,
     complete,
-    visit,
     sound,
     mix,
     setAir,
@@ -155,6 +154,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const [touches, setTouches] = useState(0);
   /** The panel that lies over the dock. */
   const [panel, setPanel] = useState<"seeds" | "places" | "air" | null>(null);
+  /** How many trees there were when the player last looked at the places. */
+  const [placesSeenAt, setPlacesSeenAt] = useState(-1);
   const openedFrom = useRef<typeof panel>(null);
   useEffect(() => {
     // Whoever uses the keyboard goes on from the button that opened the panel.
@@ -247,7 +248,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const grownDone = Boolean(justMatured && !session);
   const shownTree = grownDone && justMatured ? justMatured : activeTree;
   /** The kind of place that the newest tree has opened. */
-  const opened = grownDone ? PLACE_KINDS.find(({ id }) => TREES_TO_OPEN[id] === forest.length && !focus.kept.includes(id)) : undefined;
+  const opened = grownDone && placesSeenAt !== forest.length ? PLACE_KINDS.find(({ id }) => TREES_TO_OPEN[id] === forest.length && !focus.kept.includes(id)) : undefined;
   // The tree that has just grown up stands in front until the next session starts.
   const soul = useVaultDocument("soul_chronicle", NO_GOALS).data;
   const goalsDone = [...(soul?.goals ?? []).map((goal) => goal.progress >= 100), ...(soul?.dreams ?? []).map((dream) => Boolean(dream.memory))];
@@ -308,6 +309,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   const giveUp = <Button className="focus-abandon" title={t.abandonHint} onClick={() => { abandon(Date.now()); setNote(""); }}>{t.abandon}</Button>;
 
+  const placesLabel = opened ? `${t.places}. ${t.newPlace}: ${placeName(firstPlace(focus.home, opened.id))[lang]}` : t.places;
   const airButton = (
     <button type="button" className="focus-tool" data-opens="air" aria-expanded={false} aria-label={t.air(weatherName)} title={t.air(weatherName)} onClick={() => setPanel("air")}>
       <DockIcon name={weather} />
@@ -373,33 +375,17 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
           </div>
 
           <div className="focus-dock">
-            {(grownDone || opened) && (
-              <div className="focus-news">
-                {grownDone && <a href="#trees">{t.seeIt} &rarr;</a>}
-                {opened && <button type="button" aria-label={`${t.newPlace}: ${placeName(firstPlace(focus.home, opened.id))[lang]}`} onClick={() => visit(firstPlace(focus.home, opened.id))}>{t.newPlace} &rarr;</button>}
-              </div>
-            )}
-            {buddies.length > 0 && (
-              <ul className="focus-buddies" aria-label={t.buddies}>
-                {buddies.map((buddy) => (
-                  <li key={buddy.id}>
-                    <span>{buddy.name} &middot; {t.minutes(buddy.minutes)}</span>
-                    <button type="button" onClick={() => cheer(buddy)}>{t.cheer}<span className="sr-only"> {buddy.name}</span></button>
-                  </li>
-                ))}
-              </ul>
-            )}
             {/* Another screen counts as being away, and that withers the tree. So a running session has only its own line. */}
             {!running && (
               <div className="focus-tools" role="group" aria-label={t.garden}>
-                <a href="#trees" aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
+                <a href="#trees" data-news={grownDone || undefined} aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
                 {online > 0 && <a className="focus-live" href="#friends" aria-label={t.live(online)} title={t.live(online)}>{online}</a>}
                 {!session && (
                   <button type="button" data-opens="seeds" data-news={(seeds > 0 && !seedGrows) || undefined} aria-expanded={false} aria-label={t.seeds} title={t.seeds} onClick={() => setPanel("seeds")}>
                     <DockIcon name="seed" />
                   </button>
                 )}
-                <button type="button" data-opens="places" aria-expanded={false} aria-label={t.places} title={t.places} onClick={() => setPanel("places")}><DockIcon name="place" /></button>
+                <button type="button" data-opens="places" data-news={Boolean(opened) || undefined} aria-expanded={false} aria-label={placesLabel} title={placesLabel} onClick={() => { setPlacesSeenAt(forest.length); setPanel("places"); }}><DockIcon name="place" /></button>
                 {airButton}
                 <button type="button" aria-pressed={sound} aria-label={t.sound} title={t.sound} onClick={() => setAir({ sound: !sound })}><DockIcon name={sound ? "loud" : "quiet"} /></button>
               </div>
