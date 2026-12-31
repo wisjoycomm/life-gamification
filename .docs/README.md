@@ -3,7 +3,7 @@
 LifeOS RPG is a **Local-First Real-Life RPG & Habit Tracking PWA** built for `<50ms` UI responsiveness, `60fps` PixiJS visuals, strict Server Authority, and Zero-Knowledge privacy for sensitive personal reflections.
 
 ## Design Reference
-- Visual layout & screen reference: [`design/lifeos-rpg-screens.figcraft`](../design/lifeos-rpg-screens.figcraft) (drawn from the running app: the flow of all phone screens with arrows, desktop `D1–D3`, the frozen screens, Octalysis map & system flow).
+- Visual layout & screen reference: [`design/lifeos-rpg-screens.figcraft`](../design/lifeos-rpg-screens.figcraft) (drawn from the running app: the states and every case of a Focus session, the flow of all phone screens with arrows, desktop `D1–D3`, the frozen screens, Octalysis map & system flow).
 
 ## Documentation Map (Read Only What Your Task Needs)
 

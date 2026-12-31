@@ -5,7 +5,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 282 flat shapes)
+        - (a painted picture: 264 flat shapes)
       - frame `Thời tiết và âm thanh` @(8,632) 374×136 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
         - frame `Icon` @(26,21) 22×22
           - vector `path` @(4.2,4.1) 13.7×13.8 stroke #57534E 1.65px
