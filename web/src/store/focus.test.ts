@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
 import { isMysterySeed } from "../ui/focus/garden-pcg";
-import { focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
+import { focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, nearestChoice, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
 
@@ -376,4 +376,8 @@ test("a tree that withers too often dies, stays in the collection and costs WIS 
   expect(store.getState().justDied).toBeNull();
   // A garden saved before trees could die has none, and one that had withered then has done so once.
   expect(mergeFocusData({}, { ...store.getState(), dead: [] }).dead).toEqual([]);
+});
+
+test("a length that is no longer offered moves to the closest one", () => {
+  expect([10, 20, 25, 35, 50, 55, 70, 80, 90].map(nearestChoice)).toEqual([15, 15, 30, 30, 45, 60, 60, 90, 90]);
 });

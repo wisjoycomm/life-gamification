@@ -5,7 +5,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 316 flat shapes)
+        - (a painted picture: 317 flat shapes)
       - frame `focus-bubble` @(85.8,12) 218.5×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Trưởng thành · Chanh vàng` @(11,9) 196.5×20.1 fill #1C1917 "Trưởng thành · Chanh vàng" Playfair Display Bold 15.04/20.05px center
         - text `Tiếp theo: Cây liễu` @(51.8,30.1) 114.8×16.8 fill #57534E "Tiếp theo: Cây liễu" Inter Medium 11.98/16.77px center
@@ -33,10 +33,9 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
             - vector `circle` @(3.2,3.2) 15.6×15.6 stroke #1C1917 1.65px
             - vector `circle` @(7.3,7.3) 7.3×7.3 stroke #1C1917 1.65px
         - frame `Thời lượng phiên` @(65,57) 188×52 r16 clip
-          - text `40` @(-17,0) 30×40 fill #57534E "40" Inter Semi Bold 17/40px center
-          - text `45` @(31,0) 30×40 fill #57534E "45" Inter Semi Bold 17/40px center
-          - text `50` @(73,-14.3) 42.1×62 fill #1C1917 "50" Inter Bold 26.35/62px center
-          - text `55` @(127,0) 30×40 fill #57534E "55" Inter Semi Bold 17/40px center
+          - text `15` @(31,0) 30×40 fill #57534E "15" Inter Semi Bold 17/40px center
+          - text `30` @(73,-14.3) 42.1×62 fill #1C1917 "30" Inter Bold 26.35/62px center
+          - text `45` @(127,0) 30×40 fill #57534E "45" Inter Semi Bold 17/40px center
           - text `60` @(175,0) 30×40 fill #57534E "60" Inter Semi Bold 17/40px center
         - text `phút` @(143.1,95) 31.8×12 fill #57534E "phút" Inter Medium 11/12px center
     - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878

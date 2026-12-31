@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusDurations, focusNoteLimit, focusRemaining, isRooted, deathCostsWis, holdLeft, holdLimitMs, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
+import { focusChoices, focusNoteLimit, focusRemaining, isRooted, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
@@ -173,6 +173,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     if (!panel && openedFrom.current) document.querySelector<HTMLElement>(`[data-opens="${openedFrom.current}"]`)?.focus({ preventScroll: true });
     openedFrom.current = panel;
   }, [panel]);
+  useEffect(() => {
+    // An older version offered other lengths. A session that runs with one keeps it to its end.
+    if (loaded && !session && !focusChoices.includes(duration)) select({ duration: nearestChoice(duration) });
+  }, [loaded, session, duration, select]);
   const [shakeNonce, setShakeNonce] = useState(0);
   const [bloomNonce, setBloomNonce] = useState(0);
   const audioRef = useRef<GardenAudio | null>(null);
@@ -474,7 +478,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                     <DockIcon name={activity} />
                   </Button>
                   <TimeWheel
-                    values={focusDurations} value={duration} label={t.duration} unit={t.unit} valueText={t.minutes(duration)}
+                    values={focusChoices} value={duration} label={t.duration} unit={t.unit} valueText={t.minutes(duration)}
                     disabled={!loaded} onChange={(value) => select({ duration: value })}
                   />
                   <Button className="focus-start" disabled={!loaded} aria-label={t.start} onClick={toggleSession}>{t.go}</Button>
