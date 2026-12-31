@@ -36,7 +36,7 @@ export function moveReactions(garden: Garden, dt: number) {
   const ease = Math.min(1, dt * 0.9);
   fogG.alpha += ((garden.state.fog ? 1 : 0) - fogG.alpha) * ease;
   fogG.x = Math.sin(elapsed * 0.12) * 18 * motion;
-  lanternLayer.alpha += ((garden.state.lanterns && !garden.state.withered ? 1 : 0) - lanternLayer.alpha) * ease;
+  lanternLayer.alpha += ((garden.state.lanterns ? 1 - garden.wilt : 0) - lanternLayer.alpha) * ease;
   lanterns.forEach((g, i) => {
     const phase = i * 1.9;
     g.position.set(

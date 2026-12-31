@@ -18,24 +18,24 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
   const { app, skyMesh, skyBg, starsG, moonG, grainSprite } = garden;
   const { daylight, twilight, starAlpha, bodyAlpha, kind, x: cx, y: cy } = celestial;
   const p = garden.palette;
-  const withered = garden.state.withered;
+  const { wilt } = garden, toDry = (color: number, dead: number) => color + (dead - color) * wilt;
 
   // Night turns to day, and in between the low sun paints the sky.
   const glowing = twilight ** 0.8 * 0.92;
   const bandColors = p.sky.map((day, i) => {
     const color = lerpColor(lerpColor(NIGHT_SKY_STOPS[i], day, daylight), DAWN_SKY[i], glowing);
-    return withered ? lerpColor(color, DRY_SKY[i], 0.2 + daylight * 0.55) : color;
+    return lerpColor(color, DRY_SKY[i], (0.2 + daylight * 0.55) * wilt);
   }) as [number, number, number, number];
 
   app.renderer.background.color = bandColors[0];
   garden.currentCelestial = celestial;
   garden.currentSkyStops = bandColors;
   garden.currentHaloColor = kind === "sun" ? lerpColor(p.sunHalo, 0xffa35c, twilight * 0.8) : 0xb9cdf5;
-  garden.currentHaloStrength = withered ? 0.2 : (kind === "sun" ? 0.72 + twilight * 0.25 : 0.4) * bodyAlpha;
+  garden.currentHaloStrength = toDry((kind === "sun" ? 0.72 + twilight * 0.25 : 0.4) * bodyAlpha, 0.2);
   garden.currentHorizonColor = lerpColor(bandColors[3], p.farHill, 0.22 * daylight);
   garden.currentHorizonStrength = 0.2 + twilight * 0.12;
   garden.currentCirrusColor = lerpColor(lerpColor(0x5b6aa0, 0xffffff, daylight), 0xffb9a0, twilight * 0.75);
-  garden.currentCirrus = withered ? 0.2 : 0.16 + daylight * 0.42 + twilight * 0.2;
+  garden.currentCirrus = toDry(0.16 + daylight * 0.42 + twilight * 0.2, 0.2);
 
   if (!skyMesh) {
     skyBg.clear();
@@ -48,8 +48,8 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
   if (starAlpha > 0.04) for (const [x, y, size] of BRIGHT_STARS) drawSparkleStar(starsG, x, y, size * 1.9, 0xfffcf2, 0.72 * starAlpha);
 
   moonG.clear();
-  if (!withered && kind === "moon") drawMoonPhase(moonG, cx, cy, 13.5, computeMoonPhase(new Date(), garden.state.moonPhaseOverride), 0xf7f2df, 0xcbd5e1, bodyAlpha);
-  else if (!skyMesh) moonG.circle(cx, cy, 13).fill({ color: p.sunCore, alpha: withered ? 0.3 : 0.95 });
+  if (wilt < 1 && kind === "moon") drawMoonPhase(moonG, cx, cy, 13.5, computeMoonPhase(new Date(), garden.state.moonPhaseOverride), 0xf7f2df, 0xcbd5e1, bodyAlpha * (1 - wilt));
+  else if (!skyMesh) moonG.circle(cx, cy, 13).fill({ color: p.sunCore, alpha: toDry(0.95, 0.3) });
 
   // A low sun is warm on the land, and the night is blue.
   const nightShade = (1 - daylight) * 0.6;
@@ -66,7 +66,7 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
     const haze = [0.5, 0.2, 0][depth];
     body.tint = cloud.shade = lerpColor(shaded, bandColors[3], haze);
     lit.tint = cloud.light = lerpColor(sunny, bandColors[3], haze * 0.6);
-    view.alpha = (withered ? 0.45 : 0.62 + daylight * 0.33) * [0.85, 0.95, 1][depth];
+    view.alpha = toDry(0.62 + daylight * 0.33, 0.45) * [0.85, 0.95, 1][depth];
   }
 
   drawBeams(garden, celestial);
@@ -78,7 +78,7 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
 function drawBeams(garden: Garden, { kind, twilight }: CelestialState) {
   const color = lerpColor(garden.palette.sunbeam, 0xffb070, twilight * 0.7);
   garden.beams.forEach((beam, i) => {
-    beam.visible = kind === "sun" && !garden.state.withered;
+    beam.visible = kind === "sun" && garden.wilt < 1;
     beam.tint = color;
     beam.scale.set([0.62, 0.44, 0.8, 0.5, 0.36][i], [1.25, 1.1, 1.2, 1.3, 1.05][i]);
   });
@@ -110,7 +110,7 @@ export function moveSky(garden: Garden, dt: number) {
     stops: cloudySky(garden), lightX: sunX, lightY: sunY,
     haloColor: garden.currentHaloColor, haloStrength: garden.currentHaloStrength * open ** 1.5,
     horizonColor: lerpColor(garden.currentHorizonColor, lerpColor(0x232c3f, 0xa9b3bb, daylight), air.gloom * 0.8), horizonStrength: garden.currentHorizonStrength,
-    nightFactor: clamp(1 - daylight - twilight * 0.35, 0, 1) * (1 - air.gloom * 0.95), sun: garden.state.withered ? 0.45 * Number(kind === "sun") : kind === "sun" ? open ** 2 : 0,
+    nightFactor: clamp(1 - daylight - twilight * 0.35, 0, 1) * (1 - air.gloom * 0.95), sun: kind === "sun" ? open ** 2 + (0.45 - open ** 2) * garden.wilt : 0,
     cirrusColor: garden.currentCirrusColor, cirrus: garden.currentCirrus * open, time: elapsed * motion,
   });
 
@@ -118,7 +118,7 @@ export function moveSky(garden: Garden, dt: number) {
 
   // The rays start at the sun, which moves less than the land when the picture zooms.
   const fromX = skyLayer.x + (sunX - skyLayer.pivot.x) * skyLayer.scale.x, fromY = skyLayer.y + (sunY - skyLayer.pivot.y) * skyLayer.scale.y;
-  const lean = Math.atan2(HERO_X - fromX, 150) * 0.5, strength = (garden.state.running ? 0.3 : 0.24) * bodyAlpha * (0.75 + twilight * 0.5) * open ** 2;
+  const lean = Math.atan2(HERO_X - fromX, 150) * 0.5, strength = (garden.state.running ? 0.3 : 0.24) * (1 - garden.wilt) * bodyAlpha * (0.75 + twilight * 0.5) * open ** 2;
   beams.forEach((beam, i) => {
     beam.position.set(fromX, fromY);
     beam.rotation = -lean + (i - 2) * 0.24 + Math.sin(elapsed * 0.07 + i * 1.7) * 0.05 * motion;
@@ -129,13 +129,13 @@ export function moveSky(garden: Garden, dt: number) {
   cloudShadows.forEach((shadow, i) => {
     const way = W + 640;
     shadow.position.set(((elapsed * (7 + i * 2) * push + i * 340) % way) - 320, HERO_Y + 24 + i * 34);
-    shadow.alpha = 0.26 * daylight * open * (garden.state.withered ? 0.4 : 1);
+    shadow.alpha = 0.26 * daylight * open * (1 - 0.6 * garden.wilt);
   });
 
   // Every twenty seconds or so a star falls.
   meteorG.clear();
   const flight = ((elapsed + garden.cachedTree.seed % 13) % 19) / 0.9;
-  if (starAlpha * open > 0.6 && flight < 1 && !garden.state.withered && !garden.reducedMotion.matches) {
+  if (starAlpha * open > 0.6 && flight < 1 && garden.wilt < 1 && !garden.reducedMotion.matches) {
     const turn = Math.floor(elapsed / 19), x = 60 + ((turn * 97) % 200) + flight * 80, y = -60 + ((turn * 53) % 90) + flight * 34;
     for (let i = 0; i < 8; i++) {
       meteorG.moveTo(x - i * 4.2, y - i * 1.8).lineTo(x - (i + 1) * 4.2, y - (i + 1) * 1.8)
@@ -154,7 +154,8 @@ export function moveSky(garden: Garden, dt: number) {
     bird.g.visible = daylight > 0.3 && air.rain < 0.2;
   }
 
-  butterflyG.visible = !garden.state.withered && daylight > 0.3 && air.rain < 0.2;
+  butterflyG.visible = garden.wilt < 1 && daylight > 0.3 && air.rain < 0.2;
+  butterflyG.alpha = 1 - garden.wilt;
   if (butterflyG.visible) {
     butterflyG.position.set(HERO_X + Math.sin(elapsed * 0.72) * 62 + Math.cos(elapsed * 1.45) * 14, 164 + Math.sin(elapsed * 1.35) * 14 + Math.cos(elapsed * 2.1) * 5);
     butterflyG.scale.x = 0.35 + Math.abs(Math.sin(elapsed * 12)) * 0.65;

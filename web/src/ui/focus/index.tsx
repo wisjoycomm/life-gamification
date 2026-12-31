@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusDurations, focusNoteLimit, focusRemaining, isRooted, useFocusStore, type FocusTarget } from "../../store/focus";
+import { focusDurations, focusNoteLimit, focusRemaining, isRooted, useFocusStore, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
@@ -54,7 +54,7 @@ const text = {
     places: "Places", seeds: "Seeds", garden: "Garden",
     witheredTree: (tree: string) => `${tree} withered`,
     maturity: "Tree maturity progress",
-    wilted: "Start to revive it",
+    wilted: "Start to revive it", reviving: "Slowly coming back",
     nextStage: (minutes: number, stage: string) => `${stage} in ${minutes}m`,
     reaches: (stage: string) => `This session: ${stage}`,
     full: "Feeding the next seed",
@@ -79,7 +79,7 @@ const text = {
     places: "Vùng đất", seeds: "Hạt giống", garden: "Khu vườn",
     witheredTree: (tree: string) => `${tree} đã héo`,
     maturity: "Tiến độ lớn của cây",
-    wilted: "Bắt đầu để hồi sinh",
+    wilted: "Bắt đầu để cứu cây", reviving: "Đang hồi lại dần",
     nextStage: (minutes: number, stage: string) => `Còn ${minutes}p: ${stage}`,
     reaches: (stage: string) => `Phiên này: ${stage}`,
     full: "Đang nuôi hạt sau",
@@ -243,6 +243,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const closePanel = useCallback(() => { setPanel(null); setPreview(null); }, []);
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
+  const wilt = wiltAt(focus, now);
   const seeds = engine?.profile.mysterySeeds ?? 0;
   const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session);
@@ -279,6 +280,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   // Where the tree is going: during a session from the minutes that passed, before one from the length that is chosen.
   const minutesAfter = shownTree.grownMinutes + duration, stageAfter = growthStage(minutesAfter / shownTree.targetMinutes);
   const outlook = withered ? t.wilted
+    : wilt > 0 ? t.reviving
     : grownDone ? t.nextSeed(speciesName(activeTree.species))
     : !nextStage ? t.full
     : !session && minutesAfter >= shownTree.targetMinutes ? t.reaches(GROWTH_STAGES[GROWTH_STAGES.length - 1].label[lang])
@@ -331,7 +333,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             variantIndex={shownTree.variantIndex}
             biome={shownPlace.biome}
             land={shownPlace.land}
-            withered={withered}
+            wilt={wilt}
             running={running}
             hasSession={Boolean(session)}
             weather={weather}

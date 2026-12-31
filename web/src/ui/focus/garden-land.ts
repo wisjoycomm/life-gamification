@@ -114,8 +114,7 @@ export function glitter(g: Graphics, rng: () => number, x: number, top: number, 
 }
 
 /** The color of the near meadow. After a session that was given up it is dry. */
-export const meadowColor = ({ palette: p, state }: Garden, { tint }: SkyLight) =>
-  (state.withered ? lerpColor(tint(p.meadow, 0.82), tint(0xa08d58, 0.85), 0.72) : tint(p.meadow, 0.82));
+export const meadowColor = ({ palette: p, wilt }: Garden, { tint }: SkyLight) => lerpColor(tint(p.meadow, 0.82), tint(0xa08d58, 0.85), 0.72 * wilt);
 
 /** Dark, light and sunlit color of the woods of a land: summer green, autumn, blue firs, and trees in bloom. */
 const WOODS = [[0x44724f, 0x5b8348, 0xa9bf63], [0x9a5b38, 0xb98540, 0xf0c56a], [0x2f5f66, 0x43787a, 0x93c4b2], [0x4f7f5c, 0xb87592, 0xf6c9d6]] as const;

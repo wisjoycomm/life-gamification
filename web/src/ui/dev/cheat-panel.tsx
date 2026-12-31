@@ -214,6 +214,7 @@ export function CheatPanel() {
       awaySince: null,
       justMatured: null,
       history: [...state.history, { status: "withered" }],
+      activeTree: { ...state.activeTree, withered: true },
     }));
   }
 

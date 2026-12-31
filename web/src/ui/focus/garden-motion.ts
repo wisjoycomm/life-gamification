@@ -13,14 +13,14 @@ import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
 
 /** After dark the motes are fireflies. */
-const isFireflyTime = (garden: Garden) => !garden.state.withered && garden.currentCelestial.daylight < 0.35;
+const isFireflyTime = (garden: Garden) => garden.currentCelestial.daylight < 0.35;
 
 /** Motes, leaves, birds and the butterfly in the colors of the palette. */
 export function drawParticlesStyle(garden: Garden) {
   const { motes, leaves, butterflyG, birds } = garden;
   const p = garden.palette;
   const fireflies = isFireflyTime(garden);
-  const col = garden.state.withered ? WITHERED_COLORS.leaf : fireflies ? 0xe4f77a : p.mote;
+  const col = fireflies ? 0xe4f77a : p.mote;
   for (const m of motes) {
     m.g.clear();
     for (let i = 0; i < 12; i++) m.g.circle(0, 0, (fireflies ? 7.5 : 3.6) * (1 - i / 12.5) * m.scale).fill({ color: col, alpha: fireflies ? 0.02 + i * 0.007 : 0.012 + i * 0.006 });
@@ -29,8 +29,8 @@ export function drawParticlesStyle(garden: Garden) {
 
   // Leaves in the air must not tell the color of a tree that is still a seed.
   const tree = garden.cachedTree, known = garden.visualM >= COLOR_SHOWS, shape = known ? fallingShapeOf(tree) : "oak";
-  const [leafCol, altCol] = garden.state.withered ? [WITHERED_COLORS.leaf, WITHERED_COLORS.leafDark]
-    : known ? [tree.colors.foliage[2], tree.colors.foliage[3]] : [p.foliageMid, p.foliageLight];
+  const [leafCol, altCol] = (known ? [tree.colors.foliage[2], tree.colors.foliage[3]] : [p.foliageMid, p.foliageLight])
+    .map((color, i) => lerpColor(color, [WITHERED_COLORS.leaf, WITHERED_COLORS.leafDark][i], garden.wilt));
   leaves.forEach((l, idx) => {
     l.g.clear();
     drawFallingLeafShape(l.g, shape, 0, 0, 2.8, 0, idx % 3 === 0 ? altCol : leafCol, altCol, 0.88);
@@ -57,6 +57,23 @@ export function drawParticlesStyle(garden: Garden) {
   }
 }
 
+/** While the tree withers its leaves come off one by one, in the brown they have by then. */
+export function shedLeaves(garden: Garden, dt: number) {
+  const { art, treeBody, dynamicFalls } = garden;
+  // As many as the crown loses: most of them in the second half, none from a tree that recovers.
+  if (garden.state.wilt < garden.wilt || garden.wilt < 0.35 || garden.wilt >= 1 || garden.visualM < 0.16 || garden.reducedMotion.matches) return;
+  garden.toShed += dt * 9 * garden.visualM;
+  for (; garden.toShed >= 1 && dynamicFalls.length < 110 && art.leaves.length > 0; garden.toShed--) {
+    const roll = Math.random(), leaf = art.leaves[Math.floor(roll * art.leaves.length)], [x, y] = wonderWorldPoint(leaf.x, leaf.y, treeBody.rotation);
+    const color = lerpColor(leaf.sprite.tint, WITHERED_COLORS.leaf, 0.4);
+    dynamicFalls.push({
+      kind: "leaf", shape: fallingShapeOf(garden.cachedTree), x, y, vx: garden.currentWindVal * 32 + (Math.random() - 0.5) * 10, vy: 0, rot: leaf.rot, vrot: Math.random() * 4 - 2,
+      groundY: 2.5 + Math.random() * 11, size: (2.3 + Math.random()) * art.scale, primary: color, secondary: lerpColor(color, 0xfffbeb, 0.2), center: 0xfffbeb,
+      phase: roll * 6, age: 0, settled: false, bounces: 0, decay: 0,
+    });
+  }
+}
+
 /** A tap on the tree shakes leaves, petals and fruit loose. */
 export function dropFromShake(garden: Garden) {
   const { scene, art, treeBody, knockedAdornments, leaves } = garden;
@@ -65,7 +82,7 @@ export function dropFromShake(garden: Garden) {
     garden.pendingRustle = null;
     garden.shakeStress = clamp(garden.shakeStress + 0.52, 0, 2.4);
 
-    if (!garden.state.withered && art.leaves.length > 0 && garden.visualM >= 0.16) {
+    if (garden.wilt < 0.5 && art.leaves.length > 0 && garden.visualM >= 0.16) {
       const tapLocalX = origin.screenSpace
         ? (origin.normX * garden.viewW - scene.position.x) / Math.max(0.01, scene.scale.x) - HERO_X
         : 0;
@@ -296,19 +313,15 @@ export function lightTree(garden: Garden) {
     const lx = clamp((garden.currentCelestial.x - HERO_X) / 145, -0.82, 0.82);
     const ly = clamp((garden.currentCelestial.y - (HERO_Y - 48)) / 145, -0.92, -0.22);
     const nightMix = 1 - garden.currentCelestial.daylight;
-    const hasWarmWonder = !garden.state.withered && garden.cachedTree.wonders.some(
+    const hasWarmWonder = garden.cachedTree.wonders.some(
       (w) => w.kind === "fairy_house" || w.kind === "fairy_lanterns" || w.kind === "glow_mushrooms",
     );
-    const lightCol = garden.state.withered
-      ? 0xd6d3cd
-      : garden.currentCelestial.kind === "sun"
-        ? lerpColor(garden.palette.sunCore, 0xffd6a5, garden.currentCelestial.twilight * 0.65)
-        : (garden.palette.night ? 0xdbeafe : 0xe2e8f0);
+    const lightCol = lerpColor(garden.currentCelestial.kind === "sun"
+      ? lerpColor(garden.palette.sunCore, 0xffd6a5, garden.currentCelestial.twilight * 0.65)
+      : (garden.palette.night ? 0xdbeafe : 0xe2e8f0), 0xd6d3cd, garden.wilt);
     // Under clouds the light has no color of its own.
     const cloudy = garden.air.gloom * 0.75;
-    const ambientCol = garden.state.withered
-      ? 0xa8a29e
-      : lerpColor(0x9cb3d1, 0x6b7aa1, nightMix * 0.72);
+    const ambientCol = lerpColor(lerpColor(0x9cb3d1, 0x6b7aa1, nightMix * 0.72), 0xa8a29e, garden.wilt);
     const rimCol = garden.currentCelestial.kind === "sun"
       ? lerpColor(garden.palette.sunHalo, 0xfef08a, 0.45)
       : 0xbfdbfe;
@@ -319,7 +332,7 @@ export function lightTree(garden: Garden) {
       rimColor: lerpColor(rimCol, 0xaab8ca, cloudy),
       nightFactor: nightMix,
       pointColor: 0xfde68a,
-      pointStrength: hasWarmWonder ? 0.35 + nightMix * 0.48 : nightMix * 0.16,
+      pointStrength: nightMix * 0.16 + (hasWarmWonder ? 0.35 + nightMix * 0.32 : 0) * (1 - garden.wilt),
     });
   }
 }
@@ -371,13 +384,13 @@ export function drawBreeze(garden: Garden) {
   const { windRibbonsG, elapsed } = garden;
   const windActive = isWindy(garden.state.weather), motionScale = motionScaleOf(garden);
   windRibbonsG.clear();
-  if (garden.state.withered || !windActive && garden.state.zenMode) return;
+  if (garden.wilt >= 1 || !windActive && garden.state.zenMode) return;
   const color = lerpColor(0xaec4ee, 0xffffff, garden.currentCelestial.daylight), long = 38;
   for (let i = 0; i < (windActive ? 5 : 3); i++) {
     const seconds = (windActive ? 5.2 : 8) + i * 1.3, run = elapsed / seconds + i * 0.37, turn = Math.floor(run);
     const roll = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, place = roll - Math.floor(roll);
     const left = -70 + place * 210, top = 22 + ((i * 53 + turn * 31) % 140), points = BREATHS[(i + turn) % BREATHS.length];
-    const head = (run - turn) * (points.length + long), strength = ((windActive ? 0.62 : 0.4) + garden.gust * 0.2) * motionScale;
+    const head = (run - turn) * (points.length + long), strength = ((windActive ? 0.62 : 0.4) + garden.gust * 0.2) * motionScale * (1 - garden.wilt);
     // One ribbon, thin at both ends. Many short lines would show a bead at every joint.
     const upper: number[] = [], lower: number[] = [];
     for (let k = Math.max(0, Math.ceil(head - long)); k < Math.min(points.length, head); k++) {
@@ -433,7 +446,7 @@ export function drawWaterGlints(garden: Garden) {
 
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
-  const moteVisible = !garden.state.withered && garden.air.rain < 0.3;
+  const alive = 1 - garden.wilt, moteVisible = alive > 0 && garden.air.rain < 0.3;
   const fireflies = isFireflyTime(garden);
   for (const [i, m] of motes.entries()) {
     m.g.visible = moteVisible;
@@ -442,7 +455,7 @@ export function moveParticles(garden: Garden, dt: number) {
       // They wander low over the grass and blink each in its own time.
       const t = garden.elapsed * (0.22 + (i % 3) * 0.05) + m.phase * 3;
       m.g.position.set(24 + ((i * 53) % 300) + Math.sin(t) * 26 + Math.sin(t * 2.3) * 7, 148 + ((i * 29) % 72) + Math.cos(t * 1.6) * 12);
-      m.g.alpha = Math.max(0.05, Math.sin(garden.elapsed * (1.1 + (i % 4) * 0.2) + m.phase)) ** 0.6;
+      m.g.alpha = Math.max(0.05, Math.sin(garden.elapsed * (1.1 + (i % 4) * 0.2) + m.phase)) ** 0.6 * alive;
       continue;
     }
     m.y -= m.vy * dt;
@@ -451,7 +464,7 @@ export function moveParticles(garden: Garden, dt: number) {
       m.x = 32 + ((m.x + 73) % 286);
     }
     m.g.position.set(m.x + Math.sin(garden.elapsed * 1.4 + m.phase) * m.amp, m.y);
-    m.g.alpha = 0.35 + 0.55 * (0.5 + 0.5 * Math.sin(garden.elapsed * 2.2 + m.phase));
+    m.g.alpha = (0.35 + 0.55 * (0.5 + 0.5 * Math.sin(garden.elapsed * 2.2 + m.phase))) * alive;
   }
 
   // The larger the crown, the more leaves come off. A seed has none to lose: only a strong wind brings some along.
@@ -479,7 +492,7 @@ export function moveParticles(garden: Garden, dt: number) {
     // On the ground it fades, and the next one comes off.
     const stays = flies && i < count && l.x < W + 30;
     l.life = clamp(l.life + (stays ? dt : -0.45 * dt), 0, 1);
-    l.g.alpha = l.life * (!loose ? 1 : garden.state.withered ? 0.55 : windActive ? 0.85 : 0.72);
+    l.g.alpha = l.life * (!loose ? 1 : 0.55 + (windActive ? 0.3 : 0.17) * alive);
     l.active = stays || l.life > 0;
   });
 }
@@ -490,7 +503,7 @@ export function drawRaritySparkles(garden: Garden, dt: number) {
   sparklesG.clear();
   // A rare form sparkles when it shows itself. A Mystery Seed is known to be one from the start.
   const rarity = shownRarity(garden.cachedTree, garden.visualM)?.rarity ?? (isMysterySeed(garden.cachedTree.seed) ? "Epic" : null);
-  if (!garden.state.withered && (rarity !== null || garden.seedBurst > 0)) {
+  if (garden.wilt < 1 && (rarity !== null || garden.seedBurst > 0)) {
     const { scale: tScale, reach } = garden.art;
     if (garden.seedBurst > 0) {
       const burstR = 8 + (1 - garden.seedBurst) * 26;
@@ -529,7 +542,7 @@ export function drawRaritySparkles(garden: Garden, dt: number) {
           }
         }
         const col = sparkleColors[i % sparkleColors.length];
-        drawSparkleStar(sparklesG, sx, sy, (1.8 + (i % 3) * 0.6) * (0.65 + 0.55 * pulse), col, pulse * 0.92);
+        drawSparkleStar(sparklesG, sx, sy, (1.8 + (i % 3) * 0.6) * (0.65 + 0.55 * pulse), col, pulse * 0.92 * (1 - garden.wilt));
       }
     }
   }

@@ -29,7 +29,8 @@ export type GardenState = {
   biome: GardenBiome;
   /** Which land of this kind, see garden-place.ts. Without a number it is the plain one. */
   land?: number;
-  withered: boolean;
+  /** How withered the tree and its meadow are, from 0 to 1. The picture gets there slowly, see `Garden.wilt`. */
+  wilt: number;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
@@ -90,11 +91,11 @@ export function currentHour(state: GardenState): number {
 
 export function targetMaturity(state: GardenState): number {
   // A seed whose first session was given up shows the shoot that died.
-  return clamp(state.progress, state.withered ? 0.06 : 0, 1);
+  return clamp(state.progress, 0.06 * state.wilt, 1);
 }
 
 export function targetGhostAlpha(state: GardenState): number {
-  return !state.hasSession && !state.withered && state.progress < 0.04 ? 0.11 : 0;
+  return !state.hasSession && state.wilt === 0 && state.progress < 0.04 ? 0.11 : 0;
 }
 
 /** What changes while the garden runs. It exists before PixiJS is loaded, so an early update or tap is not lost. */
@@ -116,6 +117,12 @@ export function startingValues(state: GardenState) {
     /** The growth for which the camera stands where it is. */
     cameraM: visualM,
     lastDrawnM: -1,
+    /** How withered the picture is now. It moves to `state.wilt`, so nothing dies or comes back in one moment. */
+    wilt: state.wilt,
+    lastDrawnWilt: -1,
+    /** See TreeLook. A tree on the way to dead has 0, one that a session brings back 1. */
+    fresh: Number(state.wilt < 1),
+    lastDrawnFresh: -1,
     lastDrawnStateKey: "",
     lastPlaceKey: "",
     lastForest: null as readonly ForestTree[] | null,
@@ -171,6 +178,8 @@ export function startingValues(state: GardenState) {
     forestPictures: new Map<string, Texture>(),
     ghostSpecies: null as TreeSpecies | null,
     dynamicFalls: [] as FallingBody[],
+    /** Leaves that a withering tree still has to drop. */
+    toShed: 0,
     /** Fruit and flowers that were shaken off: index and seconds until they are back. */
     knockedAdornments: new Map<number, number>(),
     /** Whether the flowers and fruit must be drawn again. On a grown tree they are in every frame. */

@@ -1,5 +1,6 @@
 import type { Graphics } from "pixi.js";
 import { drawAnimatedTreeWonder } from "./garden-wonder-shapes";
+import { lerpColor } from "./garden-palette";
 import type { ProceduralTree, TreeWonder } from "./garden-pcg";
 import { drawFallingLeafShape, drawGrassBladeCluster } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
@@ -23,8 +24,8 @@ const DRY_LEAVES = [0x735130, 0x937150, 0x6a5238, 0xa88a62] as const;
 /** The petals of a tree in bloom fall, or the leaves of its kind. */
 export const fallingShapeOf = (tree: ProceduralTree) => leafShapeOf(tree.species, tree.colors) === "blossom" ? "petal" : tree.species;
 
-/** Fresh earth around a seed. Later grass grows between the roots, and under a withered tree lie its leaves. */
-export function drawFoot(back: Graphics, front: Graphics, tree: ProceduralTree, m: number, colors: FootColors, withered = false) {
+/** Fresh earth around a seed. Later grass grows between the roots, and under a tree that withers its leaves gather. */
+export function drawFoot(back: Graphics, front: Graphics, tree: ProceduralTree, m: number, colors: FootColors, wilt = 0) {
   const bare = 1 - ease(0.2, 0.55, m), green = ease(0.14, 0.5, m);
   if (bare > 0) {
     back.ellipse(0, 2.4, 19, 5.4).fill({ color: colors.soil, alpha: 0.55 * bare })
@@ -36,7 +37,7 @@ export function drawFoot(back: Graphics, front: Graphics, tree: ProceduralTree, 
       .circle(-10.6, 3.1, 1.2).fill({ color: colors.soil, alpha: 0.9 * bare })
       .ellipse(12.4, 4.6, 1.9, 1.1).fill({ color: colors.stone, alpha: 0.85 * bare });
   }
-  const r = trunkRadius(tree, m), grass = withered ? DRY_GRASS : colors.grass;
+  const r = trunkRadius(tree, m), grass = colors.grass.map((color, i) => lerpColor(color, DRY_GRASS[i], wilt)) as [number, number, number];
   const left = r * tree.rootLeft * 1.35, right = r * tree.rootRight * 1.3;
   if (green > 0) {
     [-1.16, -0.86, -0.52, -0.2, 0.16, 0.5, 0.84, 1.14].forEach((place, i) => {
@@ -44,11 +45,14 @@ export function drawFoot(back: Graphics, front: Graphics, tree: ProceduralTree, 
       drawGrassBladeCluster(front, x, y, mix(0.3, 0.66 - (i % 3) * 0.1, green), place * 0.2, 3 + (i % 3), ...grass, 0.95 * green);
     });
   }
-  if (withered && m > 0.1) {
+  if (wilt > 0 && m > 0.1) {
     const half = Math.max(12, right * 1.8);
     for (let i = 0; i < 15 * ease(0.1, 0.5, m) + 3; i++) {
+      // Each one lies there once its time has come.
+      const down = ease(0.35 + (i % 9) * 0.06, 0.5 + (i % 9) * 0.06, wilt);
+      if (down <= 0) continue;
       const x = Math.sin(i * 2.4 + tree.seed) * half, y = 3.4 + ((i * 7) % 5) * 1.1;
-      drawFallingLeafShape(front, fallingShapeOf(tree), x, y, 2.4, i * 1.9, DRY_LEAVES[i % 4], DRY_LEAVES[(i + 1) % 4], 0.92);
+      drawFallingLeafShape(front, fallingShapeOf(tree), x, y, 2.4, i * 1.9, DRY_LEAVES[i % 4], DRY_LEAVES[(i + 1) % 4], 0.92 * down);
     }
   }
 }
@@ -81,10 +85,10 @@ export function drawAdornment(
 }
 
 /** Lanterns on a string, and lights that float. They shine more at `night`, 0 to 1. */
-export function drawOrbs(g: Graphics, tree: ProceduralTree, m: number, scale: number, string: number, shade = (color: number) => color, night = 0) {
+export function drawOrbs(g: Graphics, tree: ProceduralTree, m: number, scale: number, string: number, shade = (color: number) => color, night = 0, alive = 1) {
   const shine = 1 + night;
   for (const orb of tree.glowOrbs) {
-    const open = ease(orb.appearM - 0.01, orb.appearM + 0.1, m);
+    const open = ease(orb.appearM - 0.01, orb.appearM + 0.1, m) * alive;
     if (open <= 0) continue;
     const x = orb.x * scale, y = orb.y * scale, r = orb.r * scale * open, color = shade(orb.color);
     if (!orb.stemLen) {
@@ -112,12 +116,12 @@ export function createTreeStill(pixi: Pixi, stamps: LeafStampBook) {
     root,
     frame: new pixi.Rectangle(FRAME.x, FRAME.y, FRAME.width, FRAME.height),
     paint(tree: ProceduralTree, look: TreeLook & { foot?: FootColors; shadow?: number }) {
-      const { m, withered = false, shade = (color: number) => color } = look;
+      const { m, wilt = 0, shade = (color: number) => color } = look;
       art.paint(tree, look);
       for (const g of [soil, ground, trunk, decor, crown, foot, actors]) g.clear();
-      if (look.foot) drawFoot(soil, foot, tree, m, look.foot, withered);
+      if (look.foot) drawFoot(soil, foot, tree, m, look.foot, wilt);
       if (look.shadow !== undefined) drawShadow(soil, art.reach, look.shadow);
-      if (withered) return;
+      if (wilt) return;
       const [, barkDark, barkLight] = tree.colors.bark.map(shade);
       drawDecor(decor, art, tree, m, barkDark, shade);
       for (const wonder of tree.wonders) {

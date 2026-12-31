@@ -12,6 +12,7 @@ import {
   lightTree,
   moveParticles,
   regrow,
+  shedLeaves,
   swayForestAndGrass,
   swayTree,
 } from "./garden-motion";
@@ -198,15 +199,17 @@ function fitScene(garden: Garden) {
   placeCamera(garden);
 }
 
+const treeKey = ({ state }: Garden) => `${state.seed}|${state.species}|${state.variantIndex ?? "auto"}`;
+
 /** A new tree, meadow and clouds, but only when the seed or the species is another one. */
 function ensurePCGForSeed(garden: Garden) {
   const { Container, Graphics, Sprite } = garden.pixi;
   const { knockedAdornments, cloudsLayer, atlas, grassLayer } = garden;
 
-  const nextKey = `${garden.state.seed}|${garden.state.species}|${garden.state.variantIndex ?? "auto"}`;
+  const nextKey = treeKey(garden);
   if (garden.cachedTreeKey !== nextKey) {
     // Another tree shows its own age at once. It does not shrink out of the tree before it.
-    if (garden.cachedTreeKey) { garden.visualM = garden.targetM; garden.growing = 0; }
+    if (garden.cachedTreeKey) { garden.visualM = garden.targetM; garden.growing = 0; garden.wilt = garden.state.wilt; }
     garden.cachedTreeKey = nextKey;
     garden.cachedTree = generateProceduralTree(garden.state.seed, { species: garden.state.species, variantIndex: garden.state.variantIndex });
     garden.cachedMeadow = generateMeadowLayout(garden.state.seed);
@@ -234,8 +237,8 @@ function ensurePCGForSeed(garden: Garden) {
   }
 }
 
-/** Keeps a picture of the place that is left, so that the next one appears softly. */
-function leavePlace(garden: Garden) {
+/** Keeps a picture of the place or the tree that is left, so that the next one appears softly. */
+function leavePicture(garden: Garden) {
   const { veil, app, viewW, viewH, pixi: { Rectangle, Texture } } = garden, before = veil.texture;
   veil.alpha = 0;
   veil.texture = app.renderer.generateTexture({ target: garden.scene.parent!, frame: new Rectangle(0, 0, viewW, viewH), resolution: 1, antialias: false });
@@ -248,19 +251,24 @@ function drawSkyAndBackdrop(garden: Garden, celestial: CelestialState) {
   drawGround(garden, celestial, light, drawHills(garden, celestial, light));
 }
 
+/** Land and sky are drawn again in steps too small to see. The first and the last are the plain pictures. */
+const wiltStep = (wilt: number) => (wilt <= 0 ? 0 : wilt >= 1 ? 32 : 1 + Math.floor(wilt * 30.99));
+
 /** Draws the parts that stand still, and only when something about them has changed. */
 function syncStaticAndState(garden: Garden) {
+  const biome = garden.state.biome ?? "hills", land = garden.state.land ?? 0, placeKey = `${biome}|${land}`;
+  const newPlace = garden.lastPlaceKey !== "" && garden.lastPlaceKey !== placeKey;
+  // A seed that makes room for another seed needs no farewell.
+  const newTree = garden.cachedTreeKey !== "" && garden.cachedTreeKey !== treeKey(garden) && Math.max(garden.visualM, garden.targetM) > 0.04;
+  if ((newPlace || newTree) && !garden.reducedMotion.matches) leavePicture(garden);
   ensurePCGForSeed(garden);
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
-  const biome = garden.state.biome ?? "hills";
-  const land = garden.state.land ?? 0, placeKey = `${biome}|${land}`;
   if (garden.lastPlaceKey !== placeKey) {
-    if (garden.lastPlaceKey && !garden.reducedMotion.matches) leavePlace(garden);
     garden.lastPlaceKey = placeKey;
     garden.shape = landShape(land);
   }
-  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${garden.state.withered}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${wiltStep(garden.wilt)}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWeather !== garden.state.weather) {
@@ -284,13 +292,18 @@ function syncStaticAndState(garden: Garden) {
     garden.lastDrawnStateKey = stateKey;
     garden.lastDrawnM = -1;
   }
-  if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.0012 || (garden.visualM === garden.targetM && garden.lastDrawnM !== garden.targetM) || garden.lastDrawnM < 0) {
+  const { wilt, fresh } = garden;
+  const wilts = Math.abs(wilt - garden.lastDrawnWilt) > 0.006 || wilt === garden.state.wilt && garden.lastDrawnWilt !== wilt
+    || wilt > 0 && (Math.abs(fresh - garden.lastDrawnFresh) > 0.06 || fresh % 1 === 0 && garden.lastDrawnFresh !== fresh);
+  if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.0012 || (garden.visualM === garden.targetM && garden.lastDrawnM !== garden.targetM) || garden.lastDrawnM < 0 || wilts) {
     drawHeroTree(garden, garden.visualM);
     const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
       ? garden.state.loopTimeOverride
       : garden.loopElapsed;
     drawAnimatedWonders(garden, loopTime, garden.currentWindVal, garden.gust);
     garden.lastDrawnM = garden.visualM;
+    garden.lastDrawnWilt = wilt;
+    garden.lastDrawnFresh = fresh;
   }
 }
 
@@ -306,7 +319,7 @@ function stepAnimation(garden: Garden, dt: number) {
     garden.sampledHour = currentHour(garden.state);
   }
   garden.gust = Math.max(0, garden.gust - dt * 1.25);
-  if (garden.veil.alpha > 0) garden.veil.alpha = Math.max(0, garden.veil.alpha - dt * 1.5);
+  if (garden.veil.alpha > 0) garden.veil.alpha = Math.max(0, garden.veil.alpha - dt);
 
   dropFromShake(garden);
   regrow(garden, loopDt);
@@ -317,6 +330,12 @@ function stepAnimation(garden: Garden, dt: number) {
   garden.growing += (pace - garden.growing) * Math.min(1, dt * 3);
   if (Math.abs(left) < 0.0005 && Math.abs(garden.growing) < 0.002) { garden.visualM = garden.targetM; garden.growing = 0; }
   else garden.visualM = clamp(garden.visualM + garden.growing * dt, 0, 1);
+  // It also withers and comes back in its own time: about eight seconds for all of it.
+  const change = garden.state.wilt - garden.wilt, most = dt * (garden.reducedMotion.matches ? 1 : 0.13);
+  garden.wilt = Math.abs(change) < 0.002 ? garden.state.wilt : garden.wilt + clamp(change * dt * 2.5, -most, most);
+  // While all leaves are down nobody sees this change.
+  garden.fresh = garden.wilt >= 1 ? Number(garden.state.wilt < 1) : clamp(garden.fresh + (garden.state.wilt < 1 ? dt : -dt) / 1.5, 0, 1);
+  shedLeaves(garden, dt);
   // The camera follows a little later.
   const behind = garden.visualM - garden.cameraM;
   if (behind !== 0) {

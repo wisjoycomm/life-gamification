@@ -16,7 +16,7 @@ Drawing code cannot be checked by a test. This puts pictures of the garden on on
    - Several lands of one landscape: `--at 0.5 --biome lake --land 11,222,3333,44444`
    - Details: `--scale 2 --crop 0,150,420,330`
    - Weather: `--weather rain` (or `wind`, `mist`, `storm`)
-   - A tree that was given up: `--withered`
+   - A tree that was given up: `--withered`. How it withers and comes back: `--at 0.6 --wilt 1,0.85,0.7,0.55,0.4,0.2,0`
 4. Stop the app, and run `git checkout -- web/next-env.d.ts` if it changed.
 
 The browser here draws without a graphics card, so the pictures say nothing about speed. It exits with 1 when the page threw an error.

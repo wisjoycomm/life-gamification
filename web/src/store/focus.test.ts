@@ -2,7 +2,7 @@ import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
 import { isMysterySeed } from "../ui/focus/garden-pcg";
-import { focusRemaining, isRooted, mergeFocusData, strictLimitMs, useFocusStore } from "./focus";
+import { focusRemaining, isRooted, mergeFocusData, strictLimitMs, useFocusStore, wiltAt } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
 
@@ -38,7 +38,7 @@ test("focus pauses, grows with or without a note, and withers once after the str
   expect(useFocusStore.getState().activeTree).toMatchObject({ withered: true, grownMinutes: 25, sessions: [{ minutes: 25, note: "Shipped a patch." }] });
 
   toggle(away + strictLimitMs + 3);
-  expect(useFocusStore.getState().activeTree.withered).toBeUndefined();
+  expect(wiltAt(useFocusStore.getState(), away + strictLimitMs + 3)).toBe(1);
   abandon(away + strictLimitMs + 4);
   expect(useFocusStore.getState().history.at(-1)).toEqual({ status: "withered" });
   expect(useFocusStore.getState().history).toHaveLength(3);
@@ -237,4 +237,33 @@ test("a Mystery Seed changes the tree, keeps its minutes and is used up once", a
   store.selectSpecies("pine");
   expect(isMysterySeed(tree().seed)).toBe(true);
   expect(useStore.getState().engine!.profile.mysterySeeds).toBe(1);
+});
+
+test("a withered tree comes back little by little during the next session, not in one moment", () => {
+  const activeTree = { ...useFocusStore.getState().activeTree, withered: true as const }, minute = 60_000;
+  expect(wiltAt({ activeTree: { ...activeTree, withered: undefined }, duration: 25, session: null }, 0)).toBe(0);
+  expect(wiltAt({ activeTree, duration: 25, session: null }, 0)).toBe(1);
+  const at = (minutes: number, duration = 25) => wiltAt({ activeTree, duration, session: { status: "running", endsAt: duration * minute } }, minutes * minute);
+  expect(at(0)).toBe(1);
+  const steps = [0, 0.25, 0.5, 1, 2, 3, 4, 5].map((minutes) => at(minutes));
+  expect(steps.every((wilt, i) => i === 0 || wilt < steps[i - 1])).toBe(true);
+  expect(at(0.25)).toBeGreaterThan(0.8);
+  expect([at(5), at(20)]).toEqual([0, 0]);
+  // A pause stops the recovery, and a session that waits for its end is through with it.
+  expect(wiltAt({ activeTree, duration: 25, session: { status: "paused", remaining: 24 * minute } }, 99 * minute)).toBe(at(1));
+  expect(wiltAt({ activeTree, duration: 25, session: { status: "ready" } }, 0)).toBe(0);
+});
+
+test("the end of a session clears the withering, giving up keeps it", () => {
+  const store = useFocusStore, tree = { ...store.getState().activeTree, grownMinutes: 0, targetMinutes: 300, withered: true as const };
+  store.setState({ session: null, activeTree: tree, duration: 25 });
+  store.getState().toggle(0);
+  expect(store.getState().activeTree.withered).toBe(true);
+  store.getState().abandon(60_000);
+  expect(wiltAt(store.getState(), 60_000)).toBe(1);
+  store.getState().toggle(100_000);
+  store.getState().observe(100_000 + 25 * 60_000, false);
+  store.getState().complete("");
+  expect(store.getState().activeTree).toMatchObject({ grownMinutes: 25 });
+  expect(store.getState().activeTree.withered).toBeUndefined();
 });
