@@ -121,8 +121,11 @@ async function walk(browser, lang, size) {
     await page.goto(values.url);
     await page.waitForSelector('main.onboarding input');
     await look('onboarding');
-    await page.locator('main.onboarding summary').first().click();
-    await look('onboarding, sign in');
+    const signIn = page.locator('main.onboarding summary').first();
+    if (await signIn.count()) { // The build for the phone app has no account.
+      await signIn.click();
+      await look('onboarding, sign in');
+    }
     await page.locator('main.onboarding .paper-actions > .ui-button:not(.paper-secondary)').first().click();
     await look('onboarding, quiz');
     await page.locator('main.onboarding .paper-secondary').last().click();

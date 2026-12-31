@@ -1,0 +1,21 @@
+{
+  "name": "lifeos-mobile",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "web": "npm --prefix ../web run build:app",
+    "sync": "npm run web && cap sync",
+    "apk": "npm run sync && cd android && ./gradlew assembleDebug"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/share": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1",
+    "typescript": "^5.9.3"
+  }
+}

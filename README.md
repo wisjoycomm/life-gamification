@@ -57,6 +57,7 @@ cd server && gofmt -l . && go vet ./... && go test ./...
 | Folder | Holds |
 |---|---|
 | `web/` | The app: Next.js, TypeScript, PixiJS |
+| `mobile/` | The Android app around `web/`: Capacitor. How to build and install it: [`.docs/mobile-app.md`](.docs/mobile-app.md) |
 | `server/` | Accounts, sync, co-op party, Boss Raid, Steam, AI and reminders: Go, SQLite |
 | `spec/` | Test cases that both rule engines must pass |
 | `.docs/` | Design, architecture, security. Start at [`.docs/README.md`](.docs/README.md) |

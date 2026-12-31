@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
+import { isApp } from "../../platform";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
 import { useVault, useVaultDocument, VaultGate } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
@@ -72,12 +73,12 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     <header className="paper-header"><h1>{t.title}</h1>
       {open && <Button aria-expanded={addingAt === epoch} onClick={() => setAddingAt(addingAt === epoch ? null : epoch)}>{t.addLink}</Button>}
     </header>
-    <Card className="paper-callout sage">
+    {!isApp && <><Card className="paper-callout sage">
       <h2 className="paper-kicker">{t.social}</h2>
       <p><strong>{t.focusing}:</strong> {focusingFriends.join(", ") || t.nobody} <span className="paper-meta">&middot; {t.streak(coopStreak)}</span></p>
       <p className="paper-meta">{t.join} {onJoinFocus ? <button onClick={onJoinFocus}>Focus Garden</button> : <a href="#focus">Focus Garden</a>}{onJoinRaid && <> {t.or} <button onClick={onJoinRaid}>Boss Raid</button></>} &rarr;</p>
     </Card>
-    <PartyPanel />
+    <PartyPanel /></>}
     <VaultGate embedded>
       <div className="paper-callout indigo paper-row">
         <p>{disabled ? t.vaultOff : t.vaultOpen}</p>

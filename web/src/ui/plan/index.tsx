@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
+import { isApp } from "../../platform";
 import { localDay, STAT_KEYS, TEMPO_MODES, type StatKey } from "../../core-engine";
 import { ITEM_LABELS, TEMPO_LABELS, type DailyQuest } from "../../core-engine/quest-generator";
 import {
@@ -492,7 +493,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest?: () => void }) {
       <p className="plan-sr" role="status">
         {notice?.[lang]}
       </p>
-      <a className="plan-deep-link plan-reminder" href="#reminder">{reminder ? t.reminded(reminder) : t.remind} {"\u2192"}</a>
+      {!isApp && <a className="plan-deep-link plan-reminder" href="#reminder">{reminder ? t.reminded(reminder) : t.remind} {"\u2192"}</a>}
       {error === "save" && (
         <p role="alert">
           {t.saveError} <Button onClick={() => void save()}>{t.retrySave}</Button>

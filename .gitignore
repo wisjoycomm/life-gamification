@@ -11,6 +11,7 @@ coverage/
 .env
 .env.local
 *.tsbuildinfo
+web/out-app/
 web/public/sw.js
 web/public/sw.js.map
 web/public/swe-worker-*.js

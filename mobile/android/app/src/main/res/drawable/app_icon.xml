@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Drawn like web/src/app/icon.svg, small enough for every shape that a phone cuts icons to. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="0.165" android:scaleY="0.165" android:translateX="11.76" android:translateY="11.76">
+        <path android:pathData="M256,68L388.9,123.1L444,256L388.9,388.9L256,444L123.1,388.9L68,256L123.1,123.1z"
+            android:fillColor="#ffffff" android:strokeColor="#1c1917" android:strokeWidth="22" android:strokeLineJoin="round" />
+        <path android:pathData="M256,68L256,444M388.9,123.1L123.1,388.9M444,256L68,256M388.9,388.9L123.1,123.1"
+            android:strokeColor="#1c1917" android:strokeWidth="7" android:strokeAlpha="0.22" />
+        <path android:pathData="M256,98.1L338.6,173.4L401.3,256L329.7,329.7L256,391.8L175.6,336.4L102.8,256L189,189z"
+            android:fillColor="#2d6a4f" android:strokeColor="#1c1917" android:strokeWidth="14" android:strokeLineJoin="round" />
+        <path android:pathData="M256,72.1a26,26 0 1,1 0,52a26,26 0 1,1 0,-52z"
+            android:fillColor="#b45309" android:strokeColor="#1c1917" android:strokeWidth="12" />
+    </group>
+</vector>

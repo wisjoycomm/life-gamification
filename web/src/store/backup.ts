@@ -212,6 +212,14 @@ async function writeBackup(backup: Backup, local: LocalStore) {
   }
 }
 
+/** What the Focus store has saved. Undefined: this browser has no garden. */
+export const focusText = (backup: Backup) => backup.local[FOCUS_KEY];
+
+/** Puts back only what is kept in the browser settings, which is the garden. */
+export function restoreGarden(backup: Backup, local: LocalStore) {
+  for (const key of LOCAL_KEYS) if (backup.local[key] !== undefined) local.setItem(key, backup.local[key]);
+}
+
 /** Replaces all data on this device. On failure the previous data is put back. Reload the page afterwards. */
 export async function restoreBackup(backup: Backup, local: LocalStore = localStorage): Promise<void> {
   const previous = await createBackup(local);

@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLang } from "../../config/language";
+import { isApp } from "../../platform";
 import { initialState, newProfile } from "../../core-engine";
 import { generateCalibrationQuiz, type CalibrationResult } from "../../core-engine/question-engine";
 import { playerNameLimit, usePlanStore } from "../../store/plan";
@@ -23,6 +24,7 @@ const text = {
       "Do quests or focus with Focus Garden to earn XP.",
       "Your data stays on your device. Download a backup in Settings \u2192 Data, or sign in to keep your character on the server.",
     ],
+    introApp: "Your data stays on this phone. Played on the website? Download a backup there and restore it below.",
     name: "Player name (optional)", takeQuiz: "Answer 8 quick questions",
     signedIn: (email: string) => <>Signed in as <strong>{email}</strong>. This account has no character yet. Create one above.</>,
     haveAccount: "Have an account? Sign in",
@@ -36,6 +38,7 @@ const text = {
       "Làm nhiệm vụ hoặc tập trung với Focus Garden để nhận XP.",
       "Dữ liệu nằm trên máy của bạn. Hãy tải bản sao lưu trong Cài đặt \u2192 Dữ liệu, hoặc đăng nhập để giữ nhân vật trên máy chủ.",
     ],
+    introApp: "Dữ liệu chỉ nằm trên máy này. Đã chơi trên web? Tải bản sao lưu ở đó rồi khôi phục bên dưới.",
     name: "Tên nhân vật (tùy chọn)", takeQuiz: "Làm bài đánh giá 8 câu",
     signedIn: (email: string) => <>Đã đăng nhập <strong>{email}</strong>. Tài khoản này chưa có nhân vật, hãy tạo ở phía trên.</>,
     haveAccount: "Đã có tài khoản? Đăng nhập",
@@ -89,18 +92,18 @@ export function Onboarding() {
       ) : (
         <>
           <Card className="paper-flow">
-            <ul>{t.intro.map((line) => <li key={line}>{line}</li>)}</ul>
+            <ul>{(isApp ? [...t.intro.slice(0, 2), t.introApp] : t.intro).map((line) => <li key={line}>{line}</li>)}</ul>
             <TextField label={t.name} value={name} maxLength={playerNameLimit} autoComplete="nickname" onChange={(event) => setName(event.target.value)} />
             <div className="paper-actions">
               <Button onClick={() => setStep("quiz")}>{t.takeQuiz}</Button>
               <Button className="paper-secondary" onClick={start}>{t.skip}</Button>
             </div>
           </Card>
-          <Card>
+          {!isApp && <Card>
             {account
               ? <p role="status">{t.signedIn(account)}</p>
               : <details><summary>{t.haveAccount}</summary><SignInForm /></details>}
-          </Card>
+          </Card>}
           <Card><RestoreBackup /></Card>
         </>
       )}

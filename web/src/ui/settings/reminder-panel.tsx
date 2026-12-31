@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
+import { saveFile } from "../../platform";
 import { calendarFile, canRemind, removeReminder, setReminder, useReminder, type ReminderProblem } from "../../store/reminder";
 import { useSync } from "../../store/syncWorker";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
@@ -60,12 +61,7 @@ export function ReminderPanel() {
   }
   function download(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const url = URL.createObjectURL(new Blob([calendarFile(timeOf(event.currentTarget), t.event)], { type: "text/calendar" }));
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "lifeos-reminder.ics";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    void saveFile("lifeos-reminder.ics", new Blob([calendarFile(timeOf(event.currentTarget), t.event)], { type: "text/calendar" }));
   }
   const field = <TextField key={time} type="time" name="time" label={t.time} defaultValue={time ?? "20:00"} required />;
 

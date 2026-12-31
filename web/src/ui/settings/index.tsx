@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
+import { isApp } from "../../platform";
 import { isCheatEnabled, setCheatEnabled } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
@@ -25,7 +26,7 @@ type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 
 const text = {
   en: {
-    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", plan: "Weekly plan", friends: "Friends", more: "More screens", tabs: "Settings groups",
+    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", appSubtitle: "Vault & backup", plan: "Weekly plan", friends: "Friends", more: "More screens", tabs: "Settings groups",
     groups: { vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
     vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
     vaultStatus: {
@@ -41,7 +42,7 @@ const text = {
     vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
   },
   vi: {
-    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", plan: "Kế hoạch tuần", friends: "Bạn bè", more: "Màn hình khác", tabs: "Nhóm cài đặt",
+    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", appSubtitle: "Kho & sao lưu", plan: "Kế hoạch tuần", friends: "Bạn bè", more: "Màn hình khác", tabs: "Nhóm cài đặt",
     groups: { vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
     vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
     vaultStatus: {
@@ -63,13 +64,14 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
   const t = text[lang];
   const cheatOn = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
   const vault = useVault();
-  const [group, setGroup] = useState(start);
   const [vaultBusy, setVaultBusy] = useState(false);
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [vaultError, setVaultError] = useState<"enable" | "disable">();
-  const groups: readonly SettingsGroup[] = process.env.NODE_ENV === "development"
+  // The phone app has no account yet (.docs/mobile-app.md, stage 4), and the other groups need one.
+  const groups: readonly SettingsGroup[] = isApp ? ["data", "vault"] : process.env.NODE_ENV === "development"
     ? ["data", "account", "vault", "reminder", "ai", "dev"]
     : ["data", "account", "vault", "reminder", "ai"];
+  const [group, setGroup] = useState(groups.includes(start) ? start : "data");
 
   async function handleEnableVault() {
     if (!vault || vaultBusy) return;
@@ -117,7 +119,7 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
       <header className="paper-header">
         <div>
           <h1>{t.title}</h1>
-          <p className="paper-meta">{t.subtitle}</p>
+          <p className="paper-meta">{isApp ? t.appSubtitle : t.subtitle}</p>
         </div>
       </header>
 
