@@ -1,8 +1,9 @@
 "use client";
 
+import { cheats } from "../../config/cheats";
 import { useState, useSyncExternalStore } from "react";
 import { initialState, MAX_STAT, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
-import { focusRemaining, useFocusStore, type MatureTreeRecord } from "../../store/focus";
+import { focusRemaining, timesWithered, useFocusStore, witherLimit, type MatureTreeRecord } from "../../store/focus";
 import { useStore } from "../../store/store";
 import {
   computeMoonPhase,
@@ -27,13 +28,15 @@ import {
   subscribeDevLoop,
   subscribeDevMoon,
   triggerDevShake,
+  inviteDevGuest,
 } from "./dev-clock";
+import { GUESTS, STORIES } from "../focus/visits";
 import "./cheat-panel.css";
 
 export const CHEAT_STORAGE_KEY = "lifeos:dev-cheat";
 
 export function isCheatEnabled(): boolean {
-  if (process.env.NODE_ENV !== "development") return false;
+  if (!cheats) return false;
   try {
     if (typeof localStorage === "undefined") return true;
     return localStorage.getItem(CHEAT_STORAGE_KEY) !== "0";
@@ -120,8 +123,11 @@ function buildPreset(kind: "starter" | "lv3" | "comeback" | "lv5"): Profile {
   return next;
 }
 
+/** Any song bird. */
+const pickGuest = () => { const birds = GUESTS.filter(({ night }) => !night); return birds[Math.floor(Math.random() * birds.length)].id; };
+
 export function CheatPanel() {
-  if (process.env.NODE_ENV !== "development") return null;
+  if (!cheats) return null;
 
   const enabled = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
   const [open, setOpen] = useState(false);
@@ -206,6 +212,18 @@ export function CheatPanel() {
       });
       return { session: null, awaySince: null, justMatured: null, justDied: null, forest: [...state.forest, ...added] };
     });
+  }
+
+  /** Ten seconds before the end, to see how a session ends. */
+  function almostDone() {
+    const { session, toggle } = useFocusStore.getState(), now = Date.now();
+    if (!session) toggle(now);
+    useFocusStore.setState((state) => ({ session: { id: state.session?.id, status: "running", endsAt: now + 10_000 }, awaySince: null }));
+  }
+
+  /** The next time it withers, it dies. */
+  function lastLife() {
+    useFocusStore.setState((state) => ({ activeTree: { ...state.activeTree, withers: witherLimit - 1 } }));
   }
 
   /** The way of a player who gives up, so that the last time kills the tree. */
@@ -412,8 +430,22 @@ export function CheatPanel() {
                   </button>
                   <button type="button" onClick={() => addGrownTrees(1)}>+1 Grown Tree</button>
                   <button type="button" onClick={() => addGrownTrees(5)}>+5 Trees</button>
-                  <button type="button" onClick={witherNow}>Wither Tree</button>
+                  <button type="button" onClick={almostDone}>10s Left</button>
+                  <button type="button" onClick={witherNow}>Wither Tree ({timesWithered(focus.activeTree)}/{witherLimit})</button>
+                  <button type="button" onClick={lastLife}>Last Life</button>
                   <button type="button" onClick={resetGarden}>Reset Garden</button>
+                </div>
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">Birds (a night sky suits the owls)</p>
+                <div className="dev-btn-row">
+                  {STORIES.map((story) => (
+                    <button key={story} type="button" onClick={() => inviteDevGuest({ story, guest: story === "hunt" ? "owl" : pickGuest() })}>{story}</button>
+                  ))}
+                </div>
+                <div className="dev-btn-row">
+                  {GUESTS.map(({ id }) => <button key={id} type="button" onClick={() => inviteDevGuest({ story: "sit", guest: id })}>{id}</button>)}
                 </div>
               </div>
 

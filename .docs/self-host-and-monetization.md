@@ -57,6 +57,7 @@ The browser only talks to the web server, which passes `/api/v1/*` and `/ws/v1/*
 | Variable | Set it for | Meaning |
 |---|---|---|
 | `LIFEOS_PORT` | `docker compose` | Port on this computer. Default: `3000`. |
+| `LIFEOS_CHEATS` | `docker compose` | `1` builds the web app with the `DEV` button: tools that change the character and the garden, for testing only. It needs a new build. Default: off. |
 | `LIFEOS_API_URL` | `web` | Address of the Go server as the web server reaches it. It is read when a request arrives, so a change needs a restart but no new build. `next dev` uses `http://127.0.0.1:8080` by default; `next start` has no default. |
 | `LIFEOS_TRUSTED_PROXIES` | `server` | Addresses or CIDR ranges, separated by commas, whose `X-Forwarded-For` header is believed. Name the web server here, as the Go server sees it. Default: none; `docker-compose.yml` names Docker's own address ranges. |
 | `LIFEOS_ADDR` · `LIFEOS_DB_PATH` | `server` | Listen address (`:8080`) and database file (`/data/lifeos.db`). |

@@ -1,5 +1,6 @@
 "use client";
 
+import { cheats } from "../../config/cheats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
@@ -144,8 +145,8 @@ function Shell() {
     rankup: <RankUp profile={profile} />,
     settings: <SettingsScreen key={hash} start={settingsTab(hash)} />,
   } satisfies Record<View, ReactNode>;
-  const devPanel = process.env.NODE_ENV === "development" ? <CheatPanel /> : null;
-  if (process.env.NODE_ENV === "development" && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
+  const devPanel = cheats ? <CheatPanel /> : null;
+  if (cheats && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
   if (fresh) return <Onboarding />;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>

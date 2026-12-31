@@ -163,9 +163,7 @@
 /* The clock stands in the middle, with a button on each side. */
 .focus-run { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
 .focus-run-end { display: flex; justify-self: end; align-items: center; gap: 6px; }
-.focus-pause.ui-button { inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%; }
-.focus-pause.ui-button[aria-disabled="true"] { opacity: 0.35; cursor: default; }
-/* A pause: go on with this tree, or leave it for another one. */
+/* Giving up: go on with this tree, or leave it for another one. */
 .focus-choice { display: flex; grid-column: 1 / -1; gap: 8px; margin-block-start: 6px; }
 .focus-choice .ui-button { flex: 1 1 0; min-inline-size: 0; min-block-size: 48px; border-radius: 999px; }
 .focus-replant.ui-button { border-color: var(--border-hairline); background: var(--bg-card); color: var(--ink-primary); }

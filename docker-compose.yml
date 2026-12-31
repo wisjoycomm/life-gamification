@@ -1,7 +1,11 @@
 # The whole app: run `docker compose up -d --build`, then open http://localhost:3000
 services:
   web:
-    build: ./web
+    build:
+      context: ./web
+      args:
+        # Optional, for testing: 1 builds the app with the DEV button.
+        NEXT_PUBLIC_LIFEOS_CHEATS: ${LIFEOS_CHEATS:-}
     ports:
       # This computer only. Other devices need HTTPS: .docs/self-host-and-monetization.md, section 4.
       - "127.0.0.1:${LIFEOS_PORT:-3000}:3000"

@@ -4,13 +4,12 @@ import type { SoundId, Weather } from "./weather";
 
 const CLOUD = "M7.5 14.5a3.7 3.7 0 0 1-.4-7.4 5.2 5.2 0 0 1 9.9 1.1 3.2 3.2 0 0 1 .2 6.3z";
 
-const PATHS: Record<ActivityId | Weather | SoundId | "trees" | "seed" | "place" | "auto" | "loud" | "quiet" | "pause" | "play", ReactNode> = {
+const PATHS: Record<ActivityId | Weather | SoundId | "trees" | "seed" | "place" | "auto" | "loud" | "quiet" | "play", ReactNode> = {
   body: <path d="M3 10v4M6 7v10M18 7v10M21 10v4M6 12h12" />,
   deep: <><circle cx="12" cy="12" r="8.5" /><circle cx="12" cy="12" r="4" /><path d="M12 12h.01" /></>,
   create: <><path d="M4 20l1.2-4.6L16.4 4.2a2 2 0 0 1 2.8 0l.6.6a2 2 0 0 1 0 2.8L8.6 18.8z" /><path d="M14.5 6.2l3.3 3.3" /></>,
   calm: <path d="M19.5 14.6A8 8 0 1 1 9.4 4.5a6.4 6.4 0 0 0 10.1 10.1z" />,
   connect: <><circle cx="9" cy="8.5" r="3.2" /><path d="M3 19c.5-3.4 2.9-5.2 6-5.2s5.5 1.8 6 5.2M16 5.7a3 3 0 0 1 0 5.7M18 14.3c1.7.7 2.8 2.3 3 4.7" /></>,
-  pause: <path d="M9 6v12M15 6v12" />,
   play: <path d="M8 5.5v13l10.5-6.5z" fill="currentColor" />,
   trees: <><path d="M12 21v-8M12 16l3-2.5" /><path d="M8 15.5a4 4 0 0 1-1.5-7.3 5.5 5.5 0 0 1 11 0A4 4 0 0 1 16 15.5z" /></>,
   seed: <path d="M12 21v-9M12 14c0-4.2-2.7-6.5-7.5-6.5 0 4.2 2.7 6.5 7.5 6.5zM12 12c0-4.5 2.8-7.5 8-7.5 0 4.5-2.8 7.5-8 7.5zM7 21h10" />,

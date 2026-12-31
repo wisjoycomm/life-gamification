@@ -1,5 +1,6 @@
 "use client";
 
+import { subscribeDevGuest } from "../dev/dev-clock";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
 import type { StatKey } from "../../core-engine";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
@@ -130,6 +131,8 @@ export default function GardenStage({
   useEffect(() => {
     if (bloomNonce) controllerRef.current?.bloom();
   }, [bloomNonce]);
+
+  useEffect(() => subscribeDevGuest((wish) => controllerRef.current?.invite(wish)), []);
 
   function handleTap(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
