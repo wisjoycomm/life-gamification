@@ -5,6 +5,7 @@ ENV NEXT_TELEMETRY_DISABLED=1 NEXT_STANDALONE=1
 COPY package.json package-lock.json ./
 RUN npm ci
 COPY . .
+ARG NEXT_PUBLIC_LIFEOS_CHEATS
 RUN npm run build
 
 # Runtime stage: only the files that server needs, non-root

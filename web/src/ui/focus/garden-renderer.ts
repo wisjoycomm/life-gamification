@@ -30,7 +30,8 @@ import {
   type GardenSceneCallbacks,
   type GardenState,
 } from "./garden-scene";
-import { moveOwl, tapOwl } from "./garden-owl";
+import { moveVisitors, tapVisitor } from "./garden-visitors";
+import { scare, type Plan } from "./visits";
 import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky, moveSky } from "./garden-sky";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
@@ -44,6 +45,8 @@ export type GardenController = {
   /** A session is done: the garden glows for a moment. */
   bloom: () => void;
   tap: (localX: number, localY: number) => boolean;
+  /** For the dev panel: who is there leaves, and this visit comes next. */
+  invite: (wish: Pick<Plan, "guest" | "story">) => void;
   destroy: () => void;
 };
 
@@ -76,7 +79,11 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       live.bloom = 1;
       live.gust = Math.min(1.35, live.gust + 0.85);
     },
-    tap: (localX, localY) => (garden ? tapOwl(garden, localX, localY) : false),
+    tap: (localX, localY) => (garden ? tapVisitor(garden, localX, localY) : false),
+    invite(wish) {
+      live.wishedVisit = wish;
+      if (garden?.visit) for (const bird of garden.visit.birds) scare(bird, Math.random);
+    },
     destroy() {
       if (disposed) return;
       disposed = true;
@@ -358,5 +365,5 @@ function stepAnimation(garden: Garden, dt: number) {
   moveParticles(garden, dt);
   drawRaritySparkles(garden, dt);
   moveReactions(garden, dt);
-  moveOwl(garden);
+  moveVisitors(garden, dt);
 }

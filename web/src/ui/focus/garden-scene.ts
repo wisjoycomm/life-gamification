@@ -1,6 +1,7 @@
 import type { Application, Container, Graphics, Sprite, Texture } from "pixi.js";
 import type { StatKey } from "../../core-engine";
 import { clamp, PALETTE } from "./garden-palette";
+import type { Flyer, Guest, Plan } from "./visits";
 import { computeCelestial, generateMeadowLayout, generateProceduralTree, type GardenBiome, type TreeSpecies } from "./garden-pcg";
 import { landShape } from "./garden-place";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
@@ -142,8 +143,16 @@ export function startingValues(state: GardenState) {
     /** The glow after a session, from 1 down to 0. */
     bloom: 0,
     shakeStress: 0,
-    owlGoneAt: null as number | null,
-    owlGoneCycle: 0,
+    // The birds, see garden-visitors.ts.
+    visit: null as { plan: Plan; birds: Flyer[]; gone: boolean[]; seed: number } | null,
+    lastVisit: null as Pick<Plan, "guest" | "story"> | null,
+    nextVisitAt: 4,
+    /** The dev panel wants to see this one. */
+    wishedVisit: null as Pick<Plan, "guest" | "story"> | null,
+    visitedTree: "",
+    /** The clumps of leaves that a bird can sit on. */
+    perches: [] as number[],
+    nest: null as { guest: Guest; clump: number; side: -1 | 1; seed: number; built: number; goal: number; falling: boolean; /** When its bird was last there. */ left: number } | null,
     pendingRustle: null as { normX: number; normY: number; screenSpace: boolean } | null,
 
     // Weather. `air` moves to what the weather brings.
@@ -286,13 +295,13 @@ export function buildLayers(
   const sparklesG = new Graphics();
   const wonderActorsG = new Graphics();
   const bloomG = new Graphics();
-  const owlPostG = new Graphics();
-  const owlG = new Graphics();
-  owlG.visible = false;
+  const nestBackG = new Graphics();
+  const nestG = new Graphics();
+  const guestGs = [new Graphics(), new Graphics()];
 
   treeBody.addChild(art.back, art.wood, wondersGroundG, wondersTrunkG, art.sprouts, art.crown, blossomsG, wondersCrownG);
   if (treeLighting) treeBody.filters = [treeLighting.filter];
-  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, owlPostG, owlG, bloomG);
+  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, nestBackG, ...guestGs, nestG, bloomG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -390,7 +399,7 @@ export function buildLayers(
     scene, veil, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, moonG, meteorG, starsG, beams, cloudShadows, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
-    rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,
+    rootForegroundG, sparklesG, wonderActorsG, bloomG, nestBackG, nestG, guestGs, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
     boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
     birds, motes, leaves,

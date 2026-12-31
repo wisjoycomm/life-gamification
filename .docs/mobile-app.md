@@ -10,7 +10,7 @@ Giữ một bộ code. App web hiện tại được đóng gói vào app native
 - chưa có tài khoản, nên ẩn các phần cần tài khoản: đăng nhập, nhắc mỗi ngày, AI, nhóm bạn. Mở Kho bằng vân tay của web cũng ẩn;
 - lưu file bằng bảng chia sẻ của máy, vì app không có mục tải xuống.
 
-**Cài thử:** mỗi lần đẩy code đổi `web/` hoặc `mobile/`, GitHub Actions (`.github/workflows/android.yml`) dựng một file APK. Vào Actions → Android → lần chạy mới nhất → Artifacts → `lifeos-android-test`, giải nén rồi cài. Đây là bản thử, ký bằng khóa tạm giữ trong bộ nhớ đệm của Actions. Khóa này có thể đổi. Khi đó máy không cho cài đè: phải lưu bản sao lưu, xóa app rồi cài lại. Khóa cố định làm ở chặng 4.
+**Cài thử:** mỗi lần đẩy code đổi `web/` hoặc `mobile/`, GitHub Actions (`.github/workflows/android.yml`) dựng một file APK. Vào Actions → Android → lần chạy mới nhất → Artifacts → `lifeos-android-test`, giải nén rồi cài. Đây là bản thử, ký bằng khóa tạm giữ trong bộ nhớ đệm của Actions. Khóa này có thể đổi. Khi đó máy không cho cài đè: phải lưu bản sao lưu, xóa app rồi cài lại. Khóa cố định làm ở chặng 4. Bản thử có nút `DEV` để tua phiên, tua tuổi cây, làm cây héo và gọi chim (`NEXT_PUBLIC_LIFEOS_CHEATS`, `web/src/config/cheats.ts`). Bản phát hành phải bỏ biến này.
 
 **Dựng tại máy:** cần Node 24 và Android SDK. Chạy `npm ci` trong `web/` và `mobile/`, rồi `npm run apk` trong `mobile/`.
 

@@ -1,7 +1,8 @@
 .dev-fab {
   position: fixed;
   right: 14px;
-  bottom: calc(84px + env(safe-area-inset-bottom));
+  /* Above the controls of the garden, which it must not cover. */
+  bottom: calc(236px + env(safe-area-inset-bottom));
   z-index: 40;
   min-width: 48px;
   min-height: 36px;

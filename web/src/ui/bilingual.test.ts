@@ -39,7 +39,7 @@ const at = (node: ts.Node, text: string) => {
   return `${file.fileName}:${file.getLineAndCharacterOfPosition(node.getStart()).line + 1} ${text.trim()}`;
 };
 const languageOf = (node: ts.Node) => ts.isPropertyAssignment(node) ? languages.find((lang) => lang === node.name.getText()) : undefined;
-const devOnly = (node: ts.Node) => ts.isBinaryExpression(node) && node.left.getText().includes('NODE_ENV === "development"');
+const devOnly = (node: ts.Node) => ts.isBinaryExpression(node) && /\bcheats$/.test(node.left.getText());
 
 test("no screen has a text in one language only", () => {
   const found: string[] = [];

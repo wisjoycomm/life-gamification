@@ -14,7 +14,7 @@ import { newId } from "./new-id";
 export { focusDurations };
 export type FocusTarget = StatKey;
 export const strictLimitMs = 25_000;
-export const pauseLimitMs = 15_000;
+export const holdLimitMs = 15_000;
 /** A tree dies when it withers for this time. */
 export const witherLimit = 3;
 export const focusNoteLimit = 240;
@@ -38,8 +38,8 @@ export type ActiveTree = {
 
 export type MatureTreeRecord = Omit<ActiveTree, "withered" | "withers"> & { completedAt: number };
 
-type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number; /** Sessions paused before the limit existed have none. */ pausedAt?: number } | { status: "ready" }) & {
-  /** The time spent in earlier pauses of this session. */
+type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number; /** Sessions that an older version paused have none. */ pausedAt?: number } | { status: "ready" }) & {
+  /** The time that earlier holds of this session took. */
   held?: number;
   /** How withered the tree was when the session last stopped or went on, and the time that was left then. */
   dry?: { wilt: number; remaining: number };
@@ -86,7 +86,9 @@ interface FocusStore extends FocusData {
   toggle: (now: number) => void;
   observe: (now: number, away: boolean) => void;
   abandon: (now: number) => void;
-  /** In a pause: lets the tree die, plants another one and starts its first session at once. */
+  /** The first word of giving up. The clock stops, the tree withers, and for `holdLimitMs` the player can still go on (`toggle`). */
+  hold: (now: number) => void;
+  /** In a hold: lets the tree die, plants another one and starts its first session at once. */
   replant: (now: number) => void;
   complete: (note: string, now?: number) => void;
   setAir: (air: Partial<Pick<FocusData, "weather" | "sound" | "mix">>) => void;
@@ -113,13 +115,11 @@ export function focusRemaining({ session, duration }: Pick<FocusData, "session" 
   return session ? 0 : duration * 60_000;
 }
 
-/** How long one session may still stand still. All its pauses together get `pauseLimitMs`. */
-export function pauseLeft(session: Session | null, now: number): number {
+/** How long the player can still change their mind about giving up. All holds of one session together get `holdLimitMs`. */
+export function holdLeft(session: Session | null, now: number): number {
   const since = session?.status === "paused" ? session.pausedAt ?? now : now;
-  return Math.max(0, pauseLimitMs - (session?.held ?? 0) - Math.max(0, now - since));
+  return Math.max(0, holdLimitMs - (session?.held ?? 0) - Math.max(0, now - since));
 }
-/** Less than a second of pause is of no use to anyone. */
-export const canPause = (session: Session | null, now: number) => pauseLeft(session, now) >= 1_000;
 
 function rewardSession(target: FocusTarget, duration: number, now: number, id: string | undefined): Reward | undefined {
   const { engine } = useStore.getState();
@@ -140,15 +140,15 @@ const reviveMs = 5 * 60_000;
 
 /**
  * How withered the tree is, from 0 to 1. While the session runs it recovers: at once a little, and more slowly the rest.
- * In a pause it withers, and it is dead when the pause is used up.
+ * In a hold it withers, all of it by the end.
  */
 export function wiltAt({ activeTree, duration, session }: Pick<FocusData, "activeTree" | "duration" | "session">, now: number) {
   if (!session) return activeTree.withered ? 1 : 0;
   const { wilt: from, remaining: since } = session.dry ?? { wilt: activeTree.withered ? 1 : 0, remaining: duration * 60_000 };
   if (session.status === "ready") return 0;
   if (session.status === "paused") {
-    const all = pauseLimitMs - (session.held ?? 0);
-    return all > 0 ? from + (1 - from) * (1 - pauseLeft(session, now) / all) : 1;
+    const all = holdLimitMs - (session.held ?? 0);
+    return all > 0 ? from + (1 - from) * (1 - holdLeft(session, now) / all) : 1;
   }
   const passed = Math.max(0, since - focusRemaining({ duration, session }, now)) / Math.min(reviveMs, duration * 30_000);
   return 1 - Math.min(1, (1 - from) ** (1 / 0.7) + passed) ** 0.7;
@@ -184,14 +184,8 @@ function wither(state: FocusData, now: number) {
 
 function advance(state: FocusData, now: number): FocusData {
   const { session, awaySince } = state;
-  if (session?.status === "paused" && pauseLeft(session, now) === 0) {
-    // The pause is used up, so the clock has been running again since then. Whoever is away counts as away from that moment.
-    const again = (session.pausedAt ?? now) + Math.max(0, pauseLimitMs - (session.held ?? 0));
-    return advance({
-      ...state, awaySince: awaySince === null ? null : Math.max(awaySince, again),
-      session: { id: session.id, status: "running", endsAt: again + session.remaining, held: pauseLimitMs, dry: { wilt: 1, remaining: session.remaining } },
-    }, now);
-  }
+  // Nobody changed their mind in time.
+  if (session?.status === "paused" && holdLeft(session, now) === 0) return { ...state, ...wither(state, now) };
   if (!session || session.status !== "running") return state;
   const cutoff = Math.min(now, session.endsAt);
   if (awaySince !== null && cutoff - awaySince > strictLimitMs) {
@@ -341,25 +335,32 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     const { session } = get();
     const state = advance(get(), now);
     if (state.session !== session) { set(state); return; }
-    if (session?.status === "ready") return;
-    if (session?.status === "running" && !canPause(session, now)) return;
-    const remaining = focusRemaining(state, now), held = session ? pauseLimitMs - pauseLeft(session, now) : 0;
+    if (session && session.status !== "paused") return;
+    const remaining = focusRemaining(state, now);
     set({
       session: {
-        id: session ? session.id : newId(), held, ...(session && { dry: { wilt: wiltAt(state, now), remaining } }),
-        ...(session?.status === "running" ? { status: "paused", remaining, pausedAt: now } : { status: "running", endsAt: now + remaining }),
+        id: session ? session.id : newId(), status: "running", endsAt: now + remaining,
+        ...(session && { held: holdLimitMs - holdLeft(session, now), dry: { wilt: wiltAt(state, now), remaining } }),
       },
       awaySince: null,
       ...(session ? {} : { justMatured: null, justDied: null, target: statFor(state.activity) }),
     });
   },
+  hold: (now) => {
+    const state = advance(get(), now), { session } = state;
+    if (session?.status !== "running") { if (state !== get()) set(state); return; }
+    // Less than a second is of no use to anyone.
+    if (holdLeft(session, now) < 1_000) { set(wither(state, now)); return; }
+    const remaining = focusRemaining(state, now);
+    set({ session: { id: session.id, status: "paused", remaining, pausedAt: now, held: session.held, dry: { wilt: wiltAt(state, now), remaining } }, awaySince: null });
+  },
   observe: (now, away) => {
     const current = get();
+    // Older versions could pause a session for any time. It goes on where it was.
+    if (current.session?.status === "paused" && current.session.pausedAt === undefined) { current.toggle(now); return; }
     const state = advance(current, now);
-    const { session } = state, awaySince = away && (session?.status === "running" || session?.status === "paused") ? state.awaySince ?? now : null;
-    // The pause of a session from before the limit starts now.
-    if (session?.status === "paused" && session.pausedAt === undefined) set({ ...state, awaySince, session: { ...session, pausedAt: now } });
-    else if (state !== current || awaySince !== state.awaySince) set({ ...state, awaySince });
+    const awaySince = away && state.session?.status === "running" ? state.awaySince ?? now : null;
+    if (state !== current || awaySince !== state.awaySince) set({ ...state, awaySince });
   },
   abandon: (now) => {
     const state = advance(get(), now);

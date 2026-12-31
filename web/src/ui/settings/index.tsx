@@ -1,5 +1,6 @@
 "use client";
 
+import { cheats } from "../../config/cheats";
 import { useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
@@ -68,7 +69,7 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
   const [confirmDisable, setConfirmDisable] = useState(false);
   const [vaultError, setVaultError] = useState<"enable" | "disable">();
   // The phone app has no account yet (.docs/mobile-app.md, stage 4), and the other groups need one.
-  const groups: readonly SettingsGroup[] = isApp ? ["data", "vault"] : process.env.NODE_ENV === "development"
+  const groups: readonly SettingsGroup[] = isApp ? (cheats ? ["data", "vault", "dev"] : ["data", "vault"]) : cheats
     ? ["data", "account", "vault", "reminder", "ai", "dev"]
     : ["data", "account", "vault", "reminder", "ai"];
   const [group, setGroup] = useState(groups.includes(start) ? start : "data");
@@ -233,7 +234,7 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
 
         {group === "ai" && <AiPanel />}
 
-        {group === "dev" && process.env.NODE_ENV === "development" && (
+        {group === "dev" && cheats && (
           <Card className="paper-flow settings-links">
             <h2 className="paper-kicker">Dev Sandbox (Local Only)</h2>
             <p className="paper-meta">Show or hide the floating DEV button for testing stats, Rank-Up, and Focus Garden growth.</p>

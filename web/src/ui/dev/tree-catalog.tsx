@@ -1,5 +1,6 @@
 "use client";
 
+import { cheats } from "../../config/cheats";
 import { useMemo, useState } from "react";
 import { focusRemaining, useFocusStore } from "../../store/focus";
 import {
@@ -20,7 +21,7 @@ const hexCss = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 const leafCount = ({ clumps, strands }: ProceduralTree) => clumps.reduce((sum, { sprays }) => sum + sprays.length, strands.length);
 
 export function TreeCatalog() {
-  if (process.env.NODE_ENV !== "development") return null;
+  if (!cheats) return null;
 
   const { session, duration, selectVariant, setActiveTreeMinutes } = useFocusStore();
   const [filter, setFilter] = useState<TreeSpecies | "all" | "mutations">("all");

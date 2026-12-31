@@ -90,7 +90,7 @@ it("never counts the player among the friends", () => {
 });
 
 it("tells friends only about a session that runs on screen", async () => {
-  const { toggle, observe } = useFocusStore.getState();
+  const { toggle, hold, observe } = useFocusStore.getState();
   toggle(Date.now());
   await wait(5 * minute);
   stop = startParty();
@@ -103,8 +103,8 @@ it("tells friends only about a session that runs on screen", async () => {
   observe(Date.now(), true);
   await wait(5_000);
   observe(Date.now(), false);
-  toggle(Date.now());
-  await wait(10_000); // Within the pause that a session has.
+  hold(Date.now());
+  await wait(10_000);
   toggle(Date.now());
   const off = { type: "focus", active: false }, on = { type: "focus", active: true, target: "INT", elapsed: 305 };
   expect(Socket.last.sent).toEqual([off, on, off, on]);

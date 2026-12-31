@@ -41,6 +41,9 @@ jobs:
         working-directory: mobile
       - run: npm run sync
         working-directory: mobile
+        env:
+          # This app is for testing, so it has the DEV button.
+          NEXT_PUBLIC_LIFEOS_CHEATS: 1
       - run: ./gradlew --quiet assembleDebug
         working-directory: mobile/android
       - uses: actions/upload-artifact@v6
