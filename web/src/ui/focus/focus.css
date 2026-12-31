@@ -235,6 +235,29 @@
 .focus-controls .ui-button { min-block-size: 48px; border-radius: 999px; }
 .focus-abandon.ui-button { inline-size: 100%; min-block-size: 36px; min-height: 36px; border-color: transparent; background: transparent; color: var(--accent-brick); font-size: 12px; }
 
+/* Weather and sounds: two rows of small pictures with one word each. */
+.focus-dock.focus-air { padding: 12px 40px 12px 10px; }
+.focus-air-row { display: flex; gap: 2px; }
+.focus-air-row > button {
+  display: grid;
+  flex: 1 1 0;
+  justify-items: center;
+  gap: 3px;
+  min-inline-size: 0;
+  max-inline-size: 64px;
+  min-block-size: 50px;
+  padding: 7px 0 5px;
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: transparent;
+  color: var(--ink-secondary);
+  font: 600 10px/12px var(--font-body);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.focus-air-row > button[aria-pressed="true"] { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.focus-air-row > button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 1px; }
+.focus-air-close.ui-button { position: absolute; inset: 6px 6px auto auto; inline-size: 34px; min-inline-size: 34px; min-block-size: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--ink-secondary); font-size: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .focus-toast span, .focus-bubble[data-fades] { animation: none; }
   .focus-wheel span { transition: none; }

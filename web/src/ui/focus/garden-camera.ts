@@ -6,7 +6,7 @@ import { clamp, crownSize, ease, mix } from "./tree-crown";
  * the tree fills the view at every age and no stage begins with a jump.
  */
 export function placeCamera(garden: Garden) {
-  const { scene, skyLayer, farHillsG, horizonMistG, farForestLayer, viewW: w, viewH: h, state } = garden;
+  const { scene, skyLayer, farHillsG, fallsG, horizonMistG, farForestLayer, viewW: w, viewH: h, state } = garden;
   const upright = w < h;
   let scale: number, zoom = 1;
   if (state.zenMode && state.closeUp) {
@@ -26,7 +26,7 @@ export function placeCamera(garden: Garden) {
   }
   scene.scale.set(scale);
   // What is far away hardly moves.
-  for (const [layer, y, follow] of [[skyLayer, 140, 0.72], [farHillsG, 152, 0.3], [horizonMistG, 152, 0.3], [farForestLayer, 152, 0.3]] as const) {
+  for (const [layer, y, follow] of [[skyLayer, 140, 0.72], [farHillsG, 152, 0.3], [fallsG, 152, 0.3], [horizonMistG, 152, 0.3], [farForestLayer, 152, 0.3]] as const) {
     layer.pivot.set(HERO_X, y);
     layer.position.set(HERO_X, y);
     layer.scale.set(zoom ** -follow);

@@ -3,13 +3,15 @@ import { clamp, DAWN_SKY, lerpColor, NIGHT_SKY_STOPS, sampleSky } from "./garden
 import { computeMoonPhase, type CelestialState } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawMoonPhase, drawSparkleStar } from "./garden-shapes";
+import { cloudySky } from "./garden-weather";
+import { isWindy } from "./weather";
 
 /** The few large stars. The small ones are part of the sky shader. */
 const BRIGHT_STARS = [[34, 24, 1.1], [164, 6, 0.8], [308, 28, 1.2], [92, -58, 1], [246, -96, 1.2], [20, -128, 0.9]] as const;
 const HAZE = 0xaab2c8;
 const DRY_SKY = [0xd3cdc4, 0xdcd4c8, 0xe2d9ca, 0xe3d7c1] as const;
 
-export type Cloud = { view: Container; body: Sprite; lit: Sprite; x: number; y: number; speed: number; scale: number; depth: number };
+export type Cloud = { view: Container; body: Sprite; lit: Sprite; x: number; y: number; speed: number; scale: number; depth: number; /** The colors in clear weather. */ shade: number; light: number };
 
 /** Sky, sun or moon and clouds. Returns the light the land is drawn in. */
 export function drawSky(garden: Garden, celestial: CelestialState) {
@@ -58,11 +60,12 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
 
   const shaded = lerpColor(lerpColor(0x28345f, 0xa9c0d8, daylight), 0x9a7ba6, twilight * 0.8);
   const sunny = lerpColor(lerpColor(0x7f90c4, 0xfffdf6, daylight), 0xffc79a, twilight * 0.9);
-  for (const { view, body, lit, depth } of garden.clouds) {
+  for (const cloud of garden.clouds) {
+    const { view, body, lit, depth } = cloud;
     // The far ones are almost lost in the haze over the hills.
     const haze = [0.5, 0.2, 0][depth];
-    body.tint = lerpColor(shaded, bandColors[3], haze);
-    lit.tint = lerpColor(sunny, bandColors[3], haze * 0.6);
+    body.tint = cloud.shade = lerpColor(shaded, bandColors[3], haze);
+    lit.tint = cloud.light = lerpColor(sunny, bandColors[3], haze * 0.6);
     view.alpha = (withered ? 0.45 : 0.62 + daylight * 0.33) * [0.85, 0.95, 1][depth];
   }
 
@@ -83,9 +86,9 @@ function drawBeams(garden: Garden, { kind, twilight }: CelestialState) {
 
 /** Everything in the sky that moves: clouds, birds, rays, the shadows of the clouds and now and then a falling star. */
 export function moveSky(garden: Garden, dt: number) {
-  const { skyMesh, birds, butterflyG, beams, cloudShadows, meteorG, skyLayer, elapsed } = garden;
+  const { skyMesh, birds, butterflyG, beams, cloudShadows, meteorG, starsG, moonG, skyLayer, elapsed, air, flash } = garden, open = 1 - air.gloom;
   const { x: sunX, y: sunY, kind, daylight, twilight, bodyAlpha, starAlpha } = garden.currentCelestial;
-  const windActive = Boolean(garden.state.windActive), motion = garden.reducedMotion.matches ? 0.35 : 1;
+  const windActive = isWindy(garden.state.weather), motion = garden.reducedMotion.matches ? 0.35 : 1;
   const push = (1.15 + (windActive ? 1.1 : 0) + garden.gust * 0.8) * motion;
 
   garden.clouds.forEach((cloud, i) => {
@@ -95,20 +98,27 @@ export function moveSky(garden: Garden, dt: number) {
     cloud.view.position.set(cloud.x, cloud.y + Math.sin(elapsed * 0.16 + i * 1.9) * 1.8 * motion);
     // It swells and thins out a little on its way.
     const breath = Math.sin(elapsed * 0.09 + i * 2.4) * 0.03 * motion;
-    cloud.view.scale.set(cloud.scale * (1 + breath), cloud.scale * (1 - breath));
+    const swell = cloud.scale * (1 + air.gloom * 0.4);
+    cloud.view.scale.set(swell * (1 + breath), swell * (1 - breath));
+    // Clouds that bring rain are gray, and lightning shines through them.
+    const { daylight: day } = garden.currentCelestial;
+    cloud.body.tint = lerpColor(lerpColor(cloud.shade, lerpColor(0x161d2e, 0x5f6d80, day), air.gloom * 0.85), 0xcdd6ff, flash * 0.7);
+    cloud.lit.tint = lerpColor(lerpColor(cloud.light, lerpColor(0x2b3549, 0x9aa7b5, day), air.gloom * 0.85), 0xffffff, flash * 0.7);
   });
 
   skyMesh?.update({
-    stops: garden.currentSkyStops, lightX: sunX, lightY: sunY,
-    haloColor: garden.currentHaloColor, haloStrength: garden.currentHaloStrength,
-    horizonColor: garden.currentHorizonColor, horizonStrength: garden.currentHorizonStrength,
-    nightFactor: clamp(1 - daylight - twilight * 0.35, 0, 1), sun: garden.state.withered ? 0.45 * Number(kind === "sun") : kind === "sun" ? 1 : 0,
-    cirrusColor: garden.currentCirrusColor, cirrus: garden.currentCirrus, time: elapsed * motion,
+    stops: cloudySky(garden), lightX: sunX, lightY: sunY,
+    haloColor: garden.currentHaloColor, haloStrength: garden.currentHaloStrength * open ** 1.5,
+    horizonColor: lerpColor(garden.currentHorizonColor, lerpColor(0x232c3f, 0xa9b3bb, daylight), air.gloom * 0.8), horizonStrength: garden.currentHorizonStrength,
+    nightFactor: clamp(1 - daylight - twilight * 0.35, 0, 1) * (1 - air.gloom * 0.95), sun: garden.state.withered ? 0.45 * Number(kind === "sun") : kind === "sun" ? open ** 2 : 0,
+    cirrusColor: garden.currentCirrusColor, cirrus: garden.currentCirrus * open, time: elapsed * motion,
   });
+
+  starsG.alpha = moonG.alpha = open ** 1.5;
 
   // The rays start at the sun, which moves less than the land when the picture zooms.
   const fromX = skyLayer.x + (sunX - skyLayer.pivot.x) * skyLayer.scale.x, fromY = skyLayer.y + (sunY - skyLayer.pivot.y) * skyLayer.scale.y;
-  const lean = Math.atan2(HERO_X - fromX, 150) * 0.5, strength = (garden.state.running ? 0.3 : 0.24) * bodyAlpha * (0.75 + twilight * 0.5);
+  const lean = Math.atan2(HERO_X - fromX, 150) * 0.5, strength = (garden.state.running ? 0.3 : 0.24) * bodyAlpha * (0.75 + twilight * 0.5) * open ** 2;
   beams.forEach((beam, i) => {
     beam.position.set(fromX, fromY);
     beam.rotation = -lean + (i - 2) * 0.24 + Math.sin(elapsed * 0.07 + i * 1.7) * 0.05 * motion;
@@ -119,13 +129,13 @@ export function moveSky(garden: Garden, dt: number) {
   cloudShadows.forEach((shadow, i) => {
     const way = W + 640;
     shadow.position.set(((elapsed * (7 + i * 2) * push + i * 340) % way) - 320, HERO_Y + 24 + i * 34);
-    shadow.alpha = 0.26 * daylight * (garden.state.withered ? 0.4 : 1);
+    shadow.alpha = 0.26 * daylight * open * (garden.state.withered ? 0.4 : 1);
   });
 
   // Every twenty seconds or so a star falls.
   meteorG.clear();
   const flight = ((elapsed + garden.cachedTree.seed % 13) % 19) / 0.9;
-  if (starAlpha > 0.6 && flight < 1 && !garden.state.withered && !garden.reducedMotion.matches) {
+  if (starAlpha * open > 0.6 && flight < 1 && !garden.state.withered && !garden.reducedMotion.matches) {
     const turn = Math.floor(elapsed / 19), x = 60 + ((turn * 97) % 200) + flight * 80, y = -60 + ((turn * 53) % 90) + flight * 34;
     for (let i = 0; i < 8; i++) {
       meteorG.moveTo(x - i * 4.2, y - i * 1.8).lineTo(x - (i + 1) * 4.2, y - (i + 1) * 1.8)
@@ -141,10 +151,10 @@ export function moveSky(garden: Garden, dt: number) {
     // A few strokes of the wings, then a while on still ones.
     const flap = clamp(Math.sin(elapsed * 0.7 + bird.phase) * 2, 0, 1);
     bird.g.scale.y = 0.75 + Math.sin(elapsed * 8 + bird.phase) * 0.75 * flap;
-    bird.g.visible = daylight > 0.3;
+    bird.g.visible = daylight > 0.3 && air.rain < 0.2;
   }
 
-  butterflyG.visible = !garden.state.withered && daylight > 0.3;
+  butterflyG.visible = !garden.state.withered && daylight > 0.3 && air.rain < 0.2;
   if (butterflyG.visible) {
     butterflyG.position.set(HERO_X + Math.sin(elapsed * 0.72) * 62 + Math.cos(elapsed * 1.45) * 14, 164 + Math.sin(elapsed * 1.35) * 14 + Math.cos(elapsed * 2.1) * 5);
     butterflyG.scale.x = 0.35 + Math.abs(Math.sin(elapsed * 12)) * 0.65;

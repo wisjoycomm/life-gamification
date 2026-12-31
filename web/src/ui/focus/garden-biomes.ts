@@ -295,7 +295,8 @@ export function drawCliff(garden: Garden, celestial: CelestialState, light: SkyL
     }
     if (i !== 1) {
       const fall = i ? islet.xMin + 11 : islet.xMax - 11;
-      for (let k = 0; k < 6; k++) farHillsG.poly([fall - 1.2, y, fall + 1.2, y, fall + 1.7 + k * 0.35, y + 16 + k * 5, fall - 1.7 - k * 0.35, y + 16 + k * 5]).fill({ color: white, alpha: 0.2 });
+      garden.waterfalls.push({ x: fall, y });
+      for (let k = 0; k < 6; k++) farHillsG.poly([fall - 2.4, y, fall + 2.4, y, fall + 3 + k * 0.5, y + 16 + k * 5, fall - 3 - k * 0.5, y + 16 + k * 5]).fill({ color: white, alpha: 0.2 });
     }
   });
   cloudSea(midHillsG, fy + 24, fy + 42, 5, 22, 0.14);

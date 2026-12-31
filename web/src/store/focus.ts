@@ -6,6 +6,7 @@ import { focusDurations } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
+import { isMix, isWeatherChoice, type SoundId, type WeatherChoice } from "../ui/focus/weather";
 import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
 import { act, useStore } from "./store";
 import { newId } from "./new-id";
@@ -52,6 +53,11 @@ type FocusData = PlaceData & {
   activeTree: ActiveTree;
   forest: MatureTreeRecord[];
   justMatured: MatureTreeRecord | null;
+  weather: WeatherChoice;
+  /** The garden can be heard. */
+  sound: boolean;
+  /** Sounds that the player picked. Null: the ones that belong to the place and the weather. */
+  mix: SoundId[] | null;
 };
 
 const newLand = () => Math.floor(Math.random() * 0x7fffffff) + 1;
@@ -68,6 +74,7 @@ interface FocusStore extends FocusData {
   observe: (now: number, away: boolean) => void;
   abandon: (now: number) => void;
   complete: (note: string, now?: number) => void;
+  setAir: (air: Partial<Pick<FocusData, "weather" | "sound" | "mix">>) => void;
   /** Goes to a place that the player has. */
   visit: (place: Place) => void;
   /** Pays with dew for one more place of a kind that is open, and goes there. */
@@ -173,6 +180,9 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
     kept: Array.isArray(p.kept) ? p.kept : [],
     spent: Number(p.spent) || 0,
     place: p.place ?? null,
+    weather: isWeatherChoice(p.weather) ? p.weather : "auto",
+    sound: p.sound === true,
+    mix: isMix(p.mix ?? null) ? p.mix ?? null : null,
   };
 }
 
@@ -193,6 +203,10 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   kept: [],
   spent: 0,
   place: null,
+  weather: "auto",
+  sound: false,
+  mix: null,
+  setAir: (air) => set(air),
   visit: (place) => {
     if (ownedPlaces(get()).some((own) => samePlace(own, place))) set({ place });
   },

@@ -11,6 +11,8 @@ import { createLeafStamps } from "./leaf-stamps";
 import { createTreeArt } from "./tree-art";
 import { createTreeStill } from "./tree-still";
 import type { Cloud } from "./garden-sky";
+import { buildRainTexture, type Bolt } from "./garden-weather";
+import { airOf, type Weather } from "./weather";
 import type { FallingBody } from "./wonder-loops";
 
 /** A grown tree in the forest behind the one of the session. */
@@ -40,7 +42,7 @@ export type GardenState = {
   fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
-  windActive?: boolean;
+  weather?: Weather;
   /** See GardenMood. */
   /** The goals of SOUL, far away on the mountains. */
   milestones?: { reached: number; open: number };
@@ -60,6 +62,8 @@ export type GardenSceneCallbacks = {
   /** The button with the picture of the landscape. */
   onOpenPlaces?: () => void;
   onPopupChange?: (open: boolean) => void;
+  /** `far` from 0, right here, to 1, behind the hills. The thunder follows. */
+  onLightning?: (far: number) => void;
 };
 
 /** The scene is drawn on this grid and then scaled; the tree of the session stands at HERO. */
@@ -83,7 +87,7 @@ export type HitRect = { x: number; y: number; w: number; h: number };
 
 type Pixi = Pick<
   typeof import("pixi.js"),
-  "Container" | "Filter" | "Geometry" | "Graphics" | "Mesh" | "Rectangle" | "Shader" | "Sprite" | "Text" | "Texture" | "defaultFilterVert"
+  "Container" | "Filter" | "Geometry" | "Graphics" | "Mesh" | "Rectangle" | "Shader" | "Sprite" | "Text" | "Texture" | "TilingSprite" | "defaultFilterVert"
 >;
 
 export function currentHour(state: GardenState): number {
@@ -127,7 +131,7 @@ export function startingValues(state: GardenState) {
     lastForest: null as readonly ForestTree[] | null,
     lastHasSession: state.hasSession,
     lastZenMode: Boolean(state.zenMode),
-    lastWindActive: Boolean(state.windActive),
+    lastWeather: state.weather,
 
     // Time and wind.
     elapsed: 0,
@@ -142,6 +146,18 @@ export function startingValues(state: GardenState) {
     owlGoneAt: null as number | null,
     owlGoneCycle: 0,
     pendingRustle: null as { normX: number; normY: number; screenSpace: boolean } | null,
+
+    // Weather. `air` moves to what the weather brings.
+    air: airOf(state.weather),
+    rainLean: 0.07,
+    /** How bright the sky is lit up now, 0 to 1. */
+    flash: 0,
+    /** Seconds until the next lightning. */
+    nextBolt: 3,
+    bolt: null as Bolt | null,
+    /** The way of the brook, from its spring at 0 to the front at 1, where the hills have one. */
+    brook: null as ((t: number) => { x: number; y: number; wide: number }) | null,
+    waterfalls: [] as { x: number; y: number }[],
 
     // The last drawing of the sky and the tree, for what moves on top of them.
     currentCelestial: computeCelestial(sampledHour),
@@ -185,7 +201,7 @@ export function startingValues(state: GardenState) {
 
 /** Every layer of the picture, in the order in which they lie on each other. The names that end in G are drawings. */
 export function buildLayers(
-  { Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, defaultFilterVert }: Pixi,
+  { Container, Filter, Geometry, Graphics, Mesh, Rectangle, Shader, Sprite, Text, Texture, TilingSprite, defaultFilterVert }: Pixi,
   stage: Container,
   state: GardenState,
   resolution: number,
@@ -207,9 +223,10 @@ export function buildLayers(
   const starsG = new Graphics();
   const cloudsLayer = new Container();
   const birdsLayer = new Container();
+  const boltG = new Graphics();
   skyBg.visible = !skyMesh;
   if (skyMesh) skyLayer.addChild(skyMesh.mesh);
-  skyLayer.addChild(skyBg, starsG, meteorG, moonG, cloudsLayer, birdsLayer);
+  skyLayer.addChild(skyBg, starsG, meteorG, moonG, cloudsLayer, boltG, birdsLayer);
 
   // Rays of the sun: some behind the tree and one in front of it.
   const beams = Array.from({ length: atlas ? 5 : 0 }, () => {
@@ -233,6 +250,7 @@ export function buildLayers(
 
   const hillsLayer = new Container();
   const farHillsG = new Graphics();
+  const fallsG = new Graphics();
   const horizonMistG = new Graphics();
   const farForestLayer = new Container();
   const midHillsG = new Graphics();
@@ -250,9 +268,9 @@ export function buildLayers(
   const backGrassG = new Graphics();
   grassLayer.addChild(backGrassG);
   if (grainSprite) {
-    hillsLayer.addChild(farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer);
+    hillsLayer.addChild(farHillsG, fallsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer);
   } else {
-    hillsLayer.addChild(farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grassLayer);
+    hillsLayer.addChild(farHillsG, fallsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grassLayer);
   }
 
   const heroTree = new Container();
@@ -298,13 +316,39 @@ export function buildLayers(
   particlesLayer.addChild(windRibbonsG, butterflyG);
   const fogG = new Graphics();
   fogG.alpha = state.fog ? 1 : 0;
+  const hazeSprites = Array.from({ length: atlas ? 8 : 0 }, (_, i) => {
+    const bank = new Sprite(atlas!.glow);
+    bank.anchor.set(0.5);
+    bank.width = 520 + (i % 3) * 90;
+    bank.height = 62 + i * 11;
+    return bank;
+  });
+  const hazeLayer = new Container();
+  if (hazeSprites.length > 0) hazeLayer.addChild(...hazeSprites);
+  const splashG = new Graphics();
   const lanternLayer = new Container();
   lanternLayer.alpha = state.lanterns ? 1 : 0;
   const lanterns = Array.from({ length: 7 }, () => new Graphics());
   lanternLayer.addChild(...lanterns);
   particlesLayer.addChild(lanternLayer);
 
-  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, cloudShadowsLayer, nearBeamsLayer, fogG, particlesLayer);
+  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, cloudShadowsLayer, nearBeamsLayer, hazeLayer, fogG, splashG, particlesLayer);
+
+  // The gray of the clouds, the rain and the light of a flash lie over the whole view, however near the camera is.
+  const weatherLayer = new Container(), gloomSprite = new Sprite(Texture.WHITE), flashSprite = new Sprite(Texture.WHITE);
+  gloomSprite.blendMode = "multiply";
+  flashSprite.blendMode = "add";
+  flashSprite.tint = 0xcfd8ff;
+  const rainTexture = buildRainTexture(Texture);
+  const rainSheets = Array.from({ length: rainTexture ? 3 : 0 }, (_, i) => {
+    const sheet = new TilingSprite({ texture: rainTexture!, width: 1, height: 1 });
+    sheet.anchor.set(0.5);
+    sheet.tileScale.set(0.42 + i * 0.2);
+    sheet.tilePosition.set(i * 131, i * 57);
+    return sheet;
+  });
+  weatherLayer.addChild(gloomSprite, ...rainSheets, flashSprite);
+  stage.addChild(weatherLayer);
 
   // The picture of the place before, which fades out over the new one.
   const veil = new Sprite(Texture.EMPTY);
@@ -406,6 +450,7 @@ export function buildLayers(
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
     rootForegroundG, sparklesG, wonderActorsG, bloomG, owlPostG, owlG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
+    boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
     seedTrayLayer, trayBgG, popupHeaderText, closeText, seedNoteText, seedSlotTexts, birds, motes, leaves,
   };
 }

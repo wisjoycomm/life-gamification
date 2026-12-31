@@ -80,6 +80,12 @@ export function landShape(land: number) {
 }
 export type LandShape = ReturnType<typeof landShape>;
 
+/** What stands on the hills of a land. The other choices of the hills come after these, from the same row. */
+export function hillPlan(land: number) {
+  const choices = choicesOf(land, 0x45d9f3b);
+  return { home: choices.at(52, 88, 128), house: choices.pick(3), brook: choices.often(0.45, false), choices };
+}
+
 const NAMES: readonly LangText[] = [
   { en: "Misty", vi: "Sương Sớm" }, { en: "Quiet", vi: "Tĩnh Lặng" }, { en: "Golden", vi: "Nắng Vàng" }, { en: "Silver", vi: "Ánh Bạc" },
   { en: "Windy", vi: "Lộng Gió" }, { en: "Hidden", vi: "Ẩn Mình" }, { en: "Morning", vi: "Ban Mai" }, { en: "Evening", vi: "Hoàng Hôn" },
