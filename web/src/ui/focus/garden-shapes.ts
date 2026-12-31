@@ -1,5 +1,4 @@
 import type { Graphics } from "pixi.js";
-import { lerpColor } from "./garden-palette";
 import type { MoonPhaseState, TreeSpecies } from "./garden-pcg";
 import type { FallingLeafShape } from "./wonder-loops";
 
@@ -112,59 +111,17 @@ export function drawFallingLeafShape(
   g.moveTo(p0x, p0y).lineTo(p3x, p3y).stroke({ color: secondary, width: 0.6, alpha: alpha * 0.48 });
 }
 
-function drawFlower(
+export function drawPlantedSeed(
   g: Graphics,
-  x: number,
-  y: number,
-  r: number,
-  rot: number,
-  primary: number,
-  secondary: number,
-  center: number,
-  alpha = 0.96,
-) {
-  g.circle(x, y, r * 1.05).fill({ color: primary, alpha: alpha * 0.14 });
-  for (let k = 0; k < 5; k++) {
-    const ang = rot + (k * Math.PI * 2) / 5;
-    const px = x + Math.cos(ang) * r * 0.52;
-    const py = y + Math.sin(ang) * r * 0.52;
-    g.circle(px, py, Math.max(0.85, r * 0.42)).fill({ color: k % 2 === 0 ? primary : secondary, alpha });
-  }
-  g.circle(x, y, Math.max(0.7, r * 0.22)).fill({ color: center, alpha });
-}
-
-export function drawSeedVectorIcon(
-  g: Graphics,
-  choice: TreeSpecies | "auto",
+  choice: TreeSpecies,
   cx: number,
   cy: number,
-  s = 1,
-  alpha = 1,
-  /** For a seed in the ground: what becomes of its colors. It is a plain seed there, because all colors of its species can come of it. */
-  planted?: (color: number) => number,
+  s: number,
+  alpha: number,
+  /** What becomes of its colors. It is a plain seed, because all colors of its species can come of it. */
+  dye: (color: number) => number,
 ) {
-  const dye = planted ?? ((color: number) => color);
-  if (choice === "auto") {
-    g.circle(cx, cy, 8.5 * s).fill({ color: dye(0x8b5cf6), alpha: alpha * 0.22 });
-    g.circle(cx, cy, 6.2 * s).fill({ color: dye(0xfde68a), alpha: alpha * 0.28 });
-    g.ellipse(cx, cy + 0.5 * s, 4.4 * s, 5.6 * s)
-      .fill({ color: dye(0x6d28d9), alpha })
-      .stroke({ color: dye(0xfde68a), width: 1.1 * s, alpha });
-    // Tiny 4-point star sparkle in center of mystery seed
-    g.poly([
-      cx, cy - 3.2 * s,
-      cx + 1.0 * s, cy - 0.5 * s,
-      cx + 3.2 * s, cy + 0.3 * s,
-      cx + 1.0 * s, cy + 1.1 * s,
-      cx, cy + 3.8 * s,
-      cx - 1.0 * s, cy + 1.1 * s,
-      cx - 3.2 * s, cy + 0.3 * s,
-      cx - 1.0 * s, cy - 0.5 * s,
-    ]).fill({ color: dye(0xfef3c7), alpha });
-    return;
-  }
-
-  if (choice === "oak" && planted) {
+  if (choice === "oak") {
     // An acorn that stands on its cap, because the shoot comes out of its tip
     g.moveTo(cx, cy - 5.4 * s)
       .bezierCurveTo(cx + 0.8 * s, cy - 4 * s, cx + 4.6 * s, cy - 4.2 * s, cx + 4.3 * s, cy + 1.4 * s)
@@ -179,29 +136,15 @@ export function drawSeedVectorIcon(
     return;
   }
 
-  if (choice === "oak") {
-    // Stem + warm oak acorn + cross-textured cap
-    g.moveTo(cx, cy - 4.5 * s)
-      .lineTo(cx + 0.8 * s, cy - 7.4 * s)
-      .stroke({ color: 0x5c4033, width: 1.4 * s, cap: "round", alpha });
-    g.ellipse(cx, cy + 1.2 * s, 4.3 * s, 5.1 * s).fill({ color: 0xb47b48, alpha });
-    g.ellipse(cx - 1.3 * s, cy + 0.4 * s, 1.3 * s, 2.2 * s).fill({ color: 0xdca56c, alpha: alpha * 0.7 });
-    g.ellipse(cx, cy - 2.6 * s, 4.9 * s, 2.5 * s)
-      .fill({ color: 0x5c4033, alpha })
-      .stroke({ color: 0x3e2723, width: 0.7 * s, alpha: alpha * 0.65 });
-    return;
-  }
-
   if (choice === "blossom") {
-    // Pale rose sakura pit, on a button with a tiny 5-petal bloom bud at top
+    // Pale rose sakura pit
     g.ellipse(cx, cy + 1.4 * s, 3.8 * s, 4.8 * s).fill({ color: dye(0xe69db0), alpha });
     g.ellipse(cx - 1.0 * s, cy + 0.8 * s, 1.1 * s, 2.3 * s).fill({ color: dye(0xfce7f3), alpha: alpha * 0.85 });
-    if (planted) g.moveTo(cx + 0.9 * s, cy - 3 * s).quadraticCurveTo(cx + 2.7 * s, cy + 1.4 * s, cx + 0.9 * s, cy + 5.8 * s).stroke({ color: dye(0xb4607c), width: 0.8 * s, cap: "round", alpha: alpha * 0.7 });
-    else drawFlower(g, cx + 2.2 * s, cy - 3.4 * s, 3.4 * s, 0.25, 0xf9a8d4, 0xfdf2f8, 0xfacc15, alpha);
+    g.moveTo(cx + 0.9 * s, cy - 3 * s).quadraticCurveTo(cx + 2.7 * s, cy + 1.4 * s, cx + 0.9 * s, cy + 5.8 * s).stroke({ color: dye(0xb4607c), width: 0.8 * s, cap: "round", alpha: alpha * 0.7 });
     return;
   }
 
-  if (choice === "fruit" && planted) {
+  if (choice === "fruit") {
     // A brown pip
     g.moveTo(cx, cy - 5.2 * s)
       .bezierCurveTo(cx + 1.8 * s, cy - 3 * s, cx + 4.4 * s, cy - 0.4 * s, cx + 3.8 * s, cy + 3 * s)
@@ -211,17 +154,6 @@ export function drawSeedVectorIcon(
       .fill({ color: dye(0xa3622f), alpha })
       .stroke({ color: dye(0x5f3517), width: 0.7 * s, alpha: alpha * 0.65 });
     g.ellipse(cx - 1.4 * s, cy + 0.7 * s, 0.9 * s, 2.3 * s).fill({ color: dye(0xe9b983), alpha: alpha * 0.8 });
-    return;
-  }
-
-  if (choice === "fruit") {
-    // Plump apple with bright green leaf
-    g.moveTo(cx, cy - 3.6 * s)
-      .lineTo(cx + 0.4 * s, cy - 6.8 * s)
-      .stroke({ color: 0x5c4033, width: 1.3 * s, cap: "round", alpha });
-    g.ellipse(cx + 3.0 * s, cy - 5.2 * s, 2.6 * s, 1.3 * s).fill({ color: 0x22c55e, alpha });
-    g.circle(cx, cy + 1.4 * s, 4.9 * s).fill({ color: 0xe11d48, alpha });
-    g.circle(cx - 1.5 * s, cy - 0.1 * s, 1.8 * s).fill({ color: 0xfda4af, alpha: alpha * 0.6 });
     return;
   }
 
@@ -235,9 +167,6 @@ export function drawSeedVectorIcon(
     g.moveTo(cx - 0.8 * s, cy - 2.6 * s)
       .quadraticCurveTo(cx - 1.8 * s, cy + 0.6 * s, cx - 0.4 * s, cy + 3.4 * s)
       .stroke({ color: dye(0xa7f3d0), width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
-    if (!planted) g.moveTo(cx, cy + 5.2 * s)
-      .quadraticCurveTo(cx + 2.4 * s, cy + 7.2 * s, cx + 1.2 * s, cy + 8.6 * s)
-      .stroke({ color: dye(0x6ee7b7), width: 1.0 * s, cap: "round", alpha: alpha * 0.8 });
     return;
   }
 

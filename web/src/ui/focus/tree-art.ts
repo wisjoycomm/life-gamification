@@ -1,7 +1,7 @@
 import type { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { lerpColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, type BranchSegment, type ProceduralTree, type TreeAdornment } from "./garden-pcg";
-import { drawSeedVectorIcon } from "./garden-shapes";
+import { drawPlantedSeed } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
 import { branchGrowth, clamp, clumpAt, ease, girthAt, leafOpen, mix, placeIn, pointOnQuad, tipAt, treeScaleAt, type LiveClump, type WillowStrand } from "./tree-crown";
 
@@ -366,7 +366,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
   /** The seed in the ground, its first leaves, and how they make room for the crown. */
   function paintSeedling(tree: ProceduralTree, m: number, scale: number, colors: readonly number[], leaf: Texture, withered: boolean, dye: (color: number) => number, bow?: Bow) {
     const seedGone = ease(0.06, 0.14, m), lift = seedTop(m);
-    if (seedGone < 1) drawSeedVectorIcon(wood, tree.species, 0, -1.8 + 4.5 * seedGone, 1.1 * (1 - 0.35 * seedGone), 1 - seedGone * seedGone, dye);
+    if (seedGone < 1) drawPlantedSeed(wood, tree.species, 0, -1.8 + 4.5 * seedGone, 1.1 * (1 - 0.35 * seedGone), 1 - seedGone * seedGone, dye);
     if (m < 0.015) return;
     const pine = tree.species === "pine";
     const tips = pine ? tree.clumps.flatMap(({ skirt, ends }) => skirt?.top ? ends : []) : tree.branches.flatMap((seg, index) => seg.depth === 0 ? [index] : []);

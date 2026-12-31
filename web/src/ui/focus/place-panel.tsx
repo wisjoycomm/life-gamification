@@ -1,12 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useLang } from "../../config/language";
 import { useFocusStore } from "../../store/focus";
 import { currentPlace, dewOf, findLand, isUnlocked, ownedPlaces, PLACE_KINDS, placePrice, samePlace, TREES_TO_OPEN } from "../../store/places";
 import { Button } from "../primitives";
 import type { GardenBiome } from "./garden-pcg";
 import { placeName, type Place } from "./garden-place";
+import { usePanel } from "./use-panel";
 
 const text = {
   en: {
@@ -29,14 +30,8 @@ const text = {
 export function PlacePanel({ preview, onPreview, onClose }: { preview: Place | null; onPreview: (place: Place | null) => void; onClose: () => void }) {
   const lang = useLang(), t = text[lang], state = useFocusStore(), { visit, buyPlace } = state;
   const owned = ownedPlaces(state), here = currentPlace(state), dew = dewOf(state), price = placePrice(state);
-  const heading = useRef<HTMLHeadingElement>(null), [searching, setSearching] = useState(false);
+  const heading = usePanel(onClose), [searching, setSearching] = useState(false);
 
-  useEffect(() => { heading.current?.focus(); }, []);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
 
   const search = (biome: GardenBiome) => onPreview(findLand(biome, owned));
   return (

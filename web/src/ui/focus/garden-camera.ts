@@ -19,7 +19,7 @@ export function placeCamera(garden: Garden) {
     const grown = clamp(Math.min((w * 0.48) / reach, (h * (upright ? 0.36 : 0.52)) / top) / base, 1, 1.32);
     zoom = mix(upright ? 2.15 : 1.7, grown, ease(0, 0.82, garden.cameraM));
     scale = base * zoom;
-    scene.position.set(w / 2 - HERO_X * scale, h * (state.fill ? (upright ? 0.56 : 0.64) : upright ? 0.6 : 0.68) - HERO_Y * scale);
+    scene.position.set(w / 2 - HERO_X * scale, h * (state.fill ? (upright ? 0.6 : 0.64) : upright ? 0.6 : 0.68) - HERO_Y * scale);
   } else {
     scale = Math.max(w / W, h / H);
     scene.position.set((w - W * scale) / 2, (h - H * scale) / 2);

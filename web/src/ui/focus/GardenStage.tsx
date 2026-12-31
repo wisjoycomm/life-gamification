@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { useLang } from "../../config/language";
 import type { StatKey } from "../../core-engine";
 import type { GardenBiome, TreeSpecies } from "./garden-pcg";
 import { mountGardenScene, type GardenController } from "./garden-renderer";
@@ -13,7 +12,6 @@ type Props = {
   forest: readonly ForestTree[];
   seed: number;
   species: TreeSpecies;
-  preferredSpecies: TreeSpecies | "auto";
   rooted: boolean;
   variantIndex?: number;
   biome: GardenBiome;
@@ -22,7 +20,6 @@ type Props = {
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
-  covered?: boolean;
   closeUp?: boolean;
   weather?: Weather;
   target: StatKey;
@@ -38,13 +35,10 @@ type Props = {
   milestones?: GardenState["milestones"];
   /** Counts the finished sessions of this visit: each one makes the garden glow. */
   bloomNonce?: number;
-  onSelectSpecies?: (choice: TreeSpecies | "auto") => void;
-  onOpenPlaces?: () => void;
   fill?: boolean;
   /** The player touched the garden itself. */
   onTouch?: () => void;
   onLightning?: (far: number) => void;
-  onPopupChange?: (open: boolean) => void;
 };
 
 function FallbackGarden({ progress, grown, withered }: Pick<Props, "progress" | "withered"> & { grown: number }) {
@@ -75,7 +69,6 @@ export default function GardenStage({
   forest,
   seed,
   species,
-  preferredSpecies,
   rooted,
   variantIndex,
   biome,
@@ -84,7 +77,6 @@ export default function GardenStage({
   running,
   hasSession,
   zenMode,
-  covered,
   closeUp,
   weather,
   target,
@@ -98,33 +90,25 @@ export default function GardenStage({
   fog,
   milestones,
   bloomNonce,
-  onSelectSpecies,
-  onOpenPlaces,
   fill,
   onTouch,
   onLightning,
-  onPopupChange,
 }: Props) {
-  const lang = useLang();
   const hostRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<GardenController | null>(null);
-  const callbacksRef = useRef({ onSelectSpecies, onOpenPlaces, onTouch, onLightning, onPopupChange });
-  callbacksRef.current = { onSelectSpecies, onOpenPlaces, onTouch, onLightning, onPopupChange };
-  const latestRef = useRef({ lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
+  const callbacksRef = useRef({ onTouch, onLightning });
+  callbacksRef.current = { onTouch, onLightning };
+  const latestRef = useRef({ progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
-  const [seedHover, setSeedHover] = useState(false);
 
-  latestRef.current = { lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
+  latestRef.current = { progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
     if (!host) return;
     const controller = mountGardenScene(host, latestRef.current, {
       onUnavailable: () => setUnavailable(true),
-      onSelectSpecies: (choice) => callbacksRef.current.onSelectSpecies?.(choice),
-      onOpenPlaces: () => callbacksRef.current.onOpenPlaces?.(),
       onLightning: (far) => callbacksRef.current.onLightning?.(far),
-      onPopupChange: (open) => callbacksRef.current.onPopupChange?.(open),
     });
     controllerRef.current = controller;
     return () => {
@@ -135,7 +119,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [lang, progress, forest, seed, species, preferredSpecies, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, covered, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
+  }, [progress, forest, seed, species, rooted, variantIndex, biome, land, withered, running, hasSession, zenMode, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;
@@ -145,15 +129,6 @@ export default function GardenStage({
   useEffect(() => {
     if (bloomNonce) controllerRef.current?.bloom();
   }, [bloomNonce]);
-
-  useEffect(() => {
-    if (zenMode) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") controllerRef.current?.closePopup();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [zenMode]);
 
   function handleTap(event: MouseEvent<HTMLDivElement>) {
     const rect = event.currentTarget.getBoundingClientRect();
@@ -166,27 +141,13 @@ export default function GardenStage({
     controllerRef.current?.rustle(normX, normY, true);
   }
 
-  function handleMove(event: MouseEvent<HTMLDivElement>) {
-    const rect = event.currentTarget.getBoundingClientRect();
-    const hovering = controllerRef.current?.hover(event.clientX - rect.left, event.clientY - rect.top) ?? false;
-    if (hovering !== seedHover) setSeedHover(hovering);
-  }
-
-  function handleLeave() {
-    controllerRef.current?.hover(-1, -1);
-    if (seedHover) setSeedHover(false);
-  }
-
   if (unavailable) return <FallbackGarden progress={progress} grown={forest.length} withered={withered} />;
 
   return (
     <div
       className="focus-art"
-      data-seed-hover={seedHover || undefined}
       ref={hostRef}
       onClick={handleTap}
-      onMouseMove={handleMove}
-      onMouseLeave={handleLeave}
       aria-hidden="true"
     />
   );

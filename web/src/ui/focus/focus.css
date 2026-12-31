@@ -11,36 +11,7 @@
 .focus-garden[data-session="running"] { block-size: 100dvh; }
 .focus-stage { position: absolute; inset: 0; }
 .focus-art { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; cursor: pointer; }
-.focus-art[data-seed-hover="true"] { cursor: pointer; }
 .focus-art canvas { display: block; inline-size: 100%; block-size: 100%; }
-.focus-sr {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-/* The garden draws these choices itself. Whoever uses the keyboard sees them here. */
-.focus-sr:focus-within {
-  z-index: 3;
-  inset: 10px 10px auto;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-  width: auto;
-  height: auto;
-  padding: 10px;
-  clip-path: none;
-  white-space: normal;
-  border: 1px solid var(--border-hairline);
-  border-radius: 14px;
-  background: var(--bg-card);
-}
-.focus-sr button { padding: 8px 12px; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--bg-well); color: var(--ink-primary); font: 600 12px/1.2 var(--font-body); }
-.focus-sr button[aria-pressed="true"] { background: var(--ink-primary); color: var(--bg-card); }
-.focus-sr button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
-
 .focus-hill { fill: #e4dec9; stroke: #d5cdba; }
 .focus-aura { fill: var(--bg-paper); stroke: #d6cfc2; stroke-width: 1.5; }
 .focus-trunk { fill: var(--ink-secondary); }
@@ -48,34 +19,11 @@
 .focus-crown { fill: var(--accent-sage); stroke: var(--ink-primary); }
 .focus-wilt { fill: var(--accent-ochre); opacity: 0.65; }
 
-.focus-glass, .focus-dock, .focus-bubble, .focus-toast span {
+.focus-dock, .focus-bubble, .focus-toast span {
   border: 1px solid color-mix(in srgb, var(--border-hairline) 70%, transparent);
   background: color-mix(in srgb, var(--bg-card) 80%, transparent);
   backdrop-filter: blur(10px);
 }
-.focus-corner {
-  position: absolute;
-  inset: calc(10px + env(safe-area-inset-top)) 60px auto 10px;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  pointer-events: none;
-}
-.focus-glass {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  min-block-size: 34px;
-  padding: 4px 12px;
-  border-radius: 999px;
-  color: var(--ink-primary);
-  font: 600 12px/1.2 var(--font-body);
-  cursor: pointer;
-  pointer-events: auto;
-}
-.focus-glass::after { position: absolute; inset: -5px -3px; content: ""; }
-.focus-glass[aria-pressed="true"] { color: var(--accent-sage); border-color: var(--accent-sage-border); background: var(--accent-sage-bg); }
-.focus-glass:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
 .focus-live::before, .focus-buddies li::before {
   display: inline-block;
   inline-size: 8px;
@@ -89,7 +37,7 @@
 /* Words that come and go by themselves. Nothing asks to be closed. */
 .focus-notices {
   position: absolute;
-  inset: calc(56px + env(safe-area-inset-top)) 56px auto;
+  inset: calc(12px + env(safe-area-inset-top)) 16px auto;
   display: grid;
   justify-items: center;
   gap: 8px;
@@ -116,6 +64,30 @@
   overflow-y: auto;
   border-radius: 22px;
 }
+/* What the player sets up now and then: one row, quieter than the line below it. */
+.focus-tools { display: flex; padding-inline: 6px; }
+.focus-tools > *, .focus-tool {
+  position: relative;
+  display: inline-flex;
+  flex: 1 1 0;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-inline-size: 0;
+  min-block-size: 40px;
+  border-radius: 999px;
+  color: var(--ink-secondary);
+  font: 600 12px/1.2 var(--font-body);
+  cursor: pointer;
+}
+.focus-run .focus-tool { flex: none; inline-size: 40px; }
+.focus-tools > [aria-pressed="true"] { color: var(--accent-sage); }
+.focus-tools > :hover, .focus-tool:hover { background: var(--bg-well); }
+.focus-tools > :focus-visible, .focus-tool:focus-visible, .focus-mute:focus-visible, .focus-news > :focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -1px; }
+.focus-tools .focus-icon, .focus-tool .focus-icon { inline-size: 20px; block-size: 20px; }
+.focus-live::before { margin-inline-end: 0; }
+.focus-news { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.focus-news > * { min-block-size: 40px; padding: 11px 16px; border: 1px solid var(--accent-sage-border); border-radius: 999px; background: var(--accent-sage-bg); color: var(--accent-sage); font: 600 12px/16px var(--font-body); cursor: pointer; }
 .focus-targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .focus-targets .ui-button {
   min-block-size: 36px;
@@ -129,7 +101,6 @@
 }
 .focus-targets .ui-button[aria-pressed="true"] { background: var(--accent-sage-bg); color: var(--accent-sage); border-color: var(--accent-sage); }
 .focus-targets .focus-goal { max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.focus-targets .focus-seed { border-color: var(--accent-ochre); color: var(--accent-ochre); }
 /* The garden behind shows the place, so the panel stays low and leaves the picture free. */
 .focus-places { font-size: 12px; color: var(--ink-secondary); background: color-mix(in srgb, var(--bg-card) 90%, transparent); }
 /* Two and a half rows, so that one sees that more places follow. */
@@ -151,10 +122,9 @@
 .focus-wheel + .focus-start.ui-button { flex: 0 0 auto; min-inline-size: 104px; padding-inline: 18px; }
 .focus-kind.ui-button { position: relative; flex: none; inline-size: 48px; min-block-size: 48px; padding: 0; border-color: var(--border-hairline); border-radius: 50%; background: var(--bg-card); color: var(--ink-primary); }
 .focus-kind.ui-button[aria-expanded="true"] { background: var(--accent-sage-bg); border-color: var(--accent-sage); color: var(--accent-sage); }
-.focus-kind[data-news]::after { position: absolute; inset: 1px 1px auto auto; inline-size: 10px; block-size: 10px; border: 2px solid var(--bg-card); border-radius: 50%; background: var(--accent-ochre); content: ""; }
+.focus-tools [data-news]::after { left: calc(50% + 6px); position: absolute; inset-block-start: 6px; inline-size: 10px; block-size: 10px; border: 2px solid var(--bg-card); border-radius: 50%; background: var(--accent-ochre); content: ""; }
 .focus-icon { inline-size: 22px; block-size: 22px; }
-.focus-glass .focus-icon, .focus-targets .focus-icon { inline-size: 18px; block-size: 18px; }
-.focus-glass { gap: 6px; }
+.focus-targets .focus-icon { inline-size: 18px; block-size: 18px; }
 .focus-targets .ui-button:has(.focus-icon) { gap: 6px; }
 .focus-wheel { position: relative; flex: 1; min-inline-size: 0; block-size: 52px; }
 .focus-wheel > div {
@@ -192,7 +162,8 @@
 .focus-clock { text-align: center; font: 700 40px/48px var(--font-metrics); font-variant-numeric: tabular-nums; }
 /* The clock stands in the middle, with a button on each side. */
 .focus-run { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; }
-.focus-pause.ui-button { justify-self: end; inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%; }
+.focus-run-end { display: flex; justify-self: end; align-items: center; gap: 6px; }
+.focus-pause.ui-button { inline-size: 48px; min-block-size: 48px; padding: 0; border-radius: 50%; }
 .focus-run .focus-abandon.ui-button { justify-self: start; inline-size: auto; min-block-size: 48px; }
 .focus-mutation-pill {
   display: inline-flex;
@@ -235,10 +206,10 @@
 .focus-controls .ui-button { min-block-size: 48px; border-radius: 999px; }
 .focus-abandon.ui-button { inline-size: 100%; min-block-size: 36px; min-height: 36px; border-color: transparent; background: transparent; color: var(--accent-brick); font-size: 12px; }
 
-/* Weather and sounds: two rows of small pictures with one word each. */
-.focus-dock.focus-air { padding: 12px 40px 12px 10px; }
-.focus-air-row { display: flex; gap: 2px; }
-.focus-air-row > button {
+/* Seeds, weather and sounds: rows of small pictures with a word each. */
+.focus-dock.focus-choices { padding: 12px 40px 12px 10px; }
+.focus-tiles { display: flex; gap: 2px; }
+.focus-tiles > button {
   display: grid;
   flex: 1 1 0;
   justify-items: center;
@@ -255,9 +226,16 @@
   white-space: nowrap;
   cursor: pointer;
 }
-.focus-air-row > button[aria-pressed="true"] { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
-.focus-air-row > button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 1px; }
-.focus-air-close.ui-button { position: absolute; inset: 6px 6px auto auto; inline-size: 34px; min-inline-size: 34px; min-block-size: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--ink-secondary); font-size: 18px; }
+.focus-tiles > button[aria-pressed="true"] { border-color: var(--accent-sage-border); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.focus-tiles > button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 1px; }
+.focus-close.ui-button { position: absolute; inset: 6px 6px auto auto; inline-size: 34px; min-inline-size: 34px; min-block-size: 34px; min-height: 34px; padding: 0; border-color: transparent; background: transparent; color: var(--ink-secondary); font-size: 18px; }
+.focus-choices h2:not(.sr-only) { color: var(--ink-primary); font: 700 13px/18px var(--font-body); text-align: center; outline: none; }
+.focus-tiles small { font-size: 10px; font-weight: 500; }
+.focus-seed-picture { inline-size: 30px; block-size: 30px; }
+.focus-mystery.ui-button { min-block-size: 40px; min-height: 40px; border-color: var(--accent-ochre); border-radius: 999px; background: var(--bg-card); color: var(--accent-ochre); font-size: 12px; }
+.focus-mute { position: absolute; inset: auto 3px 18px auto; display: grid; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 50%; color: var(--ink-secondary); cursor: pointer; }
+.focus-mute[aria-pressed="true"] { color: var(--accent-sage); }
+.focus-mute .focus-icon { inline-size: 18px; block-size: 18px; }
 @media (prefers-reduced-motion: reduce) {
   .focus-toast span, .focus-bubble[data-fades] { animation: none; }
   .focus-wheel span { transition: none; }
