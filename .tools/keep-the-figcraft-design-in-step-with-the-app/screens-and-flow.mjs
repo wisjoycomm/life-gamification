@@ -10,7 +10,6 @@ const running = (left) => ({ id: 'one', status: 'running', endsAt: clock + left 
 const lost = [{ status: 'withered' }], pine = { ...tree(0, { sessions: [] }), species: 'pine', seed: 12, targetMinutes: 330 };
 const giveUp = async (page) => { await page.locator('.focus-abandon').click(); await page.waitForTimeout(3000); };
 const open = (panel) => async (page) => { await page.locator(`[data-opens=${panel}]`).click(); };
-const settings = (index) => async (page) => { await page.getByRole('tab').nth(index).click(); };
 
 export const screens = {
   S0: { name: 'Vào app lần đầu', new: true, press: ['button:has-text("Bỏ qua, vào luôn")', 'button:has-text("Làm bài đánh giá")'] },
@@ -61,10 +60,12 @@ export const screens = {
   S11: { name: 'Cài đặt', view: 'settings', press: ['a[href*="#plan"]', 'a[href*="#friends"]', 'a[href*="#premium"]'] },
   S2: { name: 'Kế hoạch', view: 'plan' },
   S5: { name: 'Bạn bè', view: 'friends' },
-  S11a: { name: 'Cài đặt · Tài khoản', view: 'settings', after: settings(1) },
-  S11b: { name: 'Cài đặt · Kho', view: 'settings', after: settings(2) },
-  S11c: { name: 'Cài đặt · Nhắc việc', view: 'settings', after: settings(3) },
-  S11d: { name: 'Cài đặt · AI', view: 'settings', after: settings(4) },
+  S11a: { name: 'Hồ sơ và tài khoản', view: 'account' },
+  S11e: { name: 'Ngôn ngữ', view: 'language' },
+  S11f: { name: 'Sao lưu', view: 'backup' },
+  S11b: { name: 'Cài đặt · Kho cá nhân', view: 'privacy' },
+  S11c: { name: 'Nhắc mỗi ngày', view: 'reminder' },
+  S11d: { name: 'AI cho bài thi', view: 'ai' },
   S6: { name: 'Kho cá nhân', view: 'vault' },
   S1: { name: 'Status', view: 'status' },
   S4: { name: 'Game Hub', view: 'hub' },
@@ -84,7 +85,7 @@ export const pages = [
       { title: 'B · Khi phiên bị gián đoạn, và việc của phiên', note: 'Bỏ cuộc thì cây héo dần, còn 15 giây để đổi ý. Héo 3 lần thì cây chết.', screens: [null, 'S3e', 'S3f', 'S3g', 'S3l'] },
       { title: 'C · Hàng nút ở dưới Vườn', note: 'Mỗi bảng mở ngay tại chỗ hàng nút. Đóng bằng × là về lại Vườn.', screens: [null, 'S3i', 'S3j', 'S13', 'S13a'], from: 'S3' },
       { title: 'D · Tab SOUL và tab Cài đặt', note: 'Ba tab: Vườn, SOUL, Cài đặt. Kế hoạch và Bạn bè nằm trong Cài đặt.', screens: ['S7', 'S7a', 'S9', 'S11', 'S2', 'S5'], from: 'tab' },
-      { title: 'E · Các nhóm trong Cài đặt, Kho cá nhân, bài đánh giá', note: 'S6 là khóa Kho, hiện cả trong SOUL và Bạn bè.', screens: ['S11a', 'S11b', 'S11c', 'S11d', 'S6', 'S0a'] },
+      { title: 'E · Các trang trong Cài đặt, khóa Kho, bài đánh giá', note: 'S6 là khóa Kho, hiện cả trong SOUL và Bạn bè.', screens: ['S11a', 'S11e', 'S11c', 'S11d', 'S11b', 'S11f', 'S6', 'S0a'] },
       { title: 'F · Bản Premium', note: 'Các màn khác vẽ theo bản Miễn phí: hạt giống và thời tiết ngẫu nhiên. Premium có thêm hai nút trong Vườn. Chưa có giá, chưa có nút mua.', screens: ['S14', 'S14a', 'S3h', 'S14b', 'S14c'] },
     ],
     // [from, number of what is pressed or 0, to, words]
@@ -97,7 +98,7 @@ export const pages = [
     ways: {
       S14: 'S11 ③ Premium', S14b: 'S14a ③ Thời tiết', S14c: 'S14a ② Vùng đất', S3i: 'S3 ④ Vùng đất', S13: 'S3 ③ Bộ sưu tập', S7: 'Tab SOUL', S9: 'Từ Kế hoạch: Xem Báo cáo', S11: 'Tab Cài đặt', S5: 'S11 ② Bạn bè',
       S3f: '① quay lại phiên · ② cây này chết, trồng cây mới · ③ héo luôn', S3g: '① Bắt đầu: cây hồi lại dần', S3b: 'Chỉ còn Hoàn thành', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3e: 'Chọn xong tự đóng',
-      S11a: 'S11 · nhóm Tài khoản', S11b: 'S11 · nhóm Kho', S11c: 'S11 · nhóm Nhắc việc', S11d: 'S11 · nhóm AI', S6: 'Tạo hoặc mở khóa', S0a: 'S0 ② Làm bài đánh giá (không bắt buộc)',
+      S11a: 'S11 · thẻ trên cùng', S11e: 'S11 · Ngôn ngữ', S11c: 'S11 · Nhắc mỗi ngày', S11d: 'S11 · AI cho bài thi', S11b: 'S11 · Kho cá nhân', S11f: 'S11 · Sao lưu', S6: 'Tạo hoặc mở khóa', S0a: 'S0 ② Làm bài đánh giá (không bắt buộc)',
     },
   },
   { name: '02 · Máy tính (1440 × 900)', title: 'Trên máy tính', note: 'Cùng ba tab và cùng luồng như điện thoại, chỉ rộng hơn. Không còn thanh bên.', rows: [{ screens: ['D1', 'D2', 'D3'] }], arrows: [], ways: {} },

@@ -42,44 +42,6 @@
   gap: 14px;
 }
 
-.settings-screens,
-.language-switch {
-  display: flex;
-  gap: 6px;
-}
-
-.settings-screens > a,
-.language-switch > button {
-  flex: 1;
-}
-
-.language-switch > button {
-  min-height: 40px;
-  border: 1px solid var(--border-hairline);
-  border-radius: 14px;
-  background: var(--bg-card);
-  color: var(--ink-secondary);
-  font: 700 12px/1.2 var(--font-body);
-  cursor: pointer;
-}
-
-.language-switch > button[aria-pressed="true"] {
-  border-color: var(--ink-primary);
-  color: var(--ink-primary);
-}
-
-.settings-links .paper-actions .ui-button {
-  flex: 1;
-  min-width: 132px;
-  min-block-size: 38px;
-}
-
-.settings-vault .paper-actions .ui-button {
-  flex: 1;
-  min-width: 132px;
-  min-block-size: 38px;
-}
-
 .settings-vault-confirm {
   display: grid;
   gap: 8px;
@@ -104,12 +66,80 @@
   text-align: start;
 }
 
-.settings-section-title {
-  margin-top: 2px;
-}
+/* Above is shared with the Collection, the account and the backup. Below is the screen Settings itself: a list in groups, and the page that a line of it opens. */
+.settings-icon { flex: none; width: 20px; height: 20px; }
+.settings-label { font: 600 15px/21px var(--font-body); color: var(--ink-primary); }
+.settings-title { margin: 0; font: 700 24px/32px var(--font-display); color: var(--ink-primary); outline: none; }
+.settings-note { padding: 10px 12px; border: 1px solid var(--pill-border); border-radius: 12px; background: var(--pill-bg); color: var(--tone); }
 
-@media (min-width: 760px) {
-  .settings-screen {
-    max-width: 560px;
-  }
+.settings-screen { font-size: 14px; padding-top: 18px; }
+.settings-screen .paper-meta { display: block; font-size: 13px; line-height: 1.5; }
+.settings-screen .ui-button { padding-inline: 18px; font-size: 14px; }
+.settings-screen [role="status"]:empty { display: none; }
+.settings-screen summary { min-height: 24px; }
+.settings-screen details[open] summary { margin-bottom: 8px; }
+.settings-screen details .paper-meta + .paper-meta { margin-top: 8px; }
+.settings-list, .settings-page { display: grid; align-content: start; gap: 16px; min-width: 0; }
+.settings-screen:not([data-page]) .settings-page, .settings-screen[data-page] .settings-list { display: none; }
+
+.settings-group { display: grid; gap: 6px; }
+.settings-group h2 { padding-inline: 4px; color: var(--ink-secondary); font: 600 13px/18px var(--font-body); }
+.settings-group .ui-card { padding: 0; overflow: hidden; }
+.settings-row { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px; color: var(--ink-primary); text-decoration: none; transition: background-color 180ms; }
+.settings-row + .settings-row { box-shadow: inset 0 1px var(--border-divider); }
+.settings-row .settings-label { flex: 1 1 auto; min-width: 0; }
+.settings-value { flex: none; max-width: 50%; overflow-wrap: normal; color: var(--ink-secondary); font-size: 14px; text-align: end; }
+.settings-row > .settings-icon, .settings-profile > .settings-icon { width: 18px; height: 18px; color: var(--ink-muted); }
+.settings-tile { display: grid; flex: none; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--bg-well); }
+.settings-premium { border-color: var(--accent-ochre-border); background: var(--accent-ochre-bg); }
+.settings-premium .settings-tile { background: var(--bg-card); color: var(--accent-ochre); }
+.settings-list .settings-row:focus-visible { outline-offset: -2px; border-radius: 14px; }
+
+.settings-profile { display: flex; align-items: center; gap: 14px; padding: 14px; color: inherit; text-decoration: none; transition: background-color 180ms; }
+.settings-profile > span:nth-child(2) { display: grid; flex: 1; min-width: 0; }
+.settings-profile strong { font: 700 17px/24px var(--font-body); }
+.settings-avatar { display: grid; flex: none; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--accent-sage-bg); color: var(--accent-sage); font: 700 20px/1 var(--font-display); }
+.settings-screen .settings-stopped { color: var(--accent-ochre); }
+@media (hover: hover) { :is(.settings-row, .settings-profile, .settings-choice):hover { background: var(--bg-well); } .settings-row:hover .settings-tile { background: var(--bg-card); } }
+
+.settings-back { display: inline-flex; align-items: center; justify-self: start; gap: 4px; min-height: 44px; margin: 4px 0 -14px -6px; padding-right: 10px; color: var(--ink-secondary); font: 600 14px/20px var(--font-body); text-decoration: none; }
+.settings-page .settings-back { margin-top: -8px; }
+.settings-name { display: flex; align-items: end; gap: 8px; }
+.settings-name .ui-field { flex: 1; min-width: 0; }
+.settings-name .ui-input { width: 100%; border-radius: 12px; }
+.settings-name + [role="status"]:not(:empty) { margin-top: 8px; }
+
+.settings-switch { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 48px; border: 0; background: transparent; text-align: start; cursor: pointer; }
+.settings-switch > span:first-child { display: grid; flex: 1; gap: 2px; min-width: 0; }
+.settings-knob { position: relative; flex: none; width: 48px; height: 28px; border: 1px solid var(--ink-secondary); border-radius: 99px; background: var(--bg-well); transition: background-color 180ms, border-color 180ms; }
+.settings-knob::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink-secondary); transition: translate 180ms, background-color 180ms; }
+[aria-checked="true"] > .settings-knob { border-color: var(--accent-sage); background: var(--accent-sage); }
+[aria-checked="true"] > .settings-knob::after { background: var(--bg-card); translate: 20px 0; }
+.settings-switch:disabled { cursor: not-allowed; }
+.settings-switch:disabled .settings-knob { opacity: 0.45; }
+
+.settings-choices { margin: 0; padding: 0; overflow: hidden; }
+.settings-choice { display: flex; position: relative; align-items: center; gap: 12px; min-height: 60px; padding: 10px 16px; cursor: pointer; transition: background-color 180ms; }
+.settings-choice + .settings-choice { box-shadow: inset 0 1px var(--border-divider); }
+.settings-choice > span { display: grid; flex: 1; }
+.settings-choice .settings-icon { color: var(--accent-sage); visibility: hidden; }
+.settings-choice:has(:checked) .settings-icon { visibility: visible; }
+.settings-choice:has(:focus-visible), .settings-file:has(:focus-visible) { outline: 2px solid var(--ink-primary); outline-offset: -2px; border-radius: 14px; }
+.settings-file { position: relative; flex: none; }
+
+/* One small field on the first screen. */
+.language-switch { display: flex; position: relative; align-items: center; justify-self: end; color: var(--ink-secondary); }
+.language-switch .settings-icon { position: absolute; left: 12px; pointer-events: none; }
+.language-switch .settings-icon:last-child { inset-inline: auto 10px; width: 16px; rotate: 90deg; }
+.language-switch select { min-height: 44px; appearance: none; padding: 6px 34px 6px 40px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-card); color: var(--ink-primary); font: 600 14px/1.2 var(--font-body); cursor: pointer; }
+
+@media (min-width: 760px) { .settings-screen { max-width: 560px; } }
+@media (min-width: 960px) {
+  .shell-main:has(.settings-screen) { max-width: 960px; }
+  .settings-screen { grid-template-columns: 340px minmax(0, 1fr); gap: 40px; max-width: 920px; padding-top: 28px; }
+  .settings-screen:not([data-page]) .settings-page, .settings-screen[data-page] .settings-list { display: grid; }
+  .settings-screen .settings-back { display: none; }
+  .settings-list [aria-current="page"] { background: var(--bg-well); }
+  .settings-row[aria-current="page"] .settings-tile { background: var(--bg-card); }
 }
+@media (prefers-reduced-motion: reduce) { .settings-screen * { transition: none; } }

@@ -106,7 +106,7 @@ export function SoulScreen(props: Props) {
       <header className="paper-header">
         <h1>SOUL</h1>
         {disabled ? (
-          <ButtonLink href="#settings" className="paper-secondary">
+          <ButtonLink href="#privacy" className="paper-secondary">
             {t.vaultOff}
           </ButtonLink>
         ) : open ? (

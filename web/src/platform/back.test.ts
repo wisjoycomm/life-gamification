@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { resolveView, tabOf } from "../ui/shell/navigation";
+import { resolveView, settingsPage, tabOf } from "../ui/shell/navigation";
 import { backStep, backTo } from "./back";
 
 const page = { dialog: false, panel: false, hash: "" };
@@ -13,6 +13,6 @@ it("closes what lies on top before it leaves a screen, and leaves the app only f
 });
 
 it("goes from a screen to its tab, and from a tab to the garden", () => {
-  const from = (hash: string) => backTo(resolveView(hash), tabOf);
-  expect([from("plan"), from("reports"), from("trees"), from("settings"), from("soul")]).toEqual(["settings", "soul", "focus", "focus", "focus"]);
+  const from = (hash: string) => backTo(resolveView(hash), tabOf, settingsPage(hash) !== undefined);
+  expect([from("plan"), from("reports"), from("trees"), from("settings"), from("soul"), from("backup")]).toEqual(["settings", "soul", "focus", "focus", "focus", "settings"]);
 });

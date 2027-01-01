@@ -174,7 +174,7 @@ async function device(browser, url, phone = false) {
   async function sendAccount(email) {
     await page.getByLabel('Email').fill(email);
     await page.locator('input[type=password]').fill('a long passphrase');
-    await page.locator('form button[type=submit]').click();
+    await page.locator('form:has(input[type=password]) button[type=submit]').click();
   }
   return {
     context, page, errors, click, see, go, sendAccount,
@@ -368,7 +368,7 @@ async function reminder({ url, add, step }) {
   await an.register('an@example.com');
   await an.go('reminder');
   await an.page.getByLabel('Time').fill('07:15');
-  await an.click('Turn on');
+  await an.page.getByRole('switch').click();
   await an.see('On: every day at 07:15 on this device.');
 
   await step('it says what is about to rust, in the language of the app');
@@ -391,8 +391,8 @@ async function reminder({ url, add, step }) {
     await new Promise((ok) => { table.put(row).onsuccess = ok; });
     db.close();
   });
-  await an.go('settings');
-  await an.click('Tiếng Việt');
+  await an.go('language');
+  await an.page.getByText('Tiếng Việt').last().click();
   await until(async () => {
     await push();
     await sleep(300);
@@ -400,13 +400,13 @@ async function reminder({ url, add, step }) {
     assert.match(text, /^Sắp gỉ: DEX\./);
     assert.deepEqual(more, [], 'a new notification replaces the old one');
   });
-  await an.click('English');
+  await an.page.getByText('English').last().click();
 
   await step('signing out switches it off');
   await an.go('account');
   await an.click('Sign out');
   await an.go('reminder');
-  await an.see('Off on this device.');
+  await until(async () => assert.equal(await an.page.getByRole('switch').getAttribute('aria-checked'), 'false'));
   await until(async () => assert.equal(await an.page.evaluate(() => localStorage.getItem('test-push')), null));
 }
 
@@ -593,7 +593,7 @@ async function ai({ add, step }) {
   await page.getByRole('link', { name: /^AI can write new questions/ }).click();
   await see('Off for this device.');
   assert.equal(model.asked.length, 0);
-  await click('Turn on');
+  await page.getByRole('switch').click();
   await see('On for this device. Left today: 20 of 20 times.');
 
   await step('it writes a test and marks the answer');

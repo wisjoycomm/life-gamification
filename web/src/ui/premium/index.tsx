@@ -6,6 +6,7 @@ import { isApp } from "../../platform";
 import { useSync } from "../../store/syncWorker";
 import { GARDEN_BIOMES, PREMIUM_COLORS, PREMIUM_VARIANTS, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "../focus/garden-pcg";
 import { Button, ButtonLink, Card } from "../primitives";
+import { SettingsBack } from "../settings/parts";
 import { TreePicture } from "../trees/tree-picture";
 import { usePremium } from "../use-premium";
 import "../focus/focus.css";
@@ -18,7 +19,7 @@ const GardenStage = lazy(() => import("../focus/GardenStage"));
 const text = {
   en: {
     title: "Premium", free: "Free", premium: "Premium", you: (edition: string) => `You have: ${edition}`, places: "Places of Premium", trees: "Colors of Premium",
-    compare: "What each edition has", back: "Settings",
+    compare: "What each edition has",
     rows: [
       ["Seed", "By chance", "Your choice"],
       ["Trees", "5 species", "+10 colors, rare forms, wonders"],
@@ -30,7 +31,7 @@ const text = {
   },
   vi: {
     title: "Premium", free: "Miễn phí", premium: "Premium", you: (edition: string) => `Bạn đang dùng: ${edition}`, places: "Cảnh của Premium", trees: "Màu cây của Premium",
-    compare: "Mỗi bản có gì", back: "Cài đặt",
+    compare: "Mỗi bản có gì",
     rows: [
       ["Hạt giống", "Ngẫu nhiên", "Tự chọn"],
       ["Cây", "5 loài", "+10 màu riêng, dáng hiếm, điều kỳ diệu"],
@@ -57,12 +58,12 @@ export function PremiumScreen() {
   const [place, setPlace] = useState(PLACES[0].id), view = VIEWS[place]!;
   return (
     <section className="paper-screen premium-screen" aria-label={t.title}>
+      <SettingsBack />
       <header className="paper-header">
         <div>
           <h1>{t.title}</h1>
           <p className="paper-meta" role="status">{t.you(premium ? t.premium : t.free)}</p>
         </div>
-        <ButtonLink href="#settings" className="paper-secondary">&larr; {t.back}</ButtonLink>
       </header>
       <div className="premium-stage">
         <div>

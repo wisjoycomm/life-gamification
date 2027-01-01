@@ -16,11 +16,13 @@ export function viewHref(view: View) {
   return `/#${view}`;
 }
 
-/** These open Settings on the tab of that name. */
-export const settingsTab = (hash: string) => hash === "account" || hash === "reminder" || hash === "ai" ? hash : undefined;
+/** The pages of Settings. Each has an address of its own. */
+const settingsPages = ["account", "language", "reminder", "ai", "privacy", "backup", "dev"] as const;
+export type SettingsPage = (typeof settingsPages)[number];
+export const settingsPage = (hash: string) => settingsPages.find((page) => page === hash);
 
 export function resolveView(hash: string) {
-  if (settingsTab(hash)) return "settings";
+  if (settingsPage(hash)) return "settings";
   if (isInvite(hash)) return "friends";
   return innerViews.find((key) => key === hash) ?? tabs.find(([key]) => key === hash)?.[0] ?? "focus";
 }

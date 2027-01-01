@@ -46,7 +46,7 @@ Android đi trước vì cả bốn điều ở mục 2 đều làm được ở
 | Chỗ khó | Vì sao | Cách xử lý |
 |---|---|---|
 | Mất dữ liệu | Hệ điều hành có thể xóa `localStorage` và (ít nhất trên iPhone) IndexedDB khi máy hết chỗ ([Capacitor](https://capacitorjs.com/docs/guides/storage)). Vườn đang nằm trong `localStorage` | Đã làm (`web/src/store/safe-copy.ts`): app tự ghi bản sao lưu ra hai file luân phiên, 2 giây sau mỗi thay đổi và khi app bị ẩn. Khi kho trống thì đọc lại bản mới nhất |
-| Chuyển vườn từ web sang app | Vườn không nằm trên máy chủ, đăng nhập cũng không mang theo | Dùng file sao lưu: Cài đặt → Dữ liệu trên web, rồi khôi phục trong app |
+| Chuyển vườn từ web sang app | Vườn không nằm trên máy chủ, đăng nhập cũng không mang theo | Dùng file sao lưu: Cài đặt → Sao lưu trên web, rồi khôi phục trong app |
 | Đăng nhập | App không cùng địa chỉ với máy chủ, nên cookie và WebSocket hiện tại không dùng thẳng được | Gọi API qua phần native. WebSocket của nhóm dùng vé vào một lần. Để ở chặng 4, bản đầu dùng không cần tài khoản |
 | Máy chủ công khai | Máy chủ hiện tự chạy tại nhà, app cần một địa chỉ HTTPS cố định | Cần quyết định trước chặng 4 |
 | Mở Kho bằng vân tay | WebAuthn gắn với địa chỉ web | Mật khẩu vẫn dùng được. Vân tay kiểu native làm sau |

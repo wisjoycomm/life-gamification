@@ -16,6 +16,7 @@ import type { LangText } from "../../core-engine/text";
 import { cardItem, cheatDayStatus, planDeck, usePlanStore, weekOf, type DailyQuestCompletion } from "../../store/plan";
 import { useReminder } from "../../store/reminder";
 import { act, useStore } from "../../store/store";
+import { SettingsBack } from "../settings/parts";
 import { Button, Card, StatValue, TextField } from "../primitives";
 import { blankState, decimal, summarizeStats } from "../status/status-data";
 import { useNow } from "../use-now";
@@ -343,6 +344,7 @@ export function WeeklyPlan({ onRankUpTest }: { onRankUpTest?: () => void }) {
 
   return (
     <section className="weekly-plan" aria-labelledby="weekly-plan-title">
+      <SettingsBack />
       <header className="plan-header">
         <h1 id="weekly-plan-title">{t.title}</h1>
         <Button

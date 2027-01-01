@@ -255,7 +255,7 @@ export function VaultLockScreen({ embedded = false }: { embedded?: boolean } = {
       </div> : disabled ? <div className="paper-form paper-vault-links">
         <ButtonLink href="#friends" className="paper-secondary">{t.openFriends} &rarr;</ButtonLink>
         <ButtonLink href="#soul" className="paper-secondary">{t.openSoul} &rarr;</ButtonLink>
-        <ButtonLink href="#settings" className="paper-secondary">{t.openSettings} &rarr;</ButtonLink>
+        <ButtonLink href="#privacy" className="paper-secondary">{t.openSettings} &rarr;</ButtonLink>
         <Button disabled={busy} onClick={() => void turnOnVault()}>{t.enable}</Button>
       </div> : vault?.unlocked ? <div className="paper-form paper-vault-links">
         <ButtonLink href="#soul" className="paper-secondary">{t.openSoul} &rarr;</ButtonLink>

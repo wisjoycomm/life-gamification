@@ -46,7 +46,7 @@ Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`War
 4. **Zero-Knowledge Storage:**
    - When Personal Vault is enabled (default), both Dexie IndexedDB (`lifeos-vault` v2 `entries` table in `web/src/ui/vault/storage.ts`) and Go Server store **only `VaultEnvelope` ciphertext** (`ciphertextB64`, `ivB64`, `version`).
    - If the user opts out via **Skip Vault** or **Settings**, local-only plaintext lives in Dexie's `plain` table and is never sent in plaintext to the server.
-   - A backup file (`Settings → Data`) holds the wrapped keys and ciphertext while the Vault has a password. Without a password it holds readable `CHA` & `SOUL` text, and the screen says so.
+   - A backup file (`Settings → Backup`) holds the wrapped keys and ciphertext while the Vault has a password. Without a password it holds readable `CHA` & `SOUL` text, and the screen says so.
    - Server **never** receives friend names, social URLs, sentiment tags, Way of Life text, or Bucket List text.
    - The web does not send the Vault to the server yet, not even as ciphertext. It belongs to the device, so it stays in place when another account signs in there.
 

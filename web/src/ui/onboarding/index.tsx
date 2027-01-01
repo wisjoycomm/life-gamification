@@ -22,7 +22,7 @@ const text = {
     intro: [
       "You have 8 stats: body, mind, skills, relationships and life goals.",
       "Do quests or focus with Focus Garden to earn XP.",
-      "Your data stays on your device. Download a backup in Settings \u2192 Data, or sign in to keep your character on the server.",
+      "Your data stays on your device. Download a backup in Settings \u2192 Backup, or sign in to keep your character on the server.",
     ],
     introApp: "Your data stays on this phone. Played on the website? Download a backup there and restore it below.",
     name: "Player name (optional)", takeQuiz: "Answer 8 quick questions",
@@ -36,7 +36,7 @@ const text = {
     intro: [
       "Bạn có 8 chỉ số: thể lực, trí tuệ, kỹ năng, quan hệ và mục tiêu sống.",
       "Làm nhiệm vụ hoặc tập trung với Focus Garden để nhận XP.",
-      "Dữ liệu nằm trên máy của bạn. Hãy tải bản sao lưu trong Cài đặt \u2192 Dữ liệu, hoặc đăng nhập để giữ nhân vật trên máy chủ.",
+      "Dữ liệu nằm trên máy của bạn. Hãy tải bản sao lưu trong Cài đặt \u2192 Sao lưu, hoặc đăng nhập để giữ nhân vật trên máy chủ.",
     ],
     introApp: "Dữ liệu chỉ nằm trên máy này. Đã chơi trên web? Tải bản sao lưu ở đó rồi khôi phục bên dưới.",
     name: "Tên nhân vật (tùy chọn)", takeQuiz: "Làm bài đánh giá 8 câu",

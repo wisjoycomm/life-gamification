@@ -30,7 +30,7 @@ import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { resolveView, settingsTab, tabOf, tabs, viewHref, type View } from "./navigation";
+import { resolveView, settingsPage, tabOf, tabs, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
@@ -145,7 +145,7 @@ function Shell() {
     prof: <PortfolioScreen />,
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
-    settings: <SettingsScreen key={hash} start={settingsTab(hash)} />,
+    settings: <SettingsScreen page={settingsPage(hash)} />,
   } satisfies Record<View, ReactNode>;
   const devPanel = cheats ? <CheatPanel /> : null;
   if (cheats && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;

@@ -3,6 +3,7 @@
 import { useState, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
+import { SettingsBack } from "../settings/parts";
 import { Button, ButtonLink, Card, TextField } from "../primitives";
 import { useVault, useVaultDocument, VaultGate } from "../vault";
 import { httpsLink, inactiveDays } from "../vault/links";
@@ -70,6 +71,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
   const open = Boolean(vault && !vault.recoveryPhrase && (disabled || vault.unlocked));
   const epoch = vault?.epoch ?? 0;
   return <section className="paper-screen paper-friends" aria-label={t.title}>
+    <SettingsBack />
     <header className="paper-header"><h1>{t.title}</h1>
       {open && <Button aria-expanded={addingAt === epoch} onClick={() => setAddingAt(addingAt === epoch ? null : epoch)}>{t.addLink}</Button>}
     </header>
@@ -82,7 +84,7 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     <VaultGate embedded>
       <div className="paper-callout indigo paper-row">
         <p>{disabled ? t.vaultOff : t.vaultOpen}</p>
-        {disabled ? <ButtonLink className="paper-secondary" href="#settings">{t.vaultSettings}</ButtonLink>
+        {disabled ? <ButtonLink className="paper-secondary" href="#privacy">{t.vaultSettings}</ButtonLink>
           : <Button className="paper-secondary" onClick={vault?.lock}>{t.lock}</Button>}
       </div>
       <h2 className="paper-kicker">{disabled ? t.plainDiary : t.privateDiary}</h2>

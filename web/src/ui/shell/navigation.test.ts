@@ -7,5 +7,5 @@ test("three tabs, the Garden first, and frozen screens keep their address", () =
     expect(resolveView(new URL(viewHref(view), "http://localhost").hash.slice(1))).toBe(view);
   }
   expect(["", "unknown"].map(resolveView)).toEqual(["focus", "focus"]);
-  expect(["account", "reminder", "ai", "party-ABC"].map(resolveView)).toEqual(["settings", "settings", "settings", "friends"]);
+  expect(["account", "language", "privacy", "backup", "party-ABC"].map(resolveView)).toEqual(["settings", "settings", "settings", "settings", "friends"]);
 });
