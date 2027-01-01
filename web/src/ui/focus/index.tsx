@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusChoices, focusNoteLimit, focusRemaining, isRooted, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
+import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
@@ -54,8 +54,8 @@ const text = {
     places: "Places", seeds: "Seeds", garden: "Garden",
     witheredTree: (tree: string) => `${tree} withered`,
     maturity: "Tree maturity progress",
-    wilted: (times: number) => `Withered ${times}/${witherLimit} \u00b7 start to revive it`, lastTime: "If it withers again, it dies",
-    deadTree: (tree: string) => `${tree} (dead)`, died: (wis: boolean) => `Kept in your collection${wis ? " \u00b7 \u22120.1 WIS" : ""}`, reviving: "Slowly coming back",
+    wilted: (times: number) => `Withered ${times}/${witherLimit} \u00b7 start to revive it`, lastTime: "If it withers again, it dies", healed: "One withering is healed",
+    deadTree: (tree: string) => `${tree} (dead)`, died: (wis: boolean) => `Kept in your collection${wis ? " \u00b7 \u22120.1 WIS" : ""}`, seedDied: "It was only a seed. Nothing is lost", reviving: "Slowly coming back",
     nextStage: (minutes: number, stage: string) => `${stage} in ${minutes}m`,
     reaches: (stage: string) => `This session: ${stage}`,
     full: "Feeding the next seed",
@@ -63,9 +63,9 @@ const text = {
     duration: "Session duration", unit: "min", activity: "What this session is for",
     buddies: "Focusing friends", cheer: "Cheer", goal: "For your goal",
     withering: "The tree is withering", dying: "The tree is dying", replant: "New tree", replantAnyway: "Plant anyway",
-    loses: (minutes: number, wis: boolean) => `This tree dies: \u2212${minutes}m${wis ? ", \u22120.1 WIS" : ""}`,
+    loses: (minutes: number, wis: boolean) => `This tree dies: \u2212${minutes}m${wis ? ", \u22120.1 WIS" : ""}`, swaps: "Another seed. Only this session is lost",
     holdRule: (seconds: number) => `The tree is withering. Resume within ${seconds} seconds to keep this session.`, resumeSession: "Resume", start: "Start focus session", go: "Start",
-    abandon: "Give up", abandonHint: "The tree withers slowly, you can still change your mind",
+    abandon: "Give up", abandonHint: "The tree withers slowly, you can still change your mind", cancel: "Cancel", cancelHint: "The session has only begun. Nothing is lost",
     abandoned: "Tree withered.",
     seedGrows: "Mystery Seed",
     ready: "Time is up. Complete the session.",
@@ -82,8 +82,8 @@ const text = {
     places: "Vùng đất", seeds: "Hạt giống", garden: "Khu vườn",
     witheredTree: (tree: string) => `${tree} đã héo`,
     maturity: "Tiến độ lớn của cây",
-    wilted: (times: number) => `Héo ${times}/${witherLimit} lần \u00b7 bắt đầu để cứu cây`, lastTime: "Héo lần nữa là cây chết",
-    deadTree: (tree: string) => `${tree} (đã chết)`, died: (wis: boolean) => `Đã lưu vào bộ sưu tập${wis ? " \u00b7 \u22120,1 WIS" : ""}`, reviving: "Đang hồi lại dần",
+    wilted: (times: number) => `Héo ${times}/${witherLimit} lần \u00b7 bắt đầu để cứu cây`, lastTime: "Héo lần nữa là cây chết", healed: "Đã xóa một lần héo",
+    deadTree: (tree: string) => `${tree} (đã chết)`, died: (wis: boolean) => `Đã lưu vào bộ sưu tập${wis ? " \u00b7 \u22120,1 WIS" : ""}`, seedDied: "Mới là hạt, không mất gì", reviving: "Đang hồi lại dần",
     nextStage: (minutes: number, stage: string) => `Còn ${minutes}p: ${stage}`,
     reaches: (stage: string) => `Phiên này: ${stage}`,
     full: "Đang nuôi hạt sau",
@@ -91,9 +91,9 @@ const text = {
     duration: "Thời lượng phiên", unit: "phút", activity: "Phiên này để làm gì",
     buddies: "Bạn bè đang tập trung", cheer: "Cổ vũ", goal: "Cho mục tiêu",
     withering: "Cây đang héo dần", dying: "Cây đang chết dần", replant: "Trồng cây mới", replantAnyway: "Vẫn trồng mới",
-    loses: (minutes: number, wis: boolean) => `Cây này sẽ chết: \u2212${minutes} phút${wis ? ", \u22120,1 WIS" : ""}`,
+    loses: (minutes: number, wis: boolean) => `Cây này sẽ chết: \u2212${minutes} phút${wis ? ", \u22120,1 WIS" : ""}`, swaps: "Đổi hạt khác, chỉ mất phiên này",
     holdRule: (seconds: number) => `Cây đang héo dần. Tiếp tục trong ${seconds} giây để giữ phiên này.`, resumeSession: "Tiếp tục", start: "Bắt đầu phiên tập trung", go: "Bắt đầu",
-    abandon: "Bỏ cuộc", abandonHint: "Cây héo dần, bạn vẫn kịp đổi ý",
+    abandon: "Bỏ cuộc", abandonHint: "Cây héo dần, bạn vẫn kịp đổi ý", cancel: "Hủy", cancelHint: "Phiên vừa bắt đầu, chưa mất gì",
     abandoned: "Cây đã héo.",
     seedGrows: "Hạt bí ẩn",
     ready: "Hết giờ. Bấm hoàn thành phiên.",
@@ -101,6 +101,11 @@ const text = {
     added: (minutes: number, tree: string, grown: number, target: number) => `Đã cộng ${minutes} phút cho ${tree} (${grown}/${target} phút).`,
   },
 };
+
+/** A tree that was left for another one dries up in front of the player before the new seed takes its place. */
+const farewellMs = 14_000;
+/** So much of a dead tree's drying shows while the player can still save it. */
+const dyingHusk = 0.35;
 
 /** Keeps the screen on. A phone that turns it off hides the page, and that withers the tree. */
 function useScreenOn(running: boolean) {
@@ -258,8 +263,11 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const closePanel = useCallback(() => { setPanel(null); setPreview(null); }, []);
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
-  const died = session ? null : justDied;
+  const farewell = session?.status === "running" && justDied !== null && now - justDied.completedAt < farewellMs;
+  const died = !session || farewell ? justDied : null;
+  const lastLife = timesWithered(activeTree) === witherLimit - 1;
   const wilt = died ? 1 : wiltAt(focus, now);
+  const husk = died ? 1 : lastLife && session?.status === "paused" ? dyingHusk * wilt : 0;
   const seeds = engine?.profile.mysterySeeds ?? 0;
   const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session);
@@ -282,22 +290,25 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const seconds = Math.ceil(remaining / 1000);
   const clock = `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
 
-  const sessionElapsedMinutes = session ? (duration * 60_000 - remaining) / 60_000 : 0;
+  const sessionElapsedMinutes = session && !died ? (duration * 60_000 - remaining) / 60_000 : 0;
   const liveTreeMinutes = grownDone
     ? shownTree.targetMinutes
     : Math.min(shownTree.targetMinutes, shownTree.grownMinutes + sessionElapsedMinutes);
   const treeProgress = shownTree.targetMinutes > 0
     ? Math.min(1, Math.max(0, liveTreeMinutes / shownTree.targetMinutes))
     : 0;
+  // A tree that withers keeps its size, though the minutes of its session are lost. While it recovers it slowly takes its true one.
+  const stood = (died ?? activeTree).stood ?? 0, pictured = grownDone ? treeProgress : treeProgress + Math.max(0, Math.min(1, stood / shownTree.targetMinutes) - treeProgress) * wilt;
   const stage = growthStage(treeProgress), nextStage = GROWTH_STAGES[stage + 1];
   const speciesLabel = (treeProgress < COLOR_SHOWS ? shownTreeData.label : shownTreeData.variantName)[lang];
   const rarity = shownRarity(shownTreeData, treeProgress);
   const speciesName = (id: string) => TREE_SPECIES.find((item) => item.id === id)!.label[lang];
   // Where the tree is going: during a session from the minutes that passed, before one from the length that is chosen.
   const minutesAfter = shownTree.grownMinutes + duration, stageAfter = growthStage(minutesAfter / shownTree.targetMinutes);
-  const outlook = died ? t.died(died.wis)
+  const afterDeath = died ? isRooted(died) ? t.died(died.wis) : t.seedDied : "";
+  const outlook = died ? afterDeath
     : withered ? t.wilted(timesWithered(activeTree))
-    : session && timesWithered(activeTree) === witherLimit - 1 ? t.lastTime
+    : session && lastLife ? t.lastTime
     : wilt > 0 ? t.reviving
     : grownDone ? t.nextSeed(speciesName(activeTree.species))
     : !nextStage ? t.full
@@ -320,7 +331,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const holdSeconds = Math.ceil(holdLeft(session, now) / 1000);
   const clockLabel = t.timeLeft(Math.floor(seconds / 60), seconds % 60);
   /** What another seed costs: this tree and the minutes it has from earlier sessions. */
-  const cost = t.loses(Math.round(activeTree.grownMinutes), leaving && deathCostsWis(now));
+  const cost = !isRooted(activeTree) ? t.swaps : t.loses(Math.round(activeTree.grownMinutes), leaving && deathCostsWis(now));
   const plantAnother = () => {
     if (!leaving) return setLeaving(true);
     setLeaving(false);
@@ -329,15 +340,15 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     replant(time);
   };
   const toggleSession = () => { setChoosing(false); setLeaving(false); const time = Date.now(); setNow(time); toggle(time); };
-  const message = died ? `${t.deadTree(speciesLabel)}. ${t.died(died.wis)}` : withered ? t.abandoned : paused ? leaving ? cost : t.holdRule(Math.ceil((holdLimitMs - (session.held ?? 0)) / 1000)) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) : "";
+  const message = died ? `${t.deadTree(speciesLabel)}. ${afterDeath}` : withered ? t.abandoned : paused ? leaving ? cost : t.holdRule(Math.ceil((holdLimitMs - (session.held ?? 0)) / 1000)) : session?.status === "ready" ? t.ready : grownDone && justMatured ? t.grown(speciesLabel, justMatured.targetMinutes) : !session && outcome?.status === "grown" ? t.added(outcome.minutes ?? duration, speciesLabel, Math.round(activeTree.grownMinutes), activeTree.targetMinutes) : "";
 
   // One short line under the name of the tree, whatever happens. Only in the first session does it say what leaving does.
   const firstTime = running && history.length === 0;
   const fed = activeTree.sessions?.at(-1);
   const gained = !session && !withered && !grownDone && !died && fed && now - fed.at < 60_000 ? `${t.gained(fed.minutes)} \u00b7 ` : "";
-  const line = session?.status === "ready" ? t.timeUp : paused ? leaving ? cost : timesWithered(activeTree) === witherLimit - 1 ? t.dying : t.withering : firstTime ? t.stay : seedGrows && !died ? t.seedGrows : gained + outlook;
+  const line = session?.status === "ready" ? t.timeUp : paused ? leaving ? cost : lastLife ? t.dying : t.withering : firstTime ? t.stay : seedGrows && !died ? t.seedGrows : gained + (gained && activeTree.healed === 0 ? t.healed : outlook);
 
-  /** The first press lets the tree wither slowly, so that the player can still go on. The second one ends it now. */
+  /** In the first seconds it only cancels the session. Then the first press lets the tree wither slowly, so that the player can still go on. The second one ends it now. */
   const leave = () => {
     const time = Date.now();
     setLeaving(false);
@@ -345,7 +356,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     (running ? hold : abandon)(time);
     if (!running) setNote("");
   };
-  const giveUp = <Button className="focus-abandon" title={timesWithered(activeTree) === witherLimit - 1 ? t.lastTime : t.abandonHint} onClick={leave}>{t.abandon}</Button>;
+  const cancels = canCancel(focus, now);
+  const giveUp = <Button className="focus-abandon" title={cancels ? t.cancelHint : lastLife ? t.lastTime : t.abandonHint} onClick={leave}>{cancels ? t.cancel : t.abandon}</Button>;
 
   const placesLabel = opened ? `${t.places}. ${t.newPlace}: ${placeName(firstPlace(focus.home, opened.id))[lang]}` : t.places;
   const airButton = (
@@ -361,7 +373,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         <Suspense fallback={null}>
           <GardenStage
             fill
-            progress={treeProgress}
+            progress={pictured}
             forest={forestBehind}
             seed={shownTree.seed}
             species={shownTree.species}
@@ -370,6 +382,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             biome={shownPlace.biome}
             land={shownPlace.land}
             wilt={wilt}
+            husk={husk}
             running={running}
             hasSession={Boolean(session)}
             weather={weather}
@@ -401,7 +414,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
           <div className="focus-notices">
             <p className="sr-only" role="status">{message}</p>
             {/* During a session it fades, so that only the garden is left. A touch brings it back. */}
-            <p className="focus-bubble" data-fades={(running && !firstTime) || undefined} key={`${shownTree.seed}|${stage}|${withered}|${Boolean(session)}|${touches}`}>
+            <p className="focus-bubble" data-fades={(running && !firstTime && !farewell) || undefined} key={`${shownTree.seed}|${stage}|${withered}|${Boolean(session)}|${touches}`}>
               <strong>{died ? t.deadTree(speciesLabel) : withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`}</strong>
               {!withered && !died && rarity && (
                 <span className="focus-mutation-pill" data-rarity={rarity.rarity}>
@@ -416,7 +429,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             {/* Another screen counts as being away, and that withers the tree. So a running session has only its own line, and so has the moment of giving up. */}
             {!running && !paused && (
               <div className="focus-tools" role="group" aria-label={t.garden}>
-                <a href="#trees" data-news={grownDone || Boolean(died) || undefined} aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
+                <a href="#trees" data-news={grownDone || Boolean(died && isRooted(died)) || undefined} aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
                 {online > 0 && <a className="focus-live" href="#friends" aria-label={t.live(online)} title={t.live(online)}>{online}</a>}
                 {!session && (
                   <button type="button" data-opens="seeds" data-news={(seeds > 0 && !seedGrows) || undefined} aria-expanded={false} aria-label={t.seeds} title={t.seeds} onClick={() => setPanel("seeds")}>
@@ -435,7 +448,6 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                   <form className="focus-controls" onSubmit={finish}>
                     <TextField label={t.note} value={note} maxLength={focusNoteLimit} onChange={(event) => setNote(event.target.value)} />
                     <Button type="submit">{t.complete}</Button>
-                    {giveUp}
                   </form>
                 ) : (
                   <div className="focus-run">

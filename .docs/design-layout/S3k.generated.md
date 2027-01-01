@@ -5,7 +5,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 264 flat shapes)
+        - (a painted picture: 280 flat shapes)
       - frame `Thời tiết và âm thanh` @(8,632) 374×136 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
         - frame `Icon` @(26,21) 22×22
           - vector `path` @(4.2,4.1) 13.7×13.8 stroke #57534E 1.65px
@@ -40,9 +40,10 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
             - vector `path` @(3.3,3.6) 14.8×9.7 stroke #2D6A4F 1.65px
             - vector `path` @(7,15.6) 8.1×2.8 stroke #2D6A4F 1.65px
           - text `Mưa` @(7.4,33) 29.4×12.1 fill #2D6A4F "Mưa" Inter Semi Bold 10.07/12.08px center
-        - frame `Icon` @(114.7,80) 22×22
-          - vector `path` @(2.8,7.3) 16.5×8.3 stroke #57534E 1.65px
-        - text `Suối` @(111,105) 29.3×12.1 fill #57534E "Suối" Inter Semi Bold 10.06/12.08px center
+        - frame `button` @(103.6,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(11.1,8) 22×22
+            - vector `path` @(2.8,7.3) 16.5×8.3 stroke #2D6A4F 1.65px
+          - text `Suối` @(7.5,33) 29.3×12.1 fill #2D6A4F "Suối" Inter Semi Bold 10.06/12.08px center
         - frame `Icon` @(161,80) 22×22
           - vector `path` @(3.7,4.6) 14.5×13.7 stroke #57534E 1.65px
         - text `Thác` @(155.9,105) 32.3×12.1 fill #57534E "Thác" Inter Semi Bold 10.07/12.08px center

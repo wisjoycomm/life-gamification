@@ -17,6 +17,7 @@ Drawing code cannot be checked by a test. This puts pictures of the garden on on
    - Details: `--scale 2 --crop 0,150,420,330`
    - Weather: `--weather rain` (or `wind`, `mist`, `storm`)
    - A tree that was given up: `--withered`. How it withers and comes back: `--at 0.6 --wilt 1,0.85,0.7,0.55,0.4,0.2,0`
+   - A dead tree, all dried up: `--dead`. How it dies, in real time: `--at 0.6 --dies 0,4,8,12,30` (the browser here is slow, so it takes about twice as long as on a phone)
 4. Stop the app, and run `git checkout -- web/next-env.d.ts` if it changed.
 
 The browser here draws without a graphics card, so the pictures say nothing about speed. It exits with 1 when the page threw an error.

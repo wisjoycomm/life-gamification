@@ -19,6 +19,8 @@ const { values } = parseArgs({ options: {
   weather: { type: 'string', default: 'clear' },
   withered: { type: 'boolean' },
   wilt: { type: 'string' },
+  dies: { type: 'string' },
+  dead: { type: 'boolean' },
   forest: { type: 'string', default: '0' },
   crop: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
@@ -36,7 +38,10 @@ for each age. Look at it after a change to how trees, the light or the ground ar
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
   --weather one of clear, wind, mist, rain, storm
   --withered shows the tree after a session that was given up
+  --dead   shows the tree after its death, all dried up
   --wilt   how withered, from 1 to 0, such as 1,0.75,0.5,0.25,0: the columns are then these, for the first --at
+  --dies   seconds after a session of its last life is given up, such as 0,3,6,9,14: the columns are then these, for the
+           first --at, and the pictures are taken while the tree dies
 Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
 }
@@ -84,32 +89,39 @@ async function picture(page) {
 const shots = [];
 let errors = 0;
 const columnsOf = values.wilt ? list(values.wilt).map((wilt) => ({ at: Number(list(values.at)[0]), wilt: Number(wilt) })) : list(values.at).map((at) => ({ at: Number(at), wilt: values.withered ? 1 : 0 }));
+if (values.dies) columnsOf.splice(0, Infinity, ...list(values.dies).map((dies) => ({ at: Number(list(values.at)[0]), wilt: 0, dies: Number(dies) })));
 const jobs = rows.flatMap((row) => columnsOf.map((column, i) => ({ row, ...column, place: rows.indexOf(row) * columnsOf.length + i })));
 await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
   for (let job = jobs.shift(); job; job = jobs.shift()) {
-    const { row, at, wilt, place } = job;
+    const { row, at, wilt, dies, place } = job;
     // A context of its own: pages in one context share the saved tree.
     const context = await browser.newContext({ ...look, storageState }), page = await context.newPage();
     page.on('pageerror', (error) => { errors++; console.log(`${row.species} at ${at}: ${error.message.slice(0, 200)}`); });
     const noon = new Date();
     noon.setHours(Math.floor(row.hour), Math.round((row.hour % 1) * 60), 0, 0);
     await page.clock.setFixedTime(noon);
-    await page.addInitScript(({ row, at, wilt, forest, target, weather }) => {
+    await page.addInitScript(({ row, at, wilt, dies, dead, forest, target, weather }) => {
       const kinds = ['oak', 'blossom', 'fruit', 'willow', 'pine'];
       localStorage.setItem('lifeos-focus', JSON.stringify({ version: 0, state: {
         duration: 50, activity: 'deep', target: 'INT', awaySince: null, history: [], preferredSpecies: 'auto', justMatured: null,
         home: 1, bought: [{ biome: row.biome, land: row.land }], kept: [row.biome], spent: 0, place: { biome: row.biome, land: row.land }, weather,
         // A tree comes back in the first five minutes of a session (wiltAt in web/src/store/focus.ts).
-        session: wilt === 1 ? null : { status: 'paused', remaining: 50 * 60_000 - (wilt ? 5 * 60_000 * (1 - wilt) ** (1 / 0.7) : 0) },
-        activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(wilt && { withered: true }) },
+        session: dies !== undefined ? { status: 'running', endsAt: Date.now() + 25 * 60_000 } : wilt === 1 || dead ? null : { status: 'paused', remaining: 50 * 60_000 - (wilt ? 5 * 60_000 * (1 - wilt) ** (1 / 0.7) : 0) },
+        activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(wilt && { withered: true }), ...(dies !== undefined && { withers: 2, grownMinutes: Math.max(0, at * target - 25) }) },
+        ...(dead && { justDied: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], completedAt: 1, wis: false } }),
         forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
-    }, { row, at, wilt, forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
+    }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
     await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
     await page.waitForTimeout(900);
-    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}${values.wilt ? ` wilt ${wilt}` : ''}`, data: (await picture(page)).toString('base64') };
+    if (dies !== undefined) {
+      // Twice: the first press only stops the session.
+      for (let i = 0; i < 2; i++) { await page.locator('.focus-abandon').evaluate((button) => button.click()); await page.waitForTimeout(100); }
+      await page.waitForTimeout(dies * 1000);
+    }
+    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}${values.wilt ? ` wilt ${wilt}` : ''}${values.dies ? ` dies ${dies}s` : ''}`, data: (await picture(page)).toString('base64') };
     await context.close();
   }
 }));

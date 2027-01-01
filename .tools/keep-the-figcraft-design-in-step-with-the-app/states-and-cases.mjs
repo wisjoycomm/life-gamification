@@ -14,7 +14,7 @@ export const states = {
     { id: 'grown', screen: 'S3d', column: 4, row: 0, title: '5 · Cây trưởng thành', text: 'Cây vào bộ sưu tập. Hạt mới nhận phần phút thừa.' },
     { id: 'hold', screen: 'S3f', column: 1, row: 1, title: '6 · Đang bỏ cuộc', text: 'Đồng hồ dừng, cây héo dần. Có 15 giây để đổi ý.' },
     { id: 'withered', screen: 'S3g', column: 2, row: 1, title: '7 · Cây héo', text: 'Phút cũ của cây còn nguyên. Phút của phiên này mất.' },
-    { id: 'dead', screen: 'S3l', column: 3, row: 1, title: '8 · Cây chết', text: 'Mất hết phút của cây. Có thể mất 0,1 WIS (xem bảng số).' },
+    { id: 'dead', screen: 'S3l', column: 3, row: 1, title: '8 · Cây chết', text: 'Khô, cong và teo lại tại chỗ. Mất hết phút của cây, có thể mất 0,1 WIS.' },
   ],
   arrows: [
     { from: 'idle', to: 'run', text: 'Bấm Bắt đầu', color: plain },
@@ -26,23 +26,23 @@ export const states = {
     { down: ['run', 'hold'], shift: -50, text: 'Bấm Bỏ cuộc', color: bad },
     { up: ['hold', 'run'], shift: 50, text: 'Bấm Tiếp tục', color: good },
     { corner: ['run', 'withered'], text: 'Rời app quá 25 giây', color: bad },
-    { down: ['ready', 'withered'], shift: 50, text: 'Bấm Bỏ cuộc ⚠1', color: bad },
+    { undo: ['run', 'idle'], text: 'Bấm Hủy trong 10 giây đầu: không mất gì', color: good },
     { over: ['added', 'run'], and: 'grown', text: 'Bấm Bắt đầu: phiên tiếp theo', color: plain },
     { under: ['withered', 'run'], and: 'dead', text: 'Bấm Bắt đầu: cây héo hồi lại dần trong 5 phút. Cây chết thì thay bằng hạt mới.', color: good },
-    { back: ['hold', 'run'], text: 'Bấm Trồng cây mới, rồi Vẫn trồng mới: cây này chết ngay, phiên mới chạy luôn', color: bad },
+    { back: ['hold', 'run'], text: 'Bấm Trồng cây mới, rồi Vẫn trồng mới: cây này khô dần rồi chết, phiên mới chạy luôn', color: bad },
   ],
   tables: [
     {
       title: 'Trong mỗi trạng thái', widths: [210, 330, 260, 330, 470, 330], head: ['Trạng thái', 'Màn hình nói gì', 'Đồng hồ', 'Cây', 'Bấm được gì, và đi đâu', 'Tự xảy ra'],
       rows: [
         ['1 · Chưa chạy', 'Tên cây, và phiên này sẽ tới giai đoạn nào', 'Số phút đang chọn', 'Đứng yên', 'Bắt đầu → 2. Bộ sưu tập, Hạt giống, Vùng đất, Thời tiết, Âm thanh', 'Không có gì'],
-        ['2 · Đang tập trung', 'Còn bao nhiêu phút tới giai đoạn sau. Chữ mờ dần để chỉ còn vườn', 'Chạy lùi', 'Lớn dần. Cây đang héo thì hồi lại trong 5 phút đầu', 'Bỏ cuộc → 6. Thời tiết. Thanh tab ẩn đi', 'Đủ giờ → 3. Rời app quá 25 giây → 7'],
-        ['3 · Hết giờ', '"Hết giờ"', '00:00', 'Khỏe', 'Ghi một dòng (không bắt buộc), Hoàn thành → 4 hoặc 5. Bỏ cuộc → 7 ⚠1', 'Không có gì, chờ mãi được'],
-        ['4 · Đã cộng phút', '"+30p", rồi giai đoạn kế tiếp', 'Số phút đang chọn', 'Lớn thêm đúng số phút của phiên', 'Như trạng thái 1', 'Không có gì'],
+        ['2 · Đang tập trung', 'Còn bao nhiêu phút tới giai đoạn sau. Chữ mờ dần để chỉ còn vườn', 'Chạy lùi', 'Lớn dần. Cây đang héo thì hồi lại trong 5 phút đầu', '10 giây đầu: Hủy → 1. Sau đó: Bỏ cuộc → 6. Thời tiết. Thanh tab ẩn đi', 'Đủ giờ → 3. Rời app quá 25 giây → 7'],
+        ['3 · Hết giờ', '"Hết giờ"', '00:00', 'Khỏe', 'Ghi một dòng (không bắt buộc), Hoàn thành → 4 hoặc 5. Không còn nút Bỏ cuộc', 'Không có gì, chờ mãi được'],
+        ['4 · Đã cộng phút', '"+30p", rồi giai đoạn kế tiếp, hoặc "Đã xóa một lần héo"', 'Số phút đang chọn', 'Lớn thêm đúng số phút của phiên', 'Như trạng thái 1', 'Không có gì'],
         ['5 · Cây trưởng thành', 'Tên hạt tiếp theo. Dấu báo ở Bộ sưu tập, và ở Vùng đất nếu có đất mới', 'Số phút đang chọn', 'Cây lớn đứng đó tới phiên sau', 'Như trạng thái 1. Bắt đầu → 2 với hạt mới', 'Không có gì'],
         ['6 · Đang bỏ cuộc', '"Cây đang héo dần", hoặc "Cây đang chết dần" nếu đã héo 2 lần', 'Dừng. Nút Tiếp tục đếm 15 giây', 'Héo từng chút, hết 15 giây là héo hẳn', 'Tiếp tục → 2. Trồng cây mới → hỏi lại → 2 với cây mới. Bỏ cuộc → 7', 'Hết 15 giây → 7. Rời app thì 15 giây vẫn chạy'],
-        ['7 · Cây héo', '"Héo 1/3 lần · bắt đầu để cứu cây"', 'Số phút đang chọn', 'Khô lá, giữ nguyên phút cũ', 'Như trạng thái 1. Bắt đầu → 2, cây hồi lại dần', 'Không có gì, để bao lâu cũng không héo thêm'],
-        ['8 · Cây chết', '"Đã lưu vào bộ sưu tập · −0,1 WIS"', 'Số phút đang chọn', 'Cây khô đứng đó tới phiên sau', 'Như trạng thái 1. Bắt đầu → 2 với hạt mới', 'Không có gì'],
+        ['7 · Cây héo', '"Héo 1/3 lần · bắt đầu để cứu cây"', 'Số phút đang chọn', 'Khô lá, đứng nguyên cỡ lúc bị bỏ, giữ nguyên phút cũ', 'Như trạng thái 1. Bắt đầu → 2, cây hồi lại dần', 'Không có gì, để bao lâu cũng không héo thêm'],
+        ['8 · Cây chết', '"Đã lưu vào bộ sưu tập · −0,1 WIS"', 'Số phút đang chọn', 'Khô, cong, teo dần rồi đứng đó tới phiên sau', 'Như trạng thái 1. Bắt đầu → 2 với hạt mới', 'Không có gì'],
       ],
     },
     {
@@ -51,7 +51,9 @@ export const states = {
         ['Độ dài phiên', '15 · 30 · 45 · 60 · 90 phút', 'Mặc định 30. Mỗi phút cho 4 XP vào một chỉ số, tới giới hạn của ngày.'],
         ['Rời app', '25 giây', 'Về trước 25 giây thì không sao. Nếu giờ hết trong lúc rời dưới 25 giây thì vẫn tính là xong.'],
         ['Đổi ý khi bỏ cuộc', '15 giây cho cả phiên', 'Lần đầu dùng 8 giây thì lần sau chỉ còn 7.'],
-        ['Số lần héo của một cây', '3 lần là chết', 'Đếm theo từng cây. Làm xong phiên thì cây khỏe lại, nhưng số lần đã đếm vẫn giữ ⚠2.'],
+        ['Hủy khi vừa bắt đầu', '10 giây đầu', 'Như chưa từng bấm Bắt đầu: không tính héo, không mất gì.'],
+        ['Số lần héo của một cây', '3 lần là chết', 'Đếm theo từng cây. Xong 3 phiên liên tiếp mà không héo thì xóa một lần.'],
+        ['Hạt chưa có phiên nào', 'Chỉ thay hạt khác', 'Héo lần thứ 3 thì hạt khác thay vào. Không trừ WIS, không vào bộ sưu tập. Hạt bí ẩn thì thay bằng hạt bí ẩn.'],
         ['Cây chết thì trừ', '0,1 WIS', 'Tối đa một lần mỗi ngày, và không bao giờ làm tụt cấp hay hạng. Người mới ở mức thấp nhất nên không bị trừ.'],
         ['Cây cần bao nhiêu phút', 'Hoa 210 · Quả 270 · Liễu 300 · Thông 330 · Sồi 390', 'Phút thừa của phiên cuối chuyển sang hạt sau.'],
         ['Giọt sương', '1 phút cây lớn = 1 giọt', 'Dùng mua vùng đất: 200 giọt, mỗi lần sau thêm 100, cao nhất 800. Cây chết thì mất luôn giọt sương của nó.'],
@@ -59,13 +61,14 @@ export const states = {
       ],
     },
     {
-      title: '⚠ Chỗ cần bạn quyết', widths: [60, 820, 1050], head: ['', 'Bây giờ code đang làm thế này', 'Tôi đề xuất'],
+      title: 'Đã quyết', widths: [60, 820, 1050], head: ['', 'Chuyện gì', 'Luật bây giờ'],
       rows: [
-        ['1', 'Đã ngồi đủ giờ mà bấm Bỏ cuộc ở màn Hết giờ: mất cả phiên ngay, không có 15 giây, và tính một lần héo.', 'Bỏ nút Bỏ cuộc ở màn này. Người chơi đã làm xong rồi, không có gì để bỏ.'],
-        ['2', 'Số lần héo không bao giờ giảm. Héo 2 lần lúc cây còn nhỏ thì cả đời cây chỉ còn một mạng.', 'Cứ 3 phiên làm xong liên tiếp thì xóa một lần héo. Cố gắng được đền đáp.'],
-        ['3', 'Bấm nhầm Bắt đầu, hoặc chọn nhầm số phút, rồi bỏ ngay: vẫn tính một lần héo.', 'Trong 10 giây đầu của phiên, Bỏ cuộc chỉ là hủy, không mất gì.'],
-        ['4', 'Hạt chưa có phút nào mà héo 3 lần cũng chết, vào bộ sưu tập và có thể trừ WIS.', 'Hạt trống thì chỉ thay hạt khác, không trừ WIS, không vào bộ sưu tập.'],
-        ['5', 'Máy sập hoặc hết pin, app không kịp ghi là đã rời: mở lại sau khi hết giờ thì phiên vẫn tính là xong.', 'Giữ nguyên. Không phạt người chơi vì máy hỏng.'],
+        ['1', 'Đã ngồi đủ giờ', 'Màn Hết giờ không còn nút Bỏ cuộc. Không ai mất được phiên đã xong.'],
+        ['2', 'Số lần héo', 'Xong 3 phiên liên tiếp thì xóa một lần héo.'],
+        ['3', 'Bấm nhầm Bắt đầu', 'Trong 10 giây đầu nút là Hủy, không mất gì.'],
+        ['4', 'Hạt chưa có phiên nào', 'Chỉ thay hạt khác, không trừ gì.'],
+        ['5', 'Máy sập hoặc hết pin, app không kịp ghi là đã rời', 'Mở lại sau khi hết giờ thì phiên vẫn tính là xong. Không phạt người chơi vì máy hỏng.'],
+        ['6', 'Hình lúc cây chết', 'Khô, cong và teo dần tại chỗ, không tụt về hạt giống. Hạt mới chỉ hiện khi phiên sau bắt đầu.'],
       ],
     },
   ],
@@ -85,10 +88,10 @@ export const cases = {
       { screen: 'S3a', tap: 1, text: 'Cây đang lớn.', then: 'Bỏ cuộc' }, { screen: 'S3f', tap: 1, text: 'Đồng hồ dừng. Cây héo dần.', then: 'Tiếp tục' }, { screen: 'S3m', text: 'Cây hồi lại dần. Không tính là héo.', then: 'Đủ giờ' }, { screen: 'S3b', text: 'Phiên vẫn được tính trọn.' }] },
     { title: '5 · Bỏ cuộc thật', result: 'Một lần héo', color: bad, note: 'Bấm Bỏ cuộc lần nữa, hoặc để hết 15 giây mà không chọn.', steps: [
       { screen: 'S3a', tap: 1, text: 'Cây đang lớn.', then: 'Bỏ cuộc' }, { screen: 'S3f', tap: 3, text: 'Còn 15 giây để đổi ý.', then: 'Bỏ cuộc lần nữa, hoặc hết 15 giây' }, { screen: 'S3g', text: 'Héo 1/3. Còn đủ 150 phút cũ, phút của phiên này mất.' }] },
-    { title: '6 · Cứu cây héo', result: 'Cây khỏe lại', color: good, note: 'Chỉ cần làm một phiên nữa. Nhưng app vẫn nhớ cây này đã héo một lần (⚠2).', steps: [
-      { screen: 'S3g', tap: 1, text: 'Héo 1/3.', then: 'Bắt đầu' }, { screen: 'S3m', text: 'Lá xanh mọc lại dần, xong trong 5 phút.', then: 'Đủ giờ, Hoàn thành' }, { screen: 'S3c', text: 'Khỏe và lớn thêm. Vẫn nhớ 1/3.' }] },
+    { title: '6 · Cứu cây héo', result: 'Cây khỏe lại', color: good, note: 'Làm một phiên nữa là cây khỏe. Xong 3 phiên liên tiếp thì app quên luôn lần héo đó.', steps: [
+      { screen: 'S3g', tap: 1, text: 'Héo 1/3.', then: 'Bắt đầu' }, { screen: 'S3m', text: 'Lá xanh mọc lại dần, xong trong 5 phút.', then: 'Đủ giờ, Hoàn thành' }, { screen: 'S3c', text: 'Khỏe và lớn thêm. Vẫn nhớ 1/3.', then: 'Xong thêm 2 phiên nữa' }, { screen: 'S3z', text: 'Đủ 3 phiên liên tiếp: xóa một lần héo.' }] },
     { title: '7 · Bỏ cây này, trồng cây mới', result: 'Cây chết', color: bad, note: 'Dành cho lúc không thích cây này nữa. App hỏi lại một lần và nói rõ cái giá. 15 giây vẫn chạy trong lúc hỏi.', steps: [
-      { screen: 'S3a', tap: 1, text: 'Cây đang lớn.', then: 'Bỏ cuộc' }, { screen: 'S3f', tap: 2, text: 'Còn 15 giây để chọn.', then: 'Trồng cây mới' }, { screen: 'S3n', tap: 1, text: 'Nói rõ cái giá: mất 150 phút. Nếu bị trừ WIS thì cũng ghi ở đây.', then: 'Vẫn trồng mới' }, { screen: 'S3o', text: 'Hạt mới, phiên mới chạy ngay. Cây cũ nằm trong Bộ sưu tập, mục cây chết.' }] },
+      { screen: 'S3a', tap: 1, text: 'Cây đang lớn.', then: 'Bỏ cuộc' }, { screen: 'S3f', tap: 2, text: 'Còn 15 giây để chọn.', then: 'Trồng cây mới' }, { screen: 'S3n', tap: 1, text: 'Nói rõ cái giá: mất 150 phút. Nếu bị trừ WIS thì cũng ghi ở đây.', then: 'Vẫn trồng mới' }, { screen: 'S3w', text: 'Phiên mới chạy ngay. Cây cũ khô cong rồi teo lại.', then: 'Sau 14 giây' }, { screen: 'S3o', text: 'Hạt mới hiện ra. Cây cũ nằm trong Bộ sưu tập, mục cây chết.' }] },
     { title: '8 · Rời app một chút', result: 'Không mất gì', color: good, note: 'Xem tin nhắn rồi quay lại trước 25 giây. Khóa màn hình cũng tính là rời app.', steps: [
       { screen: 'S3a', text: 'Cây đang lớn.', then: 'Mở app khác' }, { card: 'Đang ở\napp khác', sub: 'dưới 25 giây', text: 'Đồng hồ vẫn chạy.', then: 'Quay lại' }, { screen: 'S3a', text: 'Không có gì xảy ra. Lần rời sau lại có 25 giây mới.' }] },
     { title: '9 · Rời app quá 25 giây', result: 'Một lần héo', color: bad, note: 'Không có 15 giây đổi ý: quay lại thì cây đã héo rồi.', steps: [
@@ -96,9 +99,11 @@ export const cases = {
     { title: '10 · Hết giờ đúng lúc đang rời app', result: 'Tốt', color: good, note: 'Rời app trong 25 giây cuối của phiên thì giờ hết trước khi bị tính là bỏ. Quay lại lúc nào cũng được.', steps: [
       { screen: 'S3y', text: 'Phiên sắp xong.', then: 'Mở app khác lúc còn dưới 25 giây' }, { card: 'Đang ở\napp khác', sub: 'bao lâu cũng được', text: 'Giờ hết trong lúc này.', then: 'Quay lại' }, { screen: 'S3b', text: 'Phiên tính là xong. Bấm Hoàn thành.' }] },
     { title: '11 · Héo lần thứ ba', result: 'Cây chết', color: bad, note: 'Bỏ cuộc hay rời app đều tính chung. App báo trước cả khi bắt đầu lẫn khi bấm Bỏ cuộc.', steps: [
-      { screen: 'S3p', tap: 1, text: 'Đã héo 2/3.', then: 'Bắt đầu' }, { screen: 'S3q', tap: 1, text: 'Lời báo: héo lần nữa là cây chết.', then: 'Bỏ cuộc' }, { screen: 'S3r', tap: 3, text: 'Cây đang chết dần. Vẫn còn 15 giây để cứu.', then: 'Bỏ cuộc lần nữa, hoặc hết 15 giây' }, { screen: 'S3l', tap: 1, text: 'Mất hết phút của cây, có thể −0,1 WIS. Cây khô vào bộ sưu tập.', then: 'Bắt đầu' }, { screen: 'S3o', text: 'Trồng lại từ hạt mới, đếm héo từ 0.' }] },
-    { title: '12 · Đã hết giờ mà bấm Bỏ cuộc  ⚠1', result: 'Một lần héo', color: bad, note: 'Chỗ này chưa hợp lý: đã ngồi đủ giờ nhưng mất trắng, và không có 15 giây để đổi ý.', steps: [
-      { screen: 'S3b', tap: 2, text: 'Đã đủ 30 phút.', then: 'Bỏ cuộc' }, { screen: 'S3g', text: 'Mất cả 30 phút, cây héo.' }] },
+      { screen: 'S3p', tap: 1, text: 'Đã héo 2/3.', then: 'Bắt đầu' }, { screen: 'S3q', tap: 1, text: 'Lời báo: héo lần nữa là cây chết.', then: 'Bỏ cuộc' }, { screen: 'S3r', tap: 3, text: 'Cây đang chết dần. Vẫn còn 15 giây để cứu.', then: 'Bỏ cuộc lần nữa, hoặc hết 15 giây' }, { screen: 'S3l', tap: 1, text: 'Cây khô, cong, teo lại tại chỗ. Mất hết phút, có thể −0,1 WIS. Vào bộ sưu tập.', then: 'Bắt đầu' }, { screen: 'S3o', text: 'Trồng lại từ hạt mới, đếm héo từ 0.' }] },
+    { title: '12 · Bấm nhầm Bắt đầu', result: 'Không mất gì', color: good, note: 'Hoặc chọn nhầm số phút. Trong 10 giây đầu, nút Bỏ cuộc là nút Hủy.', steps: [
+      { screen: 'S3', tap: 1, text: 'Bấm nhầm.', then: 'Bắt đầu' }, { screen: 'S3v', tap: 1, text: 'Còn trong 10 giây đầu.', then: 'Hủy' }, { screen: 'S3', text: 'Như chưa có gì xảy ra. Cây đang héo thì vẫn héo như cũ.' }] },
+    { title: '13 · Hạt chưa có phiên nào mà héo ba lần', result: 'Đổi hạt khác', color: plain, note: 'Mới là hạt thì chưa có gì để mất: không trừ WIS, không vào bộ sưu tập.', steps: [
+      { screen: 'S3aa', tap: 1, text: 'Hạt đã héo 2 lần.', then: 'Bỏ cuộc thật' }, { screen: 'S3ab', tap: 1, text: 'Mầm khô đứng đó, không tụt về hạt.', then: 'Bắt đầu' }, { screen: 'S3o', text: 'Hạt khác, đếm héo từ 0.' }] },
   ],
 };
 

@@ -5,11 +5,11 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 285 flat shapes)
+        - (a painted picture: 303 flat shapes)
       - frame `focus-bubble` @(89.2,12) 211.6×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Ra nhánh · Phong đỏ thẫm` @(11,9) 189.6×20 fill #1C1917 "Ra nhánh · Phong đỏ thẫm" Playfair Display Bold 14.97/19.96px center
         - text `Hết giờ` @(81.3,30.1) 49×16.8 fill #57534E "Hết giờ" Inter Medium 11.99/16.78px center
-      - frame `focus-dock` @(8,529.8) 374×238.2 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
+      - frame `focus-dock` @(8,573.8) 374×194.2 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
         - frame `Icon` @(43.5,21) 20×20
           - vector `path` @(10,10.9) 2.5×6.6 stroke #57534E 1.5px
           - vector `path` @(3.9,2.3) 12.2×10.7 stroke #57534E 1.5px
@@ -26,7 +26,6 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
         - frame `ui-input` @(11,83.2) 352×44 fill #FFFFFF stroke #57534E 1px r8 clip
         - frame `ui-button` @(11,135.2) 352×48 fill #1C1917 stroke #1C1917 1px r24
           - text `Hoàn thành phiên` @(116.6,14.8) 118.8×18.2 fill #FFFFFF "Hoàn thành phiên" Inter Semi Bold 13/18.2px center
-        - text `Bỏ cuộc` @(159.6,199.9) 54.9×16.8 fill #B91C1C "Bỏ cuộc" Inter Semi Bold 12/16.8px center
     - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
       - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
       - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25

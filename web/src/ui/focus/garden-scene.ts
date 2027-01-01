@@ -32,6 +32,8 @@ export type GardenState = {
   land?: number;
   /** How withered the tree and its meadow are, from 0 to 1. The picture gets there slowly, see `Garden.wilt`. */
   wilt: number;
+  /** How far a tree that dies has dried up, 0 to 1, see TreeLook. */
+  husk?: number;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
@@ -121,6 +123,8 @@ export function startingValues(state: GardenState) {
     /** How withered the picture is now. It moves to `state.wilt`, so nothing dies or comes back in one moment. */
     wilt: state.wilt,
     lastDrawnWilt: -1,
+    husk: state.husk ?? 0,
+    lastDrawnHusk: -1,
     /** See TreeLook. A tree on the way to dead has 0, one that a session brings back 1. */
     fresh: Number(state.running),
     /** A session brings it back. In a pause and after it is given up it withers. */

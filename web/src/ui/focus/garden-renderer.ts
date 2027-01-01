@@ -216,7 +216,7 @@ function ensurePCGForSeed(garden: Garden) {
   const nextKey = treeKey(garden);
   if (garden.cachedTreeKey !== nextKey) {
     // Another tree shows its own age at once. It does not shrink out of the tree before it.
-    if (garden.cachedTreeKey) { garden.visualM = garden.targetM; garden.growing = 0; garden.wilt = garden.state.wilt; }
+    if (garden.cachedTreeKey) { garden.visualM = garden.targetM; garden.growing = 0; garden.wilt = garden.state.wilt; garden.husk = garden.state.husk ?? 0; }
     garden.cachedTreeKey = nextKey;
     garden.cachedTree = generateProceduralTree(garden.state.seed, { species: garden.state.species, variantIndex: garden.state.variantIndex });
     garden.cachedMeadow = generateMeadowLayout(garden.state.seed);
@@ -299,9 +299,10 @@ function syncStaticAndState(garden: Garden) {
     garden.lastDrawnStateKey = stateKey;
     garden.lastDrawnM = -1;
   }
-  const { wilt, fresh } = garden;
+  const { wilt, fresh, husk } = garden;
   const wilts = Math.abs(wilt - garden.lastDrawnWilt) > 0.006 || wilt === garden.state.wilt && garden.lastDrawnWilt !== wilt
-    || wilt > 0 && (Math.abs(fresh - garden.lastDrawnFresh) > 0.06 || fresh % 1 === 0 && garden.lastDrawnFresh !== fresh);
+    || wilt > 0 && (Math.abs(fresh - garden.lastDrawnFresh) > 0.06 || fresh % 1 === 0 && garden.lastDrawnFresh !== fresh)
+    || Math.abs(husk - garden.lastDrawnHusk) > 0.006 || husk === (garden.state.husk ?? 0) && garden.lastDrawnHusk !== husk;
   if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.0012 || (garden.visualM === garden.targetM && garden.lastDrawnM !== garden.targetM) || garden.lastDrawnM < 0 || wilts) {
     drawHeroTree(garden, garden.visualM);
     const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
@@ -311,6 +312,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastDrawnM = garden.visualM;
     garden.lastDrawnWilt = wilt;
     garden.lastDrawnFresh = fresh;
+    garden.lastDrawnHusk = husk;
   }
 }
 
@@ -343,6 +345,9 @@ function stepAnimation(garden: Garden, dt: number) {
   // While all leaves are down nobody sees this change.
   if (change !== 0) garden.reviving = change < 0;
   garden.fresh = garden.wilt >= 1 ? Number(garden.reviving) : clamp(garden.fresh + (garden.reviving ? dt : -dt) / 1.5, 0, 1);
+  // A dead tree dries up after that, in about nine seconds.
+  const drier = (garden.state.husk ?? 0) - garden.husk, step = dt * (garden.reducedMotion.matches ? 1 : 0.13);
+  if (drier < 0 || garden.wilt > 0.5) garden.husk = Math.abs(drier) < 0.002 ? garden.state.husk ?? 0 : garden.husk + clamp(drier * dt * 2, -step, step);
   shedLeaves(garden, dt);
   // The camera follows a little later.
   const behind = garden.visualM - garden.cameraM;
