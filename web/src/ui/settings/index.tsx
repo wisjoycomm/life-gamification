@@ -4,7 +4,7 @@ import { cheats } from "../../config/cheats";
 import { useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
-import { isCheatEnabled, setCheatEnabled } from "../dev/cheat-panel";
+import { isCheatEnabled, setCheatEnabled, subscribeCheat } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
 import { AccountPanel } from "./account-panel";
@@ -13,15 +13,6 @@ import { DataPanel } from "./data-panel";
 import { LanguageSwitch } from "./language-switch";
 import { ReminderPanel } from "./reminder-panel";
 import "./settings.css";
-
-function subscribeCheat(callback: () => void) {
-  window.addEventListener("lifeos:cheat-change", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("lifeos:cheat-change", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
 
 type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 

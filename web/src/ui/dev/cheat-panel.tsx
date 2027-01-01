@@ -56,7 +56,7 @@ export function setCheatEnabled(enabled: boolean): void {
   }
 }
 
-function subscribeCheat(callback: () => void) {
+export function subscribeCheat(callback: () => void) {
   window.addEventListener("lifeos:cheat-change", callback);
   window.addEventListener("storage", callback);
   return () => {

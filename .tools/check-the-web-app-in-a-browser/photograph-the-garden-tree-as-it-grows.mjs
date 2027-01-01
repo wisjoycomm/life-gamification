@@ -43,7 +43,8 @@ for each age. Look at it after a change to how trees, the light or the ground ar
   --wilt   how withered, from 1 to 0, such as 1,0.75,0.5,0.25,0: the columns are then these, for the first --at
   --dies   seconds after a session of its last life is given up, such as 0,3,6,9,14: the columns are then these, for the
            first --at, and the pictures are taken while the tree dies
-Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
+Needs the app running at --url with the DEV tools (next dev, or a build with NEXT_PUBLIC_LIFEOS_CHEATS=1), because
+players cannot choose the weather, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
 }
 
@@ -75,6 +76,7 @@ await start.waitForSelector('main.onboarding input', { timeout: 30_000 });
 await start.locator('main.onboarding .paper-actions > .ui-button:not(.paper-secondary)').first().click();
 await start.locator('main.onboarding .paper-secondary').last().click();
 await start.waitForSelector('.app-shell');
+if (!(await start.locator('.dev-fab').count())) stop('This build has no DEV tools, so the weather would come by chance. Build with NEXT_PUBLIC_LIFEOS_CHEATS=1, or use next dev.');
 const storageState = await first.storageState({ indexedDB: true });
 await first.close();
 
@@ -115,7 +117,7 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
     }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: row.weather });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
-    await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
+    await page.addStyleTag({ content: '.dev-fab { display: none } .focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
     await page.waitForTimeout(900);
     if (dies !== undefined) {
       // Twice: the first press only stops the session.

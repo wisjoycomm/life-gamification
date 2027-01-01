@@ -5,25 +5,22 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 496 flat shapes)
+        - (a painted picture: 564 flat shapes)
       - frame `focus-bubble` @(88,12) 214×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Phong đỏ thẫm (đã chết)` @(19.5,9) 175×20 fill #1C1917 "Phong đỏ thẫm (đã chết)" Playfair Display Bold 15/20px center
         - text `Đã lưu vào bộ sưu tập · −0,1 WIS` @(11,30.1) 192×16.8 fill #57534E "Đã lưu vào bộ sưu tập · −0,1 WIS" Inter Medium 12/16.8px center
       - frame `focus-dock` @(8,650) 374×118 fill #FFFFFF/0.8 stroke #E5E0D3 1px r34 clip
-        - frame `Icon` @(33.4,19) 20×20
+        - frame `Icon` @(42,19) 20×20
           - vector `path` @(10,10.9) 2.5×6.6 stroke #57534E 1.5px
           - vector `path` @(3.9,2.3) 12.2×10.7 stroke #57534E 1.5px
-        - text `7` @(58.4,21.1) 12.9×14.4 fill #57534E "7" Inter Semi Bold 11.96/14.36px
-        - frame `Mark` @(45.4,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
-        - frame `Icon` @(108.2,19) 20×20
+        - text `7` @(67,21.1) 12.9×14.4 fill #57534E "7" Inter Semi Bold 12/14.4px
+        - frame `Mark` @(54,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
+        - frame `Icon` @(134,19) 20×20
           - vector `path` @(3.8,3.8) 12.9×13.8 stroke #57534E 1.5px
-        - frame `Icon` @(177,19) 20×20
+        - frame `Icon` @(220,19) 20×20
           - vector `path` @(2.1,6.8) 15.7×9 stroke #57534E 1.5px
           - vector `circle` @(12.9,3.4) 3.3×3.3 stroke #57534E 1.5px
-        - frame `Icon` @(245.8,19) 20×20
-          - vector `circle` @(6.7,6.7) 6.7×6.6 stroke #57534E 1.5px
-          - vector `path` @(2.7,2.5) 14.5×14.5 stroke #57534E 1.5px
-        - frame `Icon` @(314.6,19) 20×20
+        - frame `Icon` @(306,19) 20×20
           - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
         - frame `Bắt đầu phiên tập trung` @(261,59) 104×48 fill #1C1917 stroke #1C1917 1px r24
           - text `Bắt đầu` @(20.6,13.5) 62.7×21 fill #FFFFFF "Bắt đầu" Inter Semi Bold 15/21px center

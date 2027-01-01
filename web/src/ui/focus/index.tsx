@@ -36,6 +36,7 @@ import { PlacePanel } from "./place-panel";
 import { SeedPanel } from "./seed-panel";
 import { TimeWheel } from "./time-wheel";
 import { AirPanel } from "./air-panel";
+import { useAirChoice } from "./use-air-choice";
 import { createGardenAudio, type GardenAudio } from "./garden-audio";
 import { isNightly, mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
 import "./focus.css";
@@ -258,10 +259,12 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   const shownPlace = preview ?? currentPlace(focus);
   const { biome, land } = shownPlace, hour = hourOverride ?? new Date(now).getHours(), night = hour < 5 || hour >= 20;
-  const weather = focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
+  // A choice saved by someone who may not choose, or no longer, waits without doing anything.
+  const choosesAir = useAirChoice(), ownMix = choosesAir ? mix : null;
+  const weather = !choosesAir || focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
   /** The northern lights and falling stars bring their night along. */
   const gardenHour = isNightly(weather) && !night ? 22.5 : hourOverride;
-  const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), mix), [biome, land, weather, mix]);
+  const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), ownMix), [biome, land, weather, ownMix]);
   useEffect(() => { audioRef.current?.set(sound, levels, weather === "storm"); }, [sound, levels, weather]);
   const closePanel = useCallback(() => { setPanel(null); setPreview(null); }, []);
   const outcome = history.at(-1);
@@ -363,7 +366,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const giveUp = <Button className="focus-abandon" title={cancels ? t.cancelHint : lastLife ? t.lastTime : t.abandonHint} onClick={leave}>{cancels ? t.cancel : t.abandon}</Button>;
 
   const placesLabel = opened ? `${t.places}. ${t.newPlace}: ${placeName(firstPlace(focus.home, opened.id))[lang]}` : t.places;
-  const airButton = (
+  const soundButton = <button type="button" className="focus-tool" aria-pressed={sound} aria-label={t.sound} title={t.sound} onClick={() => setAir({ sound: !sound })}><DockIcon name={sound ? "loud" : "quiet"} /></button>;
+  const airButton = choosesAir && (
     <button type="button" className="focus-tool" data-opens="air" aria-expanded={false} aria-label={t.air(weatherName)} title={t.air(weatherName)} onClick={() => setPanel("air")}>
       <DockIcon name={weather} />
     </button>
@@ -441,7 +445,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                 )}
                 <button type="button" data-opens="places" data-news={Boolean(opened) || undefined} aria-expanded={false} aria-label={placesLabel} title={placesLabel} onClick={() => { setPlacesSeenAt(forest.length); setPanel("places"); }}><DockIcon name="place" /></button>
                 {airButton}
-                <button type="button" aria-pressed={sound} aria-label={t.sound} title={t.sound} onClick={() => setAir({ sound: !sound })}><DockIcon name={sound ? "loud" : "quiet"} /></button>
+                {soundButton}
               </div>
             )}
             {session ? (
@@ -457,7 +461,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                     {giveUp}
                     <p className="focus-clock" role="timer" aria-label={clockLabel}>{clock}</p>
                     <div className="focus-run-end">
-                    {airButton}
+                    {airButton || soundButton}
                     </div>
                     {/* The tree withers while the player decides: go on with it, or leave it for another one. */}
                     {paused && (

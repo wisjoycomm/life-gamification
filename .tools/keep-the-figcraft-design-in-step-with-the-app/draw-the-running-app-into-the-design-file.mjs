@@ -60,11 +60,12 @@ async function read(id, browser, tracer) {
   const context = await browser.newContext({ viewport: view, ...look, ...(!screen.new && { storageState }) }), page = await context.newPage();
   page.setDefaultTimeout(15_000);
   page.on('pageerror', (error) => errors.push(`${id}: ${error.message}`));
-  // Ten in the morning, and clear weather, so that a picture does not depend on when it was made.
+  // Ten in the morning of a fixed day, so that a picture does not depend on when it was made. Players cannot choose the
+  // weather, and at this hour the home number 1 below has clear weather (weatherAt in web/src/ui/focus/weather.ts).
   await page.addInitScript(() => { const Real = Date, off = new Real(2027, 0, 4, 10).getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; });
   if (!screen.new) {
     const at = new Date(2027, 0, 4, 10).getTime(), focus = typeof screen.focus === 'function' ? screen.focus() : screen.focus ?? {};
-    const text = JSON.stringify({ weather: 'clear', history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, `"at":${at}`);
+    const text = JSON.stringify({ home: 1, kept: ['hills'], place: null, history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, `"at":${at}`);
     await page.addInitScript((patch) => { const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}'); Object.assign(saved.state, JSON.parse(patch)); localStorage['lifeos-focus'] = JSON.stringify(saved); }, text);
   }
   await page.goto(new URL(screen.new ? '/' : `/#${screen.view}`, values.url).href);
