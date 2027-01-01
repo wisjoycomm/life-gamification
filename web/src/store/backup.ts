@@ -3,7 +3,7 @@ import { isActivity } from "../core-engine/activities";
 import { focusDurations, focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { GARDEN_BIOMES, TREE_SPECIES } from "../ui/focus/garden-pcg";
-import { LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
+import { loadVaultAccountState, LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
 import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
 import { takeTempo, upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
 import { questIds, type Plan } from "./plan";
@@ -52,7 +52,7 @@ export async function createBackup(local: LocalStore = localStorage, now = new D
     }
     return {
       setup: await vaultDb.setups.get(LOCAL_ACCOUNT) ?? null,
-      disabled: (await vaultDb.prefs.get(LOCAL_ACCOUNT))?.disabled === true,
+      disabled: (await loadVaultAccountState(LOCAL_ACCOUNT)).disabled,
       entries, plain,
     };
   });
@@ -205,7 +205,8 @@ async function writeBackup(backup: Backup, local: LocalStore) {
     if (setup) await vaultDb.setups.put(setup, LOCAL_ACCOUNT);
     for (const entry of entries) await vaultDb.entries.put(entry, [LOCAL_ACCOUNT, entry.scope]);
     for (const { scope, data, rev } of plain) await vaultDb.plain.put({ data, rev }, [LOCAL_ACCOUNT, scope]);
-    await vaultDb.prefs.put({ disabled }, LOCAL_ACCOUNT);
+    // Older files say "on" for whoever had never made a password.
+    await vaultDb.prefs.put({ disabled: disabled || !setup }, LOCAL_ACCOUNT);
   });
   for (const key of LOCAL_KEYS) {
     const value = backup.local[key];

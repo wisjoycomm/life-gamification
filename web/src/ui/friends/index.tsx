@@ -21,7 +21,7 @@ const text = {
   en: {
     title: "Friends", addLink: "+ Add Link", social: "Co-op \u00b7 outside the vault",
     focusing: "Focusing now", nobody: "No friends focusing", streak: (days: number) => `Co-op Streak: ${days}d`, join: "Join", or: "or",
-    vaultOff: "VAULT OFF \u00b7 Local Storage", vaultOpen: "VAULT OPEN \u00b7 CHA Diary (Session)", vaultSettings: "Vault Settings", lock: "Lock Now",
+    vaultOpen: "VAULT OPEN \u00b7 CHA Diary (Session)", lock: "Lock Now",
     plainDiary: "Relationship diary (local \u00b7 no password)", privateDiary: "Relationship diary (private \u00b7 AES-256)",
     plainFoot: "Personal Vault is off. Data is stored locally on this device without a password. Enable anytime in Settings.",
     privateFoot: "Names, links and notes are encrypted before storage. Auto-locks on exit.",
@@ -37,7 +37,7 @@ const text = {
   vi: {
     title: "Bạn bè", addLink: "+ Thêm liên kết", social: "Co-op \u00b7 không nằm trong kho",
     focusing: "Đang tập trung", nobody: "Chưa có bạn bè nào", streak: (days: number) => `Chuỗi Co-op: ${days} ngày`, join: "Vào", or: "hoặc",
-    vaultOff: "KHO ĐANG TẮT \u00b7 Lưu trên máy", vaultOpen: "KHO ĐANG MỞ \u00b7 Nhật ký CHA (phiên này)", vaultSettings: "Cài đặt kho", lock: "Khóa ngay",
+    vaultOpen: "KHO ĐANG MỞ \u00b7 Nhật ký CHA (phiên này)", lock: "Khóa ngay",
     plainDiary: "Nhật ký quan hệ (trên máy \u00b7 không mật khẩu)", privateDiary: "Nhật ký quan hệ (riêng tư \u00b7 AES-256)",
     plainFoot: "Kho cá nhân đang tắt. Dữ liệu lưu trên máy này và không có mật khẩu. Bật lại bất cứ lúc nào trong Cài đặt.",
     privateFoot: "Tên, liên kết và ghi chú được mã hóa trước khi lưu. Kho tự khóa khi thoát.",
@@ -82,11 +82,10 @@ export function FriendsScreen({ focusingFriends = [], coopStreak = 0, onJoinFocu
     </Card>
     <PartyPanel /></>}
     <VaultGate embedded>
-      <div className="paper-callout indigo paper-row">
-        <p>{disabled ? t.vaultOff : t.vaultOpen}</p>
-        {disabled ? <ButtonLink className="paper-secondary" href="#privacy">{t.vaultSettings}</ButtonLink>
-          : <Button className="paper-secondary" onClick={vault?.lock}>{t.lock}</Button>}
-      </div>
+      {!disabled && <div className="paper-callout indigo paper-row">
+        <p>{t.vaultOpen}</p>
+        <Button className="paper-secondary" onClick={vault?.lock}>{t.lock}</Button>
+      </div>}
       <h2 className="paper-kicker">{disabled ? t.plainDiary : t.privateDiary}</h2>
       <Diary key={epoch} adding={addingAt === epoch} close={() => setAddingAt(null)} />
       <p className="paper-foot">{disabled ? t.plainFoot : t.privateFoot}</p>
