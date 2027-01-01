@@ -147,6 +147,7 @@ function isVault(v: unknown) {
 function isTree(v: unknown) {
   return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
     && isNumber(v.grownMinutes) && isNumber(v.targetMinutes) && optional(v.withers, isCount)
+    && optional(v.healed, isCount) && optional(v.stood, isNumber)
     && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note)));
 }
 

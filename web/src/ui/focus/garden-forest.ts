@@ -1,4 +1,4 @@
-import { lerpColor, tintTreeColor } from "./garden-palette";
+import { lerpColor, snowed, tintTreeColor } from "./garden-palette";
 import { generateForestSlots, generateProceduralTree, MAX_FOREST_TREES, type CelestialState } from "./garden-pcg";
 import type { ForestTree, Garden } from "./garden-scene";
 import { DAYLIGHT, FRAME } from "./tree-still";
@@ -22,30 +22,32 @@ export function placeForest(garden: Garden, celestial: CelestialState) {
 
   garden.companions = standing.map(({ seed, species, variantIndex }, i) => {
     const { x, y, scale, tier, fog } = slots[i];
-    const key = [i, seed, species, variantIndex, p.farHill].join();
-    const sprite = new Sprite(forestPictures.get(key) ?? Texture.EMPTY);
+    // One tree after the other gets its snow, and the picture without it stays until the new one is there.
+    const snow = garden.cover > 0.2 + ((i * 0.618) % 1) * 0.5 ? 1 : 0, keyOf = (white: number) => [i, seed, species, variantIndex, p.farHill, white].join(), key = keyOf(snow), before = keyOf(1 - snow);
+    const sprite = new Sprite(forestPictures.get(key) ?? forestPictures.get(before) ?? Texture.EMPTY);
     sprite.anchor.set(-FRAME.x / FRAME.width, -FRAME.y / FRAME.height);
     sprite.position.set(x, y);
     sprite.scale.set(scale);
     sprite.tint = night;
-    sprite.alpha = forestPictures.has(key) ? 1 : 0;
+    sprite.alpha = forestPictures.has(key) || forestPictures.has(before) ? 1 : 0;
     // Older trees stand in a light haze, so that the tree of this session stays the sharpest.
     const shade = (color: number) => tintTreeColor(color, 0, 0, Math.min(0.72, fog + 0.2), p.farHill);
+    const lies = (color: number) => shade(snowed(color, snow));
     const draw = () => {
       still.paint(generateProceduralTree(seed, { species, variantIndex }), {
-        m: 1, light: DAYLIGHT.light, shade, shadow: p.meadowShadow,
-        foot: { soil: shade(p.mound), soilLight: shade(p.moundHighlight), stone: shade(p.pebble), grass: [shade(p.meadowShadow), shade(p.blades[1][1]), shade(p.blades[1][2])] },
+        m: 1, snow, light: DAYLIGHT.light, shade, shadow: p.meadowShadow,
+        foot: { soil: lies(p.mound), soilLight: lies(p.moundHighlight), stone: lies(p.pebble), grass: [lies(p.meadowShadow), lies(p.blades[1][1]), lies(p.blades[1][2])] },
       });
       return garden.app.renderer.generateTexture({ target: still.root, frame: still.frame, resolution: SHARPNESS[tier], antialias: true });
     };
-    return { sprite, key, draw, swayOffset: i * 1.4, swayAmp: tier === "near" ? 0.014 + (i % 2) * 0.006 : 0 };
+    return { sprite, key, before, draw, swayOffset: i * 1.4, swayAmp: tier === "near" ? 0.014 + (i % 2) * 0.006 : 0 };
   });
   // The lower one stands in front.
   for (const i of standing.map((_, index) => index).sort((a, b) => slots[a].y - slots[b].y)) {
     (slots[i].tier === "near" ? garden.companionsLayer : garden.farForestLayer).addChild(garden.companions[i].sprite);
   }
 
-  const used = new Set(garden.companions.map(({ key }) => key));
+  const used = new Set(garden.companions.flatMap(({ key, before }) => forestPictures.has(key) ? [key] : [key, before]));
   for (const [key, picture] of forestPictures) if (!used.has(key)) { picture.destroy(true); forestPictures.delete(key); }
 }
 

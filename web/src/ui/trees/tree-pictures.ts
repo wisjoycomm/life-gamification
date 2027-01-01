@@ -45,7 +45,7 @@ async function openStudio() {
   return {
     async take({ seed, species, variantIndex, progress = 1, withered, closeUp }: Shot) {
       const tree = generateProceduralTree(seed, { species, variantIndex });
-      still.paint(tree, { m: progress, wilt: withered ? 1 : 0, ...DAYLIGHT });
+      still.paint(tree, { m: progress, wilt: withered ? 1 : 0, husk: withered ? 1 : 0, ...DAYLIGHT });
       const wonder = tree.wonders.find(({ kind }) => kind === closeUp), scale = treeScaleAt(progress);
       const { minX, minY, maxX } = still.root.getLocalBounds();
       // A small tree fills the picture too, and so does a seed.

@@ -5,58 +5,88 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 264 flat shapes)
-      - frame `Thời tiết và âm thanh` @(8,632) 374×136 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
-        - frame `Icon` @(26,21) 22×22
+        - (a painted picture: 282 flat shapes)
+      - frame `Thời tiết và âm thanh` @(8,526) 374×242 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
+        - frame `Icon` @(31.4,21) 22×22
           - vector `path` @(4.2,4.1) 13.7×13.8 stroke #57534E 1.65px
           - vector `path` @(5.5,2.8) 11×16.2 stroke #57534E 1.65px
-        - text `Tự động` @(12.8,46) 48.3×12 fill #57534E "Tự động" Inter Semi Bold 10/12px center
-        - frame `Icon` @(80,21) 22×22
+        - text `Tự động` @(18.3,46) 48.3×12 fill #57534E "Tự động" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(96.2,21) 22×22
           - vector `circle` @(7.3,7.3) 7.3×7.3 stroke #57534E 1.65px
           - vector `path` @(3.3,2.8) 15.6×16.3 stroke #57534E 1.65px
-        - text `Nắng` @(74.1,46) 33.7×12 fill #57534E "Nắng" Inter Semi Bold 10/12px center
-        - frame `Icon` @(134,21) 22×22
+        - text `Nắng` @(90.3,46) 33.7×12 fill #57534E "Nắng" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(161,21) 22×22
+          - vector `path` @(3.3,5.5) 14.8×9.7 stroke #57534E 1.65px
+        - text `Mây` @(157.6,46) 28.7×12 fill #57534E "Mây" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(225.8,21) 22×22
           - vector `path` @(2.8,3.7) 16×15.6 stroke #57534E 1.65px
-        - text `Gió` @(132.9,46) 24.2×12 fill #57534E "Gió" Inter Semi Bold 10/12px center
-        - frame `Icon` @(188,21) 22×22
+        - text `Gió` @(224.7,46) 24.2×12 fill #57534E "Gió" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(290.6,21) 22×22
           - vector `path` @(3.7,7.3) 14.7×7.3 stroke #57534E 1.65px
-        - text `Sương` @(179.5,46) 38.9×12 fill #57534E "Sương" Inter Semi Bold 10/12px center
-        - frame `button` @(227,13) 52×51 fill #E9F5EE stroke #B7DEC9 1px r14
-          - frame `Icon` @(15,8) 22×22
+        - text `Sương` @(282.1,46) 38.9×12 fill #57534E "Sương" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(31.4,74) 22×22
+          - vector `path` @(3.3,3.6) 14.8×9.7 stroke #57534E 1.65px
+          - vector `path` @(7.8,16) 6.4×3.2 stroke #57534E 1.65px
+        - text `Mưa phùn` @(14.1,99) 56.6×12 fill #57534E "Mưa phùn" Inter Semi Bold 9.97/11.96px center
+        - frame `button` @(75.8,66) 62.8×51 fill #E9F5EE stroke #B7DEC9 1px r14
+          - frame `Icon` @(20.4,8) 22×22
             - vector `path` @(3.3,3.6) 14.8×9.7 stroke #2D6A4F 1.65px
             - vector `path` @(7,15.6) 8.1×2.8 stroke #2D6A4F 1.65px
-          - text `Mưa` @(11.3,33) 29.4×12 fill #2D6A4F "Mưa" Inter Semi Bold 10/12px center
-        - frame `Icon` @(296,21) 22×22
+          - text `Mưa` @(16.7,33) 29.4×12 fill #2D6A4F "Mưa" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(161,74) 22×22
+          - vector `path` @(2.8,8.3) 16.5×8.2 stroke #57534E 1.65px
+        - text `Cầu vồng` @(144.9,99) 54.1×12 fill #57534E "Cầu vồng" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(225.8,74) 22×22
           - vector `path` @(3.3,3.6) 14.8×9.7 stroke #57534E 1.65px
           - vector `path` @(9.8,11.5) 2.6×7.8 stroke #57534E 1.65px
-        - text `Giông` @(288.7,46) 36.6×12 fill #57534E "Giông" Inter Semi Bold 10/12px center
-        - frame `Âm thanh theo khu vườn` @(11,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+        - text `Giông` @(218.5,99) 36.6×12 fill #57534E "Giông" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(290.6,74) 22×22
+          - vector `path` @(3.3,3.6) 14.8×9.7 stroke #57534E 1.65px
+        - text `Mưa đá` @(279.6,99) 43.9×12 fill #57534E "Mưa đá" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(31.4,127) 22×22
+          - vector `path` @(4.4,3.2) 13.3×15.3 stroke #57534E 1.65px
+        - text `Tuyết` @(24.7,152) 35.3×12 fill #57534E "Tuyết" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(96.2,127) 22×22
+          - vector `path` @(2.8,2.9) 16×12.5 stroke #57534E 1.65px
+          - vector `path` @(5,17) 6.9×1.8 stroke #57534E 2.38px
+        - text `Bão tuyết` @(80.2,152) 53.9×12 fill #57534E "Bão tuyết" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(161,127) 22×22
+          - vector `path` @(4.1,3.7) 13.8×14.2 stroke #57534E 1.65px
+        - text `Mưa hoa` @(147,152) 50×12 fill #57534E "Mưa hoa" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(225.8,127) 22×22
+          - vector `path` @(3.7,3.7) 14.7×14.6 stroke #57534E 1.65px
+        - text `Cực quang` @(206.4,152) 60.7×12 fill #57534E "Cực quang" Inter Semi Bold 9.97/11.96px center
+        - frame `Icon` @(290.6,127) 22×22
+          - vector `path` @(5.5,5) 11.4×11.2 stroke #57534E 1.65px
+          - vector `circle` @(4.8,13) 4.2×4.2 stroke #57534E 1.65px
+        - text `Sao băng` @(275,152) 53.2×12 fill #57534E "Sao băng" Inter Semi Bold 9.97/11.96px center
+        - frame `Âm thanh theo khu vườn` @(11,178) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
           - frame `Icon` @(11.1,8) 22×22
             - vector `path` @(4.2,4.1) 13.7×13.8 stroke #2D6A4F 1.65px
             - vector `path` @(5.5,2.8) 11×16.2 stroke #2D6A4F 1.65px
           - text `Tự động` @(-2,33) 48.3×12.1 fill #2D6A4F "Tự động" Inter Semi Bold 10.06/12.08px center
-        - frame `button` @(57.3,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+        - frame `button` @(57.3,178) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
           - frame `Icon` @(11.1,8) 22×22
             - vector `path` @(3.3,3.6) 14.8×9.7 stroke #2D6A4F 1.65px
             - vector `path` @(7,15.6) 8.1×2.8 stroke #2D6A4F 1.65px
           - text `Mưa` @(7.4,33) 29.4×12.1 fill #2D6A4F "Mưa" Inter Semi Bold 10.07/12.08px center
-        - frame `Icon` @(114.7,80) 22×22
+        - frame `Icon` @(114.7,186) 22×22
           - vector `path` @(2.8,7.3) 16.5×8.3 stroke #57534E 1.65px
-        - text `Suối` @(111,105) 29.3×12.1 fill #57534E "Suối" Inter Semi Bold 10.06/12.08px center
-        - frame `Icon` @(161,80) 22×22
+        - text `Suối` @(111,211) 29.3×12.1 fill #57534E "Suối" Inter Semi Bold 10.06/12.08px center
+        - frame `Icon` @(161,186) 22×22
           - vector `path` @(3.7,4.6) 14.5×13.7 stroke #57534E 1.65px
-        - text `Thác` @(155.9,105) 32.3×12.1 fill #57534E "Thác" Inter Semi Bold 10.07/12.08px center
-        - frame `Icon` @(207.3,80) 22×22
+        - text `Thác` @(155.9,211) 32.3×12.1 fill #57534E "Thác" Inter Semi Bold 10.07/12.08px center
+        - frame `Icon` @(207.3,186) 22×22
           - vector `path` @(2.8,7.3) 16.5×11 stroke #57534E 1.65px
-        - text `Sóng` @(201.8,105) 33×12.1 fill #57534E "Sóng" Inter Semi Bold 10.06/12.08px center
-        - frame `button` @(242.4,72) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
+        - text `Sóng` @(201.8,211) 33×12.1 fill #57534E "Sóng" Inter Semi Bold 10.06/12.08px center
+        - frame `button` @(242.4,178) 44.3×51 fill #E9F5EE stroke #B7DEC9 1px r14
           - frame `Icon` @(11.1,8) 22×22
             - vector `path` @(2.8,3.7) 16×15.6 stroke #2D6A4F 1.65px
           - text `Gió` @(10,33) 24.2×12.1 fill #2D6A4F "Gió" Inter Semi Bold 10.06/12.08px center
-        - frame `Icon` @(299.9,80) 22×22
+        - frame `Icon` @(299.9,186) 22×22
           - vector `path` @(5.5,2.8) 10.7×16.3 stroke #57534E 1.65px
-        - text `Sấm` @(296.2,105) 29.3×12.1 fill #57534E "Sấm" Inter Semi Bold 10.06/12.08px center
-        - frame `Icon` @(341,88) 18×18
+        - text `Sấm` @(296.2,211) 29.3×12.1 fill #57534E "Sấm" Inter Semi Bold 10.06/12.08px center
+        - frame `Icon` @(341,194) 18×18
           - vector `path` @(3,4.4) 12.2×9.3 stroke #2D6A4F 1.35px
         - text `×` @(339.9,11.3) 20.1×25.2 fill #57534E "×" Inter Semi Bold 18/25.2px center
     - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878

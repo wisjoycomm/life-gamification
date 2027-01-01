@@ -98,6 +98,13 @@ export function lerpColor(a: number, b: number, t: number): number {
   return (r << 16) | (g << 8) | bl;
 }
 
+/** Snow on the land. What is light lies on top and gets white, what is dark lies under it and shows through. */
+export function snowed(color: number, cover: number): number {
+  if (cover <= 0) return color;
+  const light = (((color >> 16) & 0xff) * 0.3 + ((color >> 8) & 0xff) * 0.59 + (color & 0xff) * 0.11) / 255;
+  return lerpColor(color, lerpColor(0xa9bcd9, 0xf7fbff, clamp(light * 1.9, 0, 1)), cover * clamp(0.34 + light * 1.4, 0, 0.96));
+}
+
 export function sampleSky(stops: readonly [number, number, number, number], t: number): number {
   const scaled = clamp(t, 0, 1) * 3;
   const idx = Math.min(2, Math.floor(scaled));

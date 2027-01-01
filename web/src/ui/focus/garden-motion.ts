@@ -7,7 +7,7 @@ import { drawAnimatedWonders } from "./garden-wonders";
 import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
 import { fallingShapeOf } from "./tree-still";
-import { isWindy } from "./weather";
+import { isDry, isWindy } from "./weather";
 import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
@@ -61,8 +61,9 @@ export function drawParticlesStyle(garden: Garden) {
 export function shedLeaves(garden: Garden, dt: number) {
   const { art, treeBody, dynamicFalls } = garden;
   // As many as the crown loses: most of them in the second half, none from a tree that recovers.
-  if (garden.reviving || garden.wilt < 0.35 || garden.wilt >= 1 || garden.visualM < 0.16 || garden.reducedMotion.matches) return;
-  garden.toShed += dt * 9 * garden.visualM;
+  const dries = garden.husk > 0 && garden.husk < 0.85;
+  if (garden.reviving || garden.wilt < 0.35 || garden.wilt >= 1 && !dries || garden.visualM < 0.16 || garden.reducedMotion.matches) return;
+  garden.toShed += dt * (garden.wilt >= 1 ? 4 : 9) * garden.visualM;
   for (; garden.toShed >= 1 && dynamicFalls.length < 110 && art.leaves.length > 0; garden.toShed--) {
     const roll = Math.random(), leaf = art.leaves[Math.floor(roll * art.leaves.length)], [x, y] = wonderWorldPoint(leaf.x, leaf.y, treeBody.rotation);
     const color = lerpColor(leaf.sprite.tint, WITHERED_COLORS.leaf, 0.4);
@@ -446,7 +447,7 @@ export function drawWaterGlints(garden: Garden) {
 
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
-  const alive = 1 - garden.wilt, moteVisible = alive > 0 && garden.air.rain < 0.3;
+  const alive = 1 - garden.wilt, moteVisible = alive > 0 && isDry(garden.air);
   const fireflies = isFireflyTime(garden);
   for (const [i, m] of motes.entries()) {
     m.g.visible = moteVisible;

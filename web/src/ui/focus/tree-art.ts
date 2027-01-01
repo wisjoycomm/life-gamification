@@ -10,6 +10,10 @@ export type TreeLook = {
   m: number;
   /** How withered it is, 0 to 1. On the way every leaf turns brown, hangs and falls in its own time. */
   wilt?: number;
+  /** How far a dead tree has dried up, 0 to 1: it bends, shrinks and loses its last leaves. */
+  husk?: number;
+  /** How much snow lies on it, 0 to 1. */
+  snow?: number;
   /** It is coming back, 0 to 1: what grows again is fresh and not dry. */
   fresh?: number;
   /** The way to the light. Up is negative. */
@@ -27,6 +31,8 @@ type Point = { x: number; y: number };
 /** One cut through a branch: its middle, the way across it, and how thick it is to either side. */
 type Cut = Point & { nx: number; ny: number; left: number; right: number };
 
+/** The gray of wood that has been dead for long. */
+const DEAD_WOOD = 0x8f8578;
 const DEAD_LEAVES = [0x574738, WITHERED_COLORS.leafDark, 0x937150, 0xb59a75] as const;
 /** The first leaves of every tree are green. The color of its own comes with the crown. */
 const FIRST_LEAVES = [0x3b7a48, 0x5a9e54, 0x86c169, 0xb8df8c] as const;
@@ -125,7 +131,7 @@ function paintBark(g: Graphics, cuts: readonly Cut[], style: ProceduralTree["bar
 export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" | "Graphics" | "Sprite">, stamps: LeafStampBook) {
   const back = new pixi.Container(), wood = new pixi.Graphics(), sprouts = new pixi.Container(), crown = new pixi.Container();
   const spare: Sprite[] = [];
-  let used = 0;
+  let used = 0, boughs: Cut[][] = [];
   const art = {
     back, wood, sprouts, crown,
     leaves: [] as LeafView[],
@@ -163,9 +169,9 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
   }
 
   function paint(tree: ProceduralTree, look: TreeLook) {
-    const { m, wilt = 0, fresh = 0 } = look;
+    const { m, wilt = 0, fresh = 0, husk = 0, snow = 0 } = look;
     const shade = look.shade ?? ((color: number) => color);
-    const scale = treeScaleAt(m), girth = girthAt(m);
+    const scale = treeScaleAt(m), girth = girthAt(m) * (1 - 0.3 * husk);
     const away = Math.hypot(look.light.x, look.light.y, 0.6);
     const lx = look.light.x / away, ly = look.light.y / away, lz = 0.6 / away;
     back.removeChildren();
@@ -176,19 +182,25 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     used = 0;
     Object.assign(art, { leaves: [], clumps: [], strands: [], scale });
 
+    const snowLit = shade(0xf7faff), snowDim = shade(0xb9c9e2);
     const shape = leafShapeOf(tree.species, tree.colors);
     const { sprays, single, strands } = stamps.of(shape);
     const deadColors = lightScale(DEAD_LEAVES, shade, true), leafColors = lightScale(tree.colors.foliage, shade, false, shape === "blossom" ? 0xfffaf8 : undefined);
     const greens = lightScale(FIRST_LEAVES, shade, false), firstColors = greens.map((color, i) => lerpColor(color, deadColors[i], wilt));
     const greenSprays = shape === "blossom" ? stamps.of("leaf").sprays : sprays;
-    const [bark, barkDark, barkLight] = [WITHERED_COLORS.trunk, WITHERED_COLORS.trunkShadow, WITHERED_COLORS.trunkHighlight].map((dead, i) => shade(lerpColor(tree.colors.bark[i], dead, wilt)));
+    const [bark, barkDark, barkLight] = [WITHERED_COLORS.trunk, WITHERED_COLORS.trunkShadow, WITHERED_COLORS.trunkHighlight].map((dead, i) => shade(lerpColor(lerpColor(tree.colors.bark[i], dead, wilt), DEAD_WOOD, 0.45 * husk)));
     // A stem is green until it turns to wood.
     const green = (1 - wilt) * (1 - ease(0.15, 0.42, m));
     const base = lerpColor(bark, firstColors[2], green), dark = lerpColor(barkDark, firstColors[1], green), light = lerpColor(barkLight, firstColors[4], green);
-    const bow = wilt > 0 && m < 0.3 ? hangHead(tree, m, wilt) : undefined;
-    const live = art.live = tree.clumps.map((clump) => { const place = clumpAt(tree, clump, m); return bow?.(place) ?? place; });
+    const limp = wilt > 0 && m < 0.3 ? hangHead(tree, m, wilt) : undefined, dried = husk > 0 ? dryUp(tree, m, husk) : undefined;
+    const bow: Bow | undefined = limp && dried ? (place, size) => dried(limp(place, size), size) : dried ?? limp;
+    const live = art.live = tree.clumps.map((clump) => {
+      const place = clumpAt(tree, clump, m), there = bow?.(place) ?? place;
+      return husk > 0 ? { ...there, rx: there.rx * (1 - 0.4 * husk), ry: there.ry * (1 - 0.4 * husk) } : there;
+    });
 
-    paintWood(tree, m, scale, girth, base, dark, light, lx, ly, bow);
+    paintWood(tree, m, scale, girth, base, dark, light, lx, ly, husk, bow);
+    if (snow > 0) coverBoughs(snow, snowLit);
     if (m < 0.36) paintSeedling(tree, m, scale, firstColors, single, wilt, (color) => shade(lerpColor(color, WITHERED_COLORS.leafDark, 0.72 * wilt)), bow);
 
     // How far each clump is from the middle of the crown decides how much light reaches it.
@@ -208,7 +220,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       const out = skirt ? ease(0.1, 0.27, m) : 1;
       if (out <= 0) return;
       // This many leaves still hang on a dead tree.
-      const kept = Math.max(3, all * Math.max(0.3, place.full) * (skirt ? 0.45 : 0.3));
+      const kept = Math.max(3, all * Math.max(0.3, place.full) * (skirt ? 0.45 : 0.3)) * (1 - 0.86 * husk);
       const grown = skirt ? place.leaf * mix(1.12, 1, m) : young;
       const list = clump.sprays.slice(0, Math.ceil(wilt === 1 ? kept : all)).flatMap((spray, i) => {
         const when = dice(i * 1.7 + k * 5.3), dry = ease(0.35 * when, 0.35 * when + 0.35, wilt) * (i < kept ? 1 : 1 - fresh), fallen = ease(0.4 + 0.45 * when, 0.55 + 0.45 * when, wilt);
@@ -225,10 +237,13 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         // A green leaf makes room for a flower.
         const flower = shape !== "blossom" || own > 0.5, turning = shape === "blossom" ? 1 - 0.45 * Math.sin(own * Math.PI) : 1;
         const living = own >= 1 ? ramp(leafColors, value) : own <= 0 ? ramp(greens, value + 0.12) : shape === "blossom" ? ramp(flower ? leafColors : greens, value + 0.06) : lerpColor(ramp(greens, value + 0.12), ramp(leafColors, value), own);
+        // Snow lies on what looks up.
+        const white = snow > 0 ? 0.96 * snow * ease(0.3, 0.6, 0.5 * (0.5 - spray.v * 0.5) + 0.5 * value + spray.tone * 0.12) : 0;
+        const snowy = (color: number) => white > 0 ? lerpColor(color, lerpColor(snowDim, snowLit, clamp(value * 1.3 + 0.25, 0, 1)), white) : color;
         return [{
           spray, x: x * scale, y: y * scale + 2.5 * scale * dry, value, picture: (flower ? sprays : greenSprays)[spray.stamp],
-          color: dry > 0 ? lerpColor(living, ramp(deadColors, value), dry) : living, rot: skirt ? spray.rot : mix(spray.rot, spray.rot * 0.4 + 0.5, dry),
-          size: spray.size * scale * grown * opened * turning,
+          color: snowy(dry > 0 ? lerpColor(living, ramp(deadColors, value), dry) : living), rot: skirt ? spray.rot : mix(spray.rot, spray.rot * 0.4 + 0.5, dry),
+          size: spray.size * scale * grown * opened * turning * (1 - 0.3 * husk),
         }];
       });
       if (!skirt && wilt < 0.75 && m > 0.3) {
@@ -259,13 +274,13 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       const { x, y } = placeIn(place, strand.u, strand.v);
       // Each twig comes out in its own time, short and in fresh green like the leaves.
       const from = COLOR_SHOWS + 0.03 + 0.2 * Math.abs((strand.phase * 7.3) % 1), out = ease(from, from + 0.2, m), own = ease(from, from + 0.16, m);
-      const length = Math.min(strand.length * mix(0.4, 1, long) * out * scale * mix(1, strand.stamp > 0 ? 0 : 0.8, wilt), -y * scale - 1.5);
+      const length = Math.min(strand.length * mix(0.4, 1, long) * out * scale * mix(1, strand.stamp > 0 ? 0 : 0.8, wilt) * (1 - 0.6 * husk), -y * scale - 1.5);
       if (length < 1.5) return;
       const wide = 8.6 * scale * mix(1.4, 1, long) * ease(0, 9, length);
       // The leaves of a short twig are as large as those of a long one, so it needs a picture of its own length.
       const thin = length / wide, texture = strands.reduce((best, next) => Math.abs(next.height / next.width - thin) < Math.abs(best.height / best.width - thin) ? next : best);
       const value = strand.back ? 0.08 + strand.tone * 0.12 : 0.46 + open * 1.4 + 0.2 * strand.u * lx + strand.tone * 0.42;
-      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, lerpColor(lerpColor(ramp(greens, value + 0.12), ramp(leafColors, value), own), ramp(deadColors, value), strand.stamp > 0 ? wilt * (1 - fresh) : wilt));
+      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, lerpColor(lerpColor(lerpColor(ramp(greens, value + 0.12), ramp(leafColors, value), own), ramp(deadColors, value), strand.stamp > 0 ? wilt * (1 - fresh) : wilt), snowDim, strand.back ? 0 : 0.42 * snow));
       sprite.anchor.set(0.5, 0);
       sprite.height = length;
       if (strand.stamp > 1) sprite.scale.x *= -1;
@@ -273,7 +288,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     }
   }
 
-  function paintWood(tree: ProceduralTree, m: number, scale: number, girth: number, base: number, dark: number, light: number, lx: number, ly: number, bow?: Bow) {
+  function paintWood(tree: ProceduralTree, m: number, scale: number, girth: number, base: number, dark: number, light: number, lx: number, ly: number, husk: number, bow?: Bow) {
     const forks = forksOf(tree);
     const grown = tree.branches.flatMap((seg, index) => {
       const t = branchGrowth(seg, m);
@@ -293,6 +308,11 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
           cut.y -= lift * i / (cuts.length - 1);
         });
         [0.42, 0.76, 0.94].forEach((narrow, i) => { cuts[i].left *= narrow; cuts[i].right *= narrow; });
+      }
+      if (husk > 0 && seg.depth > 0 && !forks.has(index)) {
+        // A twig that carries no other one curls down.
+        const end = cuts[cuts.length - 1], long = Math.hypot(end.x - cuts[0].x, end.y - cuts[0].y);
+        cuts.forEach((cut, i) => { const u = i / (cuts.length - 1); cut.y += 0.4 * husk * long * u * u; cut.x -= 0.12 * husk * (end.x - cuts[0].x) * u * u; });
       }
       return [{ seg, cuts: bow ? cuts.map((cut) => bow(cut, scale)) : cuts, index }];
     });
@@ -326,22 +346,37 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       }
     }
 
+    boughs = grown.map(({ cuts }) => cuts);
     paintAge(tree, m, grown.map(({ seg, cuts }) => ({ depth: seg.depth, cuts })), dark, light, lx);
 
     // The roots that an old tree lets down from its boughs.
     const drop = ease(0.6, 0.9, m);
     if (drop > 0) {
       for (const root of tree.aerialRoots) {
-        const x = root.x * scale, y = root.y * scale, end = Math.min(y + root.len * scale * drop, 2), roll = dice(root.x), bow = (roll - 0.5) * 7;
+        const from = { x: root.x * scale, y: root.y * scale }, { x, y } = bow?.(from, scale) ?? from, end = Math.min(y + root.len * scale * drop, 2), roll = dice(root.x), curve = (roll - 0.5) * 7;
         // One that has reached the ground gets thick there. One that has not ends in a thin tip.
         const foot = end > 0 ? mix(1.3, 1.9, roll) : 0.35;
         const cuts = Array.from({ length: 9 }, (_, i): Cut => {
           const t = i / 8, r = mix(mix(1.7, 0.75, Math.min(1, t * 2)), foot, Math.max(0, t * 2 - 1)) * girth;
-          return { x: x + bow * Math.sin(t * 3) + Math.sin(t * 9 + roll * 9) * 0.5, y: mix(y, end, t), nx: 1, ny: 0, left: r, right: r };
+          return { x: x + curve * Math.sin(t * 3) + Math.sin(t * 9 + roll * 9) * 0.5, y: mix(y, end, t), nx: 1, ny: 0, left: r, right: r };
         });
         wood.poly(outline(cuts)).fill(lerpColor(base, dark, 0.55));
         band(wood, cuts, -0.8, -0.1).fill({ color: light, alpha: 0.4 });
       }
+    }
+  }
+
+  /** A white line along the upper side of every bough. It gets thinner where the bough is steep. */
+  function coverBoughs(snow: number, color: number) {
+    for (const cuts of boughs) {
+      const top: number[] = [], low: number[] = [];
+      for (const [i, cut] of cuts.entries()) {
+        // None where the bough comes out of the trunk.
+        const up = cut.ny < 0 ? 1 : -1, flat = ease(0.25, 0.85, Math.abs(cut.ny)) * snow * ease(0.02, 0.22, i / cuts.length), edge = across(cut, up), deep = across(cut, up * (1 - 0.85 * flat));
+        top.push(edge.x, edge.y - 0.7 * flat);
+        low.unshift(deep.x, deep.y);
+      }
+      wood.poly([...top, ...low]).fill({ color, alpha: 0.95 });
     }
   }
 
@@ -426,6 +461,22 @@ function hangHead(tree: ProceduralTree, m: number, wilt: number): Bow {
   return (place, size = 1) => {
     const f = clamp(-place.y / (high * size), 0, 1), far = high * size * limp * f * f;
     return { ...place, x: place.x + 0.55 * far, y: place.y + 0.34 * far * f };
+  };
+}
+
+/** A dead tree dries up: it leans over, its top curls, its boughs sink, and all of it gets smaller. Its foot stays where it is. */
+function dryUp(tree: ProceduralTree, m: number, husk: number): Bow {
+  const high = Math.max(...tree.branches.map((_, index) => -tipAt(tree.branches, index, m).y)) + seedTop(m) / treeScaleAt(m) + 0.1;
+  const side = tree.seed % 2 ? 1 : -1;
+  return (place, size = 1) => {
+    const h = high * size, f = clamp(-place.y / h, 0, 1.1), out = place.x / h, curl = ease(0.55, 1.1, f);
+    // First it gives way to one side, then it hangs over to the other.
+    const lean = 0.3 * f * f + 0.16 * curl - 0.09 * Math.sin(f * Math.PI) + 0.022 * f * Math.sin(f * 12 + tree.seed % 7);
+    return {
+      ...place,
+      x: place.x * (1 - 0.38 * husk * f) + side * h * husk * lean,
+      y: place.y >= 0 ? place.y : Math.min(-0.5, place.y * (1 - 0.3 * husk * f) + h * husk * f * (0.12 * curl + 0.42 * Math.min(1, out * out))),
+    };
   };
 }
 

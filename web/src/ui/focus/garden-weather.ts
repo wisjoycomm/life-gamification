@@ -3,7 +3,7 @@ import type { Texture } from "pixi.js";
 import { clamp, lerpColor } from "./garden-palette";
 import { mulberry32 } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, type Garden } from "./garden-scene";
-import { airOf } from "./weather";
+import { AIR_PARTS, airOf } from "./weather";
 
 export type Bolt = { far: number; age: number; branches: number[][] };
 
@@ -64,16 +64,20 @@ export function moveWeather(garden: Garden, dt: number) {
   const wanted = airOf(garden.state.weather), still = garden.reducedMotion.matches, { daylight } = garden.currentCelestial;
   // Who opens the garden stands in the weather at once. Later it turns slowly: the clouds come before the rain.
   if (elapsed < 2) Object.assign(air, wanted);
-  for (const key of ["gloom", "rain", "haze"] as const) {
-    const goal = key === "rain" && wanted.rain > air.rain && air.gloom < wanted.gloom * 0.6 ? air.rain : wanted[key];
-    air[key] += (goal - air[key]) * Math.min(1, dt * (key === "rain" ? 0.55 : 0.4));
+  for (const key of AIR_PARTS) {
+    const falls = key === "rain" || key === "snow" || key === "hail" || key === "petals";
+    // A shower grows and eases off, each one in its own way.
+    const wish = falls ? wanted[key] * (0.84 + 0.16 * Math.sin(elapsed * 0.07 + garden.shower) + 0.06 * Math.sin(elapsed * 0.19 + garden.shower * 3)) : wanted[key];
+    const goal = falls && wish > air[key] && air.gloom < wanted.gloom * 0.6 ? air[key] : wish;
+    air[key] += (goal - air[key]) * Math.min(1, dt * (falls ? 0.55 : 0.4));
     if (Math.abs(goal - air[key]) < 0.002) air[key] = goal;
   }
 
   gloomSprite.visible = air.gloom > 0.003;
   gloomSprite.width = flashSprite.width = viewW;
   gloomSprite.height = flashSprite.height = viewH;
-  gloomSprite.tint = lerpColor(0x5b678c, 0x8796aa, daylight);
+  // Clouds full of snow are lighter than clouds full of rain.
+  gloomSprite.tint = lerpColor(lerpColor(0x5b678c, 0x8796aa, daylight), 0xc3d0e2, Math.max(air.snow, garden.cover) * 0.75 * daylight);
   gloomSprite.alpha = air.gloom * 0.62 * (1 - garden.flash * 0.7);
 
   // Three sheets of rain: the near one is larger and falls faster.
@@ -101,7 +105,7 @@ export function moveWeather(garden: Garden, dt: number) {
 
   // Drops burst on the ground: a small ring and two beads.
   splashG.clear();
-  if (air.rain > 0.05) {
+  if (air.rain > 0.05 && garden.cover < 0.6) {
     const left = -scene.x / scene.scale.x, wide = viewW / scene.scale.x, floor = Math.min(H + 120, (viewH - scene.y) / scene.scale.y), color = lerpColor(0x9fb0d6, 0xffffff, daylight);
     const count = Math.round(clamp(wide / 7, 26, 70) * air.rain);
     for (let i = 0; i < count; i++) {

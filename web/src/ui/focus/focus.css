@@ -216,6 +216,9 @@
 /* Seeds, weather and sounds: rows of small pictures with a word each. */
 .focus-dock.focus-choices { padding: 12px 40px 12px 10px; }
 .focus-tiles { display: flex; gap: 2px; }
+/* More weathers than fit in a row: all of them stay in sight. */
+.focus-weathers { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; }
+.focus-weathers > button { inline-size: 100%; }
 .focus-tiles > button {
   display: grid;
   flex: 1 1 0;

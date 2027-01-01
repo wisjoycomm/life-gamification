@@ -88,7 +88,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
     // A sunlit clearing under the tree. It has no edge.
     for (let i = 0; wilt < 1 && i < 8; i++) {
       const part = 1 - i / 8;
-      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(0xe2dc7c, 0.9), alpha: (0.02 + celestial.daylight * 0.035) * (1 - wilt) });
+      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(0xe2dc7c, 0.9), alpha: (0.02 + celestial.daylight * 0.035) * (1 - wilt) * (1 - garden.cover) });
     }
   }
 
@@ -137,7 +137,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   if (wilt < 1) {
     for (const [i, flower] of carpet.flowers.entries()) {
       // One flower after the other closes, and comes out again.
-      const from = ((i * 7) % 11) * 0.05, open = 1 - clamp((wilt - from) / 0.45, 0, 1);
+      const from = ((i * 7) % 11) * 0.05, open = (1 - clamp((wilt - from) / 0.45, 0, 1)) * (1 - clamp((garden.cover - from) / 0.45, 0, 1));
       if (open > 0.05) drawWildflower(flower.y < HERO_Y + 3 ? backGrassG : foregroundGrassG, { ...flower, r: flower.r * open }, tint(petals[flower.kind], 0.55), tint(0xf2b134, 0.4), toneColors[1][1]);
     }
   }

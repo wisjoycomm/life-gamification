@@ -76,12 +76,17 @@ export function drawStatesAndCases({ newPage, write, words, hex, drawn, screens 
     block(page, card.text, x, y + H + 36, W + 24, 12.5, { color: soft });
   }
   const gap = 230;
-  for (const { from, to, down, up, corner, over, under, back, and, text, shift, color } of states.arrows) {
+  for (const { from, to, down, up, undo, corner, over, under, back, and, text, shift, color } of states.arrows) {
     const say = (x, y, width, more) => block(page, text, x, y, width, 13, { weight: 600, color: hex(color), ...more });
     if (from) {
       const a = place[from], b = place[to], level = a.y + H / 2;
       arrow(page, [[a.x + W + 10, level], [b.x - 10, level]], color);
       say(a.x + W + 22, level - 8, gap - 44, { align: 'center', up: true });
+    } else if (undo) {
+      // Back to the card on the left, below the arrow that leads here.
+      const a = place[undo[0]], b = place[undo[1]], level = a.y + H * 0.72;
+      arrow(page, [[a.x - 10, level], [b.x + W + 10, level]], color);
+      say(b.x + W + 22, level + 10, gap - 44, { align: 'center' });
     } else if (down) {
       const a = place[down[0]], b = place[down[1]], x = a.middle + shift;
       arrow(page, [[x, a.below + 4], [x, b.y - 10]], color);

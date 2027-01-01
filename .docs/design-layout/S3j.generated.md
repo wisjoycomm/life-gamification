@@ -5,7 +5,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 302 flat shapes)
+        - (a painted picture: 299 flat shapes)
       - frame `Vùng đất của bạn` @(8,537.2) 374×230.8 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
         - text `Tìm vùng đất mới` @(11,20) 143.3×21.9 fill #1C1917 "Tìm vùng đất mới" Playfair Display Bold 16.96/21.95px
         - frame `focus-dew` @(194.6,18.6) 116.4×24.8 fill #E9F5EE r12.4

@@ -12,7 +12,8 @@ import { createTreeArt } from "./tree-art";
 import { createTreeStill } from "./tree-still";
 import type { Cloud } from "./garden-sky";
 import { buildRainTexture, type Bolt } from "./garden-weather";
-import { airOf, type Weather } from "./weather";
+import { buildShowers } from "./garden-showers";
+import { airOf, coverOf, type Weather } from "./weather";
 import type { FallingBody } from "./wonder-loops";
 
 /** A grown tree in the forest behind the one of the session. */
@@ -32,6 +33,8 @@ export type GardenState = {
   land?: number;
   /** How withered the tree and its meadow are, from 0 to 1. The picture gets there slowly, see `Garden.wilt`. */
   wilt: number;
+  /** How far a tree that dies has dried up, 0 to 1, see TreeLook. */
+  husk?: number;
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
@@ -66,7 +69,7 @@ export const HERO_X = 175;
 export const HERO_Y = 183;
 
 /** A tree of the forest. Its picture is made once, by `draw`, and then kept under `key`. */
-type Companion = { sprite: Sprite; key: string; draw: () => Texture; swayOffset: number; swayAmp: number };
+type Companion = { sprite: Sprite; key: string; /** The same tree with or without snow. */ before: string; draw: () => Texture; swayOffset: number; swayAmp: number };
 
 type Mote = { g: Graphics; x: number; y: number; vy: number; phase: number; amp: number; scale: number };
 
@@ -121,6 +124,8 @@ export function startingValues(state: GardenState) {
     /** How withered the picture is now. It moves to `state.wilt`, so nothing dies or comes back in one moment. */
     wilt: state.wilt,
     lastDrawnWilt: -1,
+    husk: state.husk ?? 0,
+    lastDrawnHusk: -1,
     /** See TreeLook. A tree on the way to dead has 0, one that a session brings back 1. */
     fresh: Number(state.running),
     /** A session brings it back. In a pause and after it is given up it withers. */
@@ -128,6 +133,8 @@ export function startingValues(state: GardenState) {
     lastDrawnFresh: -1,
     lastDrawnStateKey: "",
     lastPlaceKey: "",
+    /** The hour of the last drawing. */
+    lastHour: -1,
     lastForest: null as readonly ForestTree[] | null,
     lastHasSession: state.hasSession,
     lastZenMode: Boolean(state.zenMode),
@@ -158,6 +165,13 @@ export function startingValues(state: GardenState) {
     // Weather. `air` moves to what the weather brings.
     air: airOf(state.weather),
     rainLean: 0.07,
+    /** How white the land is, 0 to 1. */
+    cover: coverOf(state.weather),
+    lastDrawnCover: -1,
+    /** How hard the wind drives the snow. */
+    snowDrive: Number(state.weather === "blizzard"),
+    /** Every visit has other showers. */
+    shower: Math.random() * 6.3,
     /** How bright the sky is lit up now, 0 to 1. */
     flash: 0,
     /** Seconds until the next lightning. */
@@ -226,9 +240,10 @@ export function buildLayers(
   const cloudsLayer = new Container();
   const birdsLayer = new Container();
   const boltG = new Graphics();
+  const showers = buildShowers({ Container, Graphics, Sprite, Texture, TilingSprite });
   skyBg.visible = !skyMesh;
   if (skyMesh) skyLayer.addChild(skyMesh.mesh);
-  skyLayer.addChild(skyBg, starsG, meteorG, moonG, cloudsLayer, boltG, birdsLayer);
+  skyLayer.addChild(skyBg, starsG, showers.auroraLayer, meteorG, moonG, showers.bowG, cloudsLayer, boltG, birdsLayer);
 
   // Rays of the sun: some behind the tree and one in front of it.
   const beams = Array.from({ length: atlas ? 5 : 0 }, () => {
@@ -315,7 +330,7 @@ export function buildLayers(
   const particlesLayer = new Container();
   const windRibbonsG = new Graphics();
   const butterflyG = new Graphics();
-  particlesLayer.addChild(windRibbonsG, butterflyG);
+  particlesLayer.addChild(windRibbonsG, butterflyG, showers.petalsG);
   const fogG = new Graphics();
   fogG.alpha = state.fog ? 1 : 0;
   const hazeSprites = Array.from({ length: atlas ? 8 : 0 }, (_, i) => {
@@ -349,7 +364,7 @@ export function buildLayers(
     sheet.tilePosition.set(i * 131, i * 57);
     return sheet;
   });
-  weatherLayer.addChild(gloomSprite, ...rainSheets, flashSprite);
+  weatherLayer.addChild(gloomSprite, ...rainSheets, ...showers.hailSheets, ...showers.snowSheets, flashSprite);
   stage.addChild(weatherLayer);
 
   // The picture of the place before, which fades out over the new one.
@@ -403,6 +418,7 @@ export function buildLayers(
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
     boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
     birds, motes, leaves,
+    ...showers,
   };
 }
 

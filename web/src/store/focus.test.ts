@@ -1,8 +1,8 @@
 import "fake-indexeddb/auto";
 import { expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
-import { isMysterySeed } from "../ui/focus/garden-pcg";
-import { focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, nearestChoice, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
+import { isMysterySeed, rollMysterySeed } from "../ui/focus/garden-pcg";
+import { cancelMs, canCancel, focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, nearestChoice, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
 
@@ -11,11 +11,11 @@ test("focus can be held, grows with or without a note, and withers once after th
   select({ duration: 25, activity: "connect" });
   toggle(0);
   select({ duration: 90 });
-  hold(1_000);
-  expect(focusRemaining(useFocusStore.getState(), 5_000)).toBe(1_499_000);
-  toggle(5_000);
-  observe(6_000, true);
-  observe(6_000 + strictLimitMs, false);
+  hold(11_000);
+  expect(focusRemaining(useFocusStore.getState(), 15_000)).toBe(1_489_000);
+  toggle(15_000);
+  observe(16_000, true);
+  observe(16_000 + strictLimitMs, false);
   expect(useFocusStore.getState().session?.status).toBe("running");
 
   const end = 1_504_000;
@@ -283,10 +283,10 @@ test("whoever gives up can change their mind for fifteen seconds in a session", 
   // The next session has fifteen seconds of its own.
   toggle(70_000);
   expect(holdLeft(session(), 70_000)).toBe(holdLimitMs);
-  hold(71_000);
-  toggle(71_000 + holdLimitMs - 500);
+  hold(81_000);
+  toggle(81_000 + holdLimitMs - 500);
   // With less than a second left nobody can answer, so it is over at once.
-  hold(100_000);
+  hold(110_000);
   expect(session()).toBeNull();
   expect(store.getState().activeTree.withers).toBe(2);
 });
@@ -328,18 +328,18 @@ test("another tree can be planted while one withers, and the one before dies", (
   // A running session has no such button.
   store.getState().replant(1_000);
   expect(store.getState().activeTree.seed).toBe(5);
-  store.getState().hold(2_000);
-  store.getState().replant(4_000);
+  store.getState().hold(20_000);
+  store.getState().replant(24_000);
   const { activeTree, session, history } = store.getState();
   expect(activeTree).toMatchObject({ species: "pine", grownMinutes: 0 });
   expect(activeTree.withered).toBeUndefined();
-  expect(session).toMatchObject({ status: "running", endsAt: 4_000 + 25 * 60_000 });
-  expect([holdLeft(session, 4_000), wiltAt(store.getState(), 4_000)]).toEqual([holdLimitMs, 0]);
+  expect(session).toMatchObject({ status: "running", endsAt: 24_000 + 25 * 60_000 });
+  expect([holdLeft(session, 24_000), wiltAt(store.getState(), 24_000)]).toEqual([holdLimitMs, 0]);
   expect(history).toEqual([{ status: "withered" }]);
   expect(store.getState().forest).toBe(forest);
-  expect(store.getState().dead).toMatchObject([{ seed: 5, species: "oak", grownMinutes: 90, completedAt: 4_000 }]);
-  // The new tree is in front at once.
-  expect(store.getState().justDied).toBeNull();
+  expect(store.getState().dead).toMatchObject([{ seed: 5, species: "oak", grownMinutes: 90, completedAt: 24_000 }]);
+  // The garden shows how it dries up before the new one appears, and at the age that it had.
+  expect(store.getState().justDied).toMatchObject({ seed: 5, stood: expect.closeTo(90 + 1 / 3) });
 });
 
 test("a tree that withers too often dies, stays in the collection and costs WIS once a day", async () => {
@@ -376,6 +376,81 @@ test("a tree that withers too often dies, stays in the collection and costs WIS 
   expect(store.getState().justDied).toBeNull();
   // A garden saved before trees could die has none, and one that had withered then has done so once.
   expect(mergeFocusData({}, { ...store.getState(), dead: [] }).dead).toEqual([]);
+});
+
+test("a session that has only begun can be cancelled as if it had never been", () => {
+  const store = useFocusStore, { toggle, hold } = store.getState(), minutes = 25 * 60_000;
+  const activeTree = { ...store.getState().activeTree, withered: true as const, withers: 2 };
+  store.setState({ session: null, awaySince: null, duration: 25, history: [], activeTree });
+  toggle(0);
+  expect([canCancel(store.getState(), cancelMs - 1), canCancel(store.getState(), cancelMs)]).toEqual([true, false]);
+  hold(cancelMs - 1);
+  expect(store.getState()).toMatchObject({ session: null, history: [], activeTree: { withered: true, withers: 2 } });
+  toggle(20_000);
+  hold(20_000 + cancelMs);
+  expect(store.getState().session).toMatchObject({ status: "paused", remaining: minutes - cancelMs });
+  store.setState({ session: null });
+});
+
+test("nobody can give up a session whose time is over", () => {
+  const store = useFocusStore;
+  store.setState({ session: null, awaySince: null, duration: 25, history: [], activeTree: { ...store.getState().activeTree, withered: undefined, withers: 2 } });
+  store.getState().toggle(0);
+  store.getState().abandon(25 * 60_000);
+  expect(store.getState()).toMatchObject({ session: { status: "ready" }, history: [], activeTree: { withers: 2 } });
+  store.setState({ session: null });
+});
+
+test("three finished sessions with no withering between them take one withering back", () => {
+  const store = useFocusStore, hour = 3_600_000;
+  let time = Date.UTC(2027, 0, 9, 3);
+  const finish = () => { time += hour; store.getState().toggle(time); store.getState().observe(time + 15 * 60_000, false); store.getState().complete("", time + 15 * 60_000); };
+  const giveUp = () => { time += hour; store.getState().toggle(time); store.getState().abandon(time + 60_000); };
+  const count = () => [store.getState().activeTree.withers, store.getState().activeTree.healed];
+  store.setState({ session: null, awaySince: null, duration: 15, activeTree: { seed: 5, species: "oak", grownMinutes: 10, targetMinutes: 390, sessions: [{ at: 1, minutes: 10, note: "" }], withers: 1 } });
+  finish(); finish();
+  expect(count()).toEqual([1, 2]);
+  giveUp();
+  expect(count()).toEqual([2, undefined]);
+  finish(); finish(); finish();
+  expect(count()).toEqual([1, 0]);
+  finish(); finish(); finish();
+  expect(count()).toEqual([0, 0]);
+  // A tree that never withered has nothing to heal, and one from before the app counted has withered once.
+  finish();
+  expect(count()).toEqual([undefined, undefined]);
+  store.setState({ activeTree: { ...store.getState().activeTree, withered: true } });
+  finish();
+  expect(count()).toEqual([1, 1]);
+});
+
+test("a seed that no session has fed is only replaced, and costs nothing", async () => {
+  const at = Date.UTC(2027, 0, 8, 3), store = useFocusStore;
+  await wise(at);
+  const before = wis();
+  store.setState({
+    session: null, awaySince: null, duration: 30, dead: [], justDied: null, preferredSpecies: "pine",
+    activeTree: { seed: 5, species: "oak", grownMinutes: 12, targetMinutes: 390, sessions: [], withers: witherLimit - 1 },
+  });
+  store.getState().toggle(at);
+  store.getState().abandon(at + 20 * 60_000);
+  expect(store.getState()).toMatchObject({ session: null, dead: [], justDied: { seed: 5, wis: false, stood: 32 }, activeTree: { species: "pine", grownMinutes: 12, sessions: [] } });
+  expect(store.getState().activeTree.withers).toBeUndefined();
+  expect(wis()).toBe(before);
+  // A Mystery Seed was earned, so the next one is a Mystery Seed too.
+  store.setState({ activeTree: { ...store.getState().activeTree, seed: rollMysterySeed(), withers: witherLimit - 1 } });
+  store.getState().toggle(at + 40 * 60_000);
+  store.getState().abandon(at + 41 * 60_000);
+  expect(isMysterySeed(store.getState().activeTree.seed)).toBe(true);
+});
+
+test("a withered tree remembers how old it looked when the player was last there", () => {
+  const store = useFocusStore;
+  store.setState({ session: null, awaySince: null, duration: 30, activeTree: { seed: 5, species: "oak", grownMinutes: 60, targetMinutes: 390, sessions: [{ at: 1, minutes: 60, note: "" }] } });
+  store.getState().toggle(0);
+  store.getState().observe(10 * 60_000, true);
+  store.getState().observe(5 * 3_600_000, false);
+  expect(store.getState().activeTree).toMatchObject({ withered: true, grownMinutes: 60, stood: expect.closeTo(70 + strictLimitMs / 60_000) });
 });
 
 test("a length that is no longer offered moves to the closest one", () => {

@@ -23,6 +23,10 @@ export const strictLimitMs = 25_000;
 export const holdLimitMs = 15_000;
 /** A tree dies when it withers for this time. */
 export const witherLimit = 3;
+/** So many finished sessions, with no withering between them, take one withering back. */
+export const healSessions = 3;
+/** A session that was started by mistake can be cancelled for this time, as if it had never been. */
+export const cancelMs = 10_000;
 export const focusNoteLimit = 240;
 
 /** A finished session that fed a tree. */
@@ -40,9 +44,13 @@ export type ActiveTree = {
   withered?: true;
   /** How often a session of this tree was given up. At `witherLimit` it dies. */
   withers?: number;
+  /** Sessions finished since the last withering, or since they last took one back (then 0). See `healSessions`. */
+  healed?: number;
+  /** How many minutes old it looked when its session was given up. Those minutes do not count, but the picture must not jump back. */
+  stood?: number;
 };
 
-export type MatureTreeRecord = Omit<ActiveTree, "withered" | "withers"> & { completedAt: number };
+export type MatureTreeRecord = Omit<ActiveTree, "withered" | "withers" | "healed" | "stood"> & { completedAt: number };
 
 type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number; /** Sessions that an older version paused have none. */ pausedAt?: number } | { status: "ready" }) & {
   /** The time that earlier holds of this session took. */
@@ -70,8 +78,8 @@ type FocusData = PlaceData & {
   justMatured: MatureTreeRecord | null;
   /** Trees that died, oldest first; `completedAt` is when. They stay in the collection, but open no place and buy nothing. */
   dead: MatureTreeRecord[];
-  /** Stands in the garden until the next session. `wis`: it cost WIS. */
-  justDied: MatureTreeRecord & { wis: boolean } | null;
+  /** Stands in the garden until the next session. `wis`: it cost WIS. Without roots (`isRooted`) it was only a seed, and is not in `dead`. */
+  justDied: MatureTreeRecord & { wis: boolean; stood?: number } | null;
   weather: WeatherChoice;
   /** The garden can be heard. */
   sound: boolean;
@@ -92,7 +100,7 @@ interface FocusStore extends FocusData {
   toggle: (now: number) => void;
   observe: (now: number, away: boolean) => void;
   abandon: (now: number) => void;
-  /** The first word of giving up. The clock stops, the tree withers, and for `holdLimitMs` the player can still go on (`toggle`). */
+  /** The first word of giving up. In the first `cancelMs` it takes the whole session back. Later the clock stops, the tree withers, and for `holdLimitMs` the player can still go on (`toggle`). */
   hold: (now: number) => void;
   /** In a hold: lets the tree die, plants another one and starts its first session at once. */
   replant: (now: number) => void;
@@ -113,7 +121,7 @@ function createActiveTree(species: TreeSpecies, seed = Math.floor(Math.random() 
 }
 
 /** Whether a session of its own has fed the tree. From then on it keeps its species until it is grown. */
-export const isRooted = ({ sessions, grownMinutes }: ActiveTree) => sessions ? sessions.length > 0 : grownMinutes > 0;
+export const isRooted = ({ sessions, grownMinutes }: Pick<ActiveTree, "sessions" | "grownMinutes">) => sessions ? sessions.length > 0 : grownMinutes > 0;
 
 export function focusRemaining({ session, duration }: Pick<FocusData, "session" | "duration">, now: number): number {
   if (session?.status === "running") return Math.max(0, session.endsAt - now);
@@ -126,6 +134,10 @@ export function holdLeft(session: Session | null, now: number): number {
   const since = session?.status === "paused" ? session.pausedAt ?? now : now;
   return Math.max(0, holdLimitMs - (session?.held ?? 0) - Math.max(0, now - since));
 }
+
+/** Whether the session is so new that giving up only cancels it. */
+export const canCancel = (state: Pick<FocusData, "session" | "duration">, now: number) =>
+  state.session?.status === "running" && state.duration * 60_000 - focusRemaining(state, now) < cancelMs;
 
 function rewardSession(target: FocusTarget, duration: number, now: number, id: string | undefined): Reward | undefined {
   const { engine } = useStore.getState();
@@ -169,14 +181,27 @@ export function deathCostsWis(now: number) {
   return Boolean(engine) && typeof toAction({ kind: "focus_abandon", clientEventId: "", occurredAt: new Date(now).toISOString() }, engine!) !== "string";
 }
 
+/** How old the tree looks in this session. Whoever left has last seen it before the strict limit was over. */
+function looks({ activeTree: { grownMinutes, targetMinutes }, duration, session, awaySince }: FocusData, now: number) {
+  const seen = awaySince === null ? now : Math.min(now, awaySince + strictLimitMs);
+  return Math.min(targetMinutes, grownMinutes + duration - focusRemaining({ duration, session }, seen) / 60_000);
+}
+
 /** The tree is gone with its minutes. The collection keeps it as it was, and another seed is in the ground. */
 function bury(state: FocusData, now: number) {
   const { seed, species, variantIndex, grownMinutes, targetMinutes, sessions } = state.activeTree;
-  const tree: MatureTreeRecord = { seed, species, variantIndex, grownMinutes, targetMinutes, sessions, completedAt: now };
+  const tree: MatureTreeRecord = { seed, species, variantIndex, grownMinutes, targetMinutes, sessions, completedAt: now }, stood = looks(state, now);
+  if (!isRooted(tree)) {
+    // Only a seed: another one takes its place, with the minutes that the tree before it left over. It costs nothing.
+    return {
+      ...settle(state, { status: "withered" }), justDied: { ...tree, wis: false, stood },
+      activeTree: createActiveTree(pickSpecies(state.preferredSpecies), isMysterySeed(seed) ? rollMysterySeed() : undefined, grownMinutes),
+    };
+  }
   const wis = deathCostsWis(now);
   if (wis) act({ kind: "focus_abandon" }, new Date(now), state.session?.id);
   return {
-    ...settle(state, { status: "withered" }), dead: [...state.dead, tree], justDied: { ...tree, wis },
+    ...settle(state, { status: "withered" }), dead: [...state.dead, tree], justDied: { ...tree, wis, stood },
     activeTree: createActiveTree(pickSpecies(state.preferredSpecies)),
   };
 }
@@ -185,7 +210,7 @@ function bury(state: FocusData, now: number) {
 function wither(state: FocusData, now: number) {
   const withers = timesWithered(state.activeTree) + 1;
   if (withers >= witherLimit) return bury(state, now);
-  return { ...settle(state, { status: "withered" }), activeTree: { ...state.activeTree, withered: true as const, withers } };
+  return { ...settle(state, { status: "withered" }), activeTree: { ...state.activeTree, withered: true as const, withers, healed: undefined, stood: looks(state, now) } };
 }
 
 function advance(state: FocusData, now: number): FocusData {
@@ -238,6 +263,8 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
         sessions: Array.isArray(rawActive.sessions) ? rawActive.sessions : undefined,
         withered: rawActive.withered,
         withers: rawActive.withers,
+        healed: rawActive.healed,
+        stood: rawActive.stood,
       }
     : currentState.activeTree;
   return {
@@ -355,6 +382,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   hold: (now) => {
     const state = advance(get(), now), { session } = state;
     if (session?.status !== "running") { if (state !== get()) set(state); return; }
+    if (canCancel(state, now)) { set({ session: null, awaySince: null }); return; }
     // Less than a second is of no use to anyone.
     if (holdLeft(session, now) < 1_000) { set(wither(state, now)); return; }
     const remaining = focusRemaining(state, now);
@@ -370,14 +398,15 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   },
   abandon: (now) => {
     const state = advance(get(), now);
-    if (state.session) set(wither(state, now));
+    // A session whose time is over is done. Nobody can lose it any more.
+    if (state.session && state.session.status !== "ready") set(wither(state, now));
     else if (state !== get()) set(state);
   },
   replant: (now) => {
     const state = advance(get(), now);
     if (state.session?.status !== "paused") { if (state !== get()) set(state); return; }
     set({
-      ...bury(state, now), justDied: null,
+      ...bury(state, now),
       session: { id: newId(), status: "running", endsAt: now + state.duration * 60_000 }, target: statFor(state.activity),
     });
   },
@@ -391,7 +420,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
       status: "grown", target: state.target, note, minutes: state.duration,
       reward: rewardSession(state.target, state.duration, now, state.session.id),
     };
-    const { seed, species, variantIndex, targetMinutes, sessions = [], withers } = state.activeTree;
+    const { seed, species, variantIndex, targetMinutes, sessions = [], healed = 0 } = state.activeTree, before = timesWithered(state.activeTree);
     const minutes = state.activeTree.grownMinutes + state.duration;
     const fed = { seed, species, variantIndex, targetMinutes, sessions: [...sessions, { at: now, minutes: state.duration, note }] };
     if (minutes >= targetMinutes) {
@@ -399,13 +428,17 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
       set({
         ...settle(state, outcome),
         forest: [...state.forest, matured],
-        justMatured: matured,
+        justMatured: matured, justDied: null,
         // What the grown tree did not need feeds the next seed.
         activeTree: createActiveTree(pickSpecies(state.preferredSpecies), undefined, minutes - targetMinutes),
       });
       return;
     }
-    set({ ...settle(state, outcome), justMatured: null, activeTree: { ...fed, grownMinutes: minutes, withers } });
+    const heals = before > 0 && healed + 1 >= healSessions;
+    set({
+      ...settle(state, outcome), justMatured: null, justDied: null,
+      activeTree: { ...fed, grownMinutes: minutes, ...(before > 0 && { withers: before - Number(heals), healed: heals ? 0 : healed + 1 }) },
+    });
   },
 }), {
   name: "lifeos-focus",

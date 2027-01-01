@@ -1,4 +1,4 @@
-import { clamp, lerpColor, tintTreeColor } from "./garden-palette";
+import { clamp, lerpColor, snowed, tintTreeColor } from "./garden-palette";
 import { computeCelestial, generateProceduralTree } from "./garden-pcg";
 import { HERO_X, type Garden } from "./garden-scene";
 import { DAYLIGHT, drawFoot, drawShadow, FRAME } from "./tree-still";
@@ -21,22 +21,23 @@ export function drawGhostPreview(garden: Garden) {
 
 /** The tree of this session at growth `m` (0 to 1). Drawn again only when it has grown. */
 export function drawHeroTree(garden: Garden, m: number) {
-  const { art, heroShadow, soilG, rootForegroundG, sparklesG, palette: p, cachedTree: tree, wilt, fresh } = garden;
+  const { art, heroShadow, soilG, rootForegroundG, sparklesG, palette: p, cachedTree: tree, wilt, fresh, husk, cover } = garden;
   const celestial = computeCelestial(garden.sampledHour);
   const nightShade = (1 - celestial.daylight) * 0.95;
   const mistShift = p.night ? celestial.daylight * 0.08 : 0;
   const shade = (color: number) => tintTreeColor(color, nightShade, mistShift);
+  const lies = (color: number) => shade(snowed(color, cover));
   const aside = clamp((celestial.x - HERO_X) / 145, -0.8, 0.8);
 
-  art.paint(tree, { m, wilt, fresh, light: { x: aside, y: -0.8 }, shade });
+  art.paint(tree, { m, wilt, fresh, husk, snow: cover, light: { x: aside, y: -0.8 }, shade });
   heroShadow.clear();
   drawShadow(heroShadow, art.reach, lerpColor(garden.state.biome === "beach" ? 0x6b5233 : p.meadowShadow, 0x141c38, 1 - celestial.daylight), -aside * 20);
   soilG.clear();
   rootForegroundG.clear();
   sparklesG.clear();
   drawFoot(soilG, rootForegroundG, tree, m, {
-    soil: shade(p.mound), soilLight: shade(p.moundHighlight), stone: shade(p.pebble),
-    grass: [shade(p.meadowShadow), shade(p.blades[1][1]), shade(p.blades[1][2])],
+    soil: lies(p.mound), soilLight: lies(p.moundHighlight), stone: lies(p.pebble),
+    grass: [lies(p.meadowShadow), lies(p.blades[1][1]), lies(p.blades[1][2])],
   }, wilt);
 
   garden.currentBarkShadow = shade(tree.colors.bark[1]);

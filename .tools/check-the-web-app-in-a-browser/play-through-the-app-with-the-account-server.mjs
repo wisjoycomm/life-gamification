@@ -257,6 +257,9 @@ async function devices({ url, add, step }) {
   await computer.open(`${url}/#focus`);
   const wis = await until(async () => { const [value] = (await computer.saved()).stats.WIS; assert.ok(value > 1.1, `WIS is ${value}`); return value; });
   await computer.click('Start Focus Session');
+  // In the first ten seconds the button only cancels the session. The clock of this browser stands still, so it is moved.
+  await computer.context.clock.setFixedTime(Date.now() + 15_000);
+  await computer.click(/^Give up/);
   await computer.click(/^Give up/);
   await computer.see('Tree withered.');
   await phone.open();
