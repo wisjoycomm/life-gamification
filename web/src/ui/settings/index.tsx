@@ -43,20 +43,16 @@ export function SettingsScreen({ page: asked }: { page?: SettingsPage }) {
   // The phone app has no account yet (.docs/mobile-app.md, stage 4), and the reminder and AI need one.
   const missing = (isApp && (asked === "reminder" || asked === "ai")) || (!cheats && asked === "dev");
   const page = missing ? undefined : asked;
-  const shown = page ?? "account"; // Only a wide screen shows it when nothing was chosen.
 
-  // On a phone the list goes away when a page opens, and the focus would go with it.
+  // The list goes away when a page opens, and the focus would go with it.
   const screen = useRef<HTMLElement>(null);
   const before = useRef(page);
   useEffect(() => {
     const last = before.current;
     before.current = page;
     if (last === page) return;
-    const row = screen.current?.querySelector<HTMLElement>(`.settings-row[data-page="${last}"]`);
-    if (page) {
-      window.scrollTo(0, 0);
-      if (!row?.checkVisibility()) screen.current?.querySelector<HTMLElement>(".settings-page h1")?.focus();
-    } else row?.focus();
+    if (page) window.scrollTo(0, 0);
+    screen.current?.querySelector<HTMLElement>(page ? "h1" : `[data-page="${last}"]`)?.focus();
   }, [page]);
 
   const cheatOn = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
@@ -70,14 +66,13 @@ export function SettingsScreen({ page: asked }: { page?: SettingsPage }) {
   const reminder = useReminder((state) => state.time);
   const aiOn = useAiHelp();
   const stopped = link !== null && (!link.signedIn || problem !== null);
-  const ListTitle = page ? "p" : "h1", PageTitle = page ? "h1" : "h2";
-  const row = (id: SettingsPage) => ({ page: id, label: t.pages[id], current: shown === id });
+  const row = (id: SettingsPage) => ({ page: id, label: t.pages[id] });
 
   return (
-    <section className="paper-screen settings-screen" aria-label={t.title} data-page={page} ref={screen}>
-      <nav className="settings-list" aria-label={t.title}>
-        <ListTitle className="settings-title">{t.title}</ListTitle>
-        <a className="ui-card settings-profile" href="#account" data-page="account" aria-current={shown === "account" ? "page" : undefined}>
+    <section className="paper-screen settings-screen" aria-label={t.title} ref={screen}>
+      {!page ? <nav className="settings-list" aria-label={t.title}>
+        <h1 className="settings-title">{t.title}</h1>
+        <a className="ui-card settings-profile" href="#account" data-page="account">
           <span className="settings-avatar" aria-hidden="true">{[...(name || "L")][0].toUpperCase()}</span>
           <span>
             <strong>{name || t.noName}</strong>
@@ -110,18 +105,16 @@ export function SettingsScreen({ page: asked }: { page?: SettingsPage }) {
             <SettingsRow {...row("dev")} icon="dev" />
           </SettingsGroup>
         )}
-      </nav>
-
-      <div className="settings-page">
+      </nav> : <div className="settings-page">
         <SettingsBack />
-        <PageTitle className="settings-title" tabIndex={-1}>{t.pages[shown]}</PageTitle>
-        {shown === "account" && <><NamePanel />{!isApp && <AccountPanel />}</>}
-        {shown === "language" && <LanguageList title={t.pages.language} />}
-        {shown === "reminder" && <ReminderPanel />}
-        {shown === "ai" && <AiPanel />}
-        {shown === "privacy" && <PrivacyPanel />}
-        {shown === "backup" && <BackupPanel readableNotes={!vault?.setup} />}
-        {shown === "dev" && cheats && (
+        <h1 className="settings-title" tabIndex={-1}>{t.pages[page]}</h1>
+        {page === "account" && <><NamePanel />{!isApp && <AccountPanel />}</>}
+        {page === "language" && <LanguageList title={t.pages.language} />}
+        {page === "reminder" && <ReminderPanel />}
+        {page === "ai" && <AiPanel />}
+        {page === "privacy" && <PrivacyPanel />}
+        {page === "backup" && <BackupPanel readableNotes={!vault?.setup} />}
+        {page === "dev" && cheats && (
           <Card className="paper-flow">
             <p className="paper-meta">Show or hide the floating DEV button for testing stats, Rank-Up, and Focus Garden growth.</p>
             <div className="paper-actions">
@@ -132,7 +125,7 @@ export function SettingsScreen({ page: asked }: { page?: SettingsPage }) {
             </div>
           </Card>
         )}
-      </div>
+      </div>}
     </section>
   );
 }

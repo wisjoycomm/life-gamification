@@ -80,7 +80,6 @@
 .settings-screen details[open] summary { margin-bottom: 8px; }
 .settings-screen details .paper-meta + .paper-meta { margin-top: 8px; }
 .settings-list, .settings-page { display: grid; align-content: start; gap: 16px; min-width: 0; }
-.settings-screen:not([data-page]) .settings-page, .settings-screen[data-page] .settings-list { display: none; }
 
 .settings-group { display: grid; gap: 6px; }
 .settings-group h2 { padding-inline: 4px; color: var(--ink-secondary); font: 600 13px/18px var(--font-body); }
@@ -128,12 +127,4 @@
 .settings-file { position: relative; flex: none; }
 
 @media (min-width: 760px) { .settings-screen { max-width: 560px; } }
-@media (min-width: 960px) {
-  .shell-main:has(.settings-screen) { max-width: 960px; }
-  .settings-screen { grid-template-columns: 340px minmax(0, 1fr); gap: 40px; max-width: 920px; padding-top: 28px; }
-  .settings-screen:not([data-page]) .settings-page, .settings-screen[data-page] .settings-list { display: grid; }
-  .settings-screen .settings-back { display: none; }
-  .settings-list [aria-current="page"] { background: var(--bg-well); }
-  .settings-row[aria-current="page"] .settings-tile { background: var(--bg-card); }
-}
 @media (prefers-reduced-motion: reduce) { .settings-screen * { transition: none; } }

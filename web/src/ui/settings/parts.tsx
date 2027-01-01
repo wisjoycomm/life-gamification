@@ -46,9 +46,9 @@ export function SettingsGroup({ title, tone, children }: { title?: string; tone?
 }
 
 /** One line of the list: what it is, how it is set now, and the way to its page. */
-export function SettingsRow({ page, icon, label, value, current }: { page: string; icon: SettingsIconName; label: string; value?: string; current?: boolean }) {
+export function SettingsRow({ page, icon, label, value }: { page: string; icon: SettingsIconName; label: string; value?: string }) {
   return (
-    <a className="settings-row" href={`#${page}`} data-page={page} aria-current={current ? "page" : undefined}>
+    <a className="settings-row" href={`#${page}`} data-page={page}>
       <span className="settings-tile"><SettingsIcon name={icon} /></span>
       <span className="settings-label">{label}</span>
       {value && <span className="settings-value">{value}</span>}

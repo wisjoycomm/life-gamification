@@ -5,13 +5,13 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×844 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×844 clip
-        - (a painted picture: 322 flat shapes)
+        - (a painted picture: 330 flat shapes)
       - frame `focus-bubble` @(89.2,12) 211.6×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Ra nhánh · Phong đỏ thẫm` @(11,9) 189.6×20 fill #1C1917 "Ra nhánh · Phong đỏ thẫm" Playfair Display Bold 14.97/19.96px center
         - text `Còn 99p: Sum suê` @(49.1,30.1) 113.4×16.9 fill #57534E "Còn 99p: Sum suê" Inter Medium 12.05/16.87px center
       - frame `focus-dock` @(8,770) 374×66 fill #FFFFFF/0.8 stroke #E5E0D3 1px r33 clip
         - text `Bỏ cuộc` @(18,23.7) 54.9×16.8 fill #B91C1C "Bỏ cuộc" Inter Semi Bold 11.98/16.77px center
-        - text `28:53` @(125.9,8.5) 122.2×48.1 fill #1C1917 "28:53" Inter Bold 40.07/48.08px center
+        - text `28:54` @(125.9,8.5) 122.2×48.1 fill #1C1917 "28:54" Inter Bold 40.07/48.08px center
         - frame `Icon` @(335,23) 20×20
           - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
     - frame `canvas` @(0,0) 390×844 clip

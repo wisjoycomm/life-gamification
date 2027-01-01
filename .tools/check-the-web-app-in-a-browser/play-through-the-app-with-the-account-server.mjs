@@ -655,7 +655,8 @@ async function premium({ database, add, step }) {
     await see(`You have: ${edition}`);
     await go('focus');
     await page.locator('[data-opens="places"]').waitFor();
-    assert.equal(await page.locator('[data-opens="seeds"]').count(), seeds);
+    // A page that just opened knows no account yet, and then only what the server said last.
+    await until(async () => assert.equal(await page.locator('[data-opens="seeds"]').count(), seeds));
     await page.locator('[data-opens="places"]').click();
     assert.equal(await page.locator('.focus-places .focus-targets button', { hasText: 'Terraces' }).count(), seeds);
   };
