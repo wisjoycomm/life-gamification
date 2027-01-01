@@ -1,6 +1,7 @@
 /** The two kinds of places that only Premium has: rice terraces and a bay of limestone towers. Each returns the color of the ground in front. */
 import { frontMeadow, randomOf, stoneColors, sunSide } from "./garden-biomes";
-import { boulder, glitter, hazeUnder, inBloom, range, treeline, water, woodColors } from "./garden-land";
+import { boulder, glitter, hazeUnder, inBloom, leafClump, range, treeline, water, woodColors } from "./garden-land";
+import { softGlow } from "./garden-shapes";
 import { lerpColor, sampleSky } from "./garden-palette";
 import type { CelestialState } from "./garden-pcg";
 import { choicesOf, type Line } from "./garden-place";
@@ -17,7 +18,7 @@ function stiltHouse(g: Graphics, x: number, y: number, s: number, { wood, roof, 
   g.moveTo(x - 9.4 * s, y - 7.6 * s).quadraticCurveTo(x - 6 * s, y - 10 * s, x - 4.4 * s, y - 15 * s).lineTo(x + 4.4 * s, y - 15 * s).quadraticCurveTo(x + 6 * s, y - 10 * s, x + 9.4 * s, y - 7.6 * s).closePath().fill(roof)
     .moveTo(x - 8.6 * s, y - 8 * s).quadraticCurveTo(x - 5.4 * s, y - 10.4 * s, x - 4 * s, y - 14.8 * s).lineTo(x + 0.6 * s, y - 14.8 * s).lineTo(x - 1 * s, y - 8 * s).closePath().fill({ color: lit, alpha: 0.28 });
   g.rect(x + 1.4 * s, y - 7.6 * s, 1.8 * s, 2 * s).fill({ color: 0xfde08a, alpha: 0.35 + night * 0.6 });
-  for (const r of [3, 5, 8]) g.circle(x + 2.3 * s, y - 6.6 * s, r * s).fill({ color: 0xfde68a, alpha: night * 0.08 });
+  if (night > 0) softGlow(g, x + 2.3 * s, y - 6.6 * s, 9 * s, 0xfde68a, night * 0.24);
 }
 
 /** The rice of the steps, by land: ripe, under water, young. */
@@ -123,9 +124,9 @@ function karst(g: Graphics, rng: () => number, x: number, base: number, wide: nu
   // The sea has eaten into the foot.
   g.poly([...left[0], x - wide * 0.47, base - high * 0.045, x + wide * 0.47, base - high * 0.045, ...right[0]]).fill({ color: c.dark, alpha: 0.6 });
   const bush = (bx: number, by: number, r: number) => {
-    for (const [dx, dy, s] of [[0, 0, 1], [-0.7, 0.25, 0.7], [0.72, 0.22, 0.72]] as const) g.circle(bx + dx * r, by + dy * r, r * s);
+    for (const [dx, dy, s] of [[0, 0, 1], [-0.7, 0.25, 0.7], [0.72, 0.22, 0.72]] as const) leafClump(g, bx + dx * r, by + dy * r, r * s, bx + dx);
     g.fill(c.green);
-    for (const [dx, dy, s] of [[0.1, -0.3, 0.62], [0.55, 0, 0.42], [-0.45, 0, 0.4]] as const) g.circle(bx + (dx + sun * 0.16) * r, by + dy * r, r * s);
+    for (const [dx, dy, s] of [[0.1, -0.3, 0.62], [0.55, 0, 0.42], [-0.45, 0, 0.4]] as const) leafClump(g, bx + (dx + sun * 0.16) * r, by + dy * r, r * s, by + dx, 0.75);
     g.fill({ color: c.greenLit, alpha: 0.5 });
   };
   const size = 1 + wide * 0.045;
@@ -153,7 +154,7 @@ function junk(g: Graphics, x: number, y: number, s: number, way: number, colors:
   g.moveTo(px(-11), y - 1.4 * s).quadraticCurveTo(px(-8), y + 2.6 * s, px(0), y + 2.5 * s).quadraticCurveTo(px(9), y + 2.5 * s, px(12), y - 2.2 * s).quadraticCurveTo(px(1), y + 0.8 * s, px(-11), y - 1.4 * s).closePath().fill(colors.hull)
     .moveTo(px(-11), y - 1.4 * s).quadraticCurveTo(px(1), y + 0.8 * s, px(12), y - 2.2 * s).stroke({ color: colors.sailLit, width: 0.4 * s, alpha: 0.8 });
   g.circle(px(-9), y - 2.4 * s, 0.7 * s).fill({ color: 0xfde08a, alpha: 0.3 + night * 0.7 });
-  for (const r of [2, 3.6, 5.6]) g.circle(px(-9), y - 2.4 * s, r * s).fill({ color: 0xfde68a, alpha: night * 0.1 });
+  if (night > 0) softGlow(g, px(-9), y - 2.4 * s, 6.4 * s, 0xfde68a, night * 0.3);
 }
 
 export function drawBay(garden: Garden, celestial: CelestialState, light: SkyLight): number {
@@ -195,7 +196,7 @@ export function drawBay(garden: Garden, celestial: CelestialState, light: SkyLig
   for (const dx of [0, 17, 33]) {
     const x = m(at(104, 92, 122) + dx), y = top + 22 + (dx % 4) * 0.5, roof = tint([0x3f7f8c, 0xb4573f, 0x6f8f4a][(dx + land) % 3], 0.82);
     midHillsG.ellipse(x, y + 1.5, 8, 0.9).fill({ color: lerpColor(deep, hull, 0.5), alpha: 0.5 }).rect(x - 6.5, y, 13, 1.1).fill(hull).rect(x - 4, y - 4, 8, 4).fill(tint(0xd8c39a, 0.82)).poly([x - 5.6, y - 3.8, x - 3.6, y - 6.8, x + 3.6, y - 6.8, x + 5.6, y - 3.8]).fill(roof).rect(x - 1, y - 3, 1.8, 1.8).fill({ color: 0xfde08a, alpha: 0.35 + night * 0.65 });
-    for (const r of [2.4, 4.4, 7]) midHillsG.circle(x, y - 2, r).fill({ color: 0xfde68a, alpha: night * 0.08 });
+    if (night > 0) softGlow(midHillsG, x, y - 2, 8, 0xfde68a, night * 0.24);
     midHillsG.ellipse(x, y + 5, 1.1, 3).fill({ color: 0xfde68a, alpha: night * 0.18 });
   }
 

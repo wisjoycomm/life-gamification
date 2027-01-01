@@ -3,9 +3,19 @@ import type { Line } from "./garden-place";
 import { mulberry32 } from "./garden-pcg";
 import { lerpColor } from "./garden-palette";
 import { W, type Garden } from "./garden-scene";
+import { softGlow } from "./garden-shapes";
 import type { SkyLight } from "./garden-sky";
 import type { Graphics } from "pixi.js";
 
+/** A clump of leaves: round, with a ragged edge, so that it is no ball. `flat` makes it lower than wide. */
+export function leafClump(g: Graphics, x: number, y: number, r: number, seed: number, flat = 1) {
+  const points: number[] = [], count = 22;
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2, out = r * ((i % 2 ? 0.9 : 1.05) + Math.sin(seed * 3.1 + i * 2.3) * 0.07);
+    points.push(x + Math.cos(a) * out, y + Math.sin(a) * out * flat);
+  }
+  return g.poly(points);
+}
 
 /** Pines and round trees from `from` to `to`, standing on the line `yAt`. `lit` is the color of the side to the sun, and `sun` that side, -1 or 1. */
 export function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, lit, firs, sun, alpha }: {
@@ -29,10 +39,14 @@ export function treeline(g: Graphics, rng: () => number, { from, to, step, size,
     }
     g.rect(x - h * 0.03, y - h * 0.2, h * 0.06, h * 0.2).fill({ color, alpha });
     const balls = [[0, 0.5, 0.3], [-0.24, 0.32, 0.23], [0.25, 0.34, 0.24], [-0.12, 0.64, 0.2], [0.14 + roll * 0.06, 0.62, 0.19]] as const;
-    for (const [bx, by, r] of balls) g.circle(x + bx * h, y - by * h, r * h);
+    for (const [i, [bx, by, r]] of balls.entries()) leafClump(g, x + bx * h, y - by * h, r * h, roll * 9 + i);
     g.fill({ color, alpha });
     if (lit !== undefined) {
-      for (const [bx, by, r] of balls) g.circle(x + (bx + sun * r * 0.3) * h, y - (by + r * 0.34) * h, r * h * 0.56).fill({ color: lit, alpha: alpha * 0.34 });
+      // The sun lies on the upper side of each clump: a wide soft patch and a small bright one, all of them one shape.
+      for (const [size, up, strength] of [[0.72, 0.24, 0.24], [0.42, 0.5, 0.3]] as const) {
+        for (const [i, [bx, by, r]] of balls.entries()) leafClump(g, x + (bx + sun * r * up * 0.9) * h, y - (by + r * up) * h, r * h * size, roll * 7 + i * 1.7, 0.72);
+        g.fill({ color: lit, alpha: alpha * strength });
+      }
     }
   }
 }
@@ -209,5 +223,5 @@ export function homestead(g: Graphics, kind: number, x: number, y: number, { wal
   }
   const wy = kind === 1 ? y - 7 : kind === 2 ? y - 11 : y - 2.3;
   g.circle(x - 1.2, wy, 1.25).fill({ color: 0xfef08a, alpha: 0.65 + glow * 0.32 });
-  for (const r of [2.6, 4.2, 6]) g.circle(x - 1.2, wy, r).fill({ color: 0xfde68a, alpha: 0.05 + glow * 0.09 });
+  softGlow(g, x - 1.2, wy, 7, 0xfde68a, 0.1 + glow * 0.24);
 }

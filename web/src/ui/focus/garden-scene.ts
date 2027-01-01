@@ -196,6 +196,8 @@ export function startingValues(state: GardenState) {
     currentCirrus: 0.4,
     currentSkyStops: [0x0f172a, 0x1e293b, 0x334155, 0x475569] as readonly [number, number, number, number],
     currentBarkShadow: 0x452b20,
+    /** The blades around the tree, from the root to the tip. */
+    currentGrass: [0x3b6639, 0x56823f, 0x88aa4c] as readonly [number, number, number],
     currentBarkHi: 0x7c533e,
     currentNightFactor: 0,
     currentNightShade: 0,
@@ -325,7 +327,8 @@ export function buildLayers(
   // Birds and their nest are small, so they stand in front of the grass.
   const guestLayer = new Container();
   guestLayer.position.copyFrom(heroTree.position);
-  guestLayer.addChild(nestBackG, ...guestGs, nestG);
+  const guestGroundG = new Graphics(), guestGrassG = new Graphics();
+  guestLayer.addChild(guestGroundG, nestBackG, ...guestGs, nestG, guestGrassG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -424,7 +427,7 @@ export function buildLayers(
     scene, veil, stamps, art, still, atlas, skyMesh, treeLighting, skyLayer, skyBg, moonG, meteorG, starsG, beams, cloudShadows, cloudsLayer, birdsLayer, hillsLayer,
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
-    rootForegroundG, sparklesG, wonderActorsG, bloomG, nestBackG, nestG, guestGs, fogG, lanternLayer, lanterns,
+    rootForegroundG, sparklesG, wonderActorsG, bloomG, nestBackG, nestG, guestGs, guestGroundG, guestGrassG, fogG, lanternLayer, lanterns,
     foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG, starG,
     boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
     birds, motes, leaves,

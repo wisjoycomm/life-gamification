@@ -1,5 +1,8 @@
 import type { Graphics } from "pixi.js";
+import { drawBirdAt, drawOwlInHole, type BirdPose } from "./bird-art";
+import { lerpColor } from "./garden-palette";
 import type { TreeWonder } from "./garden-pcg";
+import { drawPaperLantern, softGlow } from "./garden-shapes";
 import { evalBirdNestCycle, evalFairyHouseCycle, evalFairyLanternCycle, evalGlowMushroomsCycle, evalOwlHollowCycle, evalWindChimeCycle } from "./wonder-loops";
 
 function rotateAround(px: number, py: number, ox: number, oy: number, angle: number): [number, number] {
@@ -14,55 +17,22 @@ function rotateAround(px: number, py: number, ox: number, oy: number, angle: num
 /** Where a point of the tree is while the wind bends it. */
 export const wonderWorldPoint = (x: number, y: number, trunkRot: number) => rotateAround(x, y, 0, 0, trunkRot);
 
-function drawTinyBird(
-  g: Graphics,
-  x: number,
-  y: number,
-  s: number,
-  bodyCol: number,
-  breastCol: number,
-  facing: -1 | 1,
-  wingAngle: number,
-  chirpOpen: number,
-  hasFood: boolean,
-  alpha: number,
-) {
-  if (alpha <= 0.02) return;
-  // Plump body & soft breast
-  g.ellipse(x, y, 2.35 * s, 1.7 * s).fill({ color: bodyCol, alpha });
-  g.ellipse(x + facing * 0.45 * s, y + 0.35 * s, 1.35 * s, 1.0 * s).fill({ color: breastCol, alpha: alpha * 0.9 });
-  // Head & eye
-  const hx = x + facing * 1.45 * s;
-  const hy = y - 1.25 * s;
-  g.circle(hx, hy, 1.32 * s).fill({ color: bodyCol, alpha });
-  g.circle(hx + facing * 0.42 * s, hy - 0.18 * s, 0.38 * s).fill({ color: 0x1c1917, alpha });
-  // Beak (opens slightly when chirping; holds warm berry when foraging back)
-  const beakLen = 1.15 * s;
-  const gap = chirpOpen * 0.55 * s;
-  g.poly([
-    hx + facing * 0.9 * s, hy - 0.15 * s - gap * 0.4,
-    hx + facing * (0.9 * s + beakLen), hy - gap * 0.7,
-    hx + facing * 0.9 * s, hy + 0.28 * s,
-  ]).fill({ color: 0xf59e0b, alpha });
-  if (gap > 0.12 * s) {
-    g.poly([
-      hx + facing * 0.9 * s, hy + 0.12 * s,
-      hx + facing * (0.9 * s + beakLen * 0.9), hy + gap * 0.7,
-      hx + facing * 0.9 * s, hy + 0.42 * s,
-    ]).fill({ color: 0xd97706, alpha });
-  }
-  if (hasFood) {
-    g.circle(hx + facing * (1.25 * s + beakLen * 0.6), hy + 0.2 * s, 0.72 * s).fill({ color: 0xfbbf24, alpha });
-  }
-  // Flapping wing + tail
-  const liftY = -Math.sin(wingAngle) * 2.4 * s;
-  g.moveTo(x - facing * 1.5 * s, y - 0.2 * s)
-    .lineTo(x - facing * 3.1 * s, y - 1.0 * s)
-    .stroke({ color: bodyCol, width: Math.max(0.9, 1.15 * s), cap: "round", alpha });
-  g.moveTo(x - facing * 0.2 * s, y - 0.3 * s)
-    .quadraticCurveTo(x - facing * 1.2 * s, y - 1.9 * s + liftY, x - facing * 2.6 * s, y - 0.8 * s + liftY)
-    .stroke({ color: bodyCol, width: Math.max(1.0, 1.5 * s), cap: "round", alpha: alpha * 0.95 });
+/** Its foot at `x`, `y`: a bent stem, gills in the shade, and a cap that the light comes through. */
+function drawMushroom(g: Graphics, x: number, y: number, r: number, lean: number, cap: number, stem: number, lit: number) {
+  const hx = x + lean * r * 2, hy = y - r * 0.8;
+  g.moveTo(x - r * 0.3, y + r * 0.06).quadraticCurveTo(x - r * 0.12, y - r * 0.5, hx - r * 0.18, hy).lineTo(hx + r * 0.18, hy).quadraticCurveTo(x + r * 0.2, y - r * 0.5, x + r * 0.28, y + r * 0.06).quadraticCurveTo(x, y + r * 0.2, x - r * 0.3, y + r * 0.06).fill(stem);
+  g.moveTo(hx + r * 0.02, hy).quadraticCurveTo(x + r * 0.1, y - r * 0.4, x + r * 0.08, y + r * 0.1).lineTo(x + r * 0.28, y + r * 0.06).quadraticCurveTo(x + r * 0.2, y - r * 0.5, hx + r * 0.18, hy).fill({ color: 0x6b4a30, alpha: 0.26 });
+  g.ellipse(hx, hy, r * 0.96, r * 0.2).fill(lerpColor(stem, 0x6b4a30, 0.45));
+  for (let i = -3; i <= 3; i++) g.moveTo(hx + i * r * 0.07, hy - r * 0.04).lineTo(hx + i * r * 0.26, hy + r * 0.13).stroke({ color: stem, width: r * 0.05, alpha: 0.55 });
+  const dome = (k: number, color: number, alpha: number, dx = 0) => g.moveTo(hx - r * k + dx, hy + r * 0.03).bezierCurveTo(hx - r * 0.96 * k + dx, hy - r * 0.95 * k, hx + r * 0.96 * k + dx, hy - r * 0.95 * k, hx + r * k + dx, hy + r * 0.03).quadraticCurveTo(hx + dx, hy - r * 0.24 * k, hx - r * k + dx, hy + r * 0.03).fill({ color, alpha });
+  dome(1.04, lerpColor(cap, 0x4a2c1c, 0.34), 1);
+  dome(0.92, cap, 0.9, -r * 0.05);
+  dome(0.62, lerpColor(cap, 0xfff6dc, 0.5), 0.34 + lit * 0.4, -r * 0.14);
+  for (const [dx, dy, k] of [[-0.42, -0.36, 0.11], [0.02, -0.54, 0.13], [0.44, -0.3, 0.1], [-0.12, -0.26, 0.07], [0.68, -0.12, 0.06]]) g.ellipse(hx + dx * r, hy + dy * r, r * k * 1.15, r * k * 0.8).fill({ color: 0xfff6e2, alpha: 0.82 });
 }
+
+/** Who nests in the tree. */
+const PARENTS = ["robin", "sparrow", "bulbul"] as const;
 
 export function drawAnimatedTreeWonder(
   anchorG: Graphics,
@@ -82,6 +52,7 @@ export function drawAnimatedTreeWonder(
   const x = wonder.x;
   const y = wonder.y;
   const [wx, wy] = wonderWorldPoint(x, y, trunkRot);
+  const shade = (color: number) => lerpColor(color, 0x1c2538, nightFactor * 0.3);
 
   if (wonder.kind === "glow_mushrooms") {
     const loop = evalGlowMushroomsCycle(timeSec, seedOffset);
@@ -95,23 +66,13 @@ export function drawAnimatedTreeWonder(
       const my = y + dy;
       const r = 3.8 * s * ms;
       const glowA = (0.12 + nightFactor * 0.18) * loop.glowPulse;
-      anchorG.circle(mx, my - r * 0.8, r * (1.6 + loop.glowPulse * 0.35)).fill({ color: wonder.color, alpha: glowA });
-      anchorG.rect(mx - r * 0.24, my - r * 0.9, r * 0.48, r * 0.95).fill({ color: 0xfef3c7, alpha: 0.95 });
-      anchorG
-        .moveTo(mx - r, my - r * 0.65)
-        .quadraticCurveTo(mx, my - r * 1.9, mx + r, my - r * 0.65)
-        .closePath()
-        .fill({ color: wonder.color, alpha: 0.95 });
-      anchorG.circle(mx - r * 0.35, my - r * 1.05, Math.max(0.55, r * 0.18)).fill({ color: 0xffffff, alpha: 0.9 });
-      anchorG.circle(mx + r * 0.32, my - r * 0.92, Math.max(0.5, r * 0.15)).fill({ color: 0xffffff, alpha: 0.88 });
+      softGlow(anchorG, mx, my - r * 0.9, r * (2.5 + loop.glowPulse * 0.5), wonder.color, glowA * 2.2);
+      drawMushroom(anchorG, mx, my, r, dx < 0 ? -0.16 : dx > 0 ? 0.14 : 0.03, shade(wonder.color), shade(0xf2e4c4), nightFactor * loop.glowPulse);
     }
     for (const sp of loop.spores) {
       if (sp.alpha <= 0.03) continue;
-      actorG
-        .circle(wx + sp.dx * s, wy + sp.dy * s, sp.r * 1.9 * s)
-        .fill({ color: wonder.color, alpha: sp.alpha * 0.32 })
-        .circle(wx + sp.dx * s, wy + sp.dy * s, sp.r * s)
-        .fill({ color: wonder.accent, alpha: sp.alpha });
+      softGlow(actorG, wx + sp.dx * s, wy + sp.dy * s, sp.r * 2.4 * s, wonder.accent, sp.alpha * 0.8);
+      actorG.circle(wx + sp.dx * s, wy + sp.dy * s, sp.r * 0.3 * s).fill({ color: 0xfffdf0, alpha: sp.alpha });
     }
     return;
   }
@@ -156,14 +117,19 @@ export function drawAnimatedTreeWonder(
         .moveTo(x - dw * 0.14 * hingeScale, y - dh * 0.02)
         .lineTo(x - dw * 0.14 * hingeScale, y + dh * 0.40)
         .stroke({ color: 0x78350f, width: Math.max(0.45, 0.55 * s), alpha: 0.42 });
-      anchorG.circle(x - dw * 0.46 + dw * 0.70 * hingeScale, y + dh * 0.13, 0.68 * s).fill({ color: 0xfacc15, alpha: 1 });
+      anchorG.circle(x - dw * 0.46 + dw * 0.70 * hingeScale, y + dh * 0.13, 0.36 * s).fill({ color: 0xe0b04a, alpha: 1 });
     }
 
     // Mossy roof trim & tiny stone doorstep
     anchorG
       .moveTo(x - dw * 0.68, y - dh * 0.23)
       .quadraticCurveTo(x, y - dh * 1.04, x + dw * 0.68, y - dh * 0.23)
-      .stroke({ color: 0x4d7c0f, width: Math.max(1.2, 1.7 * s), cap: "round", alpha: 0.95 });
+      .stroke({ color: shade(0x4f6b2c), width: Math.max(1.2, 1.7 * s), cap: "round", alpha: 0.95 });
+    // The moss grows in cushions.
+    for (let i = 0; i < 9; i++) {
+      const k = i / 8, mx = x + (k * 2 - 1) * dw * 0.68, my = y - dh * (0.23 + 0.81 * 2 * k * (1 - k));
+      anchorG.ellipse(mx, my - 0.3 * s, (0.95 + (i % 3) * 0.2) * s, (0.75 + (i % 2) * 0.2) * s).fill({ color: shade([0x6b8a3a, 0x557534, 0x87a24a][i % 3]), alpha: 0.9 });
+    }
     anchorG.ellipse(x, y + dh * 0.48, dw * 0.54, 1.0 * s).fill({ color: 0x9c9588, alpha: 0.94 });
 
     // Warm flickering round fairy window & compact in-trunk bloom
@@ -173,83 +139,47 @@ export function drawAnimatedTreeWonder(
       .fill({ color: 0xfef08a, alpha: 0.86 + 0.14 * loop.hearthGlow })
       .circle(x, winY, 1.35 * s)
       .stroke({ color: 0x78350f, width: 0.6 * s, alpha: 0.9 });
-    anchorG.circle(x, winY, 4.5 * s).fill({ color: wonder.color, alpha: (0.04 + nightFactor * 0.08) * loop.hearthGlow });
-    anchorG.circle(x, winY, 2.6 * s).fill({ color: wonder.color, alpha: (0.10 + nightFactor * 0.14) * loop.hearthGlow });
+    softGlow(anchorG, x, winY, 7 * s, wonder.color, (0.2 + nightFactor * 0.42) * loop.hearthGlow);
 
     // Gentle curling chimney smoke puffs & emerging dancing fairy in world-aligned actorG
     for (const puff of loop.smokePuffs) {
       if (puff.alpha <= 0.02) continue;
-      actorG.circle(wx + puff.dx * s, wy + puff.dy * s, puff.r * s).fill({ color: 0xfef3c7, alpha: puff.alpha });
+      softGlow(actorG, wx + puff.dx * s, wy + puff.dy * s, puff.r * 1.9 * s, 0xf4eee0, puff.alpha * 1.1);
     }
     if (loop.fairy.visible) {
       for (const tr of loop.fairy.trail) {
-        actorG.circle(wx + tr.dx * s, wy + tr.dy * s, 0.9 * s).fill({ color: 0xfef08a, alpha: tr.alpha });
+        softGlow(actorG, wx + tr.dx * s, wy + tr.dy * s, 1.5 * s, 0xfff0a8, tr.alpha);
       }
       const fx = wx + loop.fairy.dx * s;
       const fy = wy + loop.fairy.dy * s;
       const flap = Math.abs(Math.sin(loop.fairy.wingPhase));
-      actorG.circle(fx, fy, 4.4 * s).fill({ color: 0xfef08a, alpha: 0.24 * loop.fairy.glow });
-      actorG
-        .ellipse(fx - 1.5 * s, fy - 0.6 * s, (1.2 + flap * 0.9) * s, 0.95 * s)
-        .fill({ color: 0xe0f2fe, alpha: 0.78 })
-        .ellipse(fx + 1.5 * s, fy - 0.6 * s, (1.2 + flap * 0.9) * s, 0.95 * s)
-        .fill({ color: 0xe0f2fe, alpha: 0.78 });
-      actorG.circle(fx, fy, 1.35 * s).fill({ color: 0xffffff, alpha: 0.98 });
+      softGlow(actorG, fx, fy, 6 * s, 0xfff0a8, 0.7 * loop.fairy.glow);
+      // Four clear wings and a small light between them.
+      for (const side of [-1, 1]) for (const [far, up, alpha] of [[2.7 + flap * 0.9, -1.9, 0.72], [1.9 + flap * 0.6, 1.3, 0.55]]) {
+        const tipX = fx + side * far * s, tipY = fy + up * s;
+        actorG.moveTo(fx, fy).quadraticCurveTo(fx + side * 0.7 * s, fy + up * 1.35 * s, tipX, tipY).quadraticCurveTo(fx + side * far * 0.8 * s, fy + up * 0.25 * s, fx, fy).fill({ color: 0xe6f4f8, alpha });
+      }
+      actorG.ellipse(fx, fy + 0.3 * s, 0.42 * s, 1.1 * s).circle(fx, fy - 0.9 * s, 0.5 * s).fill({ color: 0xfffdf0, alpha: 0.96 });
     }
     return;
   }
 
   if (wonder.kind === "owl_hollow") {
     const loop = evalOwlHollowCycle(timeSec, seedOffset);
-    const r = 3.7 * s;
-    anchorG.ellipse(x, y, r * 1.15, r * 1.35).fill({ color: barkShadow, alpha: 0.45 });
-    anchorG
-      .ellipse(x, y, r * 1.02, r * 1.22)
-      .fill({ color: 0x1c1917, alpha: 0.94 })
-      .stroke({ color: barkHi, width: 0.85 * s, alpha: 0.78 });
-
+    const rx = 4.1 * s, ry = 4.9 * s;
+    // The bark has grown around the hole in folds: dark above, where it is deep, and light on the lower lip.
+    for (let i = 0; i < 4; i++) anchorG.ellipse(x, y, rx * (1.34 - i * 0.09), ry * (1.3 - i * 0.08)).fill({ color: i % 2 ? barkHi : barkShadow, alpha: 0.2 + i * 0.05 });
+    anchorG.ellipse(x, y, rx, ry).fill({ color: 0x1a120c, alpha: 0.96 });
+    anchorG.ellipse(x, y + ry * 0.3, rx * 0.72, ry * 0.5).fill({ color: barkShadow, alpha: 0.3 });
+    const act = loop.stage === "hoot" ? "sing" as const : "look" as const;
     if (loop.inHollow) {
-      const tiltDx = Math.sin(loop.headTilt) * 0.7 * s;
-      anchorG.circle(x, y + r * 0.24, r * 0.72).fill({ color: 0xa8a29e, alpha: 0.96 });
-      anchorG
-        .poly([x - r * 0.58 + tiltDx, y - r * 0.18, x - r * 0.74 + tiltDx, y - r * 0.62, x - r * 0.22 + tiltDx, y - r * 0.34])
-        .fill({ color: 0x78716c, alpha: 0.95 });
-      anchorG
-        .poly([x + r * 0.58 + tiltDx, y - r * 0.18, x + r * 0.74 + tiltDx, y - r * 0.62, x + r * 0.22 + tiltDx, y - r * 0.34])
-        .fill({ color: 0x78716c, alpha: 0.95 });
-      const eyeRy = Math.max(0.22, loop.eyeOpen * 1.15) * s;
-      anchorG.ellipse(x - r * 0.26 + tiltDx, y - r * 0.04, 1.15 * s, eyeRy).fill({ color: 0xfef08a, alpha: 1 });
-      anchorG.ellipse(x + r * 0.26 + tiltDx, y - r * 0.04, 1.15 * s, eyeRy).fill({ color: 0xfef08a, alpha: 1 });
-      if (loop.eyeOpen > 0.38) {
-        anchorG.circle(x - r * 0.26 + tiltDx, y - r * 0.04, 0.52 * s).fill({ color: 0x1c1917, alpha: 1 });
-        anchorG.circle(x + r * 0.26 + tiltDx, y - r * 0.04, 0.52 * s).fill({ color: 0x1c1917, alpha: 1 });
-      }
-      anchorG
-        .poly([x - 0.65 * s + tiltDx, y + 0.55 * s, x + 0.65 * s + tiltDx, y + 0.55 * s, x + tiltDx, y + 1.55 * s])
-        .fill({ color: 0xf59e0b, alpha: 1 });
-
-      if (loop.hootRing > 0.02) {
-        actorG
-          .circle(wx, wy, (4.5 + loop.hootRing * 10) * s)
-          .stroke({ color: 0xfef08a, width: 0.9 * s, alpha: (1 - loop.hootRing) * 0.52 });
-      }
+      drawOwlInHole(anchorG, x, y, rx, ry, { beat: null, act, t: loop.eyeOpen < 0.45 ? 0 : 1, seed: 0 }, Math.sin(timeSec * 0.55 + seedOffset) * 0.8, shade);
     } else if (loop.flyingOwl.visible && loop.flyingOwl.alpha > 0.02) {
-      const ox = wx + loop.flyingOwl.dx * s;
-      const oy = wy + loop.flyingOwl.dy * s;
-      const wingLift = -Math.sin(loop.flyingOwl.wingAngle) * 4.2 * s;
-      const oa = loop.flyingOwl.alpha;
-      anchorG.circle(x, y - 0.1 * s, 0.6 * s).fill({ color: 0xfef08a, alpha: 0.14 });
-      actorG
-        .moveTo(ox, oy)
-        .quadraticCurveTo(ox - 3.6 * s, oy - 2.6 * s + wingLift, ox - 7.2 * s, oy + wingLift * 0.7)
-        .stroke({ color: 0x78716c, width: Math.max(1.4, 2.1 * s), cap: "round", alpha: oa })
-        .moveTo(ox, oy)
-        .quadraticCurveTo(ox + 3.6 * s, oy - 2.6 * s + wingLift, ox + 7.2 * s, oy + wingLift * 0.7)
-        .stroke({ color: 0x78716c, width: Math.max(1.4, 2.1 * s), cap: "round", alpha: oa });
-      actorG.ellipse(ox, oy, 2.8 * s, 2.1 * s).fill({ color: 0xa8a29e, alpha: oa });
-      actorG.circle(ox + loop.flyingOwl.facing * 2.1 * s, oy - 1.2 * s, 1.8 * s).fill({ color: 0xa8a29e, alpha: oa });
-      actorG.circle(ox + loop.flyingOwl.facing * 2.7 * s, oy - 1.4 * s, 0.62 * s).fill({ color: 0xfef08a, alpha: oa });
+      const { dx, dy, facing, alpha } = loop.flyingOwl;
+      drawBirdAt(actorG, "owl", { beat: timeSec * 1.7, glide: 0, act: null, t: timeSec, seed: seedOffset }, { x: wx + dx * s, y: wy + (dy + 3) * s, scale: 0.46 * s, facing, alpha, shade });
     }
+    anchorG.moveTo(x - rx * 0.98, y - ry * 0.3).bezierCurveTo(x - rx * 0.9, y - ry * 1.16, x + rx * 0.9, y - ry * 1.16, x + rx * 0.98, y - ry * 0.3).stroke({ color: barkShadow, width: 0.9 * s, cap: "round", alpha: 0.9 });
+    anchorG.moveTo(x - rx * 0.94, y + ry * 0.42).bezierCurveTo(x - rx * 0.6, y + ry * 1.16, x + rx * 0.6, y + ry * 1.16, x + rx * 0.94, y + ry * 0.42).stroke({ color: barkHi, width: 0.9 * s, cap: "round", alpha: 0.85 });
     return;
   }
 
@@ -257,6 +187,7 @@ export function drawAnimatedTreeWonder(
     const loop = evalBirdNestCycle(timeSec, seedOffset);
     const nw = 6.8 * s;
     const nh = 3.6 * s;
+    const guest = PARENTS[Math.floor(Math.abs(seedOffset)) % PARENTS.length];
 
     // 1) Animated eggs (warming gently -> rapid wiggle & shell crack -> hatch)
     for (let i = 0; i < loop.eggs.length; i++) {
@@ -264,8 +195,8 @@ export function drawAnimatedTreeWonder(
       if (!egg.visible) continue;
       const ex = x + (egg.xOff + egg.wiggle * 1.1) * s;
       const ey = y + (egg.yOff - Math.abs(egg.wiggle) * 0.5) * s;
-      const col = i === 0 ? wonder.color : 0xbae6fd;
-      anchorG.ellipse(ex, ey, 1.65 * s, 2.05 * s).fill({ color: col, alpha: 0.98 });
+      anchorG.ellipse(ex, ey, 1.5 * s, 1.95 * s).fill(shade(0xbcd6d8)).ellipse(ex - 0.4 * s, ey - 0.6 * s, 0.75 * s, 0.95 * s).fill({ color: shade(0xe6f1ee), alpha: 0.6 });
+      for (const [dx, dy] of [[0.5, -0.9], [-0.5, 0.2], [0.7, 0.3], [0, -1.3]]) anchorG.circle(ex + dx * s, ey + dy * s, 0.19 * s).fill({ color: shade(0x7c6450), alpha: 0.7 });
       if (egg.crack > 0.08) {
         anchorG
           .moveTo(ex - 0.8 * s, ey - 0.5 * s)
@@ -279,85 +210,30 @@ export function drawAnimatedTreeWonder(
     for (let i = 0; i < loop.chicks.length; i++) {
       const ch = loop.chicks[i];
       if (!ch.visible || !ch.inNest) continue;
-      const cs = s * (0.68 + ch.growth * 0.24);
-      drawTinyBird(
-        anchorG,
-        x + ch.dx * s,
-        y + (ch.dy - ch.hopY) * s,
-        cs,
-        i === 0 ? 0xfbbf24 : 0xfde68a,
-        0xfffbeb,
-        ch.facing,
-        ch.wingAngle,
-        ch.chirpOpen,
-        false,
-        ch.alpha,
-      );
+      drawBirdAt(anchorG, guest, { beat: null, act: null, t: timeSec + i * 1.3, seed: i, chick: true, gape: ch.chirpOpen * 1.6 }, { x: x + ch.dx * s, y: y + (ch.dy - ch.hopY * 0.6 + 2.4) * s, scale: s * (0.2 + ch.growth * 0.14), facing: ch.facing, alpha: ch.alpha, shade });
     }
+    const mo = loop.mother, mother = (g: Graphics, at: { x: number; y: number }, pose: Partial<BirdPose>, facing: -1 | 1) => drawBirdAt(g, guest, { beat: null, act: "look", t: timeSec, seed: seedOffset, berry: mo.hasFood, ...pose }, { ...at, scale: s * 0.44, facing, alpha: mo.alpha, shade });
+    const turned = mo.headTurn >= 0 ? mo.facing : (-mo.facing as -1 | 1);
+    // While she warms the eggs, the rim of the nest hides her feet.
+    if (mo.alpha > 0.02 && mo.mode === "nest") mother(anchorG, { x: x + mo.dx * s, y: y + (mo.dy + 2.6) * s }, {}, turned);
 
     // 3) Woven twig bowl in front of eggs/nested feet
-    anchorG
-      .moveTo(x - nw, y - 1.4 * s)
-      .quadraticCurveTo(x, y + nh * 1.45, x + nw, y - 1.4 * s)
-      .quadraticCurveTo(x, y - 0.4 * s, x - nw, y - 1.4 * s)
-      .closePath()
-      .fill({ color: 0x78492a, alpha: 0.98 });
-    anchorG
-      .moveTo(x - nw * 0.95, y - 1.1 * s)
-      .quadraticCurveTo(x, y + 0.9 * s, x + nw * 0.95, y - 1.1 * s)
-      .stroke({ color: 0xb47b48, width: 1.0 * s, cap: "round", alpha: 0.85 });
+    anchorG.moveTo(x - nw, y - 1.4 * s).bezierCurveTo(x - nw * 0.8, y + nh * 1.05, x + nw * 0.8, y + nh * 1.05, x + nw, y - 1.4 * s).quadraticCurveTo(x, y - 0.4 * s, x - nw, y - 1.4 * s).closePath().fill({ color: shade(0x5e3f27), alpha: 0.98 });
+    for (let i = 0; i < 15; i++) {
+      // Each twig follows the bowl; some stick out of it.
+      const k = (i * 7 % 15) / 15, half = nw * (1.04 - k * k * 0.46), ty = y + (-1.3 + k * 3.3) * s, lean = Math.sin(i * 2.7) * 0.7 * s, side = Math.sin(i * 4.1) * nw * 0.14;
+      anchorG.moveTo(x - half + side, ty - lean - 0.5 * s).quadraticCurveTo(x + side, ty + 1.5 * s, x + half + side, ty + lean - 0.5 * s).stroke({ color: shade([0x8a6036, 0xb58c56, 0x6f4b2c, 0xd0ac74][i % 4]), width: (0.42 + (i % 3) * 0.14) * s, cap: "round", alpha: 0.92 });
+    }
 
     // 4) Mother songbird (either warming/rim on crown, or flying across sky in actorG)
-    const mo = loop.mother;
-    if (mo.alpha > 0.02) {
-      if (mo.mode === "nest" || mo.mode === "rim") {
-        drawTinyBird(
-          anchorG,
-          x + mo.dx * s,
-          y + mo.dy * s,
-          s * 1.05,
-          wonder.accent,
-          0xfef3c7,
-          mo.headTurn >= 0 ? mo.facing : (-mo.facing as -1 | 1),
-          mo.wingPhase,
-          mo.hasFood ? 0.45 : 0.05,
-          mo.hasFood,
-          mo.alpha,
-        );
-      } else {
-        drawTinyBird(
-          actorG,
-          wx + mo.dx * s,
-          wy + mo.dy * s,
-          s * 1.05,
-          wonder.accent,
-          0xfef3c7,
-          mo.facing,
-          mo.wingPhase,
-          0.1,
-          mo.hasFood,
-          mo.alpha,
-        );
-      }
-    }
+    if (mo.alpha > 0.02 && mo.mode === "rim") mother(anchorG, { x: x + mo.dx * s, y: y + (mo.dy + 1.9) * s }, {}, turned);
+    else if (mo.alpha > 0.02 && mo.mode !== "nest") mother(actorG, { x: wx + mo.dx * s, y: wy + (mo.dy + 2.8) * s }, { beat: timeSec * 3.3, act: null }, mo.facing);
 
     // 5) Fledging chicks flying off into the sky & tiny falling feather during empty phase
     for (let i = 0; i < loop.chicks.length; i++) {
       const ch = loop.chicks[i];
       if (!ch.visible || ch.inNest) continue;
-      drawTinyBird(
-        actorG,
-        wx + ch.dx * s,
-        wy + ch.dy * s,
-        s * 0.88,
-        i === 0 ? 0xfbbf24 : 0xfde68a,
-        0xfffbeb,
-        ch.facing,
-        ch.wingAngle,
-        ch.chirpOpen,
-        false,
-        ch.alpha,
-      );
+      drawBirdAt(actorG, guest, { beat: timeSec * 3.9 + i * 0.4, act: null, t: timeSec, seed: i, chick: true }, { x: wx + ch.dx * s, y: wy + (ch.dy + 2.2) * s, scale: s * 0.34, facing: ch.facing, alpha: ch.alpha, shade });
     }
     if (loop.strayFeather.visible && loop.strayFeather.alpha > 0.02) {
       const fx = wx + loop.strayFeather.dx * s;
@@ -366,7 +242,7 @@ export function drawAnimatedTreeWonder(
       actorG
         .moveTo(fx, fy)
         .lineTo(fx2, fy2)
-        .stroke({ color: 0xfde68a, width: Math.max(1.0, 1.3 * s), cap: "round", alpha: loop.strayFeather.alpha });
+        .stroke({ color: shade(0xd8c7a6), width: Math.max(0.6, 0.8 * s), cap: "round", alpha: loop.strayFeather.alpha });
     }
     return;
   }
@@ -375,24 +251,26 @@ export function drawAnimatedTreeWonder(
     const loop = evalWindChimeCycle(timeSec, windVal, gustVal, seedOffset);
     const cord = 6.5 * s;
     const [bx, by] = rotateAround(x, y + cord, x, y, loop.bellAngle);
-    const [bLeftX, bLeftY] = rotateAround(x - 3.3 * s, y + cord + 4.4 * s, x, y, loop.bellAngle);
-    const [bRightX, bRightY] = rotateAround(x + 3.3 * s, y + cord + 4.4 * s, x, y, loop.bellAngle);
-    const [bMidX, bMidY] = rotateAround(x, y + cord + 4.4 * s, x, y, loop.bellAngle);
-    const [slipTopX, slipTopY] = rotateAround(bMidX, bMidY + 2.0 * s, bMidX, bMidY, loop.slipAngle);
-    const [slipBotX, slipBotY] = rotateAround(bMidX, bMidY + 7.2 * s, bMidX, bMidY, loop.slipAngle);
-
-    anchorG.moveTo(x, y).lineTo(bx, by).stroke({ color: 0xd6d3d1, width: 0.85 * s, alpha: 0.9 });
-    anchorG
-      .poly([bLeftX, bLeftY, bx - 2.6 * s, by + 0.3 * s, bx, by, bx + 2.6 * s, by + 0.3 * s, bRightX, bRightY])
-      .fill({ color: wonder.color, alpha: 0.88 })
-      .stroke({ color: 0xffffff, width: 0.75 * s, alpha: 0.75 });
-    anchorG.moveTo(bMidX, bMidY).lineTo(slipTopX, slipTopY).stroke({ color: 0xd6d3d1, width: 0.7 * s, alpha: 0.9 });
-    anchorG.moveTo(slipTopX, slipTopY).lineTo(slipBotX, slipBotY).stroke({ color: wonder.accent, width: Math.max(1.6, 2.2 * s), alpha: 0.92 });
+    // A bell of blown glass, as the ones that hang at a Japanese porch in summer, with a slip of paper for the wind.
+    const at = (dx: number, dy: number) => rotateAround(x + dx * s, y + cord + dy * s, x, y, loop.bellAngle);
+    const line = shade(0xb9ad98), glass = shade(wonder.color), [midX, midY] = at(0, 4.9);
+    const slip = (dx: number, dy: number) => rotateAround(midX + dx * s, midY + dy * s, midX, midY, loop.slipAngle);
+    anchorG.moveTo(x, y).lineTo(bx, by).stroke({ color: line, width: 0.45 * s, alpha: 0.9 });
+    const bell = (k: number) => anchorG.moveTo(...at(-2.5 * k, 5)).bezierCurveTo(...at(-4.1 * k, 2.6), ...at(-2.6 * k, 0.1), ...at(0, 0)).bezierCurveTo(...at(2.6 * k, 0.1), ...at(4.1 * k, 2.6), ...at(2.5 * k, 5)).quadraticCurveTo(...at(0, 5.7), ...at(-2.5 * k, 5));
+    bell(1).fill({ color: glass, alpha: 0.46 });
+    bell(0.8).fill({ color: shade(0xf3fbf8), alpha: 0.24 });
+    // A flower painted on the glass, the rim, and the light from the sky.
+    for (let i = 0; i < 5; i++) { const a = i * 1.257 - 0.5; anchorG.circle(...at(0.5 + Math.cos(a) * 0.72, 3.2 + Math.sin(a) * 0.66), 0.5 * s).fill({ color: shade(wonder.accent), alpha: 0.72 }); }
+    anchorG.moveTo(...at(-2.5, 5)).quadraticCurveTo(...at(0, 5.7), ...at(2.5, 5)).stroke({ color: shade(0xf3fbf8), width: 0.34 * s, cap: "round", alpha: 0.8 });
+    anchorG.moveTo(...at(-2.4, 3)).quadraticCurveTo(...at(-2.3, 1.3), ...at(-1.1, 0.8)).stroke({ color: 0xffffff, width: 0.5 * s, cap: "round", alpha: 0.62 });
+    anchorG.moveTo(...at(0, 1.2)).lineTo(midX, midY).lineTo(...slip(0, 2)).stroke({ color: line, width: 0.35 * s, alpha: 0.9 });
+    anchorG.poly([...slip(-1, 2), ...slip(1, 2), ...slip(1, 7.4), ...slip(-1, 7.4)]).fill(shade(0xf3e8d0));
+    anchorG.poly([...slip(-1, 5.9), ...slip(1, 5.3), ...slip(1, 7.4), ...slip(-1, 7.4)]).fill({ color: shade(wonder.accent), alpha: 0.6 });
     if (loop.ringPulse > 0.05) {
       const [ringX, ringY] = wonderWorldPoint(bx, by + 2.2 * s, trunkRot);
       actorG
         .circle(ringX, ringY, (4.2 + loop.ringPulse * 11) * s)
-        .stroke({ color: wonder.color, width: 0.85 * s, alpha: (1 - loop.ringPulse) * 0.45 });
+        .stroke({ color: 0xf3fbf8, width: 0.35 * s, alpha: (1 - loop.ringPulse) * 0.16 });
     }
     return;
   }
@@ -401,18 +279,13 @@ export function drawAnimatedTreeWonder(
   const loop = evalFairyLanternCycle(timeSec, windVal, gustVal, seedOffset);
   const drop = 7.2 * s;
   const [lx, ly] = rotateAround(x, y + drop, x, y, loop.swingAngle);
-  anchorG
-    .moveTo(x, y)
-    .lineTo(lx, ly - 2.6 * s)
-    .stroke({ color: 0x78716c, width: 0.85 * s, alpha: 0.85 });
-  anchorG.circle(lx, ly, (5.8 + loop.flameFlicker * 0.8) * s).fill({ color: wonder.color, alpha: (0.20 + nightFactor * 0.24) * loop.flameFlicker });
-  anchorG.circle(lx, ly, 3.2 * s).fill({ color: wonder.color, alpha: 0.55 });
-  anchorG.ellipse(lx, ly, 1.9 * s, 2.4 * s).fill({ color: 0xfffbeb, alpha: 0.98 });
-  anchorG.rect(lx - 2.0 * s, ly - 3.1 * s, 4.0 * s, 1.1 * s).fill({ color: 0x44403c, alpha: 0.95 });
+  anchorG.moveTo(x, y).lineTo(lx, ly - 3 * s).stroke({ color: shade(0x6b5a48), width: 0.45 * s, alpha: 0.9 });
+  softGlow(anchorG, lx, ly, (9 + loop.flameFlicker) * s, wonder.color, (0.5 + nightFactor * 0.45) * loop.flameFlicker);
+  drawPaperLantern(anchorG, lx, ly, 2.7 * s, lerpColor(wonder.color, 0xf0a840, 0.5));
 
   // Wandering glowing dewdrop orb around the canopy
   const ox = wx + loop.orb.dx * s;
   const oy = wy + loop.orb.dy * s;
-  actorG.circle(ox, oy, 3.6 * s).fill({ color: wonder.accent, alpha: (0.20 + nightFactor * 0.22) * loop.orb.pulse });
-  actorG.circle(ox, oy, 1.3 * s).fill({ color: 0xffffff, alpha: 0.95 });
+  softGlow(actorG, ox, oy, 5.4 * s, wonder.accent, (0.45 + nightFactor * 0.4) * loop.orb.pulse);
+  softGlow(actorG, ox, oy, 1.7 * s, 0xfffdf0, 1);
 }

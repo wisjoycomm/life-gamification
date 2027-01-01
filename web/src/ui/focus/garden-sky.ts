@@ -172,7 +172,7 @@ export function moveSky(garden: Garden, dt: number) {
   butterflyG.alpha = 1 - garden.wilt;
   if (butterflyG.visible) {
     butterflyG.position.set(HERO_X + Math.sin(elapsed * 0.72) * 62 + Math.cos(elapsed * 1.45) * 14, 164 + Math.sin(elapsed * 1.35) * 14 + Math.cos(elapsed * 2.1) * 5);
-    butterflyG.scale.x = 0.35 + Math.abs(Math.sin(elapsed * 12)) * 0.65;
+    butterflyG.scale.set(0.78 * (0.3 + Math.abs(Math.sin(elapsed * 12)) * 0.7), 0.78);
     butterflyG.rotation = Math.cos(elapsed * 0.72) * 0.25;
   }
 }

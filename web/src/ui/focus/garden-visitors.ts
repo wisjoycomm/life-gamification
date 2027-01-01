@@ -1,24 +1,13 @@
 /** The birds that visit the garden: they fly in, do something and fly away again. A tap on one scares it off. */
+import { birdSize, drawBird } from "./bird-art";
 import { ease } from "./tree-crown";
 import { clamp, lerpColor } from "./garden-palette";
 import { mulberry32 } from "./garden-pcg";
 import { HERO_X, HERO_Y, type Garden } from "./garden-scene";
-import { chooseVisit, isFlight, isHop, isLanding, isOwl, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, type Act, type Flyer, type Guest, type Plan, type Point, type Spot } from "./visits";
+import { drawGrassBladeCluster } from "./garden-shapes";
+import { chooseVisit, isFlight, isHop, isLanding, isOwl, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, type Flyer, type Guest, type Plan, type Point, type Spot } from "./visits";
 
 type Graphics = Garden["nestG"];
-type Look = { back: number; wing: number; belly: number; head: number; beak: number; cheek?: number; bar?: number; crest?: number; tail: number; bill: number; size: number };
-
-const SONGBIRDS: Record<Exclude<Guest, "owl" | "barnOwl">, Look> = {
-  sparrow: { back: 0x9a7048, wing: 0x6f4c2f, belly: 0xeadfca, head: 0x8a5a38, cheek: 0xf4ecdd, bar: 0xe8d9bb, beak: 0x4a3a2c, tail: 5, bill: 1.9, size: 0.86 },
-  bulbul: { back: 0x7d5e45, wing: 0x5f4635, belly: 0xf6f0e6, head: 0x2b2421, cheek: 0xd8463a, crest: 4.4, beak: 0x2a2320, tail: 7, bill: 2.2, size: 0.96 },
-  magpie: { back: 0x27303f, wing: 0x1c2430, belly: 0xf4f4f0, head: 0x232b39, bar: 0xffffff, beak: 0x20242c, tail: 9.5, bill: 2.4, size: 1.02 },
-  kingfisher: { back: 0x2389b8, wing: 0x176a9c, belly: 0xe98a3c, head: 0x2f9fcb, cheek: 0xffffff, bar: 0x8fdcf2, beak: 0x2c2a2c, tail: 3.2, bill: 5.4, size: 0.92 },
-  robin: { back: 0x87765a, wing: 0x6b5b43, belly: 0xf4ede0, head: 0xdf7434, bar: 0xb7a588, beak: 0x4b3b2a, tail: 5, bill: 1.8, size: 0.84 },
-};
-const OWLS = {
-  owl: { body: 0x7a5638, dark: 0x54391f, belly: 0xe2cda6, face: 0xe2cda6, eye: 0xf2b134, tufts: true },
-  barnOwl: { body: 0xc99a5c, dark: 0x9a7240, belly: 0xfbf4e6, face: 0xfffaf0, eye: 0x3a2a22, tufts: false },
-} as const;
 
 /** Units of the picture for each second. */
 const speedOf = (guest: Guest) => (isOwl(guest) ? 46 : 64);
@@ -40,80 +29,6 @@ function placeOf(garden: Garden, spot: Spot): Point {
 
 /** Small beside the tree, which is the one to look at. The camera kneels in front of a young tree, so there they are smaller still. */
 const sizeInView = ({ cameraM }: Garden) => 0.56 * (0.72 + 0.28 * ease(0.1, 0.7, cameraM));
-
-type Pose = { /** -1 to 1 while it flies. */ wing: number | null; act: Act | null; t: number; twig: boolean; seed: number };
-
-/** Three small waves that leave the beak. */
-function drawSong(g: Graphics, x: number, y: number, t: number, color: number) {
-  for (let i = 0; i < 3; i++) {
-    const p = (t * 0.9 + i / 3) % 1;
-    g.arc(x, y, 2.5 + p * 8, -0.75, 0.35).stroke({ color, width: 0.7, cap: "round", alpha: (1 - p) * Math.min(1, p * 5) * 0.8 });
-  }
-}
-
-/** Looks to the right, with its feet at 0, 0. */
-function drawSongbird(g: Graphics, look: Look, pose: Pose, shade: (color: number) => number) {
-  const { act, t, wing } = pose, back = shade(look.back), feather = shade(look.wing), head = shade(look.head), belly = shade(look.belly);
-  const singing = act === "sing", asleep = act === "rest", beak = shade(look.beak);
-  const flick = wing === null && !asleep ? Math.max(0, Math.sin(t * 2.3 + pose.seed)) ** 14 * 2.6 : 0, up = singing ? 0.9 : 0;
-  const nod = act === "look" ? Math.sin(t * 3.1 + pose.seed) > 0.72 ? 0.8 : 0 : 0;
-  const hx = 3.7 - nod * 0.5 - (asleep ? 1 : 0), hy = (asleep ? -7.4 : -8.8) - up + nod * 0.4;
-  g.clear();
-  // The far wing, the tail, the body with its breast.
-  if (wing !== null) g.moveTo(1.6, -6.6).quadraticCurveTo(0.8, -8 - wing * 9, -4.4, -8 - wing * 11.5).quadraticCurveTo(-4, -6, -3, -4.8).fill(lerpColor(feather, 0x101820, 0.22));
-  g.poly([-3.4, -6.4, -4.6 - look.tail, -4.2 - flick - (wing === null ? 0 : 1.6), -4.8 - look.tail, -2.6 - flick - (wing === null ? 0 : 1.6), -3, -3.4]).fill(feather);
-  g.moveTo(-5.2, -5.4).bezierCurveTo(-3.6, -8.8 - up * 0.4, 1.6, -9 - up, 5, -8.2 - up).bezierCurveTo(6.4, -4.6, 2.4, -1.2, -1, -1.6).bezierCurveTo(-3.4, -1.9, -5, -3.4, -5.2, -5.4).fill(back);
-  g.moveTo(5.2, -7.4 - up).bezierCurveTo(6.4, -4.2, 2.6, -1.1, -1, -1.6).bezierCurveTo(-1.6, -3.4, 2, -4.4, 2.6, -7.2 - up).fill(belly);
-  // The head.
-  if (look.crest) g.poly([hx - 2.6, hy - 1.4, hx - 2.2 - look.crest * 0.25, hy - 2.2 - look.crest * (singing ? 1.15 : 0.9), hx + 1.5, hy - 2.2]).fill(head);
-  const open = singing ? Math.max(0, Math.sin(t * 9)) * 1.2 : 0;
-  g.poly([hx + 2.2, hy - 0.9 - open * 0.3, hx + 2.6 + look.bill, hy + 0.2 - open, hx + 2.3, hy + 0.4]).fill(beak)
-    .poly([hx + 2.2, hy + 0.2, hx + 2.3 + look.bill * 0.86, hy + 0.5 + open * 0.8, hx + 2, hy + 1.2]).fill(beak);
-  g.circle(hx, hy, 3.05).fill(head);
-  if (look.cheek !== undefined) g.ellipse(hx - 0.2, hy + 1.2, 1.35, 0.95).fill(shade(look.cheek));
-  if (asleep || (t + pose.seed) % 3.7 < 0.13) g.moveTo(hx + 0.4, hy - 0.4).lineTo(hx + 1.8, hy - 0.3).stroke({ color: 0x14100e, width: 0.5, cap: "round" });
-  else g.circle(hx + 1.1, hy - 0.5, 0.78).fill(0x14100e).circle(hx + 1.35, hy - 0.8, 0.26).fill(0xffffff);
-  // The near wing: folded, or on its beat.
-  if (wing === null) {
-    g.moveTo(1.8, -7.2 - up * 0.6).bezierCurveTo(2.4, -4.4, -1.6, -3, -7, -3.8 - flick * 0.4).bezierCurveTo(-4.4, -5.6, -2.4, -8.2, 1.8, -7.2 - up * 0.6).fill(feather);
-    if (look.bar !== undefined) g.moveTo(0.6, -5.2).quadraticCurveTo(-1.4, -4.4, -4.2, -4.4).stroke({ color: shade(look.bar), width: 0.9, cap: "round" });
-    if (!asleep) for (const x of [-0.6, 1.2]) g.moveTo(x, -1.8).lineTo(x + 0.3, 0.2).lineTo(x + 1.5, 0.3).stroke({ color: beak, width: 0.55, cap: "round", join: "round" });
-  } else {
-    g.moveTo(2.4, -6.4).quadraticCurveTo(1.4, -7 - wing * 10, -5, -7 - wing * 13).quadraticCurveTo(-6, -5.6 - wing * 5, -3.2, -4.4).fill(feather);
-    if (look.bar !== undefined) g.moveTo(0.4, -6.4 - wing * 3).lineTo(-3.6, -6.4 - wing * 7).stroke({ color: shade(look.bar), width: 0.9, cap: "round" });
-  }
-  if (pose.twig) g.moveTo(hx + 1, hy + 1.8).lineTo(hx + 7.6, hy - 1).moveTo(hx + 5.2, hy).lineTo(hx + 6.8, hy + 1.4).stroke({ color: shade(0x7a5230), width: 0.8, cap: "round" });
-  if (singing) drawSong(g, hx + 5, hy, t, 0xfffbe8);
-}
-
-/** Looks out of the picture, with its feet at 0, 0. */
-function drawOwl(g: Graphics, look: (typeof OWLS)[keyof typeof OWLS], pose: Pose, shade: (color: number) => number) {
-  const { act, t, wing } = pose, body = shade(look.body), dark = shade(look.dark), belly = shade(look.belly), face = shade(look.face);
-  const edge = { color: belly, width: 0.6, alpha: 0.7 }, puff = act === "sing" ? Math.max(0, Math.sin(t * 4)) * 0.7 : 0;
-  // An owl turns its head slowly, waits, and turns it back.
-  const wave = act === "look" ? clamp(Math.sin(t * 0.75 + pose.seed) * 2.4, -1, 1) : 0, turn = wave * 2.1, hy = -11.6 - puff * 0.4;
-  g.clear();
-  if (wing !== null) {
-    for (const s of [-1, 1]) {
-      g.moveTo(s * 3, -10).quadraticCurveTo(s * 12, -13 - wing * 8, s * 21, -8 - wing * 13).quadraticCurveTo(s * 17, -4 - wing * 7, s * 12, -4.4 - wing * 4).quadraticCurveTo(s * 7, -1, s * 3, -3.4).fill(dark)
-        .moveTo(s * 3, -9.4).quadraticCurveTo(s * 10, -11 - wing * 6, s * 15.5, -7.6 - wing * 8.6).quadraticCurveTo(s * 9, -5 - wing * 3, s * 3, -5).fill(body);
-    }
-  }
-  g.ellipse(0, -6.5, 5.6 + puff, 7).fill(body).stroke(edge).ellipse(0, -5, 3.6 + puff, 4.8).fill(belly);
-  for (let i = 0; i < 6; i++) g.moveTo(-2 + (i % 3) * 2 - 0.5, -6.6 + Math.floor(i / 3) * 2.4).lineTo(-2 + (i % 3) * 2 + 0.5, -6.6 + Math.floor(i / 3) * 2.4).stroke({ color: body, width: 0.6, cap: "round", alpha: 0.7 });
-  if (look.tufts) for (const s of [-1, 1]) g.poly([s * 5.2 + turn * 0.4, hy + 0.4, s * 4.6 + turn * 0.4, hy - 5.4, s * 1.5 + turn * 0.4, hy - 2]).fill(dark);
-  g.ellipse(turn * 0.3, hy, 5.7, 4.7).fill(body).stroke(edge);
-  const blink = (t + pose.seed) % 4.3 < 0.17 || act === "sing";
-  for (const s of [-1, 1]) {
-    const x = s * 2.25 + turn, small = clamp(1 - Math.max(0, s * wave) * 0.3, 0.6, 1);
-    g.ellipse(x, hy, 2.4 * small, 2.4).fill(face);
-    if (blink) g.moveTo(x - 1.4 * small, hy).quadraticCurveTo(x, hy + 0.8, x + 1.4 * small, hy).stroke({ color: dark, width: 0.7, cap: "round" });
-    else g.ellipse(x, hy, 1.45 * small, 1.45).fill(look.eye).circle(x + turn * 0.12, hy, look.tufts ? 0.8 : 0.5).fill(look.tufts ? 0x2a1c10 : 0x120c08).circle(x + 0.4, hy - 0.45, 0.28).fill(0xffffff);
-  }
-  g.poly([turn - 0.9, hy + 1.4, turn + 0.9, hy + 1.4, turn, hy + 3.4]).fill(0xd98a2b);
-  for (const x of [-2.2, 2.2]) g.moveTo(x, 0.2).lineTo(x, wing === null ? 1.6 : 2.6).stroke({ color: 0xd98a2b, width: 1, cap: "round" });
-  if (act === "sing") drawSong(g, 7, hy + 1, t * 0.6, 0xfff1c4);
-}
 
 /** Its twigs come one after another, and later fall one after another. The bird sits between the hollow and the rim. */
 function drawNest(garden: Garden, shade: (color: number) => number) {
@@ -183,7 +98,7 @@ function moveNest(garden: Garden, dt: number) {
 }
 
 export function moveVisitors(garden: Garden, dt: number) {
-  const { guestGs } = garden, still = garden.reducedMotion.matches, daylight = garden.currentCelestial.daylight;
+  const { guestGs, guestGroundG, guestGrassG } = garden, still = garden.reducedMotion.matches, daylight = garden.currentCelestial.daylight;
   const shade = (color: number) => lerpColor(color, 0x1c2538, (1 - daylight) * 0.34);
   if (garden.visitedTree !== garden.cachedTreeKey) {
     // The nest belonged to the tree that has just gone.
@@ -198,6 +113,8 @@ export function moveVisitors(garden: Garden, dt: number) {
     garden.wishedVisit = null;
   }
   const { visit } = garden;
+  guestGroundG.clear();
+  guestGrassG.clear();
   guestGs.forEach((g, i) => {
     const bird = visit?.birds[i];
     g.visible = false;
@@ -212,31 +129,41 @@ export function moveVisitors(garden: Garden, dt: number) {
   drawNest(garden, shade);
 }
 
+/** The shadow of a bird on the ground, and some blades in front of its feet, so that it stands in the grass and not on it. */
+function drawFooting(garden: Garden, x: number, y: number, size: number, seed: number) {
+  const { guestGroundG, guestGrassG } = garden;
+  for (const k of [1, 0.74, 0.48]) guestGroundG.ellipse(x - 0.4 * size, y + 0.5 * size, 8 * size * k, 1.9 * size * k).fill({ color: 0x17240f, alpha: 0.13 });
+  if (garden.state.biome === "beach") return;
+  const [base, mid, tip] = garden.currentGrass;
+  for (let i = 0; i < 5; i++) drawGrassBladeCluster(guestGrassG, x + (i - 2 + Math.sin(seed + i * 2.1) * 0.35) * 2.9 * size, y + (1 + (i % 2) * 0.8) * size, size * (0.34 + ((i * 3) % 4) * 0.05), Math.sin(seed * 2 + i) * 0.4 + Math.sin(garden.elapsed * 1.3 + i) * 0.08, 4, base, mid, tip, 0.96, 0.6);
+}
+
 function showBird(garden: Garden, g: Graphics, bird: Flyer, guest: Guest, seed: number, still: boolean, shade: (color: number) => number) {
   const leg = bird.legs[bird.leg], hops = isHop(bird), moves = isFlight(leg), flies = moves && !hops, before = bird.legs.slice(0, bird.leg).findLast(isFlight), here = moves ? null : before?.to.at;
   const act = moves ? null : leg.does, inNest = here === "nest", owl = isOwl(guest), part = bird.seconds > 0 ? bird.t / bird.seconds : 1;
   if (act === "build" && garden.nest) garden.nest.goal = Math.max(garden.nest.goal, countTrips(bird) / NEST_TRIPS);
   // Some beats, then it glides. Before it lands it beats fast.
   const lands = flies && isLanding(leg.to) && part > 0.6, rate = owl ? 11 : 21;
-  const glides = flies && !lands && !bird.scared && Math.sin(bird.t * (owl ? 1.9 : 3.4) + seed) < (owl ? -0.1 : -0.35);
-  const wing = !flies ? null : glides ? 0.22 : Math.sin(bird.t * rate * (lands ? 1.3 : 1) + seed) * (lands ? 0.75 : 1);
+  const glide = flies && !lands && !bird.scared ? clamp((owl ? -0.1 : -0.35) - Math.sin(bird.t * (owl ? 1.9 : 3.4) + seed), 0, 0.25) * 4 : 0;
   const twig = moves ? Boolean(leg.twig) : act === "build" && bird.t < 1;
-  const pose: Pose = { wing, act, t: bird.t, twig, seed };
-  const size = sizeInView(garden) * (owl ? 1 : SONGBIRDS[guest as keyof typeof SONGBIRDS].size);
-  if (owl) drawOwl(g, OWLS[guest as keyof typeof OWLS], pose, shade);
-  else drawSongbird(g, SONGBIRDS[guest as keyof typeof SONGBIRDS], pose, shade);
-  if (here === "ground") g.ellipse(0, 0.6, 6, 1.4).fill({ color: 0x17240f, alpha: 0.2 });
+  const size = sizeInView(garden) * birdSize(guest), last = bird.legs[bird.leg - 1], landed = !moves && last && isFlight(last) && !still;
+  g.clear();
+  drawBird(g, guest, {
+    beat: flies ? (bird.t * rate * (lands ? 1.3 : 1) + seed) / (Math.PI * 2) : null, glide, brake: lands ? clamp((part - 0.6) * 3.4, 0, 1) : 0,
+    unfold: landed ? 1 - ease(0, owl ? 0.42 : 0.3, bird.t) : 0, act, t: bird.t, twig, seed,
+  }, shade);
 
   // Song birds look over their shoulder now and then.
   const back = act === "look" && !owl && Math.sin(bird.t * 1.05 + seed * 2) > 0.45 ? -1 : 1;
   const peck = act === "peck" ? Math.max(0, Math.sin(bird.t * 6.4)) ** 3 : 0, busy = act === "build" ? Math.sin(bird.t * 9) * 0.16 : 0;
   // The knees give way for a moment when it touches the ground.
-  const last = bird.legs[bird.leg - 1], dip = !moves && last && isFlight(last) ? Math.sin(Math.min(1, bird.t / 0.34) * Math.PI) * 0.16 : 0;
+  const dip = landed ? Math.sin(Math.min(1, bird.t / 0.34) * Math.PI) * 0.16 : 0;
   const { x, y } = bird.at;
-  g.position.set(x, y + (inNest ? (act === "rest" ? 0.6 : -1) : 0) - (glides ? 0 : flies && !owl ? Math.sin(bird.t * rate + seed) * 0.7 : 0));
-  g.scale.set((owl ? 1 : bird.facing * back) * size, size * (act === "rest" ? 0.97 + Math.sin(bird.t * 2) * 0.025 : owl && peck ? 1 - peck * 0.22 : 1 - dip));
-  g.rotation = bird.angle * bird.facing * (owl ? 0.45 : 1) + (owl || moves ? 0 : (peck * 0.85 + busy) * bird.facing * back);
+  g.position.set(x, y + (inNest ? (act === "rest" ? 0.6 : -1) : 0));
+  g.scale.set((owl && !flies ? 1 : bird.facing * back) * size, size * (act === "rest" ? 0.97 + Math.sin(bird.t * 2) * 0.025 : owl && peck ? 1 - peck * 0.22 : 1 - dip));
+  g.rotation = bird.angle * bird.facing * (owl && !flies ? 0.3 : 1) + (owl || moves ? 0 : (peck * 0.85 + busy) * bird.facing * back);
   g.alpha = 1;
+  if (here === "ground") drawFooting(garden, x, y, size, seed);
   if (still && flies) {
     // No flight for whoever wants less motion: it fades in where it will sit, and out from there.
     const arrives = isLanding(leg.to), spot = arrives ? placeOf(garden, leg.to) : bird.from;

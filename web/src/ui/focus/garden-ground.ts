@@ -99,6 +99,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
 
   const dry = (color: number, dead: number) => lerpColor(tint(color, 0.85), dead, wilt);
   const toneColors = p.blades.map(([base, mid, top]) => [dry(base, WITHERED_COLORS.leafDark), dry(mid, WITHERED_COLORS.leaf), dry(top, WITHERED_COLORS.leaf)] as const);
+  garden.currentGrass = toneColors[1];
   const backClusters: GrassClusterSpec[] = [];
   const frontClusters: GrassClusterSpec[] = [];
 

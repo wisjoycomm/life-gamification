@@ -1,5 +1,6 @@
 import { drawBeach, drawCliff, drawLake, drawZen, randomOf, stoneColors } from "./garden-biomes";
 import { boulder, grassySlope, hazeUnder, homestead, inBloom, meadowColor, range, roundHill, slopes, snowCaps, treeline, woodColors } from "./garden-land";
+import { softGlow } from "./garden-shapes";
 import { lerpColor } from "./garden-palette";
 import type { CelestialState, GardenBiome } from "./garden-pcg";
 import { hillPlan, type Line } from "./garden-place";
@@ -29,7 +30,7 @@ function drawMilestones(garden: Garden, yAt: (x: number) => number, light: SkyLi
     const y = yAt(x) + 1, done = i < reached;
     garden.flag = { x, y: y - 12 };
     if (i === reached + open - 1 && starFalls(garden)) return; // The star brings it.
-    if (done) farHillsG.circle(x, y - 10, 8).fill({ color: 0xfde68a, alpha: 0.28 }).circle(x, y - 10, 4).fill({ color: 0xfde68a, alpha: 0.45 });
+    if (done) softGlow(farHillsG, x, y - 10, 11, 0xfde68a, 0.5);
     farHillsG
       .ellipse(x, y, 4.2, 2).ellipse(x, y - 2.4, 3, 1.6).fill(stone)
       .rect(x - 0.5, y - 14, 1, 12).fill(stone)

@@ -1,6 +1,6 @@
 /** What moves in the garden in answer to the character: lantern fireflies, fog, and the glow after a session. */
 import { W, type Garden } from "./garden-scene";
-import { drawSparkleStar } from "./garden-shapes";
+import { drawPaperLantern, drawSparkleStar, softGlow } from "./garden-shapes";
 
 /** Seconds that the glow after a session lasts. */
 const BLOOM_SECONDS = 3.5;
@@ -24,11 +24,9 @@ export function drawReactionStyle(garden: Garden) {
     }
   }
   for (const g of garden.lanterns) {
-    g.clear()
-      .circle(0, 0, 9).fill({ color: 0xfbbf24, alpha: night ? 0.14 : 0.1 })
-      .circle(0, 0, 5).fill({ color: 0xfcd34d, alpha: night ? 0.3 : 0.22 })
-      .roundRect(-2.2, -2.8, 4.4, 5.6, 2).fill(0xffd97a)
-      .rect(-1.4, -3.8, 2.8, 1.1).rect(-1.1, 2.7, 2.2, 1).fill(0x8a5a1f);
+    g.clear();
+    softGlow(g, 0, 0, 12, 0xfbbf24, night ? 0.5 : 0.34);
+    drawPaperLantern(g, 0, 0, 2.5, 0xf3a945);
   }
 }
 
@@ -54,7 +52,7 @@ function moveStar(garden: Garden, dt: number) {
     return;
   }
   const t = (at - STAR_FALLS) / STAR_GLOWS, out = 1 - (1 - t) ** 3, fade = (1 - t) ** 1.4;
-  starG.circle(flag.x, flag.y, 7 + out * 16).fill({ color: 0xfde68a, alpha: 0.3 * fade }).circle(flag.x, flag.y, 4 + out * 6).fill({ color: 0xfff3c4, alpha: 0.5 * fade });
+  softGlow(starG, flag.x, flag.y, 9 + out * 20, 0xfde68a, 0.9 * fade);
   starG.circle(flag.x, flag.y, out * 34).stroke({ color: 0xfff3c4, width: 1.4, alpha: 0.7 * fade });
   for (let i = 0; i < 12; i++) {
     const turn = i * 2.4, reach = (14 + ((i * 7) % 20)) * out;

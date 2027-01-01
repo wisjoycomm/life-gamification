@@ -1,5 +1,6 @@
 /** The lake, the zen garden, the cliff and the beach. Each returns the color of the ground in front. */
 import { boulder, glitter, grassySlope, hazeUnder, inBloom, meadowColor, palm, range, reeds, roundHill, snowCaps, sunnyEdge, treeline, water, woodColors, type StoneColors } from "./garden-land";
+import { softGlow } from "./garden-shapes";
 import { clamp, lerpColor, sampleSky } from "./garden-palette";
 import { mulberry32, type CelestialState } from "./garden-pcg";
 import { choicesOf, type Line } from "./garden-place";
@@ -329,7 +330,7 @@ export function drawBeach(garden: Garden, celestial: CelestialState, light: SkyL
   if (often(0.6, true)) {
     farHillsG.poly([lx - 3, ly, lx - 1.9, ly - 17, lx + 1.9, ly - 17, lx + 3, ly]).fill(chalk).poly([lx - 2.6, ly - 6, lx - 2.25, ly - 11, lx + 2.25, ly - 11, lx + 2.6, ly - 6]).fill(tint(0xc8553d, 0.8))
       .poly([lx, ly, lx, ly - 17, lx - sun * 1.9, ly - 17, lx - sun * 3, ly]).fill({ color: stones.dark, alpha: 0.22 }).rect(lx - 2.8, ly - 18, 5.6, 1.1).fill(stones.dark).rect(lx - 1.5, ly - 21, 3, 3).fill(0xffe9a0).poly([lx - 2.2, ly - 21, lx, ly - 23.6, lx + 2.2, ly - 21]).fill(tint(0xc8553d, 0.8));
-    for (const r of [3, 5.5, 9]) farHillsG.circle(lx, ly - 19.5, r).fill({ color: 0xfde68a, alpha: 0.07 + night * 0.16 });
+    softGlow(farHillsG, lx, ly - 19.5, 10, 0xfde68a, 0.14 + night * 0.42);
   }
 
   const sky = sampleSky(bandColors, 0.72), far = lerpColor(tint(0x3f8fb4, 0.8), sky, 0.34), shallow = lerpColor(tint(0x6fd0cd, 0.78), sky, 0.14), bright = lerpColor(sky, 0xffffff, 0.5 * celestial.daylight);

@@ -37,7 +37,7 @@ export function drawHeroTree(garden: Garden, m: number) {
   sparklesG.clear();
   drawFoot(soilG, rootForegroundG, tree, m, {
     soil: lies(p.mound), soilLight: lies(p.moundHighlight), stone: lies(p.pebble),
-    grass: [lies(p.meadowShadow), lies(p.blades[1][1]), lies(p.blades[1][2])],
+    grass: garden.currentGrass, // The same as the meadow, or it shines at night.
   }, wilt);
 
   garden.currentBarkShadow = shade(tree.colors.bark[1]);

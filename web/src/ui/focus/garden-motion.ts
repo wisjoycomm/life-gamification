@@ -1,7 +1,7 @@
 import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, computeCelestial, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene";
-import { drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
+import { drawButterfly, drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
 import { gustAt } from "./garden-wind";
@@ -37,23 +37,14 @@ export function drawParticlesStyle(garden: Garden) {
   });
 
   butterflyG.clear();
-  butterflyG
-    .ellipse(-2.5, -1.5, 2.6, 1.8)
-    .fill({ color: p.butterfly, alpha: 0.95 })
-    .ellipse(2.5, -1.5, 2.6, 1.8)
-    .fill({ color: p.butterfly, alpha: 0.95 })
-    .ellipse(-1.8, 1.4, 1.9, 1.4)
-    .fill({ color: p.flower, alpha: 0.9 })
-    .ellipse(1.8, 1.4, 1.9, 1.4)
-    .fill({ color: p.flower, alpha: 0.9 });
+  drawButterfly(butterflyG, p.butterfly);
 
   for (const b of birds) {
     b.g.clear();
-    b.g
-      .moveTo(-4.5 * b.scale, -2.4 * b.scale)
-      .quadraticCurveTo(-2.2 * b.scale, -3.2 * b.scale, 0, 0)
-      .quadraticCurveTo(2.2 * b.scale, -3.2 * b.scale, 4.5 * b.scale, -2.4 * b.scale)
-      .stroke({ color: p.bird, width: 1.2, cap: "round", alpha: 0.72 });
+    // Thin at the tips of its wings and thick at the body, as a gull far away.
+    const s = b.scale;
+    for (const side of [-1, 1]) b.g.moveTo(side * 4.7 * s, -2.1 * s).quadraticCurveTo(side * 2.4 * s, -3.5 * s, 0, -0.5 * s).lineTo(0, 0.5 * s).quadraticCurveTo(side * 2 * s, -2.1 * s, side * 4.7 * s, -2.1 * s).fill({ color: p.bird, alpha: 0.66 });
+    b.g.ellipse(0, 0.1 * s, 0.6 * s, 0.8 * s).fill({ color: p.bird, alpha: 0.66 });
   }
 }
 

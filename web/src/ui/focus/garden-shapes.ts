@@ -2,21 +2,42 @@ import type { Graphics } from "pixi.js";
 import type { MoonPhaseState, TreeSpecies } from "./garden-pcg";
 import type { FallingLeafShape } from "./wonder-loops";
 
+/** Light that gets weaker to its edge, which cannot be seen. */
+export function softGlow(g: Graphics, x: number, y: number, r: number, color: number, alpha: number) {
+  for (let i = 0; i < 10; i++) g.circle(x, y, r * (1 - i / 10.5)).fill({ color, alpha: alpha * (0.014 + i * i * 0.0034) });
+}
+
+/** A glint: four thin rays in a soft light. */
 export function drawSparkleStar(g: Graphics, x: number, y: number, r: number, color: number, alpha: number) {
-  const arm = r;
-  const waist = r * 0.26;
-  g.circle(x, y, arm * 1.25).fill({ color, alpha: alpha * 0.22 });
-  g.poly([
-    x, y - arm,
-    x + waist, y - waist,
-    x + arm, y,
-    x + waist, y + waist,
-    x, y + arm,
-    x - waist, y + waist,
-    x - arm, y,
-    x - waist, y - waist,
-  ]).fill({ color, alpha });
-  g.circle(x, y, Math.max(0.7, r * 0.28)).fill({ color: 0xffffff, alpha });
+  const waist = r * 0.12, side = r * 0.72;
+  softGlow(g, x, y, r * 1.5, color, alpha * 0.62);
+  g.moveTo(x, y - r).quadraticCurveTo(x + waist, y - waist, x + side, y).quadraticCurveTo(x + waist, y + waist, x, y + r)
+    .quadraticCurveTo(x - waist, y + waist, x - side, y).quadraticCurveTo(x - waist, y - waist, x, y - r).fill({ color: 0xfffdf4, alpha: alpha * 0.9 });
+}
+
+/** A paper lantern, lit from inside, `r` wide to each side. */
+export function drawPaperLantern(g: Graphics, x: number, y: number, r: number, color: number, alpha = 1) {
+  const h = r * 1.15, wood = 0x5a3d26;
+  const paper = (w: number) => g.moveTo(x - r * 0.5 * w, y - h).bezierCurveTo(x - r * 1.25 * w, y - h * 0.7, x - r * 1.25 * w, y + h * 0.7, x - r * 0.5 * w, y + h).lineTo(x + r * 0.5 * w, y + h).bezierCurveTo(x + r * 1.25 * w, y + h * 0.7, x + r * 1.25 * w, y - h * 0.7, x + r * 0.5 * w, y - h).closePath();
+  paper(1).fill({ color, alpha });
+  // The flame stands a little under the middle.
+  for (let i = 1; i < 6; i++) g.ellipse(x, y + h * 0.16, r * (0.84 - i * 0.13), h * (0.86 - i * 0.13)).fill({ color: 0xfff2c8, alpha: alpha * 0.2 });
+  for (const k of [-0.5, 0, 0.5]) g.moveTo(x - r * (0.98 - Math.abs(k) * 0.24), y + k * h).quadraticCurveTo(x, y + k * h + r * 0.16, x + r * (0.98 - Math.abs(k) * 0.24), y + k * h).stroke({ color: wood, width: r * 0.08, alpha: alpha * 0.3 });
+  g.roundRect(x - r * 0.56, y - h - r * 0.16, r * 1.12, r * 0.28, r * 0.1).roundRect(x - r * 0.5, y + h - r * 0.12, r, r * 0.24, r * 0.1).fill({ color: wood, alpha });
+  g.moveTo(x, y + h).lineTo(x, y + h + r * 0.7).stroke({ color: wood, width: r * 0.12, cap: "round", alpha: alpha * 0.8 });
+}
+
+/** Seen from above with its wings open. Whoever moves it makes it narrow to close them. */
+export function drawButterfly(g: Graphics, color: number) {
+  for (const s of [-1, 1]) {
+    g.moveTo(s * 0.2, 0.2).bezierCurveTo(s * 1.4, 0.2, s * 3.4, 1, s * 2.9, 2.6).bezierCurveTo(s * 2.4, 3.9, s * 0.9, 2.8, s * 0.2, 0.8).fill({ color: 0xc98a35, alpha: 0.95 });
+    g.moveTo(s * 0.2, 0.4).bezierCurveTo(s * 0.8, -1.4, s * 2.6, -3.9, s * 4.3, -3.5).bezierCurveTo(s * 5, -2.6, s * 3.8, 0.5, s * 2, 0.9).quadraticCurveTo(s * 0.9, 1, s * 0.2, 0.4).fill({ color: 0x5b3a1e, alpha: 0.95 });
+    g.moveTo(s * 0.35, 0.3).bezierCurveTo(s * 0.9, -1.1, s * 2.4, -3, s * 3.6, -2.9).bezierCurveTo(s * 4, -2.1, s * 3.2, 0.2, s * 1.9, 0.55).quadraticCurveTo(s * 1, 0.7, s * 0.35, 0.3).fill({ color, alpha: 0.95 });
+    for (const [x, y] of [[3.1, -2.2], [2.2, -1.5], [2.7, -0.7]]) g.moveTo(s * 0.5, 0.1).lineTo(s * x, y).stroke({ color: 0x5b3a1e, width: 0.16, alpha: 0.55 });
+    g.circle(s * 2.1, 2.4, 0.34).fill({ color: 0x5b3a1e, alpha: 0.6 });
+    g.moveTo(0, -1.4).quadraticCurveTo(s * 0.5, -2.6, s * 1.1, -2.9).stroke({ color: 0x3a2818, width: 0.18, cap: "round" });
+  }
+  g.ellipse(0, 0.3, 0.38, 1.8).fill(0x3a2818);
 }
 
 export function drawGrassBladeCluster(
@@ -30,12 +51,14 @@ export function drawGrassBladeCluster(
   midCol: number,
   tipCol: number,
   alpha = 0.94,
+  /** Below 1 the blades are thin. */
+  wide = 1,
 ) {
   for (let b = 0; b < bladeCount; b++) {
     const frac = bladeCount > 1 ? b / (bladeCount - 1) - 0.5 : 0;
     const bx = x + frac * 7.2 * scale;
     const h = (7.5 + ((b * 7) % 5) * 1.45 - Math.abs(frac) * 2.2) * scale;
-    const bw = (1.35 + (b % 2) * 0.35) * scale;
+    const bw = (1.35 + (b % 2) * 0.35) * scale * wide;
     const curveLean = (lean * 6.5 + frac * 5.2) * scale;
     const col = b === 0 ? baseCol : b % 2 === 1 ? midCol : tipCol;
     g.moveTo(bx - bw, y + 1.2 * scale)
