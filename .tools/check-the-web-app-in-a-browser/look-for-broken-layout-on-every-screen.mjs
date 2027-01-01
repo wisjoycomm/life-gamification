@@ -36,7 +36,7 @@ if (values.shots) mkdirSync(values.shots, { recursive: true });
 
 const languages = { en: 'en-US', vi: 'vi-VN' };
 const sizes = { 'small phone': [360, 740], phone: [390, 844], tablet: [820, 1180], desktop: [1440, 900] };
-const views = ['status', 'plan', 'focus', 'soul', 'hub', 'friends', 'prof', 'reports', 'vault', 'rankup'];
+const views = ['status', 'plan', 'focus', 'soul', 'hub', 'friends', 'prof', 'reports', 'vault', 'rankup', 'premium'];
 const viewsWithTabs = ['settings', 'trees'];
 const problems = [];
 let looks = 0;

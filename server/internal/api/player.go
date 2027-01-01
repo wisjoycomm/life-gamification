@@ -79,9 +79,13 @@ func (a *server) state(w http.ResponseWriter, r *http.Request, id string) error 
 	if skills == nil {
 		skills = []json.RawMessage{}
 	}
+	premium, e := a.s.Premium(r.Context(), id)
+	if e != nil {
+		return e
+	}
 	// The profile is as of the last action. The client closes the days since then itself, like Settle.
 	plan := engine.WeeklyPlan{TempoMode: p.TempoMode, Quotas: engine.WeekQuotas(p.Days, utcDay(time.Now()))}
-	reply(w, obj{"profile": p.Profile, "days": p.Days, "weeklyPlan": plan, "skills": skills, "buffs": []any{}})
+	reply(w, obj{"profile": p.Profile, "days": p.Days, "weeklyPlan": plan, "skills": skills, "buffs": []any{}, "premium": premium})
 	return nil
 }
 func uuid4(id string) bool {

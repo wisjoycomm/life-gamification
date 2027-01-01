@@ -5,14 +5,17 @@ import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQua
 
 export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine";
 
-export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach";
+export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay";
 
-export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText }[] = [
+/** The order never changes: the first land of each kind comes from its place here. `premium`: only Premium has it. */
+export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText; premium?: true }[] = [
   { id: "hills", label: { en: "Hills", vi: "Đồi cỏ" } },
   { id: "lake", label: { en: "Lake", vi: "Hồ nước" } },
   { id: "zen", label: { en: "Zen", vi: "Vườn Zen" } },
   { id: "cliff", label: { en: "Cliff", vi: "Vách đá" } },
   { id: "beach", label: { en: "Beach", vi: "Bãi biển" } },
+  { id: "terraces", label: { en: "Terraces", vi: "Ruộng bậc thang" }, premium: true },
+  { id: "bay", label: { en: "Karst Bay", vi: "Vịnh đá" }, premium: true },
 ];
 
 export type TreeColorVariant = {
@@ -532,6 +535,131 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     adornmentCenter: 0xffffff,
   },
 };
+/** Colors that only Premium grows. A tree has one of them by its `variantIndex`, counted from PREMIUM_COLORS. */
+export const PREMIUM_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> = {
+  oak: [
+    {
+      name: { en: "Snow Maple", vi: "Phong tuyết" },
+      bark: [0x6b6f7c, 0x454956, 0x9a9fae],
+      foliage: [0x8299b8, 0xb4c8de, 0xdfeaf6, 0xffffff],
+      bears: "keys",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xd6405a,
+      adornmentSecondary: 0xf58a9a,
+      adornmentCenter: 0xffe3e8,
+      leaf: "maple",
+    },
+    {
+      name: { en: "Sunset Maple", vi: "Phong hoàng hôn" },
+      bark: [0x54352f, 0x37211e, 0x7a5249],
+      foliage: [0x7c1d52, 0xd13b4f, 0xf98b3f, 0xffdc82],
+      bears: "keys",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xffc247,
+      adornmentSecondary: 0xffe7a3,
+      adornmentCenter: 0xfff6dc,
+      leaf: "maple",
+    },
+  ],
+  blossom: [
+    {
+      name: { en: "Midnight Cherry", vi: "Anh đào đêm" },
+      bark: [0x2f2a45, 0x1d192e, 0x4f486c],
+      foliage: [0x221c58, 0x4a37a0, 0x9a6ae0, 0xf7bcff],
+      bears: "cherry",
+      adornmentKind: "flower",
+      adornmentPrimary: 0xffc4ee,
+      adornmentSecondary: 0xffeafa,
+      adornmentCenter: 0xffe27a,
+    },
+    {
+      name: { en: "New Year Peach", vi: "Đào Tết" },
+      bark: [0x553a3c, 0x382426, 0x7a575a],
+      foliage: [0x8c1546, 0xcf2c6c, 0xf5699b, 0xffc6da],
+      bears: "cherry",
+      adornmentKind: "flower",
+      adornmentPrimary: 0xff86b2,
+      adornmentSecondary: 0xffd9e6,
+      adornmentCenter: 0xffd24a,
+    },
+  ],
+  fruit: [
+    {
+      name: { en: "Golden Apple", vi: "Táo vàng" },
+      bark: [0x553b33, 0x382620, 0x7c594d],
+      foliage: [0x5c2439, 0x954158, 0xcb747c, 0xf5bda9],
+      bears: "apple",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xffb81f,
+      adornmentSecondary: 0xffe48a,
+      adornmentCenter: 0xfffbe6,
+    },
+    {
+      name: { en: "Star Fruit of Gold", vi: "Khế trả vàng" },
+      bark: [0x4d4634, 0x322d20, 0x70674d],
+      foliage: [0x0d4a49, 0x19776c, 0x3fb298, 0xa6ecc8],
+      bears: "starfruit",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xffcf3f,
+      adornmentSecondary: 0xfff0a8,
+      adornmentCenter: 0xffffff,
+    },
+  ],
+  willow: [
+    {
+      name: { en: "Lilac Willow", vi: "Liễu tử đinh hương" },
+      bark: [0x4a4054, 0x2f2837, 0x6d6078],
+      foliage: [0x40296c, 0x6c4bab, 0xa988e0, 0xe8d8ff],
+      bears: "catkin",
+      adornmentKind: "flower",
+      adornmentPrimary: 0xf4e6ff,
+      adornmentSecondary: 0xffffff,
+      adornmentCenter: 0xffe9a8,
+    },
+    {
+      name: { en: "Ocean Willow", vi: "Liễu đại dương" },
+      bark: [0x3d4a55, 0x27313b, 0x5d6f7e],
+      foliage: [0x0a3763, 0x14669f, 0x37a9da, 0xb9eeff],
+      bears: "catkin",
+      adornmentKind: "flower",
+      adornmentPrimary: 0xe6fbff,
+      adornmentSecondary: 0xffffff,
+      adornmentCenter: 0xfff2b8,
+    },
+  ],
+  pine: [
+    {
+      name: { en: "Festive Fir", vi: "Thông lễ hội" },
+      bark: [0x523a2c, 0x36251b, 0x755644],
+      foliage: [0x0e3a2a, 0x17583d, 0x2b8055, 0x6cc08a],
+      bears: "globes",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xe0313f,
+      adornmentSecondary: 0xffc94a,
+      adornmentCenter: 0xfff3c4,
+    },
+    {
+      name: { en: "Ruby Larch", vi: "Thông hồng ngọc" },
+      bark: [0x4d3230, 0x321f1e, 0x704c48],
+      foliage: [0x5c0f22, 0xa02231, 0xdb4f45, 0xffad86],
+      bears: "rosette",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xffd98a,
+      adornmentSecondary: 0xfff0c8,
+      adornmentCenter: 0xffffff,
+    },
+  ],
+};
+export const PREMIUM_COLORS = 100;
+export const isPremiumColor = (variant: TreeVariant) => typeof variant === "number" && variant >= PREMIUM_COLORS;
+/** So many of the seeds that Premium plants have one of those colors. */
+export const PREMIUM_COLOR_CHANCE = 0.25;
+/** The Premium color that is in a seed, if there is one. The same seed always has the same. */
+export function premiumColorOf(seed: number, species: TreeSpecies): number | undefined {
+  const rng = mulberry32(((seed ^ 0x51ab3c97) >>> 0) || 1);
+  return rng() < PREMIUM_COLOR_CHANCE ? PREMIUM_COLORS + Math.floor(rng() * PREMIUM_VARIANTS[species].length) : undefined;
+}
+
 /** Free new seeds end at 0x7fffffff, so a seed from here on can only come from a Mystery Seed. */
 export const MYSTERY_SEEDS = 0xface0000;
 export const isMysterySeed = (seed: number) => seed >>> 16 === MYSTERY_SEEDS >>> 16;
@@ -697,14 +825,18 @@ function rarityOf(mutation: TreeMutation, wonders: readonly TreeWonderKind[]): {
 export const shownRarity = ({ mutation, wonders }: ProceduralTree, progress: number) =>
   progress < FORM_SHOWS ? null : rarityOf(mutation, progress < WONDERS_SHOW ? [] : wonders.map(({ kind }) => kind));
 
-/** The color of a tree: its place in SPECIES_VARIANTS, or the one color of the species that only a Mystery Seed gives. */
+/** The color of a tree: its place in SPECIES_VARIANTS, PREMIUM_COLORS plus its place in PREMIUM_VARIANTS, or the one color of the species that only a Mystery Seed gives. */
 export type TreeVariant = number | "mystery";
 export const variantColors = (species: TreeSpecies, variant: TreeVariant) =>
-  variant === "mystery" ? MYSTERY_VARIANTS[species] : SPECIES_VARIANTS[species][variant];
+  variant === "mystery" ? MYSTERY_VARIANTS[species] : isPremiumColor(variant) ? PREMIUM_VARIANTS[species][variant - PREMIUM_COLORS] : SPECIES_VARIANTS[species][variant];
 function variantOf(seed: number, species: TreeSpecies, roll: number, chosen?: number): TreeVariant {
   const count = SPECIES_VARIANTS[species].length;
+  if (!isMysterySeed(seed) && chosen !== undefined && chosen >= PREMIUM_COLORS) return PREMIUM_COLORS + (Math.floor(chosen - PREMIUM_COLORS) % PREMIUM_VARIANTS[species].length);
   return isMysterySeed(seed) ? "mystery" : typeof chosen === "number" ? ((Math.floor(chosen) % count) + count) % count : Math.floor(roll * count);
 }
+
+/** Whether nothing about the tree is rare: no form and no wonder. Free only plants such seeds. */
+export const isPlainSeed = (seed: number) => describeTree({ seed, species: "oak" }).rare === null;
 
 /** What a tree is, without drawing it: quick enough for a whole forest. */
 export function describeTree({ seed, species, variantIndex }: { seed: number; species: TreeSpecies; variantIndex?: number }) {
@@ -1735,7 +1867,7 @@ export function generateForestSlots(
       } else if (biome === "zen") {
         x = isLeft ? clamp(x, 16, 122) : clamp(x, 228, 334);
         y = 158 + d * 14;
-      } else if (biome === "cliff") {
+      } else if (biome === "cliff" || biome === "bay") {
         x = isLeft ? clamp(x, 18, 124) : clamp(x, 226, 332);
         y = 171 + d * 11;
       } else if (biome === "beach") {
@@ -1774,7 +1906,7 @@ export function generateForestSlots(
         const islet = islets[farIdx % islets.length];
         x = range(rng, islet.xMin + 8, islet.xMax - 8);
         y = farY + islet.topOffset + 2 + d * 3;
-      } else if (biome === "beach") {
+      } else if (biome === "beach" || biome === "bay") {
         const side = farIdx % 2 === 0 ? headlands.left : headlands.right;
         x = range(rng, side.xMin + 8, side.xMax - 8);
         y = farY + side.topOffset + 3 + d * 4;

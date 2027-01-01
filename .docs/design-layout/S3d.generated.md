@@ -5,23 +5,21 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 289 flat shapes)
+        - (a painted picture: 297 flat shapes)
       - frame `focus-bubble` @(85.8,12) 218.5×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Trưởng thành · Chanh vàng` @(11,9) 196.5×20.1 fill #1C1917 "Trưởng thành · Chanh vàng" Playfair Display Bold 15.04/20.05px center
         - text `Tiếp theo: Cây liễu` @(51.8,30.1) 114.8×16.8 fill #57534E "Tiếp theo: Cây liễu" Inter Medium 11.98/16.77px center
       - frame `focus-dock` @(8,650) 374×118 fill #FFFFFF/0.8 stroke #E5E0D3 1px r34 clip
-        - frame `Icon` @(41.7,19) 20×20
+        - frame `Icon` @(56,19) 20×20
           - vector `path` @(10,10.9) 2.5×6.6 stroke #57534E 1.5px
           - vector `path` @(3.9,2.3) 12.2×10.7 stroke #57534E 1.5px
-        - text `3` @(66.7,21.1) 13.6×14.4 fill #57534E "3" Inter Semi Bold 12/14.4px
-        - frame `Mark` @(54,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
-        - frame `Icon` @(134,19) 20×20
-          - vector `path` @(3.8,3.8) 12.9×13.8 stroke #57534E 1.5px
-        - frame `Icon` @(220,19) 20×20
+        - text `3` @(81,21.1) 13.6×14.4 fill #57534E "3" Inter Semi Bold 11.96/14.36px
+        - frame `Mark` @(68.3,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
+        - frame `Icon` @(177,19) 20×20
           - vector `path` @(2.1,6.8) 15.7×9 stroke #57534E 1.5px
           - vector `circle` @(12.9,3.4) 3.3×3.3 stroke #57534E 1.5px
-        - frame `Mark` @(236,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
-        - frame `Icon` @(306,19) 20×20
+        - frame `Mark` @(193,15) 10×10 fill #B45309 stroke #FFFFFF 2px r5
+        - frame `Icon` @(291.7,19) 20×20
           - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
         - frame `Bắt đầu phiên tập trung` @(261,59) 104×48 fill #1C1917 stroke #1C1917 1px r24
           - text `Bắt đầu` @(20.6,13.5) 62.7×21 fill #FFFFFF "Bắt đầu" Inter Semi Bold 15/21px center

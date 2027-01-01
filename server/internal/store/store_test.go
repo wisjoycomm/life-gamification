@@ -69,6 +69,15 @@ func exercise(t *testing.T, s *Store) {
 	if err := s.CreateUser(ctx, User{ID: "u2", Email: u.Email, CreatedAt: now}); !errors.Is(err, ErrDuplicate) {
 		t.Fatalf("dup email: %v", err)
 	}
+	for _, on := range []bool{false, true, false} {
+		must(s.SetPremium(ctx, u.Email, on))
+		if got, err := s.Premium(ctx, u.ID); err != nil || got != on {
+			t.Fatalf("premium: %v %v, want %v", got, err, on)
+		}
+	}
+	if err := s.SetPremium(ctx, "nobody@example.com", true); !errors.Is(err, ErrNotFound) {
+		t.Fatalf("premium of nobody: %v", err)
+	}
 	got, err := s.UserByEmail(ctx, u.Email)
 	must(err)
 	if got != u {

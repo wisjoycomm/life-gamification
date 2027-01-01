@@ -50,6 +50,15 @@ func TestAPI(t *testing.T) {
 	if w.Code != 403 {
 		t.Fatal(w.Code)
 	}
+	if !strings.Contains(send("GET", "state", "", 200).Body.String(), `"premium":false`) {
+		t.Fatal("a new account is not Free")
+	}
+	if e := s.SetPremium(t.Context(), "person@example.com", true); e != nil {
+		t.Fatal(e)
+	}
+	if !strings.Contains(send("GET", "state", "", 200).Body.String(), `"premium":true`) {
+		t.Fatal("the state does not tell that the account has Premium")
+	}
 	event := fmt.Sprintf(`{"kind":"quest_complete","clientEventId":"04393f5a-f40d-4de4-8b2b-80d92ac6d02d","questId":"2026-12-24:END:end-walk:0","proofType":"health_sync","occurredAt":%q}`, time.Now().UTC().Format(time.RFC3339))
 	send("POST", "actions", strings.Replace(event, "{", `{"xp":25,`, 1), 400)
 	send("POST", "actions", "["+event+",{}]", 400)

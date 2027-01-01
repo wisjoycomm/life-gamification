@@ -3,7 +3,10 @@ import type { MatureTreeRecord } from "../../store/focus";
 import {
   describeTree,
   getMutationMeta,
+  isPremiumColor,
   MYSTERY_SEEDS,
+  PREMIUM_COLORS,
+  PREMIUM_VARIANTS,
   rollTreeMutation,
   rollTreeWonders,
   SPECIES_VARIANTS,
@@ -75,11 +78,16 @@ const traitItem = (trait: Exclude<Trait, "none">, has: AlbumItem["has"]): AlbumI
   return { id: trait, name: label, rarity, kind: { species, variant, trait }, nth: 0, has };
 };
 
+/** Every color of a species: the ones that anybody grows, the ones of Premium and the one of a Mystery Seed. */
+export const colorsOf = (species: TreeSpecies): TreeVariant[] => [...SPECIES_VARIANTS[species].keys(), ...[...PREMIUM_VARIANTS[species].keys()].map((n) => PREMIUM_COLORS + n), "mystery"];
+/** What Free never grows: rare forms, wonders, and the colors of Premium and of a Mystery Seed. */
+export const needsPremium = ({ variant, trait }: Pick<Kind, "variant" | "trait">) => trait !== "none" || variant === "mystery" || isPremiumColor(variant);
+
 /** Every kind of tree that can grow. */
 export const ALBUM: readonly { id: TreeSpecies | "forms" | "wonders"; items: AlbumItem[] }[] = [
   ...TREE_SPECIES.map(({ id: species }) => ({
     id: species,
-    items: [...SPECIES_VARIANTS[species].keys(), "mystery" as const].map((variant, nth): AlbumItem => ({
+    items: colorsOf(species).map((variant, nth): AlbumItem => ({
       id: `${species}-${variant}`, name: variantColors(species, variant).name, nth: variant === "mystery" ? 0 : nth,
       kind: { species, variant, trait: variant === "mystery" ? MYSTERY_FORMS[species] : "none" }, has: (tree) => tree.species === species && tree.variant === variant,
     })),

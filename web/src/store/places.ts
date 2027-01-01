@@ -16,25 +16,27 @@ export type PlaceData = {
 };
 type Grown = { forest: readonly { targetMinutes: number }[]; activeTree: { grownMinutes: number } };
 
-/** How many grown trees open a kind of place. */
-export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8 };
-/** The kinds in the order in which they open. */
-export const PLACE_KINDS = [...GARDEN_BIOMES].sort((a, b) => TREES_TO_OPEN[a.id] - TREES_TO_OPEN[b.id]);
+/** How many grown trees open a kind of place. The kinds of Premium need none. */
+export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8, terraces: 0, bay: 0 };
+/** The kinds in the order in which they open, and those of Premium after them. */
+export const PLACE_KINDS = [...GARDEN_BIOMES].sort((a, b) => Number(a.premium ?? false) - Number(b.premium ?? false) || TREES_TO_OPEN[a.id] - TREES_TO_OPEN[b.id]);
+export const isPremiumPlace = (biome: GardenBiome) => Boolean(GARDEN_BIOMES.find(({ id }) => id === biome)!.premium);
 
 export const samePlace = (a: Place, b: Place) => a.biome === b.biome && a.land === b.land;
-export const isUnlocked = ({ kept, forest }: Pick<PlaceData, "kept"> & Pick<Grown, "forest">, biome: GardenBiome) =>
-  forest.length >= TREES_TO_OPEN[biome] || kept.includes(biome);
+export const isUnlocked = ({ kept, forest }: Pick<PlaceData, "kept"> & Pick<Grown, "forest">, biome: GardenBiome, premium: boolean) =>
+  isPremiumPlace(biome) ? premium : forest.length >= TREES_TO_OPEN[biome] || kept.includes(biome);
 
 /** The land of a kind that belongs to the player from the start. */
 export const firstPlace = (home: number, biome: GardenBiome): Place =>
   ({ biome, land: home && ((Math.imul(home, 0x9e3779b1) ^ Math.imul(GARDEN_BIOMES.findIndex(({ id }) => id === biome) + 1, 0x85ebca6b)) >>> 1 || 1) });
 
-export function ownedPlaces(data: Pick<PlaceData, "home" | "bought" | "kept"> & Pick<Grown, "forest">): Place[] {
-  return PLACE_KINDS.filter(({ id }) => isUnlocked(data, id)).flatMap(({ id }) => [firstPlace(data.home, id), ...data.bought.filter(({ biome }) => biome === id)]);
+/** Without Premium its places wait, also those that were paid for. */
+export function ownedPlaces(data: Pick<PlaceData, "home" | "bought" | "kept"> & Pick<Grown, "forest">, premium: boolean): Place[] {
+  return PLACE_KINDS.filter(({ id }) => isUnlocked(data, id, premium)).flatMap(({ id }) => [firstPlace(data.home, id), ...data.bought.filter(({ biome }) => biome === id)]);
 }
 
-export function currentPlace(data: PlaceData & Pick<Grown, "forest">): Place {
-  const owned = ownedPlaces(data);
+export function currentPlace(data: PlaceData & Pick<Grown, "forest">, premium: boolean): Place {
+  const owned = ownedPlaces(data, premium);
   return owned.find((own) => data.place && samePlace(own, data.place)) ?? owned[0];
 }
 

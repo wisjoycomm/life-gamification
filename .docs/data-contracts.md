@@ -275,7 +275,7 @@ The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` 
 |---|---|---|
 | `GET /healthz` | Liveness & DB check | Public |
 | `POST /api/v1/auth/register` · `login` · `logout` | Session lifecycle. Takes `{ email, password }`, answers `{ id }` | Sets/clears `HttpOnly`, `Secure`, `SameSite=Lax` cookie, valid for 7 days. A new password needs 12 characters. `401` wrong login, `409` email taken, `429` too many tries |
-| `GET /api/v1/state` | `{ profile, days, weeklyPlan, skills, buffs }` | Auth required. `days` holds every UTC day. No quests: each device deals its own. `buffs` is always empty. The profile is as of the last action: the app closes the idle days since then itself |
+| `GET /api/v1/state` | `{ profile, days, weeklyPlan, skills, buffs, premium }` | Auth required. `premium` is true or false: whether the account has Premium (`users.premium`). `days` holds every UTC day. No quests: each device deals its own. `buffs` is always empty. The profile is as of the last action: the app closes the idle days since then itself |
 | `POST /api/v1/actions` | Submit one `Intent` or a batch of up to 64 | Auth required. Idempotent via `clientEventId`; runs Go `engine`; answers `ActionsReply` |
 | `POST /api/v1/focus/start` · `complete` · `abandon` | Server-timestamped Focus Garden sessions | Prevents timer fast-forward cheating |
 | `GET / PUT /api/v1/vault/:scope` | Store/fetch encrypted `VaultEnvelope` | Ciphertext only; zero server plaintext access |

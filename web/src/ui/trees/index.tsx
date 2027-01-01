@@ -5,8 +5,9 @@ import { useLang } from "../../config/language";
 import { focusRemaining, useFocusStore } from "../../store/focus";
 import { COLOR_SHOWS, describeTree, growthStage, GROWTH_STAGES, RARITY_LABELS, TREE_SPECIES, type MutationRarity } from "../focus/garden-pcg";
 import { Button, ButtonLink } from "../primitives";
-import { ALBUM, ALBUM_SIZE, arrange, countKinds, describeForest, ORDERS, treeOf, type AlbumItem, type Filter, type Order } from "./kinds";
+import { ALBUM, ALBUM_SIZE, arrange, countKinds, describeForest, ORDERS, needsPremium, treeOf, type AlbumItem, type Filter, type Order } from "./kinds";
 import { GrownTreeDialog, KindDialog } from "./tree-dialog";
+import { usePremium } from "../use-premium";
 import { TreePicture } from "./tree-picture";
 import type { Shot } from "./tree-pictures";
 import "../focus/focus.css";
@@ -27,7 +28,7 @@ const text = {
     show: "Show", all: "All", rare: "Rare finds", order: "Order", orders: { new: "Newest first", old: "Oldest first", rare: "Rarest first" },
     none: "No tree of yours is like this yet.", longAgo: "Your first days",
     albumHint: "Tap any of them to see it at every age, and mix species, colors, forms and wonders.",
-    sections: { forms: "Rare forms", wonders: "Wonders" }, times: (count: number) => `\u00d7${count}`, missing: "Not grown yet",
+    sections: { forms: "Rare forms", wonders: "Wonders" }, times: (count: number) => `\u00d7${count}`, missing: "Not grown yet", premium: "Premium",
     dead: "Dead trees", survived: (grown: number, dead: number) => `${grown} of ${grown + dead} trees grew up`, diedAt: (minutes: number, date: string) => `${minutes}m \u00b7 died ${date}`,
   },
   vi: {
@@ -39,7 +40,7 @@ const text = {
     show: "Hiện", all: "Tất cả", rare: "Cây hiếm", order: "Thứ tự", orders: { new: "Mới nhất trước", old: "Cũ nhất trước", rare: "Hiếm nhất trước" },
     none: "Bạn chưa có cây nào như vậy.", longAgo: "Những ngày đầu",
     albumHint: "Chạm vào một cây để xem cây ở mọi tuổi, rồi tự phối loài, màu, dáng và điều kỳ diệu.",
-    sections: { forms: "Dáng hiếm", wonders: "Điều kỳ diệu" }, times: (count: number) => `\u00d7${count}`, missing: "Chưa trồng được",
+    sections: { forms: "Dáng hiếm", wonders: "Điều kỳ diệu" }, times: (count: number) => `\u00d7${count}`, missing: "Chưa trồng được", premium: "Premium",
     dead: "Cây đã chết", survived: (grown: number, dead: number) => `${grown}/${grown + dead} cây lớn tới nơi`, diedAt: (minutes: number, date: string) => `${minutes} phút \u00b7 chết ${date}`,
   },
 };
@@ -157,6 +158,7 @@ const albumShot = ({ id, kind, nth }: AlbumItem, section: string): Shot => ({ ..
 /** Every kind of tree that can grow, whether the player has one or not. */
 function Album({ trees, counts }: { trees: ReturnType<typeof describeForest>; counts: ReadonlyMap<string, number> }) {
   const lang = useLang(), t = text[lang];
+  const premium = usePremium();
   const [open, setOpen] = useState<AlbumItem>();
   return (
     <>
@@ -176,7 +178,7 @@ function Album({ trees, counts }: { trees: ReturnType<typeof describeForest>; co
                   <li key={item.id}>
                     <button type="button" className="tree-tile" data-rarity={item.rarity} data-missing={count === 0 || undefined} onClick={() => setOpen(item)}>
                       <TreePicture shot={albumShot(item, section)} />
-                      <TileText name={item.name[lang]} note={count > 0 ? t.times(count) : t.missing} rarity={item.rarity} />
+                      <TileText name={item.name[lang]} note={count > 0 ? t.times(count) : !premium && needsPremium(item.kind) ? t.premium : t.missing} rarity={item.rarity} />
                     </button>
                   </li>
                 );
