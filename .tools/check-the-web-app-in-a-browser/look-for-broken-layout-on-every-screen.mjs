@@ -7,6 +7,7 @@ import { parseArgs } from 'node:util';
 const { values } = parseArgs({ options: {
   url: { type: 'string', default: 'http://127.0.0.1:3000' },
   shots: { type: 'string' },
+  'at-once': { type: 'string', default: '4' },
   help: { type: 'boolean', short: 'h' },
 } });
 if (values.help) {
@@ -19,6 +20,7 @@ cannot scroll the page, and errors in the browser console. Exits with 1 when it 
 It sees each screen only as it first opens, as a new player without an account: no filled forms, results or messages.
 Of the dialogs it opens one: a tree of the collection.
 --shots saves a picture of each screen in that folder.
+--at-once 4 is how many screen sizes it opens together. When it stops with timeouts, the computer is too slow for that: try 2.
 Needs the app running at --url, and Playwright, which is not a dependency of this project.`);
   process.exit(0);
 }
@@ -163,7 +165,10 @@ async function walk(browser, lang, size) {
 
 const browser = await chromium.launch();
 // Not both languages at once: without a graphics card that many gardens are too much for the computer.
-for (const lang of Object.keys(languages)) await Promise.all(Object.keys(sizes).map((size) => walk(browser, lang, size)));
+for (const lang of Object.keys(languages)) {
+  const left = Object.keys(sizes).reverse(); // The largest first: it takes longest.
+  await Promise.all(Array.from({ length: Math.max(1, Number(values['at-once'])) }, async () => { while (left.length) await walk(browser, lang, left.shift()); }));
+}
 await browser.close();
 for (const problem of problems) console.log(problem);
 console.log(`${problems.length || 'No'} problems. Looked at ${looks} screens: each one in ${Object.keys(languages).length} languages and ${Object.keys(sizes).length} sizes.`);

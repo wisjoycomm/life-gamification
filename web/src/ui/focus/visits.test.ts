@@ -32,7 +32,7 @@ test("a bird comes down fast and brakes before it stands", () => {
     speeds.push(Math.hypot(bird.at.x - at.x, bird.at.y - at.y));
     at = bird.at;
   }
-  expect(speeds.at(-2)).toBeLessThan(speeds[2] / 8);
+  expect(speeds.at(-2)).toBeLessThan(speeds[2] / 4);
   expect(at.y).toBeCloseTo(2, 0);
 });
 

@@ -26,13 +26,28 @@ export type BirdPose = {
   glide?: number;
   /** 0 to 1: brakes with its tail open and its legs to the ground. */
   brake?: number;
-  /** 1 to 0 in the moment after it landed: its wings fold. */
+  /** In the air: 1 holds its wings up, as it does when it touches the ground. */
+  raised?: number;
+  /** In the air: how far its body is turned, and the nose up when it is below 0. */
+  pitch?: number;
+  /** On its feet: 1 to 0 after it landed and 0 to 1 before it leaves, its wings open. */
   unfold?: number;
+  /** 0 to 1: how far it has sunk into its feathers to rest. */
+  settled?: number;
   act: Act | null; t: number; twig?: boolean; berry?: boolean; seed: number;
   /** 0 to 1: how far it opens its beak without a song. */
   gape?: number; chick?: boolean;
 };
 type Shade = (color: number) => number;
+
+/**
+ * Turns and moves what is drawn until the next restore(). In Pixi translateTransform() and its like work on the picture as it is so
+ * far and not on what comes, the other way round than on a canvas: with them a bird that looks back also flies to the other side.
+ */
+const at = (g: Graphics, x: number, y: number, turn = 0, wide = 1, high = 1) =>
+  g.save().transform(Math.cos(turn) * wide, Math.sin(turn) * wide, -Math.sin(turn) * high, Math.cos(turn) * high, x, y);
+/** The middle of its body: a bird that raises itself turns around it. */
+const MIDDLE = -6.3;
 type Ink = (color: number, alpha?: number) => { color: number; alpha: number };
 
 const DARK = 0x17141a, LIGHT = 0xfff6e2;
@@ -188,18 +203,25 @@ function drawSong(g: Graphics, x: number, y: number, t: number, ink: Ink) {
   }
 }
 
-const STAND = { up: 1.5, armDown: -0.5 };
+const STAND = { up: 1.5, armDown: -0.5, lean: -0.5 };
 
 /** In the air, to the right. Its body is where its feet would stand. */
 function drawFlight(g: Graphics, guest: Guest, pose: BirdPose, ink: Ink) {
-  const look = lookOf(guest, pose), owl = isOwl(guest), { glide = 0, brake = 0, t } = pose, beat = (pose.beat ?? 0) * Math.PI * 2, held = 1 - glide;
+  const look = lookOf(guest, pose), owl = isOwl(guest), { glide = 0, brake = 0, raised = 0, pitch = 0, t } = pose, beat = (pose.beat ?? 0) * Math.PI * 2, held = 1 - glide;
   // Down fast and wide, up with the wing half closed. The hand comes after the arm.
-  const arm = glide * 0.62 + held * (0.22 + Math.sin(beat) * 0.92), hand = glide * 0.5 + held * (0.06 + Math.sin(beat - 0.85) * 1.18), rises = Math.max(0, Math.cos(beat)) * held, spread = 1 - rises * 0.62;
-  const bob = -Math.cos(beat) * held * (owl ? 0.5 : 0.35);
+  const still = (moving: number, up: number) => moving + (up - moving) * raised;
+  const arm = still(glide * 0.62 + held * (0.22 + Math.sin(beat) * 0.92), STAND.up + STAND.armDown), hand = still(glide * 0.5 + held * (0.06 + Math.sin(beat - 0.85) * 1.18), STAND.up + 0.1), rises = Math.max(0, Math.cos(beat)) * held, spread = still(1 - rises * 0.62, 0.8);
+  const bob = -Math.cos(beat) * held * (owl ? 0.5 : 0.35) * (1 - raised);
+  at(g, Math.sin(pitch) * MIDDLE, MIDDLE - Math.cos(pitch) * MIDDLE, pitch);
   const y = (dy: number) => dy + bob;
   drawWing(g, guest, look, -1, arm, hand, spread, ink, owl ? 2.4 : 2.8, y(-7.7));
-  drawTail(g, look, -4, y(-6.1), 0.02 + brake * 0.3, 0.12 + glide * 0.22 + brake * 0.9, ink);
-  if (brake > 0.05) for (const dx of [0, 1.5]) g.moveTo(-0.6 + dx, y(-4)).lineTo(0.3 + dx + brake, y(-4 + brake * 3.2)).lineTo(1.4 + dx + brake, y(-4 + brake * 3.3)).stroke({ ...ink(look.leg, brake), width: pen * (owl ? 0.8 : 0.42), cap: "round", join: "round" });
+  drawTail(g, look, -4, y(-6.1), 0.02 - brake * 0.34, 0.12 + glide * 0.22 + brake * 0.9, ink);
+  // Its legs hang straight down, however far the body leans, and end where it will stand.
+  if (brake > 0.05) for (const dx of [-0.9, 0.9]) {
+    const down = (x: number, yy: number): [number, number] => [x * Math.cos(pitch) + yy * Math.sin(pitch), yy * Math.cos(pitch) - x * Math.sin(pitch)];
+    const [fx, fy] = down(dx + 0.45, -MIDDLE - 0.1), x = -3.6 + dx + (fx + 3.6 - dx) * brake, fy2 = 2.2 + (fy - 2.2) * brake, [tx, ty] = down(1.25, 0.2);
+    g.moveTo(-1.6 + dx, y(MIDDLE + 2.6)).lineTo(x, y(MIDDLE + fy2)).lineTo(x + tx, y(MIDDLE + fy2 + ty)).stroke({ ...ink(look.leg, Math.min(1, brake * 2)), width: pen * (owl ? 0.8 : 0.42), cap: "round", join: "round" });
+  }
   const k = owl ? 1.18 : 1, by = (dy: number) => y(-6.3 + (dy + 6.3) * k);
   g.moveTo(-5.4, by(-6.5)).bezierCurveTo(-2.8, by(-8.4), 1.4, by(-9.2), 4.6, by(-9)).bezierCurveTo(6.6, by(-8.6), 6.6, by(-5.8), 5, by(-5)).bezierCurveTo(2.6, by(-3.2), -2.2, by(-3.9), -5.4, by(-5.7)).fill(ink(look.back));
   g.moveTo(6, by(-7.2)).bezierCurveTo(4.2, by(-6.9), 0.6, by(-6.2), -5.2, by(-6)).bezierCurveTo(-2.2, by(-3.9), 2.6, by(-3.2), 5, by(-5)).bezierCurveTo(5.9, by(-5.5), 6.3, by(-6.4), 6, by(-7.2)).fill(ink(look.belly));
@@ -215,15 +237,23 @@ function drawFlight(g: Graphics, guest: Guest, pose: BirdPose, ink: Ink) {
   g.moveTo(-4.4, by(-7)).bezierCurveTo(-2, by(-8.3), 0.6, by(-8.9), 3, by(-9)).stroke({ ...ink(LIGHT, 0.24), width: pen * 0.5, cap: "round" });
   drawWing(g, guest, look, 1, arm, hand, spread, ink, owl ? 1.6 : 2, y(-7.3));
   if (pose.act === "sing") drawSong(g, 9, y(-8), t, ink);
+  g.restore();
 }
 
 /** On its feet at 0, 0 and turned to the right. */
 function drawStanding(g: Graphics, guest: Songbird, pose: BirdPose, ink: Ink) {
-  const look = lookOf(guest, pose), { act, t, seed, unfold = 0 } = pose, asleep = act === "rest", singing = act === "sing";
+  const look = lookOf(guest, pose), { act, t, seed, unfold = 0 } = pose, asleep = act === "rest", singing = act === "sing", calm = pose.settled ?? (asleep ? 1 : 0);
+  const open: Ink = (color, alpha = 1) => ink(color, alpha * clamp(unfold * 3, 0, 1)), closed: Ink = (color, alpha = 1) => ink(color, alpha * clamp(1.6 - unfold * 2.4, 0, 1));
+  /** An open wing leans back from its shoulder, as it did in the air. */
+  const wing = (side: 1 | -1, x: number, y: number) => {
+    at(g, x, y, STAND.lean * unfold);
+    drawWing(g, guest, look, side, STAND.up * unfold + STAND.armDown, STAND.up * unfold + 0.1, unfold * 0.8, open, 0, 0);
+    g.restore();
+  };
   const flick = asleep ? 0 : Math.max(0, Math.sin(t * 2.3 + seed)) ** 14, nod = act === "look" && Math.sin(t * 3.1 + seed) > 0.72 ? 1 : 0;
-  const breath = Math.sin(t * 2.4 + seed) * 0.12, hx = 3.3 - nod * 0.3 - (asleep ? 1.1 : 0), hy = -10.9 + nod * 0.35 + (asleep ? 1.6 : 0) - (singing ? 0.6 : 0);
-  if (unfold > 0.02) drawWing(g, guest, look, -1, STAND.up * unfold + STAND.armDown, STAND.up * unfold + 0.1, unfold * 0.8, ink, 2, -8.6);
-  drawTail(g, look, -3.9, -4.7, 0.2 - flick * 0.34, 0.05, ink);
+  const breath = Math.sin(t * 2.4 + seed) * 0.12, hx = 3.3 - nod * 0.3 - calm * 1.1, hy = -10.9 + nod * 0.35 + calm * 1.6 - (singing ? 0.6 : 0);
+  if (unfold > 0.02) wing(-1, 2, -8.6);
+  drawTail(g, look, -3.9, -4.7, 0.2 - flick * 0.34, 0.05 + unfold * 0.9, ink);
   if (!asleep) for (const dx of [-0.9, 0.9]) g.moveTo(dx, -2.3).lineTo(dx + 0.45, -0.1).moveTo(dx - 0.5, 0.15).lineTo(dx + 0.45, -0.1).lineTo(dx + 1.7, 0.1).stroke({ ...ink(look.leg), width: pen * 0.42, cap: "round", join: "round" });
   const body = () => g.moveTo(hx - 1.6, hy - 0.9).bezierCurveTo(-1.5, -10.3, -4.4, -7.4, -5.1, -4.6).bezierCurveTo(-4.4, -3, -2.6, -1.9, -0.5, -1.7).bezierCurveTo(3, -1.5, 5.5 + breath, -4.6, 5.3 + breath, -7.6).bezierCurveTo(5.3, -9.2, 5.1, -9.8, hx + 2, hy + 0.8);
   body().fill(ink(look.back));
@@ -234,14 +264,16 @@ function drawStanding(g: Graphics, guest: Songbird, pose: BirdPose, ink: Ink) {
   g.moveTo(5, -5.6).bezierCurveTo(4, -2.8, 1.8, -1.5, -0.5, -1.7).bezierCurveTo(-2.4, -1.8, -3.4, -2.6, -4, -3.4).bezierCurveTo(-1, -2.5, 2.8, -2.8, 5, -5.6).fill(ink(DARK, 0.2));
   for (let i = 0; i < 6; i++) { const x = 3.9 - (i % 3) * 0.9 - i * 0.2, y = -7.3 + i * 0.75; g.moveTo(x, y).quadraticCurveTo(x - 0.1, y + 0.5, x - 0.5, y + 0.8).stroke({ ...ink(lerpColor(look.belly, look.back, 0.5), 0.32), width: pen * 0.26, cap: "round" }); }
   drawHead(g, guest, hx, hy, 2.62, pose, ink);
-  if (unfold > 0.02) { drawWing(g, guest, look, 1, STAND.up * unfold + STAND.armDown, STAND.up * unfold + 0.1, unfold * 0.8, ink, 1, -8.4); return; }
   // The folded wing: long feathers over the tail, and the short ones on top of them.
-  for (let i = 0; i < 6; i++) feather(g, 0.9 - i * 0.16, -6.3 - i * 0.34, -6.3 + i * 0.95, -3.5 - i * 0.42 - flick * 0.4, 0.86, ink(lerpColor(look.quill, i % 2 ? look.cover : DARK, i % 2 ? 0.25 : 0.14)));
-  for (let i = 1; i < 6; i++) g.moveTo(-1.4 - i * 0.1, -5.3 - i * 0.3).lineTo(-5.4 + i * 0.95, -3.7 - i * 0.42).stroke({ ...ink(lerpColor(look.quill, LIGHT, 0.5), 0.45), width: pen * 0.2, cap: "round" });
-  g.moveTo(2.3, -8.7).bezierCurveTo(2.9, -6.6, 1.2, -4.9, -1.2, -5).bezierCurveTo(-2.6, -5.3, -2.9, -6.6, -2.2, -7.5).bezierCurveTo(-1.2, -8.7, 1, -9.3, 2.3, -8.7).fill(ink(look.cover));
-  for (let i = 0; i < 7; i++) { const x = 1.3 - (i % 4) * 1, y = -7.6 + Math.floor(i / 4) * 1.15 + (i % 2) * 0.2; g.moveTo(x + 0.45, y).quadraticCurveTo(x, y + 0.7, x - 0.5, y + 0.1).stroke({ ...ink(lerpColor(look.cover, LIGHT, 0.45), 0.5), width: pen * 0.2, cap: "round" }); }
-  if (look.patch !== undefined) g.moveTo(1.6, -5.9).quadraticCurveTo(0, -4.9, -2, -5.4).stroke({ ...ink(look.patch, 0.85), width: pen * (guest === "magpie" ? 1.1 : 0.5), cap: "round" });
+  if (unfold < 0.66) {
+    for (let i = 0; i < 6; i++) feather(g, 0.9 - i * 0.16, -6.3 - i * 0.34, -6.3 + i * 0.95, -3.5 - i * 0.42 - flick * 0.4, 0.86, closed(lerpColor(look.quill, i % 2 ? look.cover : DARK, i % 2 ? 0.25 : 0.14)));
+    for (let i = 1; i < 6; i++) g.moveTo(-1.4 - i * 0.1, -5.3 - i * 0.3).lineTo(-5.4 + i * 0.95, -3.7 - i * 0.42).stroke({ ...closed(lerpColor(look.quill, LIGHT, 0.5), 0.45), width: pen * 0.2, cap: "round" });
+    g.moveTo(2.3, -8.7).bezierCurveTo(2.9, -6.6, 1.2, -4.9, -1.2, -5).bezierCurveTo(-2.6, -5.3, -2.9, -6.6, -2.2, -7.5).bezierCurveTo(-1.2, -8.7, 1, -9.3, 2.3, -8.7).fill(closed(look.cover));
+    for (let i = 0; i < 7; i++) { const x = 1.3 - (i % 4) * 1, y = -7.6 + Math.floor(i / 4) * 1.15 + (i % 2) * 0.2; g.moveTo(x + 0.45, y).quadraticCurveTo(x, y + 0.7, x - 0.5, y + 0.1).stroke({ ...closed(lerpColor(look.cover, LIGHT, 0.45), 0.5), width: pen * 0.2, cap: "round" }); }
+    if (look.patch !== undefined) g.moveTo(1.6, -5.9).quadraticCurveTo(0, -4.9, -2, -5.4).stroke({ ...closed(look.patch, 0.85), width: pen * (guest === "magpie" ? 1.1 : 0.5), cap: "round" });
+  }
   g.moveTo(-3.9, -6.7).bezierCurveTo(-2.6, -8.7, -0.6, -9.9, 1, -10.5).stroke({ ...ink(LIGHT, 0.2), width: pen * 0.45, cap: "round" });
+  if (unfold > 0.02) wing(1, 1, -8.4);
   if (singing) drawSong(g, hx + 4.4, hy, t, ink);
 }
 
@@ -251,7 +283,7 @@ function drawOwlStanding(g: Graphics, guest: Guest, pose: BirdPose, ink: Ink) {
   // It turns its head slowly, waits, and turns it back.
   const turn = act === "look" ? clamp(Math.sin(t * 0.75 + seed) * 2.4, -1, 1) : 0, hy = -11.4 - puff * 0.3, w = 4.9 + puff;
   if (unfold > 0.02) for (const s of [-1, 1]) {
-    g.save().scaleTransform(s, 1);
+    at(g, 0, 0, 0, s);
     drawWing(g, guest, { ...look, span: look.span * 0.9 }, 1, 1.2 * unfold - 0.3, 1.3 * unfold - 0.1, unfold * 0.5, ink, -2.6, -8.6);
     g.restore();
   }
@@ -290,9 +322,9 @@ export function drawBird(g: Graphics, guest: Guest, pose: BirdPose, shade: Shade
 }
 
 /** A bird of another picture, such as the one on a nest: as large as `scale` says, at `x`, `y`. */
-export function drawBirdAt(g: Graphics, guest: Guest, pose: BirdPose, { x, y, scale, facing = 1, turn = 0, alpha = 1, shade }: { x: number; y: number; scale: number; facing?: 1 | -1; turn?: number; alpha?: number; shade?: Shade }) {
+export function drawBirdAt(g: Graphics, guest: Guest, pose: BirdPose, { x, y, scale, width = 1, turn = 0, alpha = 1, shade }: { x: number; y: number; scale: number; /** 1 looks to the right, -1 to the left, and less than that turns round. */ width?: number; turn?: number; alpha?: number; shade?: Shade }) {
   pen = scale;
-  g.save().translateTransform(x, y).rotateTransform(turn).scaleTransform(scale * facing, scale);
+  at(g, x, y, turn, scale * width, scale);
   drawBird(g, guest, pose, shade, alpha);
   g.restore();
   pen = 1;

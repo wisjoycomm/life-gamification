@@ -1,5 +1,5 @@
 import type { Graphics } from "pixi.js";
-import { drawBirdAt, drawOwlInHole, type BirdPose } from "./bird-art";
+import { drawBirdAt, drawOwlInHole } from "./bird-art";
 import { lerpColor } from "./garden-palette";
 import type { TreeWonder } from "./garden-pcg";
 import { drawPaperLantern, softGlow } from "./garden-shapes";
@@ -175,8 +175,8 @@ export function drawAnimatedTreeWonder(
     if (loop.inHollow) {
       drawOwlInHole(anchorG, x, y, rx, ry, { beat: null, act, t: loop.eyeOpen < 0.45 ? 0 : 1, seed: 0 }, Math.sin(timeSec * 0.55 + seedOffset) * 0.8, shade);
     } else if (loop.flyingOwl.visible && loop.flyingOwl.alpha > 0.02) {
-      const { dx, dy, facing, alpha } = loop.flyingOwl;
-      drawBirdAt(actorG, "owl", { beat: timeSec * 1.7, glide: 0, act: null, t: timeSec, seed: seedOffset }, { x: wx + dx * s, y: wy + (dy + 3) * s, scale: 0.46 * s, facing, alpha, shade });
+      const { dx, dy, flight, alpha } = loop.flyingOwl;
+      drawBirdAt(actorG, "owl", { beat: null, ...flight, act: null, t: timeSec, seed: seedOffset }, { x: wx + dx * s, y: wy + dy * s, scale: 0.46 * s, width: flight?.width, alpha, shade });
     }
     anchorG.moveTo(x - rx * 0.98, y - ry * 0.3).bezierCurveTo(x - rx * 0.9, y - ry * 1.16, x + rx * 0.9, y - ry * 1.16, x + rx * 0.98, y - ry * 0.3).stroke({ color: barkShadow, width: 0.9 * s, cap: "round", alpha: 0.9 });
     anchorG.moveTo(x - rx * 0.94, y + ry * 0.42).bezierCurveTo(x - rx * 0.6, y + ry * 1.16, x + rx * 0.6, y + ry * 1.16, x + rx * 0.94, y + ry * 0.42).stroke({ color: barkHi, width: 0.9 * s, cap: "round", alpha: 0.85 });
@@ -210,12 +210,11 @@ export function drawAnimatedTreeWonder(
     for (let i = 0; i < loop.chicks.length; i++) {
       const ch = loop.chicks[i];
       if (!ch.visible || !ch.inNest) continue;
-      drawBirdAt(anchorG, guest, { beat: null, act: null, t: timeSec + i * 1.3, seed: i, chick: true, gape: ch.chirpOpen * 1.6 }, { x: x + ch.dx * s, y: y + (ch.dy - ch.hopY * 0.6 + 2.4) * s, scale: s * (0.2 + ch.growth * 0.14), facing: ch.facing, alpha: ch.alpha, shade });
+      drawBirdAt(anchorG, guest, { beat: null, unfold: ch.unfold, act: null, t: timeSec + i * 1.3, seed: i, chick: true, gape: ch.chirpOpen * 1.6 }, { x: x + ch.dx * s, y: y + ch.dy * s, scale: s * (0.2 + ch.growth * 0.14), width: ch.width, alpha: ch.alpha, shade });
     }
-    const mo = loop.mother, mother = (g: Graphics, at: { x: number; y: number }, pose: Partial<BirdPose>, facing: -1 | 1) => drawBirdAt(g, guest, { beat: null, act: "look", t: timeSec, seed: seedOffset, berry: mo.hasFood, ...pose }, { ...at, scale: s * 0.44, facing, alpha: mo.alpha, shade });
-    const turned = mo.headTurn >= 0 ? mo.facing : (-mo.facing as -1 | 1);
+    const mo = loop.mother, mother = (g: Graphics, atX: number, atY: number) => drawBirdAt(g, guest, { beat: null, act: mo.flight ? null : "look", t: timeSec, seed: seedOffset, berry: mo.hasFood, unfold: mo.unfold, ...mo.flight }, { x: atX + mo.dx * s, y: atY + mo.dy * s, scale: s * 0.44, width: mo.flight?.width ?? mo.width, alpha: mo.alpha, shade });
     // While she warms the eggs, the rim of the nest hides her feet.
-    if (mo.alpha > 0.02 && mo.mode === "nest") mother(anchorG, { x: x + mo.dx * s, y: y + (mo.dy + 2.6) * s }, {}, turned);
+    if (mo.alpha > 0.02 && mo.mode === "nest") mother(anchorG, x, y);
 
     // 3) Woven twig bowl in front of eggs/nested feet
     anchorG.moveTo(x - nw, y - 1.4 * s).bezierCurveTo(x - nw * 0.8, y + nh * 1.05, x + nw * 0.8, y + nh * 1.05, x + nw, y - 1.4 * s).quadraticCurveTo(x, y - 0.4 * s, x - nw, y - 1.4 * s).closePath().fill({ color: shade(0x5e3f27), alpha: 0.98 });
@@ -226,14 +225,14 @@ export function drawAnimatedTreeWonder(
     }
 
     // 4) Mother songbird (either warming/rim on crown, or flying across sky in actorG)
-    if (mo.alpha > 0.02 && mo.mode === "rim") mother(anchorG, { x: x + mo.dx * s, y: y + (mo.dy + 1.9) * s }, {}, turned);
-    else if (mo.alpha > 0.02 && mo.mode !== "nest") mother(actorG, { x: wx + mo.dx * s, y: wy + (mo.dy + 2.8) * s }, { beat: timeSec * 3.3, act: null }, mo.facing);
+    if (mo.alpha > 0.02 && mo.mode === "rim") mother(anchorG, x, y);
+    else if (mo.alpha > 0.02 && mo.mode === "air") mother(actorG, wx, wy);
 
     // 5) Fledging chicks flying off into the sky & tiny falling feather during empty phase
     for (let i = 0; i < loop.chicks.length; i++) {
       const ch = loop.chicks[i];
       if (!ch.visible || ch.inNest) continue;
-      drawBirdAt(actorG, guest, { beat: timeSec * 3.9 + i * 0.4, act: null, t: timeSec, seed: i, chick: true }, { x: wx + ch.dx * s, y: wy + (ch.dy + 2.2) * s, scale: s * 0.34, facing: ch.facing, alpha: ch.alpha, shade });
+      drawBirdAt(actorG, guest, { beat: null, ...ch.flight, act: null, t: timeSec, seed: i, chick: true }, { x: wx + ch.dx * s, y: wy + ch.dy * s, scale: s * 0.34, width: ch.flight?.width, alpha: ch.alpha, shade });
     }
     if (loop.strayFeather.visible && loop.strayFeather.alpha > 0.02) {
       const fx = wx + loop.strayFeather.dx * s;
