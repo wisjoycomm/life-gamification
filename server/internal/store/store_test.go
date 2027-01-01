@@ -33,7 +33,7 @@ func backends(t *testing.T) map[string]*Store {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() {
-			for _, tbl := range []string{"steam_links", "raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
+			for _, tbl := range []string{"card_givers", "cards", "steam_links", "raid_fighters", "raids", "push_key", "push_devices", "party_days", "party_members", "health_credentials", "health_signals", "vault_envelopes", "skills", "weekly_plans", "processed_intents", "profiles", "sessions", "users"} {
 				p.DB.Exec("DELETE FROM " + tbl)
 			}
 			p.Close()

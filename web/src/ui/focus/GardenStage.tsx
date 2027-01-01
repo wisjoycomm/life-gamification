@@ -26,6 +26,7 @@ type Props = {
   zenMode?: boolean;
   film?: boolean;
   closeUp?: boolean;
+  card?: boolean;
   weather?: Weather;
   target: StatKey;
   hourOverride?: number | null;
@@ -87,6 +88,7 @@ export default function GardenStage({
   zenMode,
   film,
   closeUp,
+  card,
   weather,
   target,
   hourOverride,
@@ -108,10 +110,10 @@ export default function GardenStage({
   const controllerRef = useRef<GardenController | null>(null);
   const callbacksRef = useRef({ onTouch, onLightning });
   callbacksRef.current = { onTouch, onLightning };
-  const latestRef = useRef({ progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
+  const latestRef = useRef({ progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, card, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones });
   const [unavailable, setUnavailable] = useState(false);
 
-  latestRef.current = { progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
+  latestRef.current = { progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, card, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones };
 
   useEffect(() => {
     const host = hostRef.current;
@@ -129,7 +131,7 @@ export default function GardenStage({
 
   useEffect(() => {
     controllerRef.current?.update(latestRef.current);
-  }, [progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
+  }, [progress, forest, seed, species, rooted, variantIndex, biome, land, wilt, husk, running, hasSession, zenMode, film, closeUp, card, weather, target, hourOverride, moonPhaseOverride, loopSpeed, loopTimeOverride, fill, lanterns, lush, fog, milestones]);
 
   useEffect(() => {
     if (!shakeNonce) return;

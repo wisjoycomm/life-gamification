@@ -3,7 +3,7 @@ import type { LangText } from "../../core-engine/text";
 import { hillPlan, type Place } from "./garden-place";
 
 export const WEATHERS = [
-  { id: "clear", label: { en: "Clear", vi: "Nắng" } }, { id: "cloud", label: { en: "Clouds", vi: "Mây" } }, { id: "wind", label: { en: "Windy", vi: "Gió" } },
+  { id: "clear", label: { en: "Clear", vi: "Trời quang" } }, { id: "cloud", label: { en: "Clouds", vi: "Mây" } }, { id: "wind", label: { en: "Windy", vi: "Gió" } },
   { id: "mist", label: { en: "Mist", vi: "Sương" } }, { id: "drizzle", label: { en: "Drizzle", vi: "Mưa phùn" } }, { id: "rain", label: { en: "Rain", vi: "Mưa" } },
   { id: "rainbow", label: { en: "Rainbow", vi: "Cầu vồng" } }, { id: "storm", label: { en: "Storm", vi: "Giông" } }, { id: "hail", label: { en: "Hail", vi: "Mưa đá" } },
   { id: "snow", label: { en: "Snow", vi: "Tuyết" } }, { id: "blizzard", label: { en: "Blizzard", vi: "Bão tuyết" } }, { id: "petals", label: { en: "Petals", vi: "Mưa hoa" } },
@@ -43,22 +43,6 @@ export const isNightly = (weather: Weather) => weather === "aurora" || weather =
 
 /** How white the ground gets in the end. Hail melts soon. */
 export const coverOf = (weather?: Weather) => weather === "snow" ? 0.95 : weather === "blizzard" ? 1 : weather === "hail" ? 0.25 : 0;
-
-const SPELL = 3_600_000;
-/** Of a hundred spells of an hour, how many bring which weather, by day and by night. */
-const ODDS: readonly (readonly [Weather, Weather, number])[] = [
-  ["clear", "clear", 18], ["cloud", "cloud", 8], ["wind", "wind", 9], ["mist", "mist", 7], ["drizzle", "drizzle", 7], ["rain", "rain", 9], ["storm", "storm", 6],
-  ["hail", "hail", 4], ["snow", "snow", 13], ["blizzard", "blizzard", 5], ["rainbow", "aurora", 7], ["petals", "meteors", 7],
-];
-
-/** The weather of a place when nobody chooses it. Every place has its own, and each hour rolls the dice again. */
-export function weatherAt({ land }: Pick<Place, "land">, now: number, night = false): Weather {
-  let h = Math.imul(Math.floor(now / SPELL) ^ Math.imul(land + 1, 0x9e3779b1), 0x85ebca6b);
-  h = Math.imul(h ^ (h >>> 15), 0xc2b2ae35);
-  let left = ((h ^ (h >>> 16)) >>> 0) % 100;
-  for (const [day, dark, share] of ODDS) if ((left -= share) < 0) return night ? dark : day;
-  return "clear";
-}
 
 const WIND: Partial<Record<Weather, number>> = { wind: 1, blizzard: 1, storm: 0.7, mist: 0.2, snow: 0.2, aurora: 0.25, meteors: 0.2 };
 const RAIN: Partial<Record<Weather, number>> = { drizzle: 0.4, rainbow: 0.5, rain: 0.8, hail: 0.9, storm: 1 };

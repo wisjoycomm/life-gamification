@@ -1,4 +1,5 @@
 import { isInvite } from "../../store/party";
+import { isCardLink } from "../trees/cards";
 
 /** The three tabs, the same on every screen size. The app opens on the first one, the Garden. */
 export const tabs = [
@@ -24,5 +25,6 @@ export const settingsPage = (hash: string) => settingsPages.find((page) => page 
 export function resolveView(hash: string) {
   if (settingsPage(hash)) return "settings";
   if (isInvite(hash)) return "friends";
+  if (isCardLink(hash)) return "trees";
   return innerViews.find((key) => key === hash) ?? tabs.find(([key]) => key === hash)?.[0] ?? "focus";
 }

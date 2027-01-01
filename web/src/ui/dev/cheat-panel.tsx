@@ -8,6 +8,7 @@ import { useStore } from "../../store/store";
 import {
   computeMoonPhase,
   findSeedForWonder,
+  GARDEN_BIOMES,
   getSpeciesGrowthMinutes,
   getSpeciesVariants,
   rollSeed,
@@ -16,6 +17,7 @@ import {
   TREE_WONDERS,
   type TreeWonderKind,
 } from "../focus/garden-pcg";
+import { sightsOf } from "../focus/climate";
 import { sampleProfile } from "../status/status-data";
 import {
   getDevHourOverride,
@@ -172,12 +174,15 @@ export function CheatPanel() {
       const added: MatureTreeRecord[] = Array.from({ length: count }, (_, idx) => {
         const sp = TREE_SPECIES[(state.forest.length + idx) % TREE_SPECIES.length].id;
         const mins = getSpeciesGrowthMinutes(sp);
+        // Every card shows another region and some sight of it.
+        const biome = GARDEN_BIOMES[(state.forest.length + idx) % GARDEN_BIOMES.length].id, sights = sightsOf(biome);
         return {
           seed: rollSeed(),
           species: sp,
           grownMinutes: mins,
           targetMinutes: mins,
           completedAt: Date.now(),
+          sessions: [{ at: Date.now(), minutes: mins, note: "", sight: { place: { biome, land: 1 + Math.floor(Math.random() * 999) }, weather: sights[Math.floor(Math.random() * sights.length)], at: Date.now() - idx * 8_640_000, wild: true } }],
         };
       });
       return { session: null, awaySince: null, justMatured: null, justDied: null, forest: [...state.forest, ...added] };

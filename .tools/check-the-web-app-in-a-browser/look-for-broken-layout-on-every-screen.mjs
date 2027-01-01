@@ -147,6 +147,14 @@ async function walk(browser, lang, size) {
     await page.locator('.settings-page .paper-actions .ui-button').first().click();
     await page.locator('input[type=password]').waitFor();
     await look('vault, new password');
+    // Cards of every rarity, one with the longest words, and one tree from before there were cards.
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage['lifeos-focus']);
+      const grown = (seed, species, biome, weather, at) => ({ seed, species, grownMinutes: 180, targetMinutes: 180, completedAt: at, sessions: biome && [{ at, minutes: 90, note: 'x', sight: { place: { biome, land: 5 }, weather, at, wild: true } }] });
+      saved.state.forest = [grown(3, 'oak', 'hills', 'rain', 1798790000000), grown(4, 'pine', 'lake', 'aurora', 1798750000000), grown(5, 'blossom', 'bay', 'storm', 1798790000000), grown(6, 'fruit', 'cliff', 'hail', 1798790000000), grown(7, 'willow')];
+      localStorage['lifeos-focus'] = JSON.stringify(saved);
+    });
+    await page.reload();
     for (const view of viewsWithTabs) {
       await page.goto(new URL(`/#${view}`, values.url).href);
       await page.getByRole('tab').first().waitFor();
@@ -157,6 +165,10 @@ async function walk(browser, lang, size) {
     }
     await page.locator('button.tree-tile').first().click();
     await look('trees, one tree');
+    await page.locator('.tree-close').click();
+    await page.getByRole('tab').first().click();
+    await page.locator('button.tree-card-button').first().click();
+    await look('trees, one card');
   } catch (error) {
     report(`stopped here: ${error.message.split('\n')[0]}`);
   }

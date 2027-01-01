@@ -122,14 +122,3 @@ export function oneIn(trait: Exclude<Trait, "none">) {
 export type GrownTree = MatureTreeRecord & Traits & { index: number };
 export const describeForest = (forest: readonly MatureTreeRecord[]): GrownTree[] =>
   forest.map((tree, index) => ({ ...tree, ...describeTree(tree), index }));
-
-export const ORDERS = ["new", "old", "rare"] as const;
-export type Order = (typeof ORDERS)[number];
-export type Filter = TreeSpecies | "all" | "rare";
-const rank = ({ rare }: Traits) => rare ? ["Rare", "Epic", "Mythic"].indexOf(rare.rarity) : -1;
-
-export function arrange(trees: readonly GrownTree[], filter: Filter, order: Order) {
-  const shown = trees.filter((tree) => filter === "all" || (filter === "rare" ? tree.rare !== null : tree.species === filter));
-  // The forest is a list from old to new.
-  return order === "old" ? shown : shown.sort((a, b) => (order === "rare" ? rank(b) - rank(a) : 0) || b.index - a.index);
-}

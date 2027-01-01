@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { describeTree, generateProceduralTree, SPECIES_VARIANTS, TREE_SPECIES } from "../focus/garden-pcg";
-import { ALBUM, ALBUM_SIZE, arrange, countKinds, describeForest, oneIn, traitsFor, treeOf } from "./kinds";
+import { ALBUM, ALBUM_SIZE, countKinds, describeForest, oneIn, traitsFor, treeOf } from "./kinds";
 
 const minutes = { grownMinutes: 1, targetMinutes: 1 };
 
@@ -41,16 +41,9 @@ test("every mix of a species, a color and a trait can be looked at, and another 
   }
 });
 
-test("the collection counts, sorts and filters grown trees of any number", () => {
+test("the collection counts grown trees of any number", () => {
   const forest = Array.from({ length: 300 }, (_, i) => ({ seed: i === 7 ? 0xface0001 : i + 1, species: TREE_SPECIES[i % 5].id, ...minutes, completedAt: i }));
   const trees = describeForest(forest);
-  expect(arrange(trees, "all", "new").map(({ index }) => index)).toEqual(forest.map((_, i) => 299 - i));
-  expect(arrange(trees, "all", "old")).toHaveLength(300);
-  expect(arrange(trees, "oak", "old").map(({ index }) => index)).toEqual(Array.from({ length: 60 }, (_, i) => i * 5));
-  const rare = arrange(trees, "rare", "rare");
-  expect(rare.length).toBe(trees.filter(({ rare: found }) => found).length);
-  expect(rare[0].rare?.rarity).toBe("Mythic");
-  expect(rare.at(-1)?.rare?.rarity).toBe("Rare");
   const counts = countKinds(trees);
   expect(TREE_SPECIES.map(({ id }) => ALBUM.find((section) => section.id === id)!.items.reduce((sum, item) => sum + counts.get(item.id)!, 0))).toEqual([60, 60, 60, 60, 60]);
   expect(counts.get("fruit-mystery")).toBe(1);

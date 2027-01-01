@@ -157,3 +157,44 @@
   .tree-view { display: block; }
   .tree-facts { padding: 22px 22px 24px; }
 }
+
+/* The cards. What is still to be found looks like a card in the dark. */
+.card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; padding: 0; list-style: none; }
+.card-grid > li { min-inline-size: 0; }
+.tree-card-button { display: block; inline-size: 100%; padding: 0; border: 0; border-radius: 10px; background: none; cursor: pointer; transition: transform 0.25s ease; }
+.tree-card-button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 3px; }
+.tree-missing {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 6px;
+  block-size: 100%;
+  padding: 12px 6px;
+  border-radius: 10px;
+  background: radial-gradient(circle at 50% 38%, #4d5357, #2b2f33 72%);
+  color: #e7e5e0;
+  text-align: center;
+}
+.missing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding: 0; list-style: none; }
+.tree-missing svg { inline-size: 26px; block-size: 26px; opacity: 0.85; }
+.tree-missing span { display: grid; gap: 2px; font: 500 11px/1.35 var(--font-body); }
+.tree-missing strong { font-size: 13px; }
+.tree-first { inline-size: 150px; grid-template-columns: 1fr !important; }
+.tree-stage[data-card] { display: grid; place-items: center; block-size: auto; padding: 58px 14px 4px; background: var(--bg-paper); }
+.tree-stage[data-card] .tree-card { inline-size: min(100%, 340px, 46dvh); }
+.tree-stage[data-card] .tree-stage-foot { position: static; margin-block-start: 8px; }
+.tree-sight { display: flex; gap: 10px; align-items: start; }
+.tree-sight svg { flex: none; inline-size: 26px; block-size: 26px; color: var(--accent-sage); }
+.tree-sight strong, .tree-sight span { display: block; }
+.tree-sight span { color: var(--ink-secondary); }
+@media (hover: hover) { .tree-card-button:hover { transform: translateY(-3px); } }
+@media (min-width: 760px) { .card-grid { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 16px; } .tree-stage[data-card] .tree-card { inline-size: min(100%, 400px, 50dvh); } }
+@media (prefers-reduced-motion: reduce) { .tree-card-button { transition: none; } }
+.tree-stage[data-card] { position: relative; }
+.tree-stage[data-card] .tree-card { animation: card-arrives 0.7s cubic-bezier(0.2, 0.9, 0.3, 1.15); }
+@keyframes card-arrives { from { opacity: 0; transform: translateY(26px) rotateY(-70deg) scale(0.86); } }
+@media (prefers-reduced-motion: reduce) { .tree-stage[data-card] .tree-card { animation: none; } }
+.tree-give { display: grid; gap: 8px; justify-items: start; }
+.tree-give a { color: inherit; }
+/* The dialog opens over the garden, and only borrows the looks of a page. */
+.new-card { display: contents; }
