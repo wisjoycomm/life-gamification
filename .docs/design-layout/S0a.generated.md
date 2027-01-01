@@ -1,170 +1,19 @@
-# S0a · Đánh giá 8 câu
+# S0a · Phim sau phiên đầu
 Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
 
-- frame `S0a · Đánh giá 8 câu` @(2700,5474) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
-  - frame `body` @(0,0) 390×2272.5 fill #FAF8F4
-    - frame `onboarding` @(0,0) 390×2272.5 fill #FAF8F4
-      - frame `button` @(20,28) 172×40 fill #FFFFFF stroke #E5DFD3 1px r14
-        - text `English` @(60.5,12.1) 51×14.4 fill #57534E "English" Inter Bold 12/14.4px center
-      - frame `button` @(198,28) 172×40 fill #FFFFFF stroke #1C1917 1px r14
-        - text `Tiếng Việt` @(52,12.1) 68.1×14.4 fill #1C1917 "Tiếng Việt" Inter Bold 12/14.4px center
-      - text `LifeOS RPG` @(20,82) 61.3×14 fill #8C857B "LifeOS RPG" Inter Bold 10/14px
-      - text `8 câu hỏi nhanh` @(20,95.5) 210.9×36 fill #1C1917 "8 câu hỏi nhanh" Playfair Display Bold 28/36px
-      - frame `ui-card` @(20,146) 350×2098.5 fill #FFFFFF stroke #E5DFD3 1px r16
-        - text `Đánh giá nhanh 8 trục` @(17,19.4) 145.4×18.9 fill #1C1917 "Đánh giá nhanh 8 trục" Inter Bold 13.04/18.9px
-        - frame `paper-pill` @(247.3,17) 85.7×24.5 fill #E9F5EE stroke #B7DEC9 1px r12.25
-          - text `8 câu · 8 trục` @(11,4.8) 69.7×14.4 fill #2D6A4F "8 câu · 8 trục" Inter Bold 9.96/14.45px
-        - frame `rankup-question` @(17,53.5) 316×216 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `STR` @(19.7,12.5) 30.4×18 fill #1C1917 "STR" Inter Semi Bold 12.5/18px
-          - text `]` @(44.1,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(51.9,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `1` @(79.1,12.5) 11.3×18 fill #1C1917 "1" Inter Semi Bold 12.5/18px
-          - text `:` @(84.4,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Khi tăng khối lượng tạ/rep để bứt` @(91.6,12.5) 202.8×18 fill #1C1917 "Khi tăng khối lượng tạ/rep để bứt" Inter Semi Bold 12.5/18px
-          - text `phá ngưỡng mới (Progressive Overload), c` @(15,30.5) 282.2×18 fill #1C1917 "phá ngưỡng mới (Progressive Overload), cách" Inter Semi Bold 12.5/18px
-          - text `nào an toàn và bền vững nhất?` @(15,48.5) 190.8×18 fill #1C1917 "nào an toàn và bền vững nhất?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,75) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Tập lại đúng mức nhẹ cũ suốt nhiều tháng` @(31,8) 246.2×17 fill #1C1917 "Tập lại đúng mức nhẹ cũ suốt nhiều tháng" Inter Medium 12.01/17.01px
-          - frame `rankup-option` @(13,114) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Giữ chuẩn form, tăng dần 2,5–10% hoặc` @(31,8) 234.6×34 fill #1C1917 "Giữ chuẩn form, tăng dần 2,5–10% hoặc⏎+1–2 rep mỗi tuần và theo dõi hồi phục" Inter Medium 12/17px
-          - frame `rankup-option` @(13,170) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Đẩy tối đa 1RM mỗi ngày bất chấp mỏi cơ` @(31,8) 240.6×17 fill #1C1917 "Đẩy tối đa 1RM mỗi ngày bất chấp mỏi cơ" Inter Medium 11.98/16.97px
-        - frame `rankup-question` @(17,281.5) 316×215 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `END` @(19.7,12.5) 32.1×18 fill #1C1917 "END" Inter Semi Bold 12.5/18px
-          - text `]` @(45.8,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(53.6,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `2` @(80.8,12.5) 13.8×18 fill #1C1917 "2" Inter Semi Bold 12.5/18px
-          - text `:` @(88.6,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Dấu hiệu cho thấy cơ thể cần ưu` @(95.7,12.5) 199.2×18 fill #1C1917 "Dấu hiệu cho thấy cơ thể cần ưu" Inter Semi Bold 12.5/18px
-          - text `tiên hồi phục hơn là ép cự ly?` @(15,30.5) 181.1×18 fill #1C1917 "tiên hồi phục hơn là ép cự ly?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,57) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Hơi đổ mồ hôi sau 10 phút khởi động` @(31,8) 213.5×17 fill #1C1917 "Hơi đổ mồ hôi sau 10 phút khởi động" Inter Medium 11.97/16.96px
-          - frame `rankup-option` @(13,96) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Không có dấu hiệu nào, cứ mệt là phải ép` @(31,8) 242.2×34 fill #1C1917 "Không có dấu hiệu nào, cứ mệt là phải ép⏎chạy gấp đôi" Inter Medium 12/17px
-          - frame `rankup-option` @(13,152) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Nhịp tim nghỉ tăng cao bất thường, ngủ` @(31,8) 228.4×34 fill #1C1917 "Nhịp tim nghỉ tăng cao bất thường, ngủ⏎chập chờn và chân nặng kéo dài" Inter Medium 12/17px
-        - frame `rankup-question` @(17,508.5) 316×250 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `DEX` @(19.7,12.5) 31.6×18 fill #1C1917 "DEX" Inter Semi Bold 12.5/18px
-          - text `]` @(45.3,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(53.1,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `3` @(80.3,12.5) 13.9×18 fill #1C1917 "3" Inter Semi Bold 12.5/18px
-          - text `:` @(88.2,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Để cải thiện độ linh hoạt khớp` @(95.4,12.5) 184.1×18 fill #1C1917 "Để cải thiện độ linh hoạt khớp" Inter Semi Bold 12.5/18px
-          - text `(DEX) mà không gây chấn thương dây chằng` @(15,30.5) 277.2×18 fill #1C1917 "(DEX) mà không gây chấn thương dây chằng," Inter Semi Bold 12.5/18px
-          - text `bạn nên làm gì?` @(15,48.5) 100.4×18 fill #1C1917 "bạn nên làm gì?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,75) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Ép giãn bật mạnh hết cỡ ngay khi người` @(31,8) 230.6×34 fill #1C1917 "Ép giãn bật mạnh hết cỡ ngay khi người⏎còn lạnh" Inter Medium 12/17px
-          - frame `rankup-option` @(13,131) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Chỉ ngồi một tư thế cả ngày vì không thấ` @(31,8) 243.5×34 fill #1C1917 "Chỉ ngồi một tư thế cả ngày vì không thấy⏎đau ngay" Inter Medium 12/17px
-          - frame `rankup-option` @(13,187) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Làm nóng khớp trước, đi chậm qua hết biê` @(31,8) 253.6×34 fill #1C1917 "Làm nóng khớp trước, đi chậm qua hết biên⏎độ và thở đều khi giữ tư thế" Inter Medium 12/17px
-        - frame `rankup-question` @(17,770.5) 316×215 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `INT` @(19.7,12.5) 27.2×18 fill #1C1917 "INT" Inter Semi Bold 12.5/18px
-          - text `]` @(40.9,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(48.7,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `4` @(75.9,12.5) 14.3×18 fill #1C1917 "4" Inter Semi Bold 12.5/18px
-          - text `:` @(84.2,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Khi gặp một vấn đề logic khó` @(91.4,12.5) 179.7×18 fill #1C1917 "Khi gặp một vấn đề logic khó" Inter Semi Bold 12.5/18px
-          - text `khiến bạn kẹt 20 phút, phản xạ tối ưu là` @(15,30.5) 263.3×18 fill #1C1917 "khiến bạn kẹt 20 phút, phản xạ tối ưu là gì?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,57) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Chia nhỏ giả thuyết, viết ra giấy điều đ` @(31,8) 232.1×34 fill #1C1917 "Chia nhỏ giả thuyết, viết ra giấy điều đã⏎biết/chưa biết và kiểm tra từng bước" Inter Medium 12/17px
-          - frame `rankup-option` @(13,113) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Nhảy sang việc khác hoàn toàn và không` @(31,8) 241.4×34 fill #1C1917 "Nhảy sang việc khác hoàn toàn và không⏎ghi chú lại điểm kẹt" Inter Medium 12/17px
-          - frame `rankup-option` @(13,169) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Đóng trang và bỏ hẳn mục tiêu` @(31,8) 181.9×17 fill #1C1917 "Đóng trang và bỏ hẳn mục tiêu" Inter Medium 11.99/16.99px
-        - frame `rankup-question` @(17,997.5) 316×216 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `WIS` @(19.7,12.5) 30.3×18 fill #1C1917 "WIS" Inter Semi Bold 12.5/18px
-          - text `]` @(44,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(51.8,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `5` @(79,12.5) 13.7×18 fill #1C1917 "5" Inter Semi Bold 12.5/18px
-          - text `:` @(86.7,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Khi cảm thấy chán nản hoặc bị` @(93.8,12.5) 190×18 fill #1C1917 "Khi cảm thấy chán nản hoặc bị" Inter Semi Bold 12.5/18px
-          - text `cám dỗ bỏ phiên tập trung giữa chừng, đi` @(15,30.5) 282.4×18 fill #1C1917 "cám dỗ bỏ phiên tập trung giữa chừng, điều gì" Inter Semi Bold 12.5/18px
-          - text `giúp bạn giữ vững cam kết?` @(15,48.5) 172.5×18 fill #1C1917 "giúp bạn giữ vững cam kết?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,75) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Tự nhủ mở lướt nhanh 1 phút rồi thôi` @(31,8) 211.1×17 fill #1C1917 "Tự nhủ mở lướt nhanh 1 phút rồi thôi" Inter Medium 12.01/17.01px
-          - frame `rankup-option` @(13,114) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Tự trách mình thậm tệ rồi đóng luôn app` @(31,8) 235.3×17 fill #1C1917 "Tự trách mình thậm tệ rồi đóng luôn app" Inter Medium 12.01/17.02px
-          - frame `rankup-option` @(13,153) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Nhận diện cơn thôi thúc, giữ yên 60 giây` @(31,8) 248.4×34 fill #1C1917 "Nhận diện cơn thôi thúc, giữ yên 60 giây⏎quan sát hơi thở rồi quay lại bước nhỏ nhất" Inter Medium 12/17px
-        - frame `rankup-question` @(17,1225.5) 316×232 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `PROF` @(19.7,12.5) 39.2×18 fill #1C1917 "PROF" Inter Semi Bold 12.5/18px
-          - text `]` @(52.9,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(60.7,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `6` @(87.9,12.5) 14×18 fill #1C1917 "6" Inter Semi Bold 12.5/18px
-          - text `:` @(95.9,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Làm sao để tránh 'ảo giác thành` @(103,12.5) 198×18 fill #1C1917 "Làm sao để tránh 'ảo giác thành" Inter Semi Bold 12.5/18px
-          - text `thạo' khi học một kỹ năng chuyên môn mới` @(15,30.5) 270.7×18 fill #1C1917 "thạo' khi học một kỹ năng chuyên môn mới?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,57) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Lưu thật nhiều bài viết vào bookmark để` @(31,8) 235.3×34 fill #1C1917 "Lưu thật nhiều bài viết vào bookmark để⏎đọc sau" Inter Medium 12/17px
-          - frame `rankup-option` @(13,113) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Học nhảy cóc qua 5 kỹ năng cùng lúc tron` @(31,8) 254.5×34 fill #1C1917 "Học nhảy cóc qua 5 kỹ năng cùng lúc trong⏎một tuần" Inter Medium 12/17px
-          - frame `rankup-option` @(13,169) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Làm ra sản phẩm thật (code chạy được,` @(31,8) 231.9×34 fill #1C1917 "Làm ra sản phẩm thật (code chạy được,⏎bản thiết kế, bài viết hoàn chỉnh)" Inter Medium 12/17px
-        - frame `rankup-question` @(17,1469.5) 316×233 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `CHA` @(19.7,12.5) 33.6×18 fill #1C1917 "CHA" Inter Semi Bold 12.5/18px
-          - text `]` @(47.3,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(55.1,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `7` @(82.3,12.5) 12.8×18 fill #1C1917 "7" Inter Semi Bold 12.5/18px
-          - text `:` @(89.1,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Khi một mối quan hệ tốt đang` @(96.2,12.5) 182.2×18 fill #1C1917 "Khi một mối quan hệ tốt đang" Inter Semi Bold 12.5/18px
-          - text `'nguội dần' sau vài tuần bận rộn, cách k` @(15,30.5) 278.8×18 fill #1C1917 "'nguội dần' sau vài tuần bận rộn, cách kết nối" Inter Semi Bold 12.5/18px
-          - text `nào tạo thiện cảm tự nhiên nhất?` @(15,48.5) 202.4×18 fill #1C1917 "nào tạo thiện cảm tự nhiên nhất?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,75) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Im lặng luôn vì ngại lâu ngày không nói` @(31,8) 227.7×34 fill #1C1917 "Im lặng luôn vì ngại lâu ngày không nói⏎chuyện" Inter Medium 12/17px
-          - frame `rankup-option` @(13,131) 290×33 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Chỉ nhắn khi mình cần nhờ vả gấp` @(31,8) 199×17 fill #1C1917 "Chỉ nhắn khi mình cần nhờ vả gấp" Inter Medium 12/17px
-          - frame `rankup-option` @(13,170) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Gửi một tin nhắn ngắn nhắc lại điểm chun` @(31,8) 249.9×34 fill #1C1917 "Gửi một tin nhắn ngắn nhắc lại điểm chung⏎hoặc hỏi thăm thật lòng không áp lực" Inter Medium 12/17px
-        - frame `rankup-question` @(17,1714.5) 316×267 fill #FAF8F4 stroke #E5DFD3 1px r12
-          - text `[` @(15,12.5) 10.7×18 fill #1C1917 "[" Inter Semi Bold 12.5/18px
-          - text `SOUL` @(19.7,12.5) 40×18 fill #1C1917 "SOUL" Inter Semi Bold 12.5/18px
-          - text `]` @(53.7,12.5) 10.7×18 fill #1C1917 "]" Inter Semi Bold 12.5/18px
-          - text `Câu` @(61.5,12.5) 30.1×18 fill #1C1917 "Câu" Inter Semi Bold 12.5/18px
-          - text `8` @(88.7,12.5) 14×18 fill #1C1917 "8" Inter Semi Bold 12.5/18px
-          - text `:` @(96.7,12.5) 10×18 fill #1C1917 ":" Inter Semi Bold 12.5/18px
-          - text `Khi thấy lịch trình bận rộn kéo` @(103.9,12.5) 185.4×18 fill #1C1917 "Khi thấy lịch trình bận rộn kéo" Inter Semi Bold 12.5/18px
-          - text `mình lệch khỏi các giá trị cốt lõi, hành` @(15,30.5) 266.4×18 fill #1C1917 "mình lệch khỏi các giá trị cốt lõi, hành động" Inter Semi Bold 12.5/18px
-          - text `đúng đắn là gì?` @(15,48.5) 97.3×18 fill #1C1917 "đúng đắn là gì?" Inter Semi Bold 12.5/18px
-          - frame `rankup-option` @(13,75) 290×67 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Dừng 10 phút soi chiếu lại nguyên tắc số` @(31,8) 254.7×51 fill #1C1917 "Dừng 10 phút soi chiếu lại nguyên tắc sống,⏎cắt bớt việc nhiễu và đi 1 bước nhỏ đúng⏎hướng" Inter Medium 12/17px
-          - frame `rankup-option` @(13,148) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Đợi đến khi giàu có/rảnh hoàn toàn mới` @(31,8) 230.1×34 fill #1C1917 "Đợi đến khi giàu có/rảnh hoàn toàn mới⏎nghĩ tới ý nghĩa sống" Inter Medium 12/17px
-          - frame `rankup-option` @(13,204) 290×50 fill #FFFFFF stroke #E5DFD3 1px r9
-            - frame `Choice` @(10,11) 13×13 fill #FFFFFF stroke #8C857B 1.5px r6.5
-            - text `Xóa hết mục tiêu cũ và đổi hướng liên tụ` @(31,8) 241.8×34 fill #1C1917 "Xóa hết mục tiêu cũ và đổi hướng liên tục⏎mỗi tuần" Inter Medium 12/17px
-        - frame `ui-button` @(200.7,1993.5) 132.3×44 fill #1C1917 stroke #1C1917 1px r14
-          - text `Xem đánh giá 8 trục` @(9,13) 114.3×16 fill #FFFFFF "Xem đánh giá 8 trục" Inter Semi Bold 11.02/15.98px center
-        - frame `ui-button` @(17,2037.5) 113.9×44 fill #F3EFE7 stroke #E5DFD3 1px r14
-          - text `Bỏ qua, vào luôn` @(9,13.1) 95.9×15.9 fill #1C1917 "Bỏ qua, vào luôn" Inter Semi Bold 10.99/15.93px center
+- frame `S0a · Phim sau phiên đầu` @(540,1214) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 292 flat shapes)
+      - text `Bạn tập trung, cây lớn lên` @(27.9,607.6) 334.1×36 fill #FFFFFF "Bạn tập trung, cây lớn lên" Playfair Display Bold 28/36px center
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
     - frame `canvas` @(0,0) 390×844 clip

@@ -3,8 +3,7 @@ import { ease } from "./tree-crown";
 import { clamp, lerpColor } from "./garden-palette";
 import { mulberry32 } from "./garden-pcg";
 import { HERO_X, HERO_Y, type Garden } from "./garden-scene";
-import { wonderWorldPoint } from "./garden-wonder-shapes";
-import { chooseVisit, isFlight, isOwl, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, type Act, type Flyer, type Guest, type Plan, type Point, type Spot } from "./visits";
+import { chooseVisit, isFlight, isHop, isLanding, isOwl, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, type Act, type Flyer, type Guest, type Plan, type Point, type Spot } from "./visits";
 
 type Graphics = Garden["nestG"];
 type Look = { back: number; wing: number; belly: number; head: number; beak: number; cheek?: number; bar?: number; crest?: number; tail: number; bill: number; size: number };
@@ -30,34 +29,17 @@ const TWIGS = 18;
 /** Half of what is seen of the picture, and how far up it goes, from the foot of the tree. */
 const viewOf = ({ viewW, scene }: Garden) => ({ half: viewW / 2 / scene.scale.x, top: HERO_Y + scene.position.y / scene.scale.y });
 
-/** The clumps with nothing but sky above them, from left to right. Birds sit on top of them. */
-function findPerches(garden: Garden) {
-  const clumps = garden.art.clumps.map(({ x, y, r }, index) => ({ x, y, r, index })).filter(({ r }) => r > 5);
-  const free = clumps.filter((one) => !clumps.some((next) => next !== one && Math.hypot(next.x - one.x, next.y - (one.y - one.r * 0.8)) < next.r * 0.72));
-  return (free.length ? free : clumps).sort((a, b) => a.x - b.x).map(({ index }) => index);
-}
-
-/** Low in the crown on one side, where a nest is easy to see. */
-function findNestPlace(garden: Garden, side: -1 | 1) {
-  const { clumps } = garden.art;
-  return clumps.reduce((best, next, i) => (next.x * side + next.y * 0.6 > clumps[best].x * side + clumps[best].y * 0.6 ? i : best), 0);
-}
-
 function placeOf(garden: Garden, spot: Spot): Point {
-  const { half, top } = viewOf(garden), { clumps } = garden.art;
+  const { half, top } = viewOf(garden);
+  if (spot.at === "sky") return { x: spot.side * half * spot.wide, y: -top - 24 };
   if (spot.at === "out") return { x: spot.side * (half + 26), y: -top * (0.2 + spot.high * 0.65) };
   if (spot.at === "air") return { x: 0, y: -top * (0.24 + spot.high * 0.65) };
   if (spot.at === "ground") return { x: clamp((spot.x < 0 ? -1 : 1) * (30 + Math.abs(spot.x) * 34), 16 - half, half - 16), y: 9 + Math.abs(spot.x) * 5 };
-  const clump = spot.at === "nest" ? clumps[garden.nest?.clump ?? 0] : clumps[garden.perches[Math.min(garden.perches.length - 1, Math.floor(clamp(spot.pick, 0, 1) * garden.perches.length))]];
-  if (!clump) return { x: 44, y: 8 };
-  const [x, y] = spot.at === "nest"
-    ? wonderWorldPoint(clump.x + clump.r * 0.3 * (garden.nest?.side ?? 1), clump.y + clump.r * 0.3, garden.treeBody.rotation)
-    : wonderWorldPoint(clump.x, clump.y - clump.r * 0.78, garden.treeBody.rotation);
-  return { x, y };
+  return { x: (garden.nest?.side ?? 1) * 32, y: 11 }; // In the grass beside the roots.
 }
 
-/** The camera kneels in front of a young tree. A bird must not look like a giant beside it. */
-const sizeInView = ({ cameraM }: Garden) => 0.66 + 0.34 * ease(0.1, 0.7, cameraM);
+/** Small beside the tree, which is the one to look at. The camera kneels in front of a young tree, so there they are smaller still. */
+const sizeInView = ({ cameraM }: Garden) => 0.56 * (0.72 + 0.28 * ease(0.1, 0.7, cameraM));
 
 type Pose = { /** -1 to 1 while it flies. */ wing: number | null; act: Act | null; t: number; twig: boolean; seed: number };
 
@@ -150,30 +132,28 @@ function drawNest(garden: Garden, shade: (color: number) => number) {
   if (bowl > 0) nestG.moveTo(-8.4, -2.6).quadraticCurveTo(0, 0, 8.4, -2.6).bezierCurveTo(7.4, 3.6 * bowl, -7.4, 3.6 * bowl, -8.4, -2.6).fill({ color: shade(0x6e4a2a), alpha: bowl });
   for (let i = 0; i < TWIGS; i++) {
     const a = rng(), b = rng(), c = rng(), d = rng(), step = nest.built * TWIGS - i;
-    // One second for each twig that falls.
-    const falls = nest.falling && step < 0 ? -step / TWIGS * 7 : 0;
+    // One second for each twig that the wind takes.
+    const falls = nest.falling && step < 0 ? -step / TWIGS * 7 : 0, blown = falls * falls * 9 * (a + 0.4);
     if (step <= 0 && (!nest.falling || falls >= 1.2)) continue;
-    const cx = (a - 0.5) * 9, cy = -1.6 + b * 2.6 + 26 * falls * falls, half = 3.6 + c * 3, tilt = (d - 0.5) * 3 + falls * 4 * (d - 0.5);
+    const cx = (a - 0.5) * 9 + blown * (nest.side || 1), cy = -1.6 + b * 2.6 - Math.sin(Math.min(1, falls) * Math.PI) * 3 * b + falls * 2, half = 3.6 + c * 3, tilt = (d - 0.5) * 3 + falls * 4 * (d - 0.5);
     nestG.moveTo(cx - half, cy - tilt - 1).quadraticCurveTo(cx, cy + 1.4, cx + half, cy + tilt - 1)
       .stroke({ color: shade(colors[i % 3]), width: 0.9 + c * 0.4, cap: "round", alpha: Math.min(1, step > 0 ? step : 1.2 - falls) });
   }
 }
 
 const seedOfVisit = (garden: Garden) => Math.floor(Math.random() * 0x7fffffff) ^ garden.state.seed;
-const hasCrown = (garden: Garden) => garden.visualM >= 0.45 && garden.art.clumps.length > 0;
 
 /** Starts a visit now. The dev panel asks for a certain one. */
 export function startVisit(garden: Garden, wish?: Pick<Plan, "guest" | "story">) {
-  const rng = mulberry32(seedOfVisit(garden)), night = garden.currentCelestial.daylight < 0.35, still = garden.reducedMotion.matches, crown = hasCrown(garden);
+  const rng = mulberry32(seedOfVisit(garden)), night = garden.currentCelestial.daylight < 0.35, still = garden.reducedMotion.matches;
   if (wish?.story === "nest") garden.nest = null;
   const { nest } = garden, ready = nest && !nest.falling && nest.built >= 1 ? nest.guest : null;
   const mayNest = !still && !nest && !garden.cachedTree.wonders.some(({ kind }) => kind === "bird_nest");
-  let next = wish ?? chooseVisit({ night, crown, nest: ready, mayNest, still }, garden.lastVisit, rng);
-  if (next.story === "home" && !ready || next.story === "nest" && !mayNest || !crown && next.story !== "pass") next = { guest: next.guest, story: crown ? "sit" : "ground" };
-  garden.perches = findPerches(garden);
+  let next = wish ?? chooseVisit({ night, nest: ready, mayNest, still }, garden.lastVisit, rng);
+  if (next.story === "home" && !ready || next.story === "nest" && !mayNest) next = { guest: next.guest, story: "sit" };
   if (next.story === "nest") {
     const side = rng() < 0.5 ? -1 : 1;
-    garden.nest = { guest: next.guest, clump: findNestPlace(garden, side), side, seed: Math.floor(rng() * 1e6), built: 0, goal: 0, falling: false, left: garden.elapsed };
+    garden.nest = { guest: next.guest, side, seed: Math.floor(rng() * 1e6), built: 0, goal: 0, falling: false, left: garden.elapsed };
   }
   const plan = planVisit(next, rng, still), place = (spot: Spot) => placeOf(garden, spot);
   garden.lastVisit = next;
@@ -195,7 +175,7 @@ function moveNest(garden: Garden, dt: number) {
   const used = visit && (visit.plan.story === "nest" || visit.plan.story === "home");
   if (used) nest.left = garden.elapsed;
   // Whoever was scared away does not finish it.
-  if (!used && (nest.built < 1 || garden.elapsed - nest.left > NEST_STAYS) || garden.wilt > 0.4 || !garden.art.clumps[nest.clump]) nest.falling = true;
+  if (!used && (nest.built < 1 || garden.elapsed - nest.left > NEST_STAYS) || garden.wilt > 0.4) nest.falling = true;
   if (nest.falling) nest.built -= dt / 7;
   else nest.built = Math.min(nest.goal, nest.built + dt / 9);
   // The last twigs need a moment to reach the ground.
@@ -212,8 +192,8 @@ export function moveVisitors(garden: Garden, dt: number) {
     scareAll(garden);
   }
   const rough = garden.wilt > 0.3 || garden.air.rain > 0.45 || garden.air.hail > 0.2 || garden.air.snow > 0.85;
-  if (rough || garden.shakeStress > 0.45) scareAll(garden);
-  if (!garden.visit && !rough && (garden.wishedVisit || garden.elapsed >= garden.nextVisitAt)) {
+  if (rough || garden.shakeStress > 0.45 || garden.state.film) scareAll(garden);
+  if (!garden.visit && !rough && !garden.state.film && (garden.wishedVisit || garden.elapsed >= garden.nextVisitAt)) {
     startVisit(garden, garden.wishedVisit ?? undefined);
     garden.wishedVisit = null;
   }
@@ -233,30 +213,33 @@ export function moveVisitors(garden: Garden, dt: number) {
 }
 
 function showBird(garden: Garden, g: Graphics, bird: Flyer, guest: Guest, seed: number, still: boolean, shade: (color: number) => number) {
-  const leg = bird.legs[bird.leg], flies = isFlight(leg), before = bird.legs.slice(0, bird.leg).findLast(isFlight), here = flies ? null : before?.to.at;
-  const act = flies ? null : leg.does, inNest = here === "nest", owl = isOwl(guest), part = bird.seconds > 0 ? bird.t / bird.seconds : 1;
+  const leg = bird.legs[bird.leg], hops = isHop(bird), moves = isFlight(leg), flies = moves && !hops, before = bird.legs.slice(0, bird.leg).findLast(isFlight), here = moves ? null : before?.to.at;
+  const act = moves ? null : leg.does, inNest = here === "nest", owl = isOwl(guest), part = bird.seconds > 0 ? bird.t / bird.seconds : 1;
   if (act === "build" && garden.nest) garden.nest.goal = Math.max(garden.nest.goal, countTrips(bird) / NEST_TRIPS);
   // Some beats, then it glides. Before it lands it beats fast.
-  const lands = flies && leg.to.at !== "out" && leg.to.at !== "air" && part > 0.72, rate = owl ? 11 : 21;
+  const lands = flies && isLanding(leg.to) && part > 0.6, rate = owl ? 11 : 21;
   const glides = flies && !lands && !bird.scared && Math.sin(bird.t * (owl ? 1.9 : 3.4) + seed) < (owl ? -0.1 : -0.35);
   const wing = !flies ? null : glides ? 0.22 : Math.sin(bird.t * rate * (lands ? 1.3 : 1) + seed) * (lands ? 0.75 : 1);
-  const twig = flies ? Boolean(leg.twig) : act === "build" && bird.t < 1;
+  const twig = moves ? Boolean(leg.twig) : act === "build" && bird.t < 1;
   const pose: Pose = { wing, act, t: bird.t, twig, seed };
   const size = sizeInView(garden) * (owl ? 1 : SONGBIRDS[guest as keyof typeof SONGBIRDS].size);
   if (owl) drawOwl(g, OWLS[guest as keyof typeof OWLS], pose, shade);
   else drawSongbird(g, SONGBIRDS[guest as keyof typeof SONGBIRDS], pose, shade);
+  if (here === "ground") g.ellipse(0, 0.6, 6, 1.4).fill({ color: 0x17240f, alpha: 0.2 });
 
   // Song birds look over their shoulder now and then.
   const back = act === "look" && !owl && Math.sin(bird.t * 1.05 + seed * 2) > 0.45 ? -1 : 1;
   const peck = act === "peck" ? Math.max(0, Math.sin(bird.t * 6.4)) ** 3 : 0, busy = act === "build" ? Math.sin(bird.t * 9) * 0.16 : 0;
+  // The knees give way for a moment when it touches the ground.
+  const last = bird.legs[bird.leg - 1], dip = !moves && last && isFlight(last) ? Math.sin(Math.min(1, bird.t / 0.34) * Math.PI) * 0.16 : 0;
   const { x, y } = bird.at;
   g.position.set(x, y + (inNest ? (act === "rest" ? 0.6 : -1) : 0) - (glides ? 0 : flies && !owl ? Math.sin(bird.t * rate + seed) * 0.7 : 0));
-  g.scale.set((owl ? 1 : bird.facing * back) * size, size * (act === "rest" ? 0.97 + Math.sin(bird.t * 2) * 0.025 : owl && peck ? 1 - peck * 0.22 : 1));
-  g.rotation = owl ? (flies ? bird.angle * bird.facing * 0.45 : 0) : (flies ? bird.angle * bird.facing : (peck * 0.85 + busy) * bird.facing * back);
+  g.scale.set((owl ? 1 : bird.facing * back) * size, size * (act === "rest" ? 0.97 + Math.sin(bird.t * 2) * 0.025 : owl && peck ? 1 - peck * 0.22 : 1 - dip));
+  g.rotation = bird.angle * bird.facing * (owl ? 0.45 : 1) + (owl || moves ? 0 : (peck * 0.85 + busy) * bird.facing * back);
   g.alpha = 1;
   if (still && flies) {
     // No flight for whoever wants less motion: it fades in where it will sit, and out from there.
-    const arrives = leg.to.at !== "out", spot = arrives ? placeOf(garden, leg.to) : bird.from;
+    const arrives = isLanding(leg.to), spot = arrives ? placeOf(garden, leg.to) : bird.from;
     g.position.set(spot.x, spot.y);
     g.rotation = 0;
     g.alpha = arrives ? part : 1 - part;
@@ -271,7 +254,7 @@ export function tapVisitor(garden: Garden, localX: number, localY: number): bool
   const { guestGs, scene, visit } = garden;
   if (!visit) return false;
   const x = (localX - scene.position.x) / scene.scale.x - HERO_X, y = (localY - scene.position.y) / scene.scale.y - HERO_Y;
-  const hit = visit.birds.some((bird, i) => guestGs[i].visible && !bird.scared && Math.hypot(x - guestGs[i].position.x, y - (guestGs[i].position.y - 7)) <= 15);
+  const hit = visit.birds.some((bird, i) => guestGs[i].visible && !bird.scared && Math.hypot(x - guestGs[i].position.x, y - (guestGs[i].position.y - 4)) <= 15);
   if (hit) scareAll(garden);
   return hit;
 }

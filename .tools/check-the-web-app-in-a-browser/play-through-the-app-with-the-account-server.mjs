@@ -183,9 +183,13 @@ async function device(browser, url, phone = false) {
       await page.goto(address);
     },
     async begin(name) {
-      await page.getByLabel('Player name').fill(name);
-      await click('Skip and start');
       await page.locator('.app-shell').waitFor();
+      const before = await page.evaluate(() => location.hash);
+      await go('account');
+      await page.getByLabel('Player name').fill(name);
+      await page.locator('form:has(input[name=name]) button[type=submit]').click();
+      await see('Name saved.');
+      await go(before);
     },
     async register(email) {
       await go('account');
@@ -236,8 +240,7 @@ async function devices({ url, add, step }) {
   await step('a phone signs in and has the ticket too');
   const phone = await add(true);
   await phone.open();
-  await phone.see('Have an account? Sign in');
-  await phone.page.getByText('Have an account? Sign in').click();
+  await phone.go('account');
   await phone.sendAccount('an@example.com');
   await phone.go('status');
   await phone.see('Hub Ticket ×1');
@@ -660,6 +663,13 @@ async function premium({ database, add, step }) {
   await an.open();
   await an.begin('An');
   await an.register('an@example.com');
+  // The row of tools comes after the first session.
+  await an.page.evaluate(() => {
+    const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}');
+    Object.assign(saved.state, { duration: 30, target: 'INT', session: null, history: [{ status: 'withered' }], introduced: true });
+    localStorage['lifeos-focus'] = JSON.stringify(saved);
+  });
+  await an.open();
   await tools('Free', 0);
 
   await step('the command gives Premium while the server runs');

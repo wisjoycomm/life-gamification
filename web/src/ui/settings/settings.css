@@ -127,12 +127,6 @@
 .settings-choice:has(:focus-visible), .settings-file:has(:focus-visible) { outline: 2px solid var(--ink-primary); outline-offset: -2px; border-radius: 14px; }
 .settings-file { position: relative; flex: none; }
 
-/* One small field on the first screen. */
-.language-switch { display: flex; position: relative; align-items: center; justify-self: end; color: var(--ink-secondary); }
-.language-switch .settings-icon { position: absolute; left: 12px; pointer-events: none; }
-.language-switch .settings-icon:last-child { inset-inline: auto 10px; width: 16px; rotate: 90deg; }
-.language-switch select { min-height: 44px; appearance: none; padding: 6px 34px 6px 40px; border: 1px solid var(--border-hairline); border-radius: 14px; background: var(--bg-card); color: var(--ink-primary); font: 600 14px/1.2 var(--font-body); cursor: pointer; }
-
 @media (min-width: 760px) { .settings-screen { max-width: 560px; } }
 @media (min-width: 960px) {
   .shell-main:has(.settings-screen) { max-width: 960px; }

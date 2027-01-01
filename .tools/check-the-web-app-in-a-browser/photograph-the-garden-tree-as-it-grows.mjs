@@ -69,13 +69,10 @@ for (const { species } of rows) if (!(species in MINUTES)) stop(`No species "${s
 
 const browser = await chromium.launch();
 const look = { viewport: { width, height }, deviceScaleFactor: Number(values.scale), locale: 'en-US' };
-// The garden opens only for a player who has a character.
+// The app makes a character when it opens for the first time.
 const first = await browser.newContext(look), start = await first.newPage();
 await start.goto(values.url);
-await start.waitForSelector('main.onboarding input', { timeout: 30_000 });
-await start.locator('main.onboarding .paper-actions > .ui-button:not(.paper-secondary)').first().click();
-await start.locator('main.onboarding .paper-secondary').last().click();
-await start.waitForSelector('.app-shell');
+await start.waitForSelector('.focus-start:enabled', { timeout: 30_000 });
 if (!(await start.locator('.dev-fab').count())) stop('This build has no DEV tools, so the weather would come by chance. Build with NEXT_PUBLIC_LIFEOS_CHEATS=1, or use next dev.');
 const storageState = await first.storageState({ indexedDB: true });
 await first.close();

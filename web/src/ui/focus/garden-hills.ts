@@ -5,7 +5,15 @@ import type { CelestialState, GardenBiome } from "./garden-pcg";
 import { hillPlan, type Line } from "./garden-place";
 import { drawBay, drawTerraces } from "./garden-premium-places";
 import { HERO_X, W, type Garden } from "./garden-scene";
+import { starFalls } from "./garden-reactions";
 import type { SkyLight } from "./garden-sky";
+
+/** In front of a young tree the camera is so near that the flags would stand outside the picture. They move closer then, in a few steps. */
+export function flagSpread({ viewW, scene, farHillsG, state }: Garden) {
+  if (!state.milestones?.reached && !state.milestones?.open) return 1;
+  const half = viewW / 2 / scene.scale.x / farHillsG.scale.x;
+  return Math.round(Math.min(1, half * 0.8 / (HERO_X - MILESTONE_X[0])) * 10) / 10;
+}
 
 /** Where the small cairns of the SOUL goals stand on the near range, the first ones beside the crown. */
 const MILESTONE_X = [56, 296, 26, 326, 92, 262, 122] as const;
@@ -15,8 +23,12 @@ function drawMilestones(garden: Garden, yAt: (x: number) => number, light: SkyLi
   const { farHillsG } = garden;
   const { reached = 0, open = 0 } = garden.state.milestones ?? {};
   const stone = light.tint(0x6d7f78, 0.7);
-  MILESTONE_X.slice(0, reached + open).forEach((x, i) => {
+  garden.flag = null;
+  const spread = flagSpread(garden);
+  MILESTONE_X.slice(0, reached + open).map((x) => HERO_X + (x - HERO_X) * spread).forEach((x, i) => {
     const y = yAt(x) + 1, done = i < reached;
+    garden.flag = { x, y: y - 12 };
+    if (i === reached + open - 1 && starFalls(garden)) return; // The star brings it.
     if (done) farHillsG.circle(x, y - 10, 8).fill({ color: 0xfde68a, alpha: 0.28 }).circle(x, y - 10, 4).fill({ color: 0xfde68a, alpha: 0.45 });
     farHillsG
       .ellipse(x, y, 4.2, 2).ellipse(x, y - 2.4, 3, 1.6).fill(stone)

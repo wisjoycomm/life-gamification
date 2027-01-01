@@ -35,7 +35,7 @@ export interface Plan {
   mysteryRevealedDay?: string;
   rerollNonce?: number;
   playerName?: string;
-  /** Axes picked by the onboarding quiz. */
+  /** Axes picked by the 8-stat quiz. */
   focusAxes?: StatKey[];
 }
 

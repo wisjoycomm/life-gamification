@@ -4,6 +4,7 @@ import { cheats } from "../../config/cheats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
+import { initialState, newProfile } from "../../core-engine";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { isApp, startApp } from "../../platform";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
@@ -15,7 +16,6 @@ import { CheatPanel } from "../dev/cheat-panel";
 import { TreeCatalog } from "../dev/tree-catalog";
 import { FocusGarden } from "../focus";
 import { FriendsScreen } from "../friends";
-import { Onboarding } from "../onboarding";
 import dynamic from "next/dynamic";
 import { WeeklyPlan } from "../plan";
 import { PortfolioScreen } from "../prof";
@@ -98,6 +98,10 @@ function Shell() {
     if (!useStore.getState().engine) void load(blankProfile).catch(() => { if (mounted) setUnavailable(true); });
     return () => { mounted = false; };
   }, [load]);
+  useEffect(() => {
+    // A new player goes straight into the garden. Memory is updated first, so play goes on even if this write fails; the next action saves again.
+    if (fresh) void useStore.getState().setEngine(initialState(newProfile(new Date().toISOString()))).catch(() => {});
+  }, [fresh]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
   useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
   const account = useSync(({ link }) => link?.signedIn ? link.account.id : null);
@@ -149,7 +153,6 @@ function Shell() {
   } satisfies Record<View, ReactNode>;
   const devPanel = cheats ? <CheatPanel /> : null;
   if (cheats && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
-  if (fresh) return <Onboarding />;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <nav className="shell-nav" aria-label={t.nav}>

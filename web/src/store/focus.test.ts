@@ -490,3 +490,11 @@ test("a withered tree remembers how old it looked when the player was last there
 test("a length that is no longer offered moves to the closest one", () => {
   expect([10, 20, 25, 35, 50, 55, 70, 80, 90].map(nearestChoice)).toEqual([15, 15, 30, 30, 45, 60, 60, 90, 90]);
 });
+
+test("the introduction is for new players only", () => {
+  const now = useFocusStore.getState(), grown = { status: "grown" as const, target: "INT" as const, note: "" };
+  expect(mergeFocusData(undefined, { ...now, history: [], introduced: false }).introduced).toBe(false);
+  // Saved before there was an introduction, by someone who knows the garden.
+  expect(mergeFocusData({ history: [grown] }, now).introduced).toBe(true);
+  expect(mergeFocusData({ history: [grown], introduced: false }, now).introduced).toBe(false);
+});

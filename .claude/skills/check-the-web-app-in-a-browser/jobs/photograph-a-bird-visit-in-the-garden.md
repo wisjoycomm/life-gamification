@@ -1,6 +1,6 @@
 # Photograph a bird visit in the garden
 
-Use it after a change to `visits.ts` or `garden-visitors.ts` in `web/src/ui/focus/`. It calls one bird and puts its whole visit on one sheet. Look for a bird that jumps, floats beside the crown, or is hard to see against the leaves.
+Use it after a change to `visits.ts` or `garden-visitors.ts` in `web/src/ui/focus/`. It calls one bird and puts its whole visit on one sheet. Look for a bird that jumps, lands without braking, floats above the grass, or is hard to see in it.
 
 1. Start the app with the DEV button: `npm run dev` in `web/`, or build with `NEXT_PUBLIC_LIFEOS_CHEATS=1 npm run build` and start that.
 2. Run this from the repo root, and then open the picture:

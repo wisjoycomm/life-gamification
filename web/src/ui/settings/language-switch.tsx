@@ -7,20 +7,6 @@ import { SettingsIcon } from "./parts";
 /** Each name is in its own language, so a player who cannot read the current one still finds theirs. */
 export const languageNames: Record<Lang, string> = { en: "English", vi: "Tiếng Việt" };
 
-/** For the first screen: one small field, however many languages there are. */
-export function LanguageSwitch() {
-  const lang = useLang();
-  return (
-    <div className="language-switch">
-      <SettingsIcon name="language" />
-      <select aria-label="Language · Ngôn ngữ" value={lang} onChange={(event) => setLanguage(event.target.value as Lang)}>
-        {languages.map((id) => <option key={id} value={id} lang={id}>{languageNames[id]}</option>)}
-      </select>
-      <SettingsIcon name="next" />
-    </div>
-  );
-}
-
 /** For Settings: a list with room for every language. Below each name stands what it is called in the current one. */
 export function LanguageList({ title }: { title: string }) {
   const lang = useLang();

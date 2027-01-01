@@ -86,6 +86,11 @@
 .focus-tools > :focus-visible, .focus-tool:focus-visible, .focus-mute:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -1px; }
 .focus-tools .focus-icon, .focus-tool .focus-icon { inline-size: 20px; block-size: 20px; }
 .focus-live::before { margin-inline-end: 0; }
+.focus-notices[hidden] { display: none; }
+/* The first time there is one thing to do, and it breathes. */
+[data-first] .focus-start::after { position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 2px var(--ink-primary); content: ""; animation: focus-breathe 2.4s ease-out infinite; pointer-events: none; }
+[data-first] .focus-start.ui-button { position: relative; }
+@keyframes focus-breathe { from { opacity: 0.5; } 70%, to { opacity: 0; scale: 1.12 1.34; } }
 .focus-targets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .focus-targets .ui-button {
   min-block-size: 36px;
@@ -247,6 +252,6 @@
 .focus-mute[aria-pressed="true"] { color: var(--accent-sage); }
 .focus-mute .focus-icon { inline-size: 18px; block-size: 18px; }
 @media (prefers-reduced-motion: reduce) {
-  .focus-bubble[data-fades] { animation: none; }
+  .focus-bubble[data-fades], [data-first] .focus-start::after { animation: none; }
   .focus-wheel span { transition: none; }
 }

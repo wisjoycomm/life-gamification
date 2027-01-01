@@ -544,7 +544,7 @@ export function generateRankUpTrial(statKey: StatKey, targetCeiling: number, see
   };
 }
 
-/** Generates an 8-axis Calibration Quiz (1 scenario question per stat) for onboarding or self-audit. */
+/** Generates an 8-axis Calibration Quiz (1 scenario question per stat) as a self-audit. */
 export function generateCalibrationQuiz(seed = 0): CalibrationQuiz {
   const questions = STAT_KEYS.map((statKey, idx) =>
     toAssessmentQuestion(statKey, "mcq", (Math.abs(seed) + idx) % QUESTION_BANK[statKey].mcq.length, "calib"),

@@ -10,7 +10,7 @@ const text = {
   vi: { size: "8 câu \u00b7 8 trục", question: "Câu", submit: "Xem đánh giá 8 trục" },
 };
 
-/** The 8-axis quiz form, shared by Rank-Up and onboarding. All eight answers are required. */
+/** The 8-axis quiz form. All eight answers are required. */
 export function CalibrationForm({ quiz, onResult }: { quiz: CalibrationQuiz; onResult: (result: CalibrationResult) => void }) {
   const lang = useLang();
   const t = text[lang];

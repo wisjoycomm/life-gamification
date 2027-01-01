@@ -104,7 +104,7 @@ async function exchange() {
   if (stale || !base) {
     const server = readState(await request("state"));
     await updateLink({ premium: server.premium });
-    // A new account on a device without a character: onboarding makes the character first.
+    // A new account on a device without a character: the shell makes the character first.
     if (server.revision === 0 && useStore.getState().fresh) return;
     base = server.base;
     stale = false;

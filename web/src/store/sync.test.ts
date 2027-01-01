@@ -116,7 +116,7 @@ it("moves the character of a device into a new account without asking", async ()
   expect(syncLabel(useSync.getState(), 0, "en")).toBe("Sync on");
 });
 
-it("brings the character to an empty device, and onboarding is skipped", async () => {
+it("brings the character to an empty device", async () => {
   await act(focus());
   await register();
   await newDevice(false);
@@ -128,7 +128,7 @@ it("brings the character to an empty device, and onboarding is skipped", async (
   expect(stats()).toEqual([1.1, 1, 0]);
 });
 
-it("keeps onboarding open when a new account meets an empty device", async () => {
+it("makes no character when a new account meets an empty device", async () => {
   await newDevice(false);
   await register();
   expect(useStore.getState().fresh).toBe(true);

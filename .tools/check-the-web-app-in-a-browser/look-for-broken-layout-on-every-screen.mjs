@@ -119,21 +119,32 @@ async function walk(browser, lang, size) {
   };
   try {
     await page.goto(values.url);
-    await page.waitForSelector('main.onboarding input');
-    await look('onboarding');
-    const signIn = page.locator('main.onboarding summary').first();
-    if (await signIn.count()) { // The build for the phone app has no account.
-      await signIn.click();
-      await look('onboarding, sign in');
-    }
-    await page.locator('main.onboarding .paper-actions > .ui-button:not(.paper-secondary)').first().click();
-    await look('onboarding, quiz');
-    await page.locator('main.onboarding .paper-secondary').last().click();
-    await page.waitForSelector('.app-shell');
+    await page.locator('.focus-start:enabled').waitFor();
+    await look('first garden');
+    // A first session is over: the film, and then the question of SOUL.
+    await page.evaluate(() => {
+      const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}');
+      Object.assign(saved.state, { duration: 30, activity: 'deep', target: 'INT', session: { status: 'ready' }, history: [], introduced: false });
+      localStorage['lifeos-focus'] = JSON.stringify(saved);
+    });
+    await page.reload();
+    const complete = page.locator('.focus-controls button[type=submit]');
+    await complete.waitFor();
+    await complete.evaluate((button) => button.click()); // Four gardens at once are too slow for a click that waits for a still picture.
+    await page.locator('.film-skip').waitFor();
+    await look('film');
+    await page.locator('.film-why').waitFor({ timeout: 30_000 });
+    await look('question of SOUL');
+    await page.locator('.film-close').evaluate((button) => button.click());
     for (const view of views) {
       await page.goto(new URL(`/#${view}`, values.url).href);
       await look(view);
     }
+    // The password is off until someone asks for it.
+    await page.goto(new URL('/#privacy', values.url).href);
+    await page.locator('.settings-page .paper-actions .ui-button').first().click();
+    await page.locator('input[type=password]').waitFor();
+    await look('vault, new password');
     for (const view of viewsWithTabs) {
       await page.goto(new URL(`/#${view}`, values.url).href);
       await page.getByRole('tab').first().waitFor();

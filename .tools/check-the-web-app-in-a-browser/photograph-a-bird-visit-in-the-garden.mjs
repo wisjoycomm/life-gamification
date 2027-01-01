@@ -44,7 +44,6 @@ await page.addInitScript((minutes) => {
   } });
 }, Number(values.minutes));
 await page.goto(values.url);
-await page.getByRole('button', { name: 'Bỏ qua, vào luôn' }).click();
 await page.locator('.focus-art canvas').waitFor();
 await page.locator('.dev-fab').click();
 await page.getByRole('tab', { name: 'Focus Garden' }).click();
@@ -54,7 +53,7 @@ await page.waitForTimeout(800);
 await page.evaluate((detail) => dispatchEvent(new CustomEvent('lifeos:dev-guest', { detail })), { guest: values.guest, story: values.story });
 const shots = [];
 for (let i = 0; i < Number(values.shots); i++) {
-  shots.push((await page.screenshot({ clip: { x: 0, y: 190, width: 390, height: 330 } })).toString('base64'));
+  shots.push((await page.screenshot({ clip: { x: 0, y: 70, width: 390, height: 540 } })).toString('base64'));
   await page.waitForTimeout(Number(values.every));
 }
 const sheet = await browser.newPage({ viewport: { width: 1958, height: 10 } });

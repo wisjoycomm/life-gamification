@@ -9,7 +9,7 @@ import "../ui/primitives/primitives.css";
 
 export const metadata: Metadata = {
   title: "LifeOS RPG",
-  description: "Local-first real-life RPG and habit tracker.",
+  description: "Focus, grow a tree, and keep what matters to you.",
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "LifeOS RPG", statusBarStyle: "default" },
 };

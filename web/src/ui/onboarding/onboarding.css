@@ -1,0 +1,32 @@
+/* A film in the garden itself. Everything else steps back while it runs. */
+.film-words { position: absolute; inset: auto 24px 17%; z-index: 1; text-align: center; color: #fff; font: 700 28px/36px var(--font-display); text-wrap: balance; text-shadow: 0 1px 2px rgb(20 28 20 / 0.55), 0 2px 22px rgb(20 28 20 / 0.75); pointer-events: none; animation: film-in 1.4s cubic-bezier(0.22, 1, 0.36, 1) 0.5s backwards; }
+.film-words[data-part="wait"], .film-words[data-part="star"] { animation: none; }
+@keyframes film-in { from { opacity: 0; translate: 0 14px; filter: blur(8px); } }
+/* One breath of light carries it back to the tree of today. */
+.film-light { position: absolute; inset: 0; background: radial-gradient(circle at 50% 52%, #fffdf2 0%, rgb(255 244 205 / 0.92) 32%, rgb(255 238 190 / 0.55) 75%); pointer-events: none; opacity: 0; animation: film-light 2.4s ease-in-out; }
+@keyframes film-light { 30%, 55% { opacity: 1; } }
+.film-skip { position: absolute; inset: 0; cursor: pointer; }
+.film-skip:focus-visible { outline: 3px solid #fff; outline-offset: -6px; }
+
+.focus-dock.film-why { justify-items: center; gap: 6px; overflow: visible; padding: 34px 18px 14px; background: color-mix(in srgb, var(--bg-card) 94%, transparent); animation: film-rise 0.7s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes film-rise { from { opacity: 0; translate: 0 40px; } }
+.film-why p { color: var(--accent-ochre); font: 700 11px/14px var(--font-body); letter-spacing: 0.22em; text-indent: 0.22em; }
+.film-why h2 { color: var(--ink-primary); font: 700 21px/28px var(--font-display); text-align: center; outline: none; }
+.film-why small { min-block-size: 16px; color: var(--ink-secondary); font: 500 12px/16px var(--font-body); }
+.film-why small[role="alert"] { color: var(--accent-brick); }
+.film-flag { position: absolute; inset: -30px auto auto calc(50% - 30px); inline-size: 60px; block-size: 60px; padding: 12px; border-radius: 50%; background: var(--bg-card); box-shadow: 0 0 0 1px var(--border-hairline), 0 0 34px rgb(253 224 138 / 0.9); }
+.film-pole { fill: none; stroke: var(--ink-secondary); stroke-width: 2.4; stroke-linecap: round; }
+.film-cloth { fill: var(--accent-ochre); transform-origin: 15px 12px; animation: film-wave 2.6s ease-in-out infinite; }
+@keyframes film-wave { 50% { transform: skewY(7deg) scaleX(0.9); } }
+.film-close { position: absolute; inset: 4px 4px auto auto; inline-size: 44px; block-size: 44px; border-radius: 50%; color: var(--ink-secondary); font-size: 20px; cursor: pointer; }
+.film-field { display: flex; inline-size: 100%; gap: 6px; margin-block-start: 6px; padding: 4px; border: 1px solid var(--border-hairline); border-radius: 999px; background: var(--bg-well); }
+.film-field:focus-within { border-color: var(--ink-primary); }
+.film-field input { flex: 1; min-inline-size: 0; padding-inline: 16px 4px; border: 0; background: transparent; color: var(--ink-primary); font: 500 16px/24px var(--font-body); outline: none; }
+.film-field input::placeholder { color: var(--ink-secondary); opacity: 0.6; }
+.film-field button { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; background: var(--ink-primary); color: var(--bg-card); cursor: pointer; transition: opacity 0.18s; }
+.film-field button:disabled { opacity: 0.3; cursor: default; }
+.film-field svg { inline-size: 22px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.film-why button:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  .film-words, .film-light, .film-cloth, .focus-dock.film-why { animation: none; }
+}

@@ -112,7 +112,7 @@ const text = {
   },
 } satisfies Record<string, { errors: Record<SignInError, string>; [key: string]: unknown }>;
 
-/** `onChoice` runs when this device and the account both have progress. That cannot happen before onboarding. */
+/** `onChoice` runs when this device and the account both have progress. A new character gives no choice. */
 export function SignInForm({ onChoice }: { onChoice?: (choice: Choice) => void }) {
   const t = text[useLang()];
   const known = useSync((state) => state.link?.account.email);
