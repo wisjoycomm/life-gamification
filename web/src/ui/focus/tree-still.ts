@@ -2,7 +2,7 @@ import type { Graphics } from "pixi.js";
 import { drawAnimatedTreeWonder } from "./garden-wonder-shapes";
 import { lerpColor } from "./garden-palette";
 import type { ProceduralTree, TreeWonder } from "./garden-pcg";
-import { drawFallingLeafShape, drawGrassBladeCluster } from "./garden-shapes";
+import { drawFallingLeafShape, drawGrassBladeCluster, drawPaperLantern, softGlow } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
 import { drawBears } from "./tree-bears";
 import { createTreeArt, trunkRadius, type TreeArt, type TreeLook } from "./tree-art";
@@ -40,10 +40,10 @@ export function drawFoot(back: Graphics, front: Graphics, tree: ProceduralTree, 
   const r = trunkRadius(tree, m), grass = colors.grass.map((color, i) => lerpColor(color, DRY_GRASS[i], wilt)) as [number, number, number];
   const left = r * tree.rootLeft * 1.35, right = r * tree.rootRight * 1.3;
   if (green > 0) {
-    [-1.16, -0.86, -0.52, -0.2, 0.16, 0.5, 0.84, 1.14].forEach((place, i) => {
-      const x = place * (place < 0 ? left : right), y = 6.4 - Math.abs(place) * 3 + (i % 2) * 0.8;
-      drawGrassBladeCluster(front, x, y, mix(0.3, 0.66 - (i % 3) * 0.1, green), place * 0.2, 3 + (i % 3), ...grass, 0.95 * green);
-    });
+    for (let i = 0; i < 17; i++) {
+      const place = (i / 8 - 1) * 1.18 + Math.sin(i * 2.7) * 0.05, x = place * (place < 0 ? left : right), y = 6.4 - Math.abs(place) * 3 + (i % 3) * 0.7;
+      drawGrassBladeCluster(front, x, y, mix(0.28, 0.62 - ((i * 5) % 7) * 0.045, green), place * 0.25 + Math.sin(i * 1.9) * 0.3, 4 + (i % 3), ...grass, 0.95 * green, 0.5);
+    }
   }
   if (wilt > 0 && m > 0.1) {
     const half = Math.max(12, right * 1.8);
@@ -92,16 +92,14 @@ export function drawOrbs(g: Graphics, tree: ProceduralTree, m: number, scale: nu
     if (open <= 0) continue;
     const x = orb.x * scale, y = orb.y * scale, r = orb.r * scale * open, color = shade(orb.color);
     if (!orb.stemLen) {
-      g.circle(x, y, r * 2.4).fill({ color, alpha: 0.2 * shine }).circle(x, y, r * 1.45).fill({ color, alpha: 0.45 }).circle(x, y, Math.max(1.1, r * 0.72)).fill({ color: 0xfffbeb, alpha: 0.95 });
+      softGlow(g, x, y, r * 3.6, color, 0.42 * shine);
+      softGlow(g, x, y, Math.max(1.9, r * 1.25), 0xfff3cf, 1);
+      g.circle(x, y, Math.max(0.5, r * 0.3)).fill({ color: 0xfffdf2, alpha: 0.95 });
       continue;
     }
-    const hangs = orb.stemLen * scale * open, w = r * 1.25, top = y - r * 1.15;
-    g.moveTo(x, y - hangs).lineTo(x, top).stroke({ color: string, width: 0.7, cap: "round", alpha: 0.8 })
-      .circle(x, y, r * 3).fill({ color, alpha: 0.16 * shine })
-      .roundRect(x - w, top, w * 2, r * 2.5, r * 0.95).fill({ color })
-      .roundRect(x - w * 0.52, top + r * 0.35, w * 1.04, r * 1.8, r * 0.5).fill({ color: 0xfffbeb, alpha: 0.72 })
-      .rect(x - w * 0.62, top - r * 0.2, w * 1.24, r * 0.38).fill({ color: string })
-      .rect(x - w * 0.62, top + r * 2.3, w * 1.24, r * 0.38).fill({ color: string });
+    g.moveTo(x, y - orb.stemLen * scale * open).lineTo(x, y - r * 1.2).stroke({ color: string, width: 0.6, cap: "round", alpha: 0.8 });
+    softGlow(g, x, y, r * 3.6, color, 0.36 * shine);
+    drawPaperLantern(g, x, y, r * 1.2, color);
   }
 }
 
