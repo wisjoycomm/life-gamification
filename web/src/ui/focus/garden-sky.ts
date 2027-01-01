@@ -1,10 +1,10 @@
 import type { Container, Sprite } from "pixi.js";
-import { clamp, DAWN_SKY, lerpColor, NIGHT_SKY_STOPS, sampleSky } from "./garden-palette";
+import { clamp, DAWN_SKY, lerpColor, NIGHT_SKY_STOPS, sampleSky, snowed } from "./garden-palette";
 import { computeMoonPhase, type CelestialState } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawMoonPhase, drawSparkleStar } from "./garden-shapes";
 import { cloudySky } from "./garden-weather";
-import { isWindy } from "./weather";
+import { isDry, isWindy } from "./weather";
 
 /** The few large stars. The small ones are part of the sky shader. */
 const BRIGHT_STARS = [[34, 24, 1.1], [164, 6, 0.8], [308, 28, 1.2], [92, -58, 1], [246, -96, 1.2], [20, -128, 0.9]] as const;
@@ -53,8 +53,9 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
 
   // A low sun is warm on the land, and the night is blue.
   const nightShade = (1 - daylight) * 0.6;
-  const tint = (color: number, strength = 1) => {
-    const warm = twilight > 0.01 ? lerpColor(color, 0xf0905e, twilight * 0.2 * strength) : color;
+  const { cover } = garden;
+  const tint = (plain: number, strength = 1) => {
+    const color = snowed(plain, cover), warm = twilight > 0.01 ? lerpColor(color, 0xf0905e, twilight * 0.2 * strength) : color;
     return nightShade > 0.01 ? lerpColor(warm, 0x17234a, nightShade * strength) : warm;
   };
 
@@ -72,6 +73,15 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
   drawBeams(garden, celestial);
   if (grainSprite) grainSprite.alpha = 0.11;
   return { bandColors, mistCol: HAZE, darkMist: 0, tint };
+}
+
+/** A star that falls to the lower right, from `x`, `y`. `flight` goes from 0 to 1. */
+function fallingStar(g: Garden["meteorG"], x: number, y: number, flight: number, size: number, alpha: number) {
+  const hx = x + flight * 80 * size, hy = y + flight * 34 * size;
+  for (let i = 0; i < 8; i++) {
+    g.moveTo(hx - i * 4.2 * size, hy - i * 1.8 * size).lineTo(hx - (i + 1) * 4.2 * size, hy - (i + 1) * 1.8 * size)
+      .stroke({ color: 0xfffbea, width: (1.5 - i * 0.16) * size, alpha: Math.sin(flight * Math.PI) * (1 - i / 8) * alpha, cap: "butt" });
+  }
 }
 
 /** Points the rays from the sun over the meadow. */
@@ -132,14 +142,18 @@ export function moveSky(garden: Garden, dt: number) {
     shadow.alpha = 0.26 * daylight * open * (1 - 0.6 * garden.wilt);
   });
 
-  // Every twenty seconds or so a star falls.
+  // Every twenty seconds or so a star falls, and on some nights many do.
   meteorG.clear();
-  const flight = ((elapsed + garden.cachedTree.seed % 13) % 19) / 0.9;
-  if (starAlpha * open > 0.6 && flight < 1 && garden.wilt < 1 && !garden.reducedMotion.matches) {
-    const turn = Math.floor(elapsed / 19), x = 60 + ((turn * 97) % 200) + flight * 80, y = -60 + ((turn * 53) % 90) + flight * 34;
-    for (let i = 0; i < 8; i++) {
-      meteorG.moveTo(x - i * 4.2, y - i * 1.8).lineTo(x - (i + 1) * 4.2, y - (i + 1) * 1.8)
-        .stroke({ color: 0xfffbea, width: 1.5 - i * 0.16, alpha: Math.sin(flight * Math.PI) * (1 - i / 8) * starAlpha, cap: "round" });
+  const clearNight = starAlpha * open;
+  if (clearNight > 0.6 && garden.wilt < 1 && !garden.reducedMotion.matches) {
+    const flight = ((elapsed + garden.cachedTree.seed % 13) % 19) / 0.9, turn = Math.floor(elapsed / 19);
+    if (flight < 1) fallingStar(meteorG, 60 + ((turn * 97) % 200), -60 + ((turn * 53) % 90), flight, 1, starAlpha);
+  }
+  if (clearNight > 0.3) {
+    const many = Math.round(11 * air.meteors * (garden.reducedMotion.matches ? 0.3 : 1));
+    for (let i = 0; i < many; i++) {
+      const wait = 2.3 + (i * 0.618 % 1) * 3.4, run = elapsed / wait + i * 0.381, turn = Math.floor(run), flight = (run - turn) * wait / (0.7 + (i % 3) * 0.25);
+      if (flight < 1) fallingStar(meteorG, -60 + ((turn * 131 + i * 67) % 380), -190 + ((turn * 71 + i * 43) % 230), flight, 0.7 + ((turn * 7 + i) % 5) * 0.28, clearNight * air.meteors);
     }
   }
 
@@ -151,10 +165,10 @@ export function moveSky(garden: Garden, dt: number) {
     // A few strokes of the wings, then a while on still ones.
     const flap = clamp(Math.sin(elapsed * 0.7 + bird.phase) * 2, 0, 1);
     bird.g.scale.y = 0.75 + Math.sin(elapsed * 8 + bird.phase) * 0.75 * flap;
-    bird.g.visible = daylight > 0.3 && air.rain < 0.2;
+    bird.g.visible = daylight > 0.3 && isDry(air);
   }
 
-  butterflyG.visible = garden.wilt < 1 && daylight > 0.3 && air.rain < 0.2;
+  butterflyG.visible = garden.wilt < 1 && daylight > 0.3 && isDry(air);
   butterflyG.alpha = 1 - garden.wilt;
   if (butterflyG.visible) {
     butterflyG.position.set(HERO_X + Math.sin(elapsed * 0.72) * 62 + Math.cos(elapsed * 1.45) * 14, 164 + Math.sin(elapsed * 1.35) * 14 + Math.cos(elapsed * 2.1) * 5);

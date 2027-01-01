@@ -211,7 +211,7 @@ export function moveVisitors(garden: Garden, dt: number) {
     garden.nest = null;
     scareAll(garden);
   }
-  const rough = garden.wilt > 0.3 || garden.air.rain > 0.45;
+  const rough = garden.wilt > 0.3 || garden.air.rain > 0.45 || garden.air.hail > 0.2 || garden.air.snow > 0.85;
   if (rough || garden.shakeStress > 0.45) scareAll(garden);
   if (!garden.visit && !rough && (garden.wishedVisit || garden.elapsed >= garden.nextVisitAt)) {
     startVisit(garden, garden.wishedVisit ?? undefined);

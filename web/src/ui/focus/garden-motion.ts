@@ -7,7 +7,7 @@ import { drawAnimatedWonders } from "./garden-wonders";
 import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
 import { fallingShapeOf } from "./tree-still";
-import { isWindy } from "./weather";
+import { isDry, isWindy } from "./weather";
 import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
 
 const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 : 1);
@@ -447,7 +447,7 @@ export function drawWaterGlints(garden: Garden) {
 
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
-  const alive = 1 - garden.wilt, moteVisible = alive > 0 && garden.air.rain < 0.3;
+  const alive = 1 - garden.wilt, moteVisible = alive > 0 && isDry(garden.air);
   const fireflies = isFireflyTime(garden);
   for (const [i, m] of motes.entries()) {
     m.g.visible = moteVisible;

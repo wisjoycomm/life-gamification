@@ -37,7 +37,7 @@ import { SeedPanel } from "./seed-panel";
 import { TimeWheel } from "./time-wheel";
 import { AirPanel } from "./air-panel";
 import { createGardenAudio, type GardenAudio } from "./garden-audio";
-import { mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
+import { isNightly, mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
@@ -257,7 +257,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   useScreenOn(loaded && (session?.status === "running" || session?.status === "paused"));
 
   const shownPlace = preview ?? currentPlace(focus);
-  const { biome, land } = shownPlace, weather = focus.weather === "auto" ? weatherAt(shownPlace, now) : focus.weather;
+  const { biome, land } = shownPlace, hour = hourOverride ?? new Date(now).getHours(), night = hour < 5 || hour >= 20;
+  const weather = focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
+  /** The northern lights and falling stars bring their night along. */
+  const gardenHour = isNightly(weather) && !night ? 22.5 : hourOverride;
   const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), mix), [biome, land, weather, mix]);
   useEffect(() => { audioRef.current?.set(sound, levels, weather === "storm"); }, [sound, levels, weather]);
   const closePanel = useCallback(() => { setPanel(null); setPreview(null); }, []);
@@ -387,7 +390,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             hasSession={Boolean(session)}
             weather={weather}
             target={target}
-            hourOverride={hourOverride}
+            hourOverride={gardenHour}
             moonPhaseOverride={moonPhaseOverride}
             loopSpeed={loopSpeed}
             loopTimeOverride={loopTimeOverride}

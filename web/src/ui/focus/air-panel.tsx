@@ -21,7 +21,7 @@ export function AirPanel({ levels, onClose }: { levels: SoundLevels; onClose: ()
   return (
     <div className="focus-dock focus-choices" role="dialog" aria-label={t.title}>
       <h2 className="sr-only" ref={heading} tabIndex={-1}>{t.title}</h2>
-      <div className="focus-tiles" role="group" aria-label={t.weather}>
+      <div className="focus-tiles focus-weathers" role="group" aria-label={t.weather}>
         <button type="button" aria-pressed={weather === "auto"} aria-label={t.autoWeather} title={t.autoWeather} onClick={() => setAir({ weather: "auto" })}><DockIcon name="auto" />{t.auto}</button>
         {WEATHERS.map(({ id, label }) => (
           <button key={id} type="button" aria-pressed={weather === id} onClick={() => setAir({ weather: id })}><DockIcon name={id} />{label[lang]}</button>

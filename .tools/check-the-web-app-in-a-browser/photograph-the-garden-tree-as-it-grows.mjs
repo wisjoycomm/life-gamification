@@ -31,12 +31,13 @@ if (values.help) {
 Takes pictures of the Focus Garden in the running web app and puts them on one sheet: a row for each species, a column
 for each age. Look at it after a change to how trees, the light or the ground are drawn.
 
---species, --seed, --variant, --at, --hour, --biome and --land take one value or several with commas.
+--species, --seed, --variant, --at, --hour, --biome, --land and --weather take one value or several with commas.
   --at     ages from 0 to 1              --hour   the clock, such as 6.5 or 22
   --land   the number of the land, which decides its mountains, shores and landmarks
   --size   of one picture, 300x380       --scale  pixels for each point, 2 is sharper
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
-  --weather one of clear, wind, mist, rain, storm
+  --weather clear, cloud, wind, mist, drizzle, rain, rainbow, storm, hail, snow, blizzard, petals, aurora, meteors
+           (the last two turn the garden to night)
   --withered shows the tree after a session that was given up
   --dead   shows the tree after its death, all dried up
   --wilt   how withered, from 1 to 0, such as 1,0.75,0.5,0.25,0: the columns are then these, for the first --at
@@ -62,7 +63,7 @@ const list = (text) => text.split(',');
 const [width, height] = values.size.split('x').map(Number);
 const crop = values.crop && (([x, y, w, h]) => ({ x, y, width: w, height: h }))(values.crop.split(',').map(Number));
 const rows = list(values.species).flatMap((species) => list(values.seed).flatMap((seed) => list(values.variant).flatMap((variant) =>
-  list(values.hour).flatMap((hour) => list(values.biome).flatMap((biome) => list(values.land).map((land) => ({ species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome, land: Number(land) })))))));
+  list(values.hour).flatMap((hour) => list(values.biome).flatMap((biome) => list(values.land).flatMap((land) => list(values.weather).map((weather) => ({ weather, species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome, land: Number(land) }))))))));
 for (const { species } of rows) if (!(species in MINUTES)) stop(`No species "${species}".`);
 
 const browser = await chromium.launch();
@@ -111,7 +112,7 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
         ...(dead && { justDied: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], completedAt: 1, wis: false } }),
         forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
-    }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: values.weather });
+    }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: row.weather });
     await page.goto(`${values.url}/#focus`);
     await page.waitForSelector('.focus-art canvas', { timeout: 30_000 });
     await page.addStyleTag({ content: '.focus-stage { position: fixed !important; inset: 0; z-index: 9999; width: auto; height: auto; margin: 0; border-radius: 0 }' });
@@ -121,7 +122,7 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
       for (let i = 0; i < 2; i++) { await page.locator('.focus-abandon').evaluate((button) => button.click()); await page.waitForTimeout(100); }
       await page.waitForTimeout(dies * 1000);
     }
-    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${at}${values.wilt ? ` wilt ${wilt}` : ''}${values.dies ? ` dies ${dies}s` : ''}`, data: (await picture(page)).toString('base64') };
+    shots[place] = { label: `${row.species} ${row.seed}/${row.variant} ${row.hour}h ${row.biome} ${row.land} ${row.weather} ${at}${values.wilt ? ` wilt ${wilt}` : ''}${values.dies ? ` dies ${dies}s` : ''}`, data: (await picture(page)).toString('base64') };
     await context.close();
   }
 }));

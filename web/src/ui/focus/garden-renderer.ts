@@ -35,6 +35,7 @@ import { scare, type Plan } from "./visits";
 import { drawReactionStyle, moveReactions } from "./garden-reactions";
 import { drawSky, moveSky } from "./garden-sky";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
+import { moveShowers } from "./garden-showers";
 import { moveRunningWater, moveWeather } from "./garden-weather";
 import { drawAnimatedWonders } from "./garden-wonders";
 import { isWindy } from "./weather";
@@ -184,6 +185,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       mounted.treeLighting?.destroy();
       mounted.atlas?.destroy();
       mounted.rainTexture?.destroy(true);
+      mounted.destroyShowers();
       app.destroy({ removeView: true }, { children: true });
     };
   }
@@ -267,7 +269,10 @@ function syncStaticAndState(garden: Garden) {
   const newPlace = garden.lastPlaceKey !== "" && garden.lastPlaceKey !== placeKey;
   // A seed that makes room for another seed needs no farewell.
   const newTree = garden.cachedTreeKey !== "" && garden.cachedTreeKey !== treeKey(garden) && Math.max(garden.visualM, garden.targetM) > 0.04;
-  if ((newPlace || newTree) && !garden.reducedMotion.matches) leavePicture(garden);
+  // Some weathers belong to the night. Whoever picks one by day sees the night come softly.
+  const jump = Math.abs(garden.sampledHour - garden.lastHour), newHour = garden.lastHour >= 0 && Math.min(jump, 24 - jump) > 2;
+  garden.lastHour = garden.sampledHour;
+  if ((newPlace || newTree || newHour) && !garden.reducedMotion.matches) leavePicture(garden);
   ensurePCGForSeed(garden);
   const minuteBucket = Math.round(garden.sampledHour * 60);
   const moonBucket = Math.round(computeMoonPhase(new Date(), garden.state.moonPhaseOverride).phase * 100);
@@ -275,7 +280,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastPlaceKey = placeKey;
     garden.shape = landShape(land);
   }
-  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${wiltStep(garden.wilt)}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${wiltStep(garden.wilt)}|${Math.round(garden.cover * 14)}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWeather !== garden.state.weather) {
@@ -302,7 +307,8 @@ function syncStaticAndState(garden: Garden) {
   const { wilt, fresh, husk } = garden;
   const wilts = Math.abs(wilt - garden.lastDrawnWilt) > 0.006 || wilt === garden.state.wilt && garden.lastDrawnWilt !== wilt
     || wilt > 0 && (Math.abs(fresh - garden.lastDrawnFresh) > 0.06 || fresh % 1 === 0 && garden.lastDrawnFresh !== fresh)
-    || Math.abs(husk - garden.lastDrawnHusk) > 0.006 || husk === (garden.state.husk ?? 0) && garden.lastDrawnHusk !== husk;
+    || Math.abs(husk - garden.lastDrawnHusk) > 0.006 || husk === (garden.state.husk ?? 0) && garden.lastDrawnHusk !== husk
+    || Math.abs(garden.cover - garden.lastDrawnCover) > 0.03;
   if (Math.abs(garden.visualM - garden.lastDrawnM) > 0.0012 || (garden.visualM === garden.targetM && garden.lastDrawnM !== garden.targetM) || garden.lastDrawnM < 0 || wilts) {
     drawHeroTree(garden, garden.visualM);
     const loopTime = typeof garden.state.loopTimeOverride === "number" && Number.isFinite(garden.state.loopTimeOverride)
@@ -313,6 +319,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastDrawnWilt = wilt;
     garden.lastDrawnFresh = fresh;
     garden.lastDrawnHusk = husk;
+    garden.lastDrawnCover = garden.cover;
   }
 }
 
@@ -360,6 +367,7 @@ function stepAnimation(garden: Garden, dt: number) {
   growForest(garden, dt);
 
   moveWeather(garden, dt);
+  moveShowers(garden, dt);
   moveSky(garden, dt);
   const breezeWave = swayTree(garden, dt, speedMul);
   lightTree(garden);

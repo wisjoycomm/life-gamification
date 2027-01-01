@@ -5,13 +5,13 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 281 flat shapes)
+        - (a painted picture: 299 flat shapes)
       - frame `Vùng đất của bạn` @(8,537.2) 374×230.8 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
         - text `Tìm vùng đất mới` @(11,20) 143.3×21.9 fill #1C1917 "Tìm vùng đất mới" Playfair Display Bold 16.96/21.95px
         - frame `focus-dew` @(194.6,18.6) 116.4×24.8 fill #E9F5EE r12.4
           - text `2250 giọt sương` @(10,3.1) 102.4×16.9 fill #2D6A4F "2250 giọt sương" Inter Bold 12.05/16.86px
         - text `×` @(330.3,17) 21.5×28 fill #1C1917 "×" Inter Semi Bold 20/28px center
-        - text `Bạn đang xem thử Đồi cỏ Hoàng Hôn.` @(75.8,58.1) 222.4×16.8 fill #57534E "Bạn đang xem thử Đồi cỏ Hoàng Hôn." Inter Medium 12/16.8px center
+        - text `Bạn đang xem thử Đồi cỏ Chim Ca.` @(83.7,58.1) 206.6×16.8 fill #57534E "Bạn đang xem thử Đồi cỏ Chim Ca." Inter Medium 12/16.8px center
         - frame `Tìm vùng đất mới` @(11,83.8) 352×36 clip
           - frame `ui-button` @(21.6,0) 62.8×36 fill #E9F5EE stroke #2D6A4F 1px r18
             - text `Đồi cỏ` @(9,8.7) 44.8×16.8 fill #2D6A4F "Đồi cỏ" Inter Semi Bold 11.96/16.75px center
