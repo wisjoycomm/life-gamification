@@ -1,1 +1,2 @@
+- [Product vision](product-vision.md) — "If I focus, what will I be able to do?"; ask what the player wants to focus for, not why they grow a tree
 - [Product positioning direction](product-positioning-direction.md) — SOUL-centered, Gen Z + gamers, researching before GDD update; no TikTok interception

@@ -5,10 +5,10 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 288 flat shapes)
+        - (a painted picture: 268 flat shapes)
       - frame `focus-dock` @(8,582) 374×186 fill #FFFFFF/0.941 stroke #E5E0D3 1px r22
         - text `SOUL` @(168.4,35) 45.6×14 fill #B45309 "SOUL" Inter Bold 11.01/14.02px ls22%
-        - text `Bạn trồng cây vì điều gì?` @(65.4,55) 243.2×28 fill #1C1917 "Bạn trồng cây vì điều gì?" Playfair Display Bold 21.02/28.02px center
+        - text `Bạn muốn tập trung để làm gì?` @(34.6,55) 304.8×28 fill #1C1917 "Bạn muốn tập trung để làm gì?" Playfair Display Bold 20.98/27.98px center
         - frame `film-field` @(19,95) 336×54 fill #F3EFE7 stroke #E5DFD3 1px r27
           - frame `input` @(5,5) 276×44 clip
             - text `Value` @(17,11) 262×22 fill #1C1917/0.6 "Viết xong cuốn sách đầu tiên" Inter Medium 16/22px

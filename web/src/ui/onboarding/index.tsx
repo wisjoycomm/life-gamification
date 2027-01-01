@@ -12,11 +12,11 @@ import "./onboarding.css";
 const goalLimit = 80;
 const text = {
   en: {
-    grow: "You focus, and it grows", why: "What do you grow it for?", example: "Finish my first book",
+    grow: "You focus, and it grows", why: "What do you want to focus for?", example: "Finish my first book",
     here: "Stays on this device", failed: "Not saved. Try again.", saved: "Saved in Soul", save: "Save", skip: "Skip",
   },
   vi: {
-    grow: "Bạn tập trung, cây lớn lên", why: "Bạn trồng cây vì điều gì?", example: "Viết xong cuốn sách đầu tiên",
+    grow: "Bạn tập trung, cây lớn lên", why: "Bạn muốn tập trung để làm gì?", example: "Viết xong cuốn sách đầu tiên",
     here: "Chỉ nằm trên máy này", failed: "Chưa lưu được. Hãy thử lại.", saved: "Đã lưu vào Soul", save: "Lưu", skip: "Bỏ qua",
   },
 };

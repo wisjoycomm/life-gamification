@@ -297,7 +297,7 @@
 - Playfair Display Bold 7.47/9.97: 1
 - Playfair Display Bold 14/18: 1
 - Inter Bold 5.51/7.01: 1
-- Playfair Display Bold 10.51/14.01: 1
+- Playfair Display Bold 10.49/13.99: 1
 - Inter Medium 8/11: 1
 - Inter Medium 6.01/8.02: 1
 - Playfair Display Bold 8.48/10.97: 1
@@ -315,7 +315,7 @@
 - Playfair Display Bold 14.95/19.93: 1
 - Playfair Display Bold 28/36: 1
 - Inter Bold 11.01/14.02: 1
-- Playfair Display Bold 21.02/28.02: 1
+- Playfair Display Bold 20.98/27.98: 1
 - Inter Medium 16/22: 1
 - Inter Medium 12.02/16.03: 1
 - Inter Medium 20/28: 1
