@@ -102,7 +102,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
     if (disposed) return;
 
     const app = new Application();
-    const { w, h, resolution } = sizeOf(host);
+    const { w, h, resolution } = sizeOf(host, callbacks.resolution);
     await app.init({
       width: w,
       height: h,
@@ -191,20 +191,45 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       mounted.destroyShowers();
       app.destroy({ removeView: true }, { children: true });
     };
+
+    callbacks.onReady?.(() => {
+      app.ticker.stop();
+      for (let i = 0; i < 24; i++) stepAnimation(mounted, 1 / 12);
+      app.render();
+      // Without waiting: the browser may clear the canvas after this task.
+      return new Promise((done) => canvas.toBlob(done, "image/webp", 0.9));
+    });
   }
 }
 
-function sizeOf(host: HTMLElement) {
-  const rect = host.getBoundingClientRect();
+/** One picture of a garden that nobody sees, `width` by `height` at two pixels each. */
+export async function photographGarden(state: GardenState, width: number, height: number): Promise<Blob | null> {
+  const host = document.createElement("div");
+  host.setAttribute("aria-hidden", "true");
+  host.style.cssText = `position:fixed;inset-block-start:0;inset-inline-start:-${width * 2}px;inline-size:${width}px;block-size:${height}px;overflow:hidden;pointer-events:none`;
+  document.body.appendChild(host);
+  let garden: GardenController | undefined;
+  try {
+    return await new Promise<Blob | null>((done, fail) => {
+      garden = mountGardenScene(host, state, { resolution: 2, onUnavailable: () => fail(new Error("No garden")), onReady: (take) => take().then(done, fail) });
+    });
+  } finally {
+    garden?.destroy();
+    host.remove();
+  }
+}
+
+function sizeOf(host: HTMLElement, resolution?: number) {
+  // Not its box on the screen, which is smaller while a dialog opens and while a card leans.
   return {
-    w: Math.max(Math.round(rect.width) || host.clientWidth || W, 1),
-    h: Math.max(Math.round(rect.height) || host.clientHeight || H, 1),
-    resolution: Math.min(Math.max(window.devicePixelRatio || 1, 1), 3),
+    w: host.clientWidth || W,
+    h: host.clientHeight || H,
+    resolution: resolution ?? Math.min(Math.max(window.devicePixelRatio || 1, 1), 3),
   };
 }
 
 function fitScene(garden: Garden) {
-  const { w, h, resolution } = sizeOf(garden.host);
+  const { w, h, resolution } = sizeOf(garden.host, garden.callbacks.resolution);
   garden.viewW = w;
   garden.viewH = h;
   garden.app.renderer.resize(w, h, resolution);
@@ -299,6 +324,11 @@ function syncStaticAndState(garden: Garden) {
       fitScene(garden);
     }
     const celestial = computeCelestial(garden.sampledHour);
+    if (garden.state.card) {
+      // The name of the card is at the top, so the sun and the moon stay under it.
+      const { scene, skyLayer } = garden;
+      celestial.y = Math.max(celestial.y, ((garden.viewH * 0.25 - scene.y) / scene.scale.y - skyLayer.y) / skyLayer.scale.y + skyLayer.pivot.y);
+    }
     drawSkyAndBackdrop(garden, celestial);
     placeForest(garden, celestial);
     drawGhostPreview(garden);

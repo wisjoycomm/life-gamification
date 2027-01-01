@@ -140,7 +140,7 @@ function Shell() {
     plan: <WeeklyPlan />,
     // It can find a session that was left for too long at once, and then it needs the character.
     focus: (ready || unavailable) && <FocusGarden buddies={buddies} online={friendsOnline(party)} />,
-    trees: <TreeCollection />,
+    trees: <TreeCollection hash={hash} />,
     hub: <GameHub />,
     friends: <FriendsScreen focusingFriends={buddies.map(({ name }) => name)} coopStreak={party?.streak} />,
     premium: <PremiumScreen />,

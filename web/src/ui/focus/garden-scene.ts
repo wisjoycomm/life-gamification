@@ -44,6 +44,8 @@ export type GardenState = {
   fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
   closeUp?: boolean;
+  /** Stands still for the picture on a card. */
+  card?: boolean;
   weather?: Weather;
   /** See GardenMood. */
   /** The goals of SOUL, far away on the mountains. */
@@ -62,6 +64,10 @@ export type GardenSceneCallbacks = {
   onUnavailable?: () => void;
   /** `far` from 0, right here, to 1, behind the hills. The thunder follows. */
   onLightning?: (far: number) => void;
+  /** The garden is there. `take` lets some seconds pass at once and hands out the picture. */
+  onReady?: (take: () => Promise<Blob | null>) => void;
+  /** Pixels for one pixel of the page, where the screen shall not decide. */
+  resolution?: number;
 };
 
 /** The scene is drawn on this grid and then scaled; the tree of the session stands at HERO. */

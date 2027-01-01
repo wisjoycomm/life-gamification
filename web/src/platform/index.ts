@@ -18,6 +18,31 @@ export async function saveFile(name: string, blob: Blob): Promise<void> {
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
+/** For showing a picture to friends: the share sheet where the browser has one for files, else a download. */
+export async function shareFile(name: string, blob: Blob): Promise<void> {
+  const files = [new File([blob], name, { type: blob.type })];
+  if (native || !navigator.canShare?.({ files })) return saveFile(name, blob);
+  try {
+    await navigator.share({ files });
+  } catch (error) {
+    if ((error as Error).name !== "AbortError") await saveFile(name, blob); // Closing the sheet is an answer too.
+  }
+}
+
+/** Opens the share sheet. Where there is none the link goes to the clipboard, and then the answer is true. */
+export async function shareLink(url: string): Promise<boolean> {
+  if (typeof navigator.share === "function") {
+    try {
+      await navigator.share({ url });
+      return false;
+    } catch (error) {
+      if ((error as Error).name === "AbortError") return false;
+    }
+  }
+  await navigator.clipboard.writeText(url);
+  return true;
+}
+
 /** Before anything of the app shows: puts back data that the phone has thrown away, then keeps a copy from now on. */
 export async function startApp(): Promise<void> {
   await (await native?.())?.start();

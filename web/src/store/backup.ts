@@ -3,6 +3,7 @@ import { isActivity } from "../core-engine/activities";
 import { focusDurations, focusXp, type Intent } from "../core-engine/intents";
 import { PROOF_MULTIPLIER } from "../core-engine/scoring";
 import { GARDEN_BIOMES, TREE_SPECIES } from "../ui/focus/garden-pcg";
+import { isWeatherChoice } from "../ui/focus/weather";
 import { loadVaultAccountState, LOCAL_ACCOUNT, vaultDb, vaultScopes, type PlainVaultEntry } from "../ui/vault/storage";
 import type { Scope, VaultEnvelope, VaultSetup } from "../vault";
 import { takeTempo, upgradeOutbox, type OutboxRow, type SnapshotRow } from "./db";
@@ -144,15 +145,16 @@ function isVault(v: unknown) {
     && listOf(v.plain, (e) => isObject(e) && isScope(e.scope) && isObject(e.data) && isText(e.rev));
 }
 
-function isTree(v: unknown) {
-  return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
-    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes) && optional(v.withers, isCount)
-    && optional(v.healed, isCount) && optional(v.stood, isNumber)
-    && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note)));
-}
-
 const isBiome = (v: unknown) => GARDEN_BIOMES.some(({ id }) => id === v);
 const isPlace = (v: unknown) => isObject(v) && isBiome(v.biome) && isCount(v.land);
+const isSight = (v: unknown) => isObject(v) && isPlace(v.place) && isWeatherChoice(v.weather) && v.weather !== "auto" && isNumber(v.at) && typeof v.wild === "boolean";
+
+function isTree(v: unknown) {
+  return isObject(v) && isNumber(v.seed) && TREE_SPECIES.some(({ id }) => id === v.species)
+    && isNumber(v.grownMinutes) && isNumber(v.targetMinutes) && optional(v.withers, isCount) && optional(v.id, isText) && optional(v.owner, isText) && optional(v.given, (given) => given === true)
+    && optional(v.healed, isCount) && optional(v.stood, isNumber)
+    && optional(v.sessions, (list) => listOf(list, (item) => isObject(item) && isNumber(item.at) && isNumber(item.minutes) && isText(item.note) && optional(item.sight, isSight)));
+}
 
 /** The Focus store loads this text without checks, so a bad value would break the Focus screen on every visit. */
 function isFocusText(text: unknown) {
@@ -160,15 +162,15 @@ function isFocusText(text: unknown) {
   try {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
-    const { duration, target, activity, session, history, forest, activeTree, justMatured, dead, justDied, home, bought, kept, spent, place } = saved.state;
+    const { duration, target, activity, session, history, forest, activeTree, justMatured, received, dead, justDied, home, bought, kept, spent, place } = saved.state;
     return focusDurations.includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
       && (session === null || isObject(session) && optional(session.id, isEventId) && optional(session.held, isNumber)
-        && optional(session.dry, (dry) => isObject(dry) && isNumber(dry.wilt) && isNumber(dry.remaining)) && (session.status === "ready"
+        && optional(session.dry, (dry) => isObject(dry) && isNumber(dry.wilt) && isNumber(dry.remaining)) && (session.status === "ready" && optional(session.endedAt, isNumber)
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining) && optional(session.pausedAt, isNumber)))
       && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
       && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree)
-      && [justMatured, justDied].every((last) => optional(last, (tree) => tree === null || isTree(tree))) && optional(dead, (trees) => listOf(trees, isTree))
+      && [justMatured, justDied].every((last) => optional(last, (tree) => tree === null || isTree(tree))) && [dead, received].every((list) => optional(list, (trees) => listOf(trees, isTree)))
       && [home, spent].every((count) => optional(count, isCount)) && optional(bought, (places) => listOf(places, isPlace))
       && optional(kept, (kinds) => listOf(kinds, isBiome)) && optional(place, (now) => now === null || isPlace(now));
   } catch { return false; }

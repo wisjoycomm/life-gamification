@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
+import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, sightAt, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { usePremium } from "../use-premium";
 import { cheer, usePartyStore } from "../../store/party";
@@ -40,10 +40,12 @@ import { SeedPanel } from "./seed-panel";
 import { TimeWheel } from "./time-wheel";
 import { AirPanel } from "./air-panel";
 import { createGardenAudio, type GardenAudio } from "./garden-audio";
-import { isNightly, mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
+import { sightRarity, weatherAt } from "./climate";
+import { isNightly, mixLevels, soundsOf, WEATHERS } from "./weather";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
+const NewCard = lazy(() => import("../trees/new-card"));
 const text = {
   en: {
     minutes: (count: number) => `${count}m`,
@@ -187,6 +189,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     if (loaded && !session && !focusChoices.includes(duration)) select({ duration: nearestChoice(duration) });
   }, [loaded, session, duration, select]);
   const [shakeNonce, setShakeNonce] = useState(0);
+  const [newCard, setNewCard] = useState(false);
   const [bloomNonce, setBloomNonce] = useState(0);
   const [flagNonce, setFlagNonce] = useState(0), plantFlag = useCallback(() => setFlagNonce((n) => n + 1), []);
   /** The film after the first session. */
@@ -267,8 +270,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const { biome, land } = shownPlace, hour = hourOverride ?? new Date(now).getHours(), night = hour < 5 || hour >= 20;
   // Only Premium chooses the weather and the sounds. What someone else saved waits without doing anything.
   const ownMix = premium ? mix : null;
-  const weather = !premium || focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
-  /** The northern lights and falling stars bring their night along. */
+  const sight = sightAt(focus, now), weather = preview && sight.wild ? weatherAt(preview, now) : sight.weather;
+  /** What this session has found in the sky. */
+  const find = session && sight.wild ? sightRarity(biome, weather) : null;
+  /** Chosen by day, the northern lights and falling stars bring their night along. */
   const gardenHour = isNightly(weather) && !night ? 22.5 : hourOverride;
   const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), ownMix), [biome, land, weather, ownMix]);
   useEffect(() => { audioRef.current?.set(sound, levels, weather === "storm"); }, [sound, levels, weather]);
@@ -342,6 +347,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     setNote("");
     setGoalId(undefined);
     setBloomNonce((n) => n + 1);
+    if (useFocusStore.getState().justMatured) setNewCard(true);
   };
   const running = session?.status === "running", paused = session?.status === "paused";
   const holdSeconds = Math.ceil(holdLeft(session, now) / 1000);
@@ -431,10 +437,11 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         <>
           {/* On top there are only words. Everything that can be pressed is below, near the thumb. */}
           <div className="focus-notices" hidden={Boolean(scene)}>
-            <p className="sr-only" role="status">{message}</p>
+            <p className="sr-only" role="status">{message}{find && !died && ` ${RARITY_LABELS[find][lang]}: ${weatherName}.`}</p>
             {/* During a session it fades, so that only the garden is left. A touch brings it back. */}
-            <p className="focus-bubble" data-fades={(running && !firstTime && !farewell) || undefined} key={`${shownTree.seed}|${stage}|${withered}|${Boolean(session)}|${touches}`}>
+            <p className="focus-bubble" data-fades={(running && !firstTime && !farewell) || undefined} key={`${shownTree.seed}|${stage}|${withered}|${Boolean(session)}|${find && weather}|${touches}`}>
               <strong>{newcomer ? t.firstSeed : died ? t.deadTree(speciesLabel) : withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`}</strong>
+              {find && !died && <span className="focus-mutation-pill" data-rarity={find}>&#10022; {RARITY_LABELS[find][lang]} &middot; {weatherName}</span>}
               {!withered && !died && rarity && (
                 <span className="focus-mutation-pill" data-rarity={rarity.rarity}>
                   &#10022; {RARITY_LABELS[rarity.rarity][lang]} &middot; {rarity.label[lang]}
@@ -455,7 +462,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                     <DockIcon name="seed" />
                   </button>
                 )}
-                <button type="button" data-opens="places" data-news={Boolean(opened) || undefined} aria-expanded={false} aria-label={placesLabel} title={placesLabel} onClick={() => { setPlacesSeenAt(forest.length); setPanel("places"); }}><DockIcon name="place" /></button>
+                {!session && <button type="button" data-opens="places" data-news={Boolean(opened) || undefined} aria-expanded={false} aria-label={placesLabel} title={placesLabel} onClick={() => { setPlacesSeenAt(forest.length); setPanel("places"); }}><DockIcon name="place" /></button>}
                 {airButton}
                 {soundButton}
               </div>
@@ -519,6 +526,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
           </div>}
         </>
       )}
+      {newCard && justMatured && <Suspense fallback={null}><NewCard onClose={() => setNewCard(false)} /></Suspense>}
     </section>
   );
 }

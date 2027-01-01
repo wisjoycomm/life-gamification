@@ -3,10 +3,15 @@
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { isRooted, useFocusStore } from "../../store/focus";
+import { giveCard, type GiveError } from "../../store/cards";
+import { usePartyStore, type Member } from "../../store/party";
 import { currentPlace } from "../../store/places";
+import { shareFile, shareLink } from "../../platform";
+import { CLIMATES, yearlyOf } from "../focus/climate";
+import { DockIcon } from "../focus/dock-icons";
+import { WEATHERS, type Weather } from "../focus/weather";
 import {
   growthStage,
-  treeCode,
   withSelf,
   GROWTH_STAGES,
   isPremiumColor,
@@ -23,8 +28,11 @@ import {
 import { isPremium } from "../../store/premium";
 import { usePremium } from "../use-premium";
 import { Button, ButtonLink } from "../primitives";
-import { colorsOf, isKind, needsPremium, oneIn, traitMeta, traitsFor, treeOf, type GrownTree, type Kind, type Trait, type Traits, type TreeSeed } from "./kinds";
+import { colorsOf, isKind, needsPremium, oneIn, traitMeta, traitsFor, treeOf, type Kind, type Trait, type Traits, type TreeSeed } from "./kinds";
+import { CARD_LABELS, cardLink, rarityOfSight, shotOf, type Card } from "./cards";
+import { paintCard, signatureOf, TreeCard } from "./tree-card";
 import { TreePicture } from "./tree-picture";
+import { takePicture } from "./tree-pictures";
 
 const GardenStage = lazy(() => import("../focus/GardenStage"));
 const NO_FOREST: readonly [] = [];
@@ -39,12 +47,16 @@ const text = {
     ages: "The life of this tree", grow: "Watch it grow", stop: "Stop", night: "Night",
     grown: (date: string) => `Fully grown on ${date}`, longAgo: "Grown in your first days", focus: (minutes: number) => `${minutes}m of focus`,
     sessions: "The sessions that grew it", minutes: (count: number) => `${count}m`, earlier: (minutes: number) => `${minutes}m from earlier sessions`,
-    code: "No.", species: "Species", color: "Color", trait: "Form or wonder", plain: "A plain tree", forms: "Rare forms", wonders: "Wonders",
+    give: "Give away", giveTo: "Who gets this card?", sure: (name: string) => `Give it to ${name}? It leaves your collection and gets their signature. Its number stays.`, yes: (name: string) => `Give it to ${name}`, no: "Keep it",
+    sign: "Write your name to sign your cards", taken: "This card already belongs to someone else.", gone: "This friend is no longer in your party.", offline: "No connection. The card is still yours.",
+    species: "Species", color: "Color", trait: "Form or wonder", plain: "A plain tree", forms: "Rare forms", wonders: "Wonders",
     count: (count: number) => count === 0 ? "You have not grown one like this yet." : `You have grown ${count} like this.`,
     colorOdds: (count: number, tree: string) => `${tree}: 1 seed in ${count} has this color.`,
     formOdds: (count: number) => `About 1 seed in ${count} grows this form.`, wonderOdds: (count: number) => `About 1 seed in ${count} has this wonder.`,
     mystery: "Only a Mystery Seed has this color. It hides in the chest of a beaten Boss Raid and on some Mystery Cards.",
     premium: "Only Premium grows this one.", see: "See Premium",
+    share: "Show friends", copied: "Link copied", save: "Save as picture", alive: "See the tree", front: "See the card", failed: "The picture did not work out. Try again.",
+    yearly: (times: string) => `With one long session a day you would see it about ${times} times a year here.`,
     another: "Another one like this", choose: (tree: string) => `Plant this species: ${tree}`, chooseNext: (tree: string) => `Take it for the next tree: ${tree}`,
   },
   vi: {
@@ -52,12 +64,16 @@ const text = {
     ages: "Cuộc đời của cây", grow: "Xem cây lớn lên", stop: "Dừng", night: "Ban đêm",
     grown: (date: string) => `Trưởng thành ngày ${date}`, longAgo: "Lớn lên từ những ngày đầu của bạn", focus: (minutes: number) => `${minutes} phút tập trung`,
     sessions: "Những phiên đã nuôi cây", minutes: (count: number) => `${count} phút`, earlier: (minutes: number) => `${minutes} phút từ các phiên trước đó`,
-    code: "Mã cây", species: "Loài", color: "Màu", trait: "Dáng hiếm hoặc điều kỳ diệu", plain: "Cây thường", forms: "Dáng hiếm", wonders: "Điều kỳ diệu",
+    give: "Tặng thẻ", giveTo: "Tặng thẻ này cho ai?", sure: (name: string) => `Tặng cho ${name}? Thẻ rời bộ sưu tập của bạn và mang chữ ký của ${name}. Mã thẻ giữ nguyên.`, yes: (name: string) => `Tặng ${name}`, no: "Giữ lại",
+    sign: "Đặt tên để ký lên thẻ", taken: "Thẻ này đã thuộc về người khác.", gone: "Bạn này không còn trong nhóm.", offline: "Không có mạng. Thẻ vẫn là của bạn.",
+    species: "Loài", color: "Màu", trait: "Dáng hiếm hoặc điều kỳ diệu", plain: "Cây thường", forms: "Dáng hiếm", wonders: "Điều kỳ diệu",
     count: (count: number) => count === 0 ? "Bạn chưa trồng được cây nào như thế này." : `Bạn đã trồng được ${count} cây như thế này.`,
     colorOdds: (count: number, tree: string) => `${tree}: cứ ${count} hạt thì có 1 hạt màu này.`,
     formOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mọc dáng này.`, wonderOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mang điều kỳ diệu này.`,
     mystery: "Chỉ Hạt giống bí ẩn mới cho màu này. Hạt nằm trong rương Boss Raid khi hạ được boss và ở vài Lá bài bí ẩn.",
     premium: "Chỉ bản Premium trồng được loại này.", see: "Xem Premium",
+    share: "Khoe bạn bè", copied: "Đã chép link", save: "Lưu ảnh", alive: "Xem cây", front: "Xem thẻ", failed: "Chưa tạo được ảnh. Thử lại nhé.",
+    yearly: (times: string) => `Mỗi ngày một phiên dài thì ở đây một năm gặp khoảng ${times} lần.`,
     another: "Xem cây khác cùng loại", choose: (tree: string) => `Trồng loài này: ${tree}`, chooseNext: (tree: string) => `Chọn cho cây tiếp theo: ${tree}`,
   },
 };
@@ -66,8 +82,8 @@ const css = (color: number) => `#${color.toString(16).padStart(6, "0")}`;
 const speciesLabel = (species: TreeSpecies) => TREE_SPECIES.find(({ id }) => id === species)!.label;
 
 /** One tree, alive and at any age, and beside it what there is to know about it. */
-function TreeDialog({ tree, title, onStep, onClose, children }: {
-  tree: TreeSeed; title: string; onStep?: (by: -1 | 1) => void; onClose: () => void; children: ReactNode;
+function TreeDialog({ tree, title, card, onStep, onClose, children }: {
+  tree: TreeSeed; title: string; /** Shown first, in place of the living tree. */ card?: Card; onStep?: (by: -1 | 1) => void; onClose: () => void; children: ReactNode;
 }) {
   const lang = useLang(), t = text[lang];
   const dialog = useRef<HTMLDialogElement>(null);
@@ -75,7 +91,8 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
   const [age, setAge] = useState(1);
   const [growing, setGrowing] = useState(false);
   const [night, setNight] = useState(false);
-  const [place] = useState(() => currentPlace(useFocusStore.getState(), isPremium()));
+  const [alive, setAlive] = useState(!card);
+  const [here] = useState(() => currentPlace(useFocusStore.getState(), isPremium())), place = card?.sight?.place ?? here;
   const stage = growthStage(age);
 
   useEffect(() => {
@@ -102,17 +119,17 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
     >
       <div className="tree-dialog-body">
         <div className="tree-view">
-          <div className="tree-stage">
-            <Suspense fallback={null}>
+          <div className="tree-stage" data-card={!alive || undefined}>
+            {!alive && card ? <TreeCard key={card.tree.id ?? card.tree.index} card={card} alive /> : <Suspense fallback={null}>
               <GardenStage
                 progress={age} forest={NO_FOREST} seed={tree.seed} species={tree.species} rooted
                 variantIndex={tree.variantIndex} biome={place.biome} land={place.land} wilt={0} running={false} hasSession zenMode closeUp
                 target="INT" hourOverride={night ? 21.5 : 10}
               />
-            </Suspense>
+            </Suspense>}
             <button type="button" className="tree-round tree-close" aria-label={t.close} onClick={() => dialog.current?.close()}>&times;</button>
             <div className="tree-stage-foot">
-              <span>{t.hint}</span>
+              {alive && <span>{t.hint}</span>}
               {onStep && (
                 <>
                   <button type="button" className="tree-round" aria-label={t.previous} onClick={() => onStep(-1)}>&lsaquo;</button>
@@ -121,17 +138,19 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
               )}
             </div>
           </div>
-          <div className="tree-ages" role="group" aria-label={t.ages}>
+          {alive && <div className="tree-ages" role="group" aria-label={t.ages}>
             {GROWTH_STAGES.map(({ id, label }, i) => (
               <button key={id} type="button" aria-pressed={stage === i} onClick={() => { setGrowing(false); setAge(STAGE_AGES[i]); }}>
                 <TreePicture shot={{ ...tree, progress: STAGE_AGES[i] }} />
                 {label[lang]}
               </button>
             ))}
-          </div>
+          </div>}
           <div className="tree-view-actions">
-            <Button className="paper-secondary" onClick={() => setGrowing(!growing)}>{growing ? t.stop : t.grow}</Button>
-            <Button className="paper-secondary" aria-pressed={night} onClick={() => setNight(!night)}>{t.night}</Button>
+            {alive && <Button className="paper-secondary" onClick={() => setGrowing(!growing)}>{growing ? t.stop : t.grow}</Button>}
+            {alive && <Button className="paper-secondary" aria-pressed={night} onClick={() => setNight(!night)}>{t.night}</Button>}
+            {card && <Button className="paper-secondary" onClick={() => { setGrowing(false); setAge(1); setAlive(!alive); }}>{alive ? t.front : t.alive}</Button>}
+            {!alive && card && <ShareButtons card={card} />}
           </div>
         </div>
         <div className="tree-facts">
@@ -142,6 +161,68 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
     </dialog>
   );
 }
+
+/** Hands out a link on which the card lives on, or the card as a picture. */
+function ShareButtons({ card }: { card: Card }) {
+  const lang = useLang(), t = text[lang];
+  const [state, setState] = useState<"busy" | "failed" | "copied">();
+  const save = async () => {
+    setState("busy");
+    try {
+      const art = await new Promise<string>((done, fail) => takePicture(shotOf(card), done, fail));
+      await shareFile(`${card.tree.name.en.toLowerCase().replaceAll(/[^a-z]+/g, "-")}.png`, await paintCard(card, art, lang));
+      setState(undefined);
+    } catch { setState("failed"); }
+  };
+  return (
+    <>
+      <Button className="paper-secondary" disabled={state === "busy"} onClick={() => void save()}>{t.save}</Button>
+      <Button onClick={() => void shareLink(`${location.origin}/#${cardLink(card, signatureOf(card))}`).then((copied) => setState(copied ? "copied" : undefined), () => setState("failed"))}>{t.share}</Button>
+      {state === "copied" && <p role="status">{t.copied}</p>}
+      {state === "failed" && <p role="alert">{t.failed}</p>}
+    </>
+  );
+}
+
+/** Hands the card itself to a friend of the group, and signs it with their name. */
+function GiveCard({ card }: { card: Card }) {
+  const lang = useLang(), t = text[lang], signature = signatureOf(card);
+  const party = usePartyStore((state) => state.party), friends = party?.members.filter(({ id }) => id !== party.me) ?? [];
+  const [step, setStep] = useState<"closed" | "choose" | "busy" | Member>("closed");
+  const [error, setError] = useState<GiveError>();
+  const give = async (to: Member) => {
+    setStep("busy");
+    const problem = await giveCard(card, to.id, signature);
+    // After a gift the card is gone, and this with it.
+    setError(problem);
+    setStep("closed");
+  };
+  return (
+    <div className="tree-give">
+      {!signature && <p><a href="#account">{t.sign}</a></p>}
+      {step === "closed" && (friends.length > 0 ? <Button className="paper-secondary" onClick={() => { setError(undefined); setStep("choose"); }}>{t.give}</Button> : <ButtonLink className="paper-secondary" href="#friends">{t.give}</ButtonLink>)}
+      {step === "choose" && (
+        <div className="tree-species" role="group" aria-label={t.giveTo}>
+          <p>{t.giveTo}</p>
+          {friends.map((friend) => <button key={friend.id} type="button" className="tree-chip" onClick={() => setStep(friend)}>{friend.name}</button>)}
+          <button type="button" className="tree-chip" onClick={() => setStep("closed")}>{t.no}</button>
+        </div>
+      )}
+      {typeof step === "object" && (
+        <>
+          <p role="status">{t.sure(step.name)}</p>
+          <div className="tree-actions">
+            <Button className="paper-secondary" onClick={() => setStep("closed")}>{t.no}</Button>
+            <Button onClick={() => void give(step)}>{t.yes(step.name)}</Button>
+          </div>
+        </>
+      )}
+      {error && <p role="alert">{t[error]}</p>}
+    </div>
+  );
+}
+
+const weatherLabel = (weather: Weather) => WEATHERS.find(({ id }) => id === weather)!.label;
 
 /** What makes this tree special. */
 function TraitList({ traits }: { traits: readonly Trait[] }) {
@@ -160,31 +241,50 @@ function TraitList({ traits }: { traits: readonly Trait[] }) {
   );
 }
 
-/** A tree that the player has grown. The arrows go through `trees` in the order in which they are shown. */
-export function GrownTreeDialog({ trees, at, onMove, onClose }: {
-  trees: readonly GrownTree[]; at: number; onMove: (index: number) => void; onClose: () => void;
+/** How often one meets this sight in real life. */
+function Yearly({ card: { sight } }: { card: Card }) {
+  const lang = useLang(), times = sight && yearlyOf(sight.place.biome, sight.weather);
+  return times ? <span>{text[lang].yearly(times.toLocaleString(lang, { maximumSignificantDigits: times < 10 ? 1 : 2 }))}</span> : null;
+}
+
+/** A tree that the player has grown, as a card and alive. The arrows go through `cards` in the order in which they are shown. */
+export function CardDialog({ mine, cards, at, onMove, onClose }: {
+  /** The card belongs to the player, who can sign it and give it away. */ mine?: boolean;
+  cards: readonly Card[]; at: number; onMove: (index: number) => void; onClose: () => void;
 }) {
   const lang = useLang(), t = text[lang];
-  const tree = trees[at], { sessions = [] } = tree;
+  const card = cards[at], { tree, sight } = card;
+  // The card of a link says nothing about the sessions.
+  const sessions = (tree.sessions ?? []).filter(({ minutes }) => minutes > 0);
   const date = (time: number, options: Intl.DateTimeFormatOptions) => new Date(time).toLocaleString(lang, options);
   const earlier = Math.round(tree.targetMinutes - sessions.reduce((sum, { minutes }) => sum + minutes, 0));
   return (
     <TreeDialog
-      tree={tree} title={tree.name[lang]} onClose={onClose}
-      onStep={trees.length > 1 ? (by) => onMove(trees[(at + by + trees.length) % trees.length].index) : undefined}
+      tree={tree} card={card} title={tree.name[lang]} onClose={onClose}
+      onStep={cards.length > 1 ? (by) => onMove(cards[(at + by + cards.length) % cards.length].tree.index) : undefined}
     >
+      {sight && (
+        <div className="tree-sight">
+          <DockIcon name={sight.weather} />
+          <p>
+            <strong>{weatherLabel(sight.weather)[lang]}{sight.wild && ` \u00b7 ${CARD_LABELS[rarityOfSight(sight.place.biome, sight.weather)][lang]}`}</strong>
+            {CLIMATES[sight.place.biome].region[lang]} &middot; {CLIMATES[sight.place.biome].name[lang]}
+            {sight.wild && <Yearly card={card} />}
+          </p>
+        </div>
+      )}
       <p className="paper-meta">{speciesLabel(tree.species)[lang]} &middot; {t.focus(tree.targetMinutes)}</p>
-      <p className="paper-meta">{t.code} {treeCode(tree.seed, tree.species, tree.variant)}</p>
       <p>{tree.completedAt > 0 ? t.grown(date(tree.completedAt, { day: "numeric", month: "long", year: "numeric" })) : t.longAgo}</p>
+      {mine && <GiveCard key={tree.id} card={card} />}
       <TraitList traits={[tree.mutation, ...tree.wonders]} />
       {sessions.length > 0 && (
         <>
           <h3>{t.sessions}</h3>
           <ol className="tree-sessions">
             {earlier > 0 && <li><span className="paper-meta">{t.earlier(earlier)}</span></li>}
-            {sessions.map(({ at: time, minutes, note }) => (
+            {sessions.map(({ at: time, minutes, note, sight: seen }) => (
               <li key={time}>
-                <span className="paper-meta">{date(time, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} &middot; {t.minutes(minutes)}</span>
+                <span className="paper-meta">{date(time, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} &middot; {t.minutes(minutes)}{seen && ` \u00b7 ${weatherLabel(seen.weather)[lang]}`}</span>
                 {note}
               </li>
             ))}

@@ -6,9 +6,11 @@ import { focusDurations, toAction } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, rollMysterySeed, rollSeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
-import { isMix, isWeatherChoice, type SoundId, type WeatherChoice } from "../ui/focus/weather";
-import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
+import { huntAt, sightRarity, weatherAt } from "../ui/focus/climate";
+import { isMix, isWeatherChoice, type SoundId, type Weather, type WeatherChoice } from "../ui/focus/weather";
+import { currentPlace, dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
 import { isPremium } from "./premium";
+import { usePlanStore } from "./plan";
 import { act, useStore } from "./store";
 import { newId } from "./new-id";
 
@@ -30,8 +32,10 @@ export const healSessions = 3;
 export const cancelMs = 10_000;
 export const focusNoteLimit = 240;
 
-/** A finished session that fed a tree. */
-export type TreeSession = { at: number; minutes: number; note: string };
+/** What a session has seen. `wild`: it came by itself. A weather that the player chose is only a picture, never a find. */
+export type TreeSight = { place: Place; weather: Weather; at: number; wild: boolean };
+/** A finished session that fed a tree. Those of older versions have no sight. */
+export type TreeSession = { at: number; minutes: number; note: string; sight?: TreeSight };
 
 export type ActiveTree = {
   seed: number;
@@ -51,9 +55,17 @@ export type ActiveTree = {
   stood?: number;
 };
 
-export type MatureTreeRecord = Omit<ActiveTree, "withered" | "withers" | "healed" | "stood"> & { completedAt: number };
+export type MatureTreeRecord = Omit<ActiveTree, "withered" | "withers" | "healed" | "stood"> & {
+  completedAt: number;
+  /** Names the card of this tree for good, whoever has it. */
+  id?: string;
+  /** The name that its owner has signed it with. */
+  owner?: string;
+  /** Its card belongs to someone else now. The tree still counts as grown. */
+  given?: true;
+};
 
-type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number; /** Sessions that an older version paused have none. */ pausedAt?: number } | { status: "ready" }) & {
+type Session = ({ status: "running"; endsAt: number } | { status: "paused"; remaining: number; /** Sessions that an older version paused have none. */ pausedAt?: number } | { status: "ready"; /** When its time was over. */ endedAt?: number }) & {
   /** The time that earlier holds of this session took. */
   held?: number;
   /** How withered the tree was when the session last stopped or went on, and the time that was left then. */
@@ -78,6 +90,8 @@ type FocusData = PlaceData & {
   preferredSpecies: TreeSpecies | "auto";
   activeTree: ActiveTree;
   forest: MatureTreeRecord[];
+  /** Cards that friends gave to the player. They open no place and buy nothing. */
+  received: MatureTreeRecord[];
   justMatured: MatureTreeRecord | null;
   /** Trees that died, oldest first; `completedAt` is when. They stay in the collection, but open no place and buy nothing. */
   dead: MatureTreeRecord[];
@@ -158,6 +172,21 @@ function rewardSession(target: FocusTarget, duration: number, now: number, id: s
   return { xp: creditedXp(after) - creditedXp(engine), locked: after.profile.stats[target].rankLocked };
 }
 
+/** The weather over the garden of this session at `now`, with what the session has found. Only Premium can choose another one. */
+export function sightAt(state: PlaceData & Pick<FocusData, "forest" | "session" | "duration" | "weather">, now: number): TreeSight {
+  const { session, duration, weather } = state, premium = isPremium(), place = currentPlace(state, premium);
+  if (premium && weather !== "auto") return { place, weather, at: now, wild: false };
+  const end = session?.status === "ready" ? session.endedAt ?? now : now + focusRemaining({ session, duration }, now), at = Math.min(now, end);
+  const found = session?.id ? huntAt(place, { id: session.id, from: end - duration * 60_000, minutes: duration }, at) : null;
+  return { place, weather: found?.weather ?? weatherAt(place, at), at: found?.at ?? at, wild: true };
+}
+
+const RANKS = [null, "Rare", "Epic", "Mythic"] as const;
+export const sightRank = ({ place, weather, wild }: TreeSight) => wild ? RANKS.indexOf(sightRarity(place.biome, weather)) : 0;
+/** What the card of a tree shows: the rarest sight of all its sessions, and the newest of those. */
+export const bestSight = ({ sessions = [] }: Pick<ActiveTree, "sessions">) =>
+  sessions.reduce<TreeSight | undefined>((best, { sight }) => sight && (!best || sightRank(sight) >= sightRank(best)) ? sight : best, undefined);
+
 const statFor = (activity: ActivityId) => activityStat(activity, useStore.getState().engine?.profile.stats);
 
 function settle(state: FocusData, outcome: Outcome) {
@@ -234,8 +263,17 @@ function advance(state: FocusData, now: number): FocusData {
     return { ...state, ...wither(state, now) };
   }
   return now >= session.endsAt
-    ? { ...state, session: { id: session.id, status: "ready" } as const, awaySince: null }
+    ? { ...state, session: { id: session.id, status: "ready", endedAt: session.endsAt } as const, awaySince: null }
     : state;
+}
+
+/** Trees from before there were cards get a name that is the same at every start. */
+function oldCardId(home: number, { seed, completedAt }: MatureTreeRecord, index: number) {
+  return [1, 2].map((salt) => {
+    let h = Math.imul(salt, 0x9e3779b1);
+    for (const part of [home, seed, completedAt % 0x7fffffff, index]) { h = Math.imul(h ^ part, 0x85ebca6b); h ^= h >>> 13; }
+    return (h >>> 0).toString(16).padStart(8, "0");
+  }).join("");
 }
 
 const isLand = (land: unknown): land is number => Number.isInteger(land) && (land as number) > 0;
@@ -287,8 +325,9 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
     introduced: p.introduced ?? legacyHistory.length > 0,
     preferredSpecies: p.preferredSpecies ?? currentState.preferredSpecies,
     activeTree,
-    forest: migratedForest,
+    forest: migratedForest.map((tree, i) => tree.id ? tree : { ...tree, id: oldCardId(isLand(p.home) ? p.home : 0, tree, i) }),
     justMatured: p.justMatured ?? null,
+    received: Array.isArray(p.received) ? p.received : [],
     dead: Array.isArray(p.dead) ? p.dead : [],
     justDied: p.justDied ?? null,
     home: isLand(p.home) ? p.home : currentState.home,
@@ -314,6 +353,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   preferredSpecies: "auto",
   activeTree: { ...createActiveTree("willow", 42), variantIndex: undefined },
   forest: [],
+  received: [],
   dead: [],
   justMatured: null, justDied: null,
   home: 0,
@@ -436,9 +476,9 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     };
     const { seed, species, variantIndex, targetMinutes, sessions = [], healed = 0 } = state.activeTree, before = timesWithered(state.activeTree);
     const minutes = state.activeTree.grownMinutes + state.duration;
-    const fed = { seed, species, variantIndex, targetMinutes, sessions: [...sessions, { at: now, minutes: state.duration, note }] };
+    const fed = { seed, species, variantIndex, targetMinutes, sessions: [...sessions, { at: now, minutes: state.duration, note, sight: sightAt(state, now) }] };
     if (minutes >= targetMinutes) {
-      const matured: MatureTreeRecord = { ...fed, grownMinutes: targetMinutes, completedAt: now };
+      const matured: MatureTreeRecord = { ...fed, grownMinutes: targetMinutes, completedAt: now, id: newId(), owner: usePlanStore.getState().plan?.playerName };
       set({
         ...settle(state, outcome),
         forest: [...state.forest, matured],

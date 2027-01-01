@@ -9,7 +9,12 @@ export function placeCamera(garden: Garden) {
   const { scene, skyLayer, farHillsG, fallsG, horizonMistG, farForestLayer, viewW: w, viewH: h, state } = garden;
   const upright = w < h;
   let scale: number, zoom = 1;
-  if (state.zenMode && state.closeUp) {
+  if (state.card) {
+    // The sky above the tree and the grass below it stay free for the words.
+    const { reach, top } = crownSize(garden.cachedTree);
+    scale = Math.max(w / 330, h / 400, Math.min((h * 0.5) / top, (w * 0.4) / reach));
+    scene.position.set(w / 2 - HERO_X * scale, h * 0.72 - HERO_Y * scale);
+  } else if (state.zenMode && state.closeUp) {
     const { reach, top } = crownSize(garden.cachedTree);
     scale = Math.max(w / 490, Math.min((h * 0.78) / top, (w * 0.46) / reach));
     scene.position.set(w / 2 - HERO_X * scale, h * 0.86 - HERO_Y * scale);

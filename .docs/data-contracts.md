@@ -292,6 +292,7 @@ The browser only talks to the web server. `web/src/proxy.ts` passes `/api/v1/*` 
 | `GET /api/v1/reports?period=weekly\|monthly\|yearly` | Aggregated Chronicle data (no Vault data) | Auth required |
 | `GET /api/v1/party` | The player's `Party`, or `null` | Auth required |
 | `POST /api/v1/party/create` · `join` · `leave` | Start a party with `{ name }`, enter one with `{ code, name }`, or leave it (`204`) | Auth required. Entering leaves the party before. `400` bad name, `404` no such party, `409` full |
+| `GET /api/v1/cards` · `POST /api/v1/cards/give` | `{ mine: { id, name, card }[], gone: string[] }`: cards that others gave to the player, and IDs of those given away. Give one with `{ id, card, to }`, where `to` is a member of the party | Auth required. `404` not in the party, `409` the card belongs to someone else |
 | `GET /ws/v1/party` | WebSocket: who is focusing now, cheers and the raid | Authenticated cookie upgrade |
 | `GET /api/v1/push` | `{ key }`, which a browser needs to subscribe | Auth required |
 | `POST /api/v1/push/save` · `remove` | Set the daily reminder of a device, or forget the device | Auth required. Answers `204` |

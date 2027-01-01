@@ -1,0 +1,86 @@
+/* Everything in a card is measured in its own width, so it looks the same in the grid and alone. */
+.tree-card { display: block; inline-size: 100%; container-type: inline-size; perspective: 900px; }
+.tree-card-body {
+  --x: 0.5;
+  --y: 0.5;
+  position: relative;
+  display: block;
+  overflow: hidden;
+  aspect-ratio: 5 / 7;
+  border-radius: 5.8cqw;
+  background: var(--card-edge);
+  box-shadow: 0 1.2cqw 4cqw -1.2cqw rgb(28 25 23 / 0.45);
+  color: #fff;
+  text-align: start;
+  transition: transform 0.35s ease;
+}
+.tree-card-art, .tree-card-words { position: absolute; inset: 2.3cqw; overflow: hidden; border-radius: 3.7cqw; }
+.tree-card-art .tree-picture { block-size: 100%; aspect-ratio: auto; }
+.tree-card-art .tree-picture img { object-fit: cover; }
+.tree-card-art .tree-card-live { position: relative; }
+.tree-card-live > * { position: absolute; inset: 0; }
+.tree-card-live .focus-art { inline-size: 100%; block-size: 100%; }
+
+/* Only the sky over the tree and the grass under it get darker. */
+.tree-card-words {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  background:
+    linear-gradient(rgb(8 20 36 / 0.62), transparent) top / 100% 22% no-repeat,
+    linear-gradient(transparent, rgb(6 18 24 / 0.66) 50%, rgb(6 18 24 / 0.9)) bottom / 100% 29% no-repeat;
+  pointer-events: none;
+}
+.tree-card-words > span { display: flex; padding: 3.6cqw 4.9cqw; }
+.tree-card-words strong, .tree-card-words small, .tree-card-head em { display: block; }
+.tree-card-head { align-items: start; justify-content: space-between; gap: 3cqw; }
+.tree-card-head > :first-child { min-inline-size: 0; }
+.tree-card-head strong { overflow: hidden; font: 700 7.8cqw/1.25 var(--font-display); text-overflow: ellipsis; text-shadow: 0 0.3cqw 1.4cqw rgb(8 20 36 / 0.55); white-space: nowrap; }
+.tree-card-head em { font: italic 500 3.4cqw/1.3 var(--font-body); opacity: 0.85; }
+.tree-card-gems { display: flex; flex: none; gap: 1.7cqw; padding: 3.2cqw 0.6cqw 0; }
+.tree-card-gems i { inline-size: 2.5cqw; block-size: 2.5cqw; background: var(--card-gem); opacity: 0.32; rotate: 45deg; }
+.tree-card-gems i[data-full] { box-shadow: 0 0 2cqw color-mix(in srgb, var(--card-gem) 70%, transparent); opacity: 1; }
+.tree-card-foot { flex-direction: column; }
+.tree-card-place { display: flex; justify-content: space-between; gap: 2cqw; }
+.tree-card-place strong { font: 700 4.3cqw/1.35 var(--font-body); white-space: nowrap; }
+.tree-card-place small { font: 500 3.2cqw/1.4 var(--font-body); opacity: 0.82; white-space: nowrap; }
+.tree-card-sky { display: flex; gap: 1.4cqw; align-items: center; align-self: start; color: var(--card-gem); font: 700 3.9cqw/1.5 var(--font-body); white-space: nowrap; }
+.tree-card-sky svg { inline-size: 4.8cqw; block-size: 4.8cqw; }
+.tree-card-signed { overflow: hidden; font: italic 700 4.3cqw/1.3 var(--font-display); text-overflow: ellipsis; }
+.tree-card-last { display: flex; align-items: center; justify-content: space-between; gap: 2.4cqw; margin-block-start: 1cqw; padding-block-start: 1.6cqw; border-block-start: 1px solid rgb(255 255 255 / 0.28); font: 600 3.1cqw/1.4 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.tree-card-last > span { flex: none; opacity: 0.88; }
+
+/* In the grid only the name, the gems, the place and the time are left, and they are larger. */
+@container (max-width: 239px) {
+  .tree-card-words > span { padding: 4cqw 5cqw; }
+  .tree-card-head strong { font-size: 8.6cqw; }
+  .tree-card-gems { padding-block-start: 3.6cqw; }
+  .tree-card-gems i { inline-size: 3cqw; block-size: 3cqw; }
+  .tree-card-place strong, .tree-card-last { font-size: 6.2cqw; line-height: 1.35; }
+  .tree-card-last { display: block; margin: 0; padding: 0; border: 0; }
+  .tree-card-head em, .tree-card-place small, .tree-card-sky, .tree-card-signed, .tree-card-last > :not(:last-child) { display: none; }
+  .tree-card-last > :last-child { display: block; text-align: start; }
+}
+
+/* A light runs over the card while it leans. */
+.tree-card-body::after {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at calc(var(--x) * 100%) calc(var(--y) * 100%), rgb(255 255 255 / 0.5), transparent 46%);
+  content: "";
+  mix-blend-mode: soft-light;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+}
+.tree-card-body[data-rarity="Epic"]::after, .tree-card-body[data-rarity="Mythic"]::after {
+  background:
+    radial-gradient(circle at calc(var(--x) * 100%) calc(var(--y) * 100%), rgb(255 255 255 / 0.55), transparent 50%),
+    repeating-linear-gradient(115deg, rgb(125 245 207 / 0.5) 0 6%, rgb(138 168 255 / 0.5) 12%, rgb(246 182 255 / 0.5) 18%, rgb(255 233 168 / 0.5) 24%, rgb(125 245 207 / 0.5) 30%);
+  background-position: 0 0, calc(var(--x) * 60%) calc(var(--y) * 60%);
+  background-size: auto, 220% 220%;
+}
+.tree-card-body[data-rarity="Epic"]::after { filter: sepia(0.8); }
+.tree-card-body[data-held] { transform: rotateX(calc((0.5 - var(--y)) * 16deg)) rotateY(calc((var(--x) - 0.5) * 18deg)); transition-duration: 0.08s; }
+.tree-card-body[data-held]::after { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .tree-card-body[data-held] { transform: none; } }

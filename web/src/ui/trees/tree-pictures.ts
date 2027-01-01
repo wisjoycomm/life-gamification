@@ -5,11 +5,16 @@ import { drawGrassBladeCluster } from "../focus/garden-shapes";
 import { createLeafStamps } from "../focus/leaf-stamps";
 import { clamp, treeScaleAt } from "../focus/tree-crown";
 import { createTreeStill, DAYLIGHT, FRAME } from "../focus/tree-still";
+import type { Place } from "../focus/garden-place";
+import type { Weather } from "../focus/weather";
 import type { TreeSeed } from "./kinds";
 
-/** What is on a picture: a tree at an age from 0 to 1, or one of its wonders from close up. */
-export type Shot = TreeSeed & { progress?: number; withered?: boolean; closeUp?: TreeWonderKind };
-export const shotKey = ({ seed, species, variantIndex, progress = 1, withered = false, closeUp }: Shot) => [seed, species, variantIndex, progress, withered, closeUp].join();
+/** The garden on a card: where the tree stands, its weather, the hour and the phase of the moon. */
+export type Scenery = Place & { weather: Weather; hour: number; moon: number };
+/** What is on a picture: a tree at an age from 0 to 1, one of its wonders from close up, or the whole garden around it. */
+export type Shot = TreeSeed & { progress?: number; withered?: boolean; closeUp?: TreeWonderKind; scenery?: Scenery };
+export const shotKey = ({ seed, species, variantIndex, progress = 1, withered = false, closeUp, scenery }: Shot) =>
+  [seed, species, variantIndex, progress, withered, closeUp, ...scenery ? [scenery.biome, scenery.land, scenery.weather, scenery.hour, scenery.moon] : []].join();
 
 /** Pixels for one unit of the garden's grid. */
 const SHARPNESS = 2;
@@ -68,7 +73,29 @@ async function openStudio() {
   };
 }
 
-type Job = { shot: Shot; onReady: (url: string) => void };
+/** The size of the garden on a card. */
+export const CARD_ART = { width: 400, height: 568 };
+/** Change the number when the garden looks different, so that old pictures go. */
+const ALBUM_CACHE = "lifeos-cards-1";
+
+/** A garden takes much longer to draw than a tree, so the browser keeps its picture for the next visit. */
+async function takeScenery(shot: Shot & { scenery: Scenery }) {
+  const { scenery: { biome, land, weather, hour, moon }, seed, species, variantIndex } = shot;
+  const kept = await globalThis.caches?.open(ALBUM_CACHE).catch(() => undefined), name = `/cards/${encodeURIComponent(shotKey(shot))}`;
+  let blob = await (await kept?.match(name))?.blob();
+  if (!blob) {
+    const { photographGarden } = await import("../focus/garden-renderer");
+    blob = await photographGarden({
+      progress: 1, forest: [], seed, species, variantIndex, rooted: true, biome, land, wilt: 0, running: false, hasSession: true, film: true, card: true,
+      weather, target: "INT", hourOverride: hour, moonPhaseOverride: moon,
+    }, CARD_ART.width, CARD_ART.height) ?? undefined;
+    if (!blob) throw new Error("No picture");
+    await kept?.put(name, new Response(blob)).catch(() => {});
+  }
+  return URL.createObjectURL(blob);
+}
+
+type Job = { shot: Shot; onReady: (url: string) => void; onFail?: () => void };
 const line: Job[] = [];
 const taken = new Map<string, string>();
 let studio: ReturnType<typeof openStudio> | undefined;
@@ -79,10 +106,11 @@ async function work() {
   if (busy) return;
   busy = true;
   clearTimeout(closing);
+  let now: Job | undefined;
   try {
-    const { take } = await (studio ??= openStudio());
     for (let job = line.shift(); job; job = line.shift()) {
-      const key = shotKey(job.shot), url = taken.get(key) ?? await take(job.shot);
+      now = job;
+      const key = shotKey(job.shot), url = taken.get(key) ?? await (job.shot.scenery ? takeScenery({ ...job.shot, scenery: job.shot.scenery }) : (await (studio ??= openStudio())).take(job.shot));
       taken.set(key, url);
       job.onReady(url);
       const [[oldest, old]] = taken;
@@ -90,6 +118,7 @@ async function work() {
       await new Promise(requestAnimationFrame); // The page stays quick while a long row of trees comes in.
     }
   } catch {
+    for (const { onFail } of [...now ? [now] : [], ...line]) onFail?.();
     line.length = 0; // Where PixiJS cannot start, the trees keep their sketch.
   }
   busy = false;
@@ -102,8 +131,8 @@ async function work() {
 export const pictureOf = (shot: Shot) => taken.get(shotKey(shot));
 
 /** Takes a picture when its turn comes. The answer takes the shot out of the line again. */
-export function takePicture(shot: Shot, onReady: Job["onReady"]) {
-  const job = { shot, onReady };
+export function takePicture(shot: Shot, onReady: Job["onReady"], onFail?: Job["onFail"]) {
+  const job = { shot, onReady, onFail };
   line.push(job);
   void work();
   return () => {

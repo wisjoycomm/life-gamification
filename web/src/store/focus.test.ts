@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
 import { describeTree, isMysterySeed, isPremiumColor, premiumColorOf, rollMysterySeed } from "../ui/focus/garden-pcg";
 import { cancelMs, canCancel, focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, nearestChoice, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
-import { weekOf } from "./plan";
+import { usePlanStore, weekOf } from "./plan";
 import { db, useStore } from "./store";
 import { useSync } from "./syncWorker";
 
@@ -497,4 +497,23 @@ test("the introduction is for new players only", () => {
   // Saved before there was an introduction, by someone who knows the garden.
   expect(mergeFocusData({ history: [grown] }, now).introduced).toBe(true);
   expect(mergeFocusData({ history: [grown], introduced: false }, now).introduced).toBe(false);
+});
+
+test("a grown tree becomes a card with a number, a signature and what its sessions have seen", () => {
+  usePlanStore.setState({ plan: { playerName: "An" } as never });
+  const now = new Date(2027, 9, 8, 22, 30).getTime(), tree = useFocusStore.getState().activeTree;
+  useFocusStore.setState({
+    duration: 90, forest: [], home: 7, kept: [], place: null, weather: "auto", activeTree: { ...tree, grownMinutes: tree.targetMinutes - 10, sessions: [] },
+    session: { id: "00000000-0000-4000-8000-000000000001", status: "ready", endedAt: now },
+  });
+  useFocusStore.getState().complete("", now + 60_000);
+  const [card] = useFocusStore.getState().forest;
+  expect(card).toMatchObject({ owner: "An", sessions: [{ minutes: 90, sight: { place: { biome: "hills" }, wild: true } }] });
+  expect(card.id).toMatch(/^[0-9a-f-]{36}$/);
+  expect(card.sessions![0].sight!.at).toBeLessThanOrEqual(now);
+  // Trees from before there were cards get a number too, the same at every start.
+  const old = { ...card, id: undefined }, load = () => mergeFocusData({ forest: [old], home: 7 }, useFocusStore.getState()).forest[0].id;
+  expect(load()).toMatch(/^[0-9a-f]{16}$/);
+  expect(load()).toBe(load());
+  usePlanStore.setState({ plan: null });
 });

@@ -108,6 +108,8 @@ func New(s *store.Store, origin string, opts ...Option) (http.Handler, error) {
 		"POST /api/v1/hub/raid/{op}":              a.raid,
 		"GET /api/v1/party":                       a.showParty,
 		"POST /api/v1/party/{op}":                 a.party,
+		"GET /api/v1/cards":                       a.showCards,
+		"POST /api/v1/cards/give":                 a.giveCard,
 		"GET /api/v1/push":                        a.pushKey,
 		"POST /api/v1/push/{op}":                  a.reminder,
 		"GET /api/v1/steam":                       a.showSteam,

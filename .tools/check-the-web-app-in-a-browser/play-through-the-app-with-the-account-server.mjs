@@ -22,7 +22,8 @@ if (values.help) {
 Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
   devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
             and both offline at once. Both must end with the same character as the server.
-  party     an invitation to a new player, who is focusing, a cheer, a server that stops and comes back, the streak.
+  party     an invitation to a new player, who is focusing, a cheer, a server that stops and comes back, the streak,
+            and a card that goes from one collection to the other.
   reminder  the calendar file, switching the reminder on, what it says, and sign-out switching it off.
   raid      a fight that is left and goes on, an answer that gets lost, two friends against one wyrm, and the chest.
   steam     signing in on a page that stands in for Steam, a weekly limit, the reward for a week, hidden playtime.
@@ -335,6 +336,28 @@ async function party({ url, add, step, stopApi, startApi }) {
   const session = () => ({ clientEventId: crypto.randomUUID(), occurredAt: new Date().toISOString(), kind: 'focus_complete', statKey: 'INT', durationMinutes: 25 });
   for (const { post } of [an, lan]) await post('actions', session());
   await an.see('Co-op Streak: 1d');
+
+  await step('a card goes to a friend: the number stays, the signature is the new one');
+  await an.page.evaluate(() => {
+    const saved = JSON.parse(localStorage['lifeos-focus']), at = Date.now();
+    saved.state.forest = [{ id: '3f9a21c7-0000-4000-8000-000000000000', owner: 'An', seed: 4, species: 'pine', grownMinutes: 180, targetMinutes: 180, completedAt: at,
+      sessions: [{ at, minutes: 90, note: '', sight: { place: { biome: 'lake', land: 5 }, weather: 'snow', at, wild: true } }] }];
+    localStorage['lifeos-focus'] = JSON.stringify(saved);
+  });
+  await an.page.reload();
+  await an.go('trees');
+  await an.page.locator('button.tree-card-button').click();
+  const face = async ({ page }) => `${await page.locator('.tree-dialog .tree-card-signed').innerText()} ${await page.locator('.tree-dialog .tree-card-last > :nth-child(2)').innerText()}`;
+  assert.equal(await face(an), 'An \u2116 3F9A-21C7');
+  await an.click('Give away');
+  await an.page.locator('.tree-give .tree-chip', { hasText: /^Lan$/ }).click(); // Finland has the name in it too.
+  await an.click('Give it to Lan');
+  await until(async () => assert.equal(await an.page.locator('button.tree-card-button').count(), 0));
+  await lan.go('trees');
+  await lan.page.locator('button.tree-card-button').click();
+  assert.equal(await face(lan), 'Lan \u2116 3F9A-21C7');
+  await lan.page.keyboard.press('Escape');
+  await an.go('friends');
 
   await step('leaving and signing out reach the others');
   await lan.go('account');

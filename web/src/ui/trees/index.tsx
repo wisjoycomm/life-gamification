@@ -5,8 +5,17 @@ import { useLang } from "../../config/language";
 import { focusRemaining, useFocusStore } from "../../store/focus";
 import { COLOR_SHOWS, describeTree, growthStage, GROWTH_STAGES, RARITY_LABELS, TREE_SPECIES, type MutationRarity } from "../focus/garden-pcg";
 import { Button, ButtonLink } from "../primitives";
-import { ALBUM, ALBUM_SIZE, arrange, countKinds, describeForest, ORDERS, needsPremium, treeOf, type AlbumItem, type Filter, type Order } from "./kinds";
-import { GrownTreeDialog, KindDialog } from "./tree-dialog";
+import type { LangText } from "../../core-engine/text";
+import { fetchCards } from "../../store/cards";
+import { isUnlocked } from "../../store/places";
+import { useSync } from "../../store/syncWorker";
+import { CLIMATES } from "../focus/climate";
+import { DockIcon } from "../focus/dock-icons";
+import { WEATHERS, type Weather } from "../focus/weather";
+import { isCardLink, readCardLink, regionOf, sortCards, type Card } from "./cards";
+import { ALBUM, ALBUM_SIZE, countKinds, describeForest, needsPremium, treeOf, type AlbumItem } from "./kinds";
+import { TreeCard } from "./tree-card";
+import { CardDialog, KindDialog } from "./tree-dialog";
 import { usePremium } from "../use-premium";
 import { TreePicture } from "./tree-picture";
 import type { Shot } from "./tree-pictures";
@@ -15,30 +24,25 @@ import "../settings/settings.css";
 import "../vault/screens.css";
 import "./trees.css";
 
-/** With fewer trees than this there is nothing to sort or to look for. */
-const MANY = 7;
-
 const text = {
   en: {
-    title: "Collection", subtitle: "Your trees, and every kind there is.", back: "Garden", parts: "Parts of the collection",
-    mine: (count: number) => `Your trees \u00b7 ${count}`, album: (found: number) => `Album \u00b7 ${found}/${ALBUM_SIZE}`,
+    title: "Collection", subtitle: "Every tree becomes a card.", back: "Garden", parts: "Parts of the collection",
+    mine: (count: number) => `Cards \u00b7 ${count}`, album: (found: number) => `Album \u00b7 ${found}/${ALBUM_SIZE}`,
     growing: "Growing", withered: "Withered", revive: "A session brings it back",
-    empty: "Your first tree is still growing. Once it is fully grown it moves in here and stays for good.", seeAlbum: "See every kind of tree",
-    summary: (trees: number, minutes: string, rare: number) => `${trees} ${trees === 1 ? "tree" : "trees"} \u00b7 ${minutes}m of focus \u00b7 ${rare} rare`,
-    show: "Show", all: "All", rare: "Rare finds", order: "Order", orders: { new: "Newest first", old: "Oldest first", rare: "Rarest first" },
-    none: "No tree of yours is like this yet.", longAgo: "Your first days",
+    empty: "Your first tree is still growing. Once it is fully grown it becomes your first card.", seeAlbum: "See every kind of tree",
+    summary: (cards: number, found: number, regions: number) => `${cards} ${cards === 1 ? "card" : "cards"} \u00b7 ${found}/${regions} regions`,
+    sights: (found: number, all: number) => `${found}/${all} sights`, firstTrees: "First trees", noCard: "This link is no card.",
     albumHint: "Tap any of them to see it at every age, and mix species, colors, forms and wonders.",
     sections: { forms: "Rare forms", wonders: "Wonders" }, times: (count: number) => `\u00d7${count}`, missing: "Not grown yet", premium: "Premium",
     dead: "Dead trees", survived: (grown: number, dead: number) => `${grown} of ${grown + dead} trees grew up`, diedAt: (minutes: number, date: string) => `${minutes}m \u00b7 died ${date}`,
   },
   vi: {
-    title: "Bộ sưu tập", subtitle: "Cây của bạn và mọi loại cây.", back: "Khu vườn", parts: "Các phần của bộ sưu tập",
-    mine: (count: number) => `Cây của bạn \u00b7 ${count}`, album: (found: number) => `Album \u00b7 ${found}/${ALBUM_SIZE}`,
+    title: "Bộ sưu tập", subtitle: "Mỗi cây lớn xong là một tấm thẻ.", back: "Khu vườn", parts: "Các phần của bộ sưu tập",
+    mine: (count: number) => `Thẻ \u00b7 ${count}`, album: (found: number) => `Album \u00b7 ${found}/${ALBUM_SIZE}`,
     growing: "Đang lớn", withered: "Đã héo", revive: "Một phiên là sống lại",
-    empty: "Cây đầu tiên của bạn vẫn đang lớn. Khi trưởng thành, cây sẽ vào đây và ở lại mãi.", seeAlbum: "Xem mọi loại cây",
-    summary: (trees: number, minutes: string, rare: number) => `${trees} cây \u00b7 ${minutes} phút tập trung \u00b7 ${rare} cây hiếm`,
-    show: "Hiện", all: "Tất cả", rare: "Cây hiếm", order: "Thứ tự", orders: { new: "Mới nhất trước", old: "Cũ nhất trước", rare: "Hiếm nhất trước" },
-    none: "Bạn chưa có cây nào như vậy.", longAgo: "Những ngày đầu",
+    empty: "Cây đầu tiên của bạn vẫn đang lớn. Lớn xong, cây thành tấm thẻ đầu tiên.", seeAlbum: "Xem mọi loại cây",
+    summary: (cards: number, found: number, regions: number) => `${cards} thẻ \u00b7 ${found}/${regions} vùng`,
+    sights: (found: number, all: number) => `${found}/${all} cảnh`, firstTrees: "Những cây đầu tiên", noCard: "Link này không phải là thẻ.",
     albumHint: "Chạm vào một cây để xem cây ở mọi tuổi, rồi tự phối loài, màu, dáng và điều kỳ diệu.",
     sections: { forms: "Dáng hiếm", wonders: "Điều kỳ diệu" }, times: (count: number) => `\u00d7${count}`, missing: "Chưa trồng được", premium: "Premium",
     dead: "Cây đã chết", survived: (grown: number, dead: number) => `${grown}/${grown + dead} cây lớn tới nơi`, diedAt: (minutes: number, date: string) => `${minutes} phút \u00b7 chết ${date}`,
@@ -73,56 +77,68 @@ function GrowingTile() {
   );
 }
 
-/** Every tree the player has grown, however many. */
-function MyTrees({ trees, onAlbum }: { trees: ReturnType<typeof describeForest>; onAlbum: () => void }) {
+/** What has to come together for a sight, in as few words as there are. */
+const HINTS: Partial<Record<Weather, LangText>> = {
+  rainbow: { en: "Low sun, just after rain", vi: "Nắng thấp, vừa tạnh mưa" }, aurora: { en: "Clear night, 21\u20133h", vi: "Đêm quang, 21\u20133 giờ" },
+  meteors: { en: "Night of falling stars", vi: "Đêm có mưa sao băng" }, petals: { en: "4\u201312 April", vi: "4\u201312 tháng 4" },
+  hail: { en: "Afternoon rain, or a storm", vi: "Mưa chiều hoặc giông" }, blizzard: { en: "While it snows", vi: "Khi đang có tuyết" },
+  snow: { en: "Winter", vi: "Mùa đông" }, storm: { en: "Season of storms", vi: "Mùa giông" },
+};
+
+/** A sight of this region that is still to be found. */
+function MissingCard({ weather }: { weather: Weather }) {
+  const lang = useLang(), name = WEATHERS.find(({ id }) => id === weather)!.label[lang];
+  return (
+    <div className="tree-missing">
+      <DockIcon name={weather} />
+      <span><strong>{name}</strong>{HINTS[weather]?.[lang]}</span>
+    </div>
+  );
+}
+
+/** The cards of the player, region by region. */
+function MyCards({ trees, grown, onAlbum }: { trees: ReturnType<typeof describeForest>; /** How many trees grew up, also those whose card is gone. */ grown: number; onAlbum: () => void }) {
   const lang = useLang(), t = text[lang];
-  const [filter, setFilter] = useState<Filter>("all");
-  const [order, setOrder] = useState<Order>("new");
   const [open, setOpen] = useState<number>();
-  const shown = useMemo(() => arrange(trees, filter, order), [trees, filter, order]);
-  const at = shown.findIndex(({ index }) => index === open);
-  const rare = arrange(trees, "rare", "old").length;
-  const filters: { id: Filter; label: string; count: number }[] = [
-    { id: "all", label: t.all, count: trees.length },
-    ...TREE_SPECIES.map(({ id, short }) => ({ id, label: short[lang], count: arrange(trees, id, "old").length })),
-    { id: "rare", label: t.rare, count: rare },
-  ];
+  const state = useFocusStore(), premium = usePremium();
+  const { regions, old } = useMemo(() => sortCards(trees), [trees]);
+  const shown = regions.filter(({ biome, cards }) => cards.length > 0 || isUnlocked(state, biome, premium)).sort((a, b) => b.cards.length - a.cards.length);
+  const all = [...shown.flatMap(({ cards }) => cards), ...old], at = all.findIndex(({ tree }) => tree.index === open);
+  const list = (cards: readonly Card[]) => cards.length > 0 && (
+    <ul className="card-grid">
+      {cards.map((card) => (
+        <li key={card.tree.index}>
+          <button type="button" className="tree-card-button" onClick={() => setOpen(card.tree.index)}><TreeCard card={card} /></button>
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <>
-      {trees.length > 0 && <p className="paper-meta">{t.summary(trees.length, trees.reduce((sum, { targetMinutes }) => sum + targetMinutes, 0).toLocaleString(lang), rare)}</p>}
-      {trees.length >= MANY && (
-        <div className="tree-tools" role="group" aria-label={t.show}>
-          {filters.map(({ id, label, count }) => (
-            <button key={id} type="button" className="tree-chip" aria-pressed={filter === id} onClick={() => setFilter(id)}>{label} {count}</button>
-          ))}
-          <select className="ui-input" aria-label={t.order} value={order} onChange={(event) => setOrder(event.target.value as Order)}>
-            {ORDERS.map((id) => <option key={id} value={id}>{t.orders[id]}</option>)}
-          </select>
-        </div>
+      {trees.length > 0
+        ? <p className="paper-meta">{t.summary(trees.length, regions.filter(({ cards }) => cards.length > 0).length, regions.length)}</p>
+        : (
+          <div className="tree-empty">
+            <ul className="tree-grid tree-first"><li><GrowingTile /></li></ul>
+            <p>{t.empty}</p>
+            <Button className="paper-secondary" onClick={onAlbum}>{t.seeAlbum}</Button>
+          </div>
+        )}
+      {shown.map(({ biome, cards, missing, sights }) => (
+        <section key={biome} className="tree-section" aria-labelledby={`region-${biome}`}>
+          <h2 id={`region-${biome}`}>{regionOf(biome)[lang]} <span className="paper-meta">{CLIMATES[biome].name[lang]} &middot; {t.sights(sights - missing.length, sights)}</span></h2>
+          {list(cards)}
+          {missing.length > 0 && <ul className="missing-grid">{missing.map((weather) => <li key={weather}><MissingCard weather={weather} /></li>)}</ul>}
+        </section>
+      ))}
+      {old.length > 0 && (
+        <section className="tree-section" aria-labelledby="region-old">
+          <h2 id="region-old">{t.firstTrees} <span className="paper-meta">{old.length}</span></h2>
+          {list(old)}
+        </section>
       )}
-      <ul className="tree-grid">
-        {filter === "all" && <li><GrowingTile /></li>}
-        {shown.map((tree) => (
-          <li key={tree.index}>
-            <button type="button" className="tree-tile" data-rarity={tree.rare?.rarity} onClick={() => setOpen(tree.index)}>
-              <TreePicture shot={{ seed: tree.seed, species: tree.species, variantIndex: tree.variantIndex }} />
-              <TileText
-                name={tree.name[lang]} rarity={tree.rare?.rarity}
-                note={tree.completedAt > 0 ? new Date(tree.completedAt).toLocaleString(lang, { day: "numeric", month: "short", year: "numeric" }) : t.longAgo}
-              />
-            </button>
-          </li>
-        ))}
-      </ul>
-      {trees.length === 0 && (
-        <div className="tree-empty">
-          <p>{t.empty}</p>
-          <Button className="paper-secondary" onClick={onAlbum}>{t.seeAlbum}</Button>
-        </div>
-      )}
-      {trees.length > 0 && shown.length === 0 && <p className="tree-empty">{t.none}</p>}
-      {filter === "all" && <DeadTrees grown={trees.length} />}
-      {at >= 0 && <GrownTreeDialog trees={shown} at={at} onMove={setOpen} onClose={() => setOpen(undefined)} />}
+      <DeadTrees grown={grown} />
+      {at >= 0 && <CardDialog mine cards={all} at={at} onMove={setOpen} onClose={() => setOpen(undefined)} />}
     </>
   );
 }
@@ -192,19 +208,24 @@ function Album({ trees, counts }: { trees: ReturnType<typeof describeForest>; co
   );
 }
 
-export function TreeCollection() {
+/** `hash`: a link to the card of someone else opens it on top. */
+export function TreeCollection({ hash = "" }: { hash?: string }) {
   const lang = useLang(), t = text[lang];
   const forest = useFocusStore((state) => state.forest);
   const [loaded, setLoaded] = useState(false);
   const [tab, setTab] = useState<"mine" | "album">("mine");
+  const received = useFocusStore((state) => state.received), signedIn = useSync(({ link }) => link?.signedIn === true);
   const trees = useMemo(() => describeForest(forest), [forest]);
+  const cards = useMemo(() => describeForest([...forest.filter(({ given }) => !given), ...received]), [forest, received]);
   const counts = useMemo(() => countKinds(trees), [trees]);
   useEffect(() => {
     let mounted = true;
     Promise.resolve(useFocusStore.persist?.rehydrate()).then(() => { if (mounted) setLoaded(true); });
     return () => { mounted = false; };
   }, []);
-  const tabs = { mine: t.mine(trees.length), album: t.album([...counts.values()].filter(Boolean).length) };
+  useEffect(() => { if (loaded && signedIn) void fetchCards(); }, [loaded, signedIn]);
+  const shared = useMemo(() => isCardLink(hash) ? readCardLink(hash) : undefined, [hash]);
+  const tabs = { mine: t.mine(cards.length), album: t.album([...counts.values()].filter(Boolean).length) };
   return (
     <section className="paper-screen tree-collection" aria-label={t.title}>
       <header className="paper-header">
@@ -214,6 +235,8 @@ export function TreeCollection() {
         </div>
         <ButtonLink href="#focus" className="paper-secondary">&larr; {t.back}</ButtonLink>
       </header>
+      {shared === null && <p role="alert">{t.noCard}</p>}
+      {shared && <CardDialog key={hash} cards={[shared]} at={0} onMove={() => {}} onClose={() => { window.location.hash = "trees"; }} />}
       {loaded && (
         <>
           <div className="settings-tabs" role="tablist" aria-label={t.parts}>
@@ -227,7 +250,7 @@ export function TreeCollection() {
             ))}
           </div>
           <div className="settings-panel" role="tabpanel" id={`trees-panel-${tab}`} aria-labelledby={`trees-tab-${tab}`}>
-            {tab === "mine" ? <MyTrees trees={trees} onAlbum={() => setTab("album")} /> : <Album trees={trees} counts={counts} />}
+            {tab === "mine" ? <MyCards trees={cards} grown={trees.length} onAlbum={() => setTab("album")} /> : <Album trees={trees} counts={counts} />}
           </div>
         </>
       )}
