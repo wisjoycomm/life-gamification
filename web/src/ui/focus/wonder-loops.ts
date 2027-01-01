@@ -1,3 +1,5 @@
+import { flightAt, flightPose, planFlight, planFlightOf, widthOf, type Flight, type FlightPose } from "./bird-flight";
+
 export const WONDER_LOOP_SECONDS = {
   bird_nest: 90,
   fairy_house: 75,
@@ -24,21 +26,23 @@ export type BirdNestChickState = {
   visible: boolean;
   dx: number;
   dy: number;
-  hopY: number;
-  wingAngle: number;
   chirpOpen: number;
   growth: number;
-  facing: -1 | 1;
+  /** See widthOf in bird-flight.ts. */
+  width: number;
+  unfold: number;
+  flight: FlightPose | null;
   alpha: number;
 };
 
+/** `dx` and `dy` are where its feet are. In the nest the rim hides them. */
 export type BirdNestMotherState = {
-  mode: "nest" | "rim" | "forage" | "depart" | "absent" | "return";
+  mode: "nest" | "rim" | "air" | "absent";
   dx: number;
   dy: number;
-  wingPhase: number;
-  headTurn: number;
-  facing: -1 | 1;
+  width: number;
+  unfold: number;
+  flight: FlightPose | null;
   hasFood: boolean;
   alpha: number;
 };
@@ -83,8 +87,7 @@ export type OwlHollowLoopState = {
     visible: boolean;
     dx: number;
     dy: number;
-    wingAngle: number;
-    facing: -1 | 1;
+    flight: FlightPose | null;
     alpha: number;
   };
 };
@@ -121,6 +124,22 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
 function loopPhase(elapsed: number, period: number, initialOffset: number, seedOffset = 0): number {
   const raw = elapsed / period + initialOffset + seedOffset * 0.13;
   return ((raw % 1) + 1) % 1;
+}
+
+/** The flights of the birds that live on a tree, always the same ones. Times are seconds of their loop. */
+const NEST = WONDER_LOOP_SECONDS.bird_nest, RIM = { x: 5.4, y: -1 }, SEAT = { x: 1.8, y: -0.5 };
+const FORAGE_SECONDS = 4.6, FEEDS = [0.38 * NEST, 0.47 * NEST], DEPARTS = 0.7 * NEST, RETURNS = 0.96 * NEST;
+const forage = planFlightOf(FORAGE_SECONDS, [RIM, { x: 42, y: -22 }, { x: 14, y: -46 }, { x: -34, y: -26 }, RIM], { leaves: true, lands: true });
+const depart = planFlight([RIM, { x: 46, y: -24 }, { x: 108, y: -56 }], { cruise: 46, leaves: true });
+const comeBack = planFlight([{ x: -98, y: -52 }, { x: -42, y: -26 }, SEAT], { cruise: 46, lands: true });
+const fledge = ([-1, 1] as const).map((side) => planFlight([{ x: side < 0 ? -2 : 1.9, y: 0 }, { x: side * 34, y: -22 }, { x: side * 96, y: -62 }], { cruise: 34, leaves: true }));
+const OWL = WONDER_LOOP_SECONDS.owl_hollow, owlOut = 0.44 * OWL;
+const owlFlight = planFlight([{ x: 0, y: 3 }, { x: 44, y: -16 }, { x: 4, y: -40 }, { x: -46, y: -20 }, { x: -2, y: -6 }, { x: 40, y: -24 }, { x: 2, y: -46 }, { x: -42, y: -22 }, { x: 0, y: 3 }], { cruise: 36, leaves: true, lands: true });
+
+/** A bird on its feet that came `since` seconds ago and leaves in `left`. It looks to `idle` in between and ahead before it leaves. */
+function standing(since: number, left: number, came: -1 | 1, goes: -1 | 1, idle: -1 | 1): { width: number; unfold: number } {
+  const k = came + (idle - came) * smoothstep(0.55, 0.8, since);
+  return { width: widthOf(k + (goes - k) * (1 - smoothstep(0.25, 0.5, left))), unfold: Math.max(1 - smoothstep(0.02, 0.36, since), 1 - smoothstep(0, 0.2, left)) };
 }
 
 /** 90s living loop: incubate eggs -> wiggle & hatch -> feed chicks -> fledge & fly away -> quiet nest -> mother returns. */
@@ -166,166 +185,78 @@ export function evalBirdNestCycle(elapsed: number, seedOffset = 0): BirdNestLoop
         visible: false,
         dx: 0,
         dy: 0,
-        hopY: 0,
-        wingAngle: 0,
         chirpOpen: 0,
         growth: 0.7,
-        facing: idx === 0 ? 1 : -1,
+        width: 1,
+        unfold: 0,
+        flight: null,
         alpha: 0,
       };
     }
 
-    const baseDx = idx === 0 ? -2.0 : 1.9;
+    const side = idx === 0 ? -1 : 1, out = (0.56 + idx * 0.045) * NEST, t = tSec - out;
     const growth = clamp01(0.72 + smoothstep(0.34, 0.56, phase) * 0.28);
 
-    if (phase < 0.56 + idx * 0.045) {
-      const hopWave = Math.abs(Math.sin(tSec * (5.2 + idx * 0.9) + idx * 1.4));
+    if (t < 0) {
+      const hopWave = Math.abs(Math.sin(tSec * (5.2 + idx * 0.9) + idx * 1.4)), calm = smoothstep(0.1, 0.5, -t);
       const chirp = stage === "feed" ? Math.max(0, Math.sin(tSec * 6.5 + idx * 2.1)) : 0.25;
       return {
         inNest: true,
         visible: true,
-        dx: baseDx,
-        dy: -2.4,
-        hopY: hopWave * (stage === "feed" ? 1.85 : 1.05),
-        wingAngle: Math.sin(tSec * 11 + idx * 1.8) * 0.45,
+        dx: side < 0 ? -2 : 1.9,
+        dy: -hopWave * (stage === "feed" ? 1.1 : 0.63) * calm,
         chirpOpen: chirp,
         growth,
-        facing: idx === 0 ? 1 : -1,
+        // They look at each other until they leave.
+        ...standing(Infinity, -t, -side as -1 | 1, side, -side as -1 | 1),
+        flight: null,
         alpha: 1,
       };
     }
 
-    // Fledge flight arc away into the sky
-    const flightStart = 0.56 + idx * 0.045;
-    const u = smoothstep(flightStart, flightStart + 0.14, phase);
-    const dir = idx === 0 ? -1 : 1;
-    const arcX = baseDx + dir * (u * 88 + Math.sin(u * Math.PI * 2.4) * 14);
-    const arcY = -2.4 - u * 54 - Math.sin(u * Math.PI) * 26;
-    const fadeOut = u > 0.78 ? 1 - smoothstep(0.78, 1, u) : 1;
-
+    const flight = fledge[idx], { x, y } = flightAt(flight, t);
     return {
       inNest: false,
-      visible: u < 0.995,
-      dx: arcX,
-      dy: arcY,
-      hopY: 0,
-      wingAngle: Math.sin(tSec * 16 + idx * 2.2) * 0.9,
+      visible: t < flight.seconds,
+      dx: x,
+      dy: y,
       chirpOpen: 0.15,
       growth: 1,
-      facing: dir,
-      alpha: fadeOut,
+      width: 1,
+      unfold: 0,
+      flight: flightPose(flight, t, { rate: 3.9, seed: idx * 0.4 }),
+      alpha: 1 - smoothstep(0.72, 1, t / flight.seconds),
     };
   });
 
-  // Mother songbird cycle: warm -> watch hatch -> forage loop & return with food -> depart -> fly back
+  // Mother songbird cycle: warm -> watch hatch -> forage & return with food, twice -> depart -> fly back
   let mother: BirdNestMotherState;
-  const breath = Math.sin(tSec * 2.4) * 0.25;
-  const headTurn = Math.sin(tSec * 0.85) > 0.55 ? -1 : 1;
-
-  if (stage === "incubate") {
-    mother = {
-      mode: "nest",
-      dx: 1.8,
-      dy: -3.1 + breath,
-      wingPhase: Math.sin(tSec * 1.8) * 0.08,
-      headTurn,
-      facing: -1,
-      hasFood: false,
-      alpha: 1,
-    };
-  } else if (stage === "hatch") {
-    const hopOut = smoothstep(0.24, 0.28, phase);
-    mother = {
-      mode: "rim",
-      dx: 1.8 + hopOut * 3.8,
-      dy: -3.1 + hopOut * 0.3 + Math.abs(Math.sin(tSec * 4.5)) * 0.35,
-      wingPhase: Math.sin(tSec * 7.5) * 0.25,
-      headTurn: -1,
-      facing: -1,
-      hasFood: false,
-      alpha: 1,
-    };
-  } else if (stage === "feed") {
-    const feedT = (phase - 0.38) / 0.18;
-    const subLoop = (feedT * 2) % 1;
-    if (subLoop < 0.55) {
-      // Flying foraging ellipse above canopy & back to rim
-      const flyU = subLoop / 0.55;
-      const angle = flyU * Math.PI * 2;
-      mother = {
-        mode: "forage",
-        dx: 5.6 + Math.sin(angle) * 44,
-        dy: -4.0 - Math.sin(flyU * Math.PI) * 34,
-        wingPhase: Math.sin(tSec * 17) * 0.9,
-        headTurn: 1,
-        facing: Math.cos(angle) >= 0 ? 1 : -1,
-        hasFood: flyU > 0.55,
-        alpha: 1,
-      };
-    } else {
-      // Perched on rim feeding chicks
-      mother = {
-        mode: "rim",
-        dx: 5.2,
-        dy: -2.9 + Math.sin(tSec * 6.0) * 0.4,
-        wingPhase: Math.sin(tSec * 5.2) * 0.18,
-        headTurn: -1,
-        facing: -1,
-        hasFood: subLoop < 0.85,
-        alpha: 1,
-      };
-    }
-  } else if (stage === "fledge") {
-    if (phase < 0.70) {
-      mother = {
-        mode: "rim",
-        dx: 5.5,
-        dy: -2.9 + breath * 0.6,
-        wingPhase: Math.sin(tSec * 4.2) * 0.22,
-        headTurn: Math.sin(tSec * 1.4) >= 0 ? 1 : -1,
-        facing: -1,
-        hasFood: false,
-        alpha: 1,
-      };
-    } else {
-      const departU = smoothstep(0.70, 0.78, phase);
-      mother = {
-        mode: "depart",
-        dx: 5.5 + departU * 96,
-        dy: -2.9 - departU * 48 - Math.sin(departU * Math.PI) * 18,
-        wingPhase: Math.sin(tSec * 15) * 0.92,
-        headTurn: 1,
-        facing: 1,
-        hasFood: false,
-        alpha: 1 - smoothstep(0.72, 1, departU),
-      };
-    }
-  } else if (stage === "empty") {
-    mother = {
-      mode: "absent",
-      dx: 100,
-      dy: -60,
-      wingPhase: 0,
-      headTurn: 1,
-      facing: 1,
-      hasFood: false,
-      alpha: 0,
-    };
-  } else {
-    // Return flight: sweeps back in cleanly and settles on fresh eggs
-    const retU = smoothstep(0.87, 0.96, phase);
-    const settleU = smoothstep(0.96, 1.0, phase);
-    mother = {
-      mode: "return",
-      dx: (1 - retU) * -92 + settleU * 1.8 + (1 - settleU) * 4.4,
-      dy: (1 - retU) * -46 - Math.sin(retU * Math.PI) * 14 - 3.0,
-      wingPhase: retU < 0.98 ? Math.sin(tSec * 14) * 0.85 : 0.1,
-      headTurn: 1,
-      facing: 1,
-      hasFood: false,
-      alpha: smoothstep(0.87, 0.90, phase),
-    };
-  }
+  const inAir = (flight: Flight, t: number, hasFood: boolean, alpha: number): BirdNestMotherState => {
+    const { x, y } = flightAt(flight, t);
+    return { mode: "air", dx: x, dy: y, width: 1, unfold: 0, flight: flightPose(flight, t, { rate: 3.3, seed: seedOffset }), hasFood, alpha };
+  };
+  const trip = tSec >= FEEDS[1] ? 1 : 0, t = tSec - FEEDS[trip], hatches = 0.24 * NEST;
+  if (tSec >= RETURNS || tSec < hatches) {
+    const sat = tSec >= RETURNS ? tSec - RETURNS : tSec + NEST - RETURNS, toHatch = tSec < hatches ? hatches - tSec : NEST;
+    // She looks over her shoulder now and then, but not when she has just come or when the eggs break.
+    const calm = smoothstep(1, 1.5, sat) * smoothstep(0.1, 0.7, toHatch), look = smoothstep(0.4, 0.56, Math.sin(sat * 0.85)) * calm;
+    const { unfold } = standing(sat, Infinity, 1, 1, -1);
+    mother = { mode: "nest", dx: SEAT.x, dy: SEAT.y + Math.sin(sat * 2.4) * 0.25 * calm, width: widthOf(1 - 2 * smoothstep(0.55, 0.8, sat) + 2 * look), unfold, flight: null, hasFood: false, alpha: 1 };
+  } else if (tSec < FEEDS[0]) {
+    // A hop onto the rim, to let the eggs break.
+    const hop = smoothstep(0, 0.34, tSec - hatches);
+    mother = { mode: hop < 0.5 ? "nest" : "rim", dx: SEAT.x + (RIM.x - SEAT.x) * hop, dy: SEAT.y + (RIM.y - SEAT.y) * hop - Math.sin(hop * Math.PI) * 2.2, ...standing(Infinity, FEEDS[0] - tSec, -1, 1, -1), flight: null, hasFood: false, alpha: 1 };
+  } else if (tSec < FEEDS[1] + FORAGE_SECONDS && t < FORAGE_SECONDS) {
+    mother = inAir(forage, t, t > FORAGE_SECONDS * 0.5, 1);
+  } else if (tSec < DEPARTS) {
+    const sinceLanding = t - FORAGE_SECONDS, left = (trip === 0 ? FEEDS[1] : DEPARTS) - tSec;
+    mother = { mode: "rim", dx: RIM.x, dy: RIM.y, ...standing(sinceLanding, left, 1, 1, -1), flight: null, hasFood: sinceLanding < 2, alpha: 1 };
+  } else if (tSec < DEPARTS + depart.seconds) {
+    mother = inAir(depart, tSec - DEPARTS, false, 1 - smoothstep(0.7, 1, (tSec - DEPARTS) / depart.seconds));
+  } else if (tSec >= RETURNS - comeBack.seconds) {
+    const since = tSec - RETURNS + comeBack.seconds;
+    mother = inAir(comeBack, since, false, smoothstep(0, 0.5, since));
+  } else mother = { mode: "absent", dx: 0, dy: 0, width: 1, unfold: 0, flight: null, hasFood: false, alpha: 0 };
 
   const featherActive = stage === "empty";
   const fU = featherActive ? (phase - 0.78) / 0.09 : 0;
@@ -420,7 +351,7 @@ export function evalOwlHollowCycle(elapsed: number, seedOffset = 0): OwlHollowLo
   let stage: OwlHollowStage;
   if (phase < 0.30) stage = "peek";
   else if (phase < 0.44) stage = "hoot";
-  else if (phase < 0.74) stage = "glide";
+  else if (tSec < owlOut + owlFlight.seconds) stage = "glide";
   else stage = "settle";
 
   const blinkWave = ((elapsed * 0.38 + seedOffset * 0.11) % 1 + 1) % 1;
@@ -433,28 +364,11 @@ export function evalOwlHollowCycle(elapsed: number, seedOffset = 0): OwlHollowLo
     hootRing = (((phase - 0.30) / 0.14) * 2) % 1;
   }
 
-  const inHollow = stage !== "glide";
-  let flyingOwl: OwlHollowLoopState["flyingOwl"] = {
-    visible: false,
-    dx: 0,
-    dy: 0,
-    wingAngle: 0,
-    facing: 1,
-    alpha: 0,
-  };
-
+  const t = tSec - owlOut, left = owlFlight.seconds - t, inHollow = t < 0 || left <= 0;
+  let flyingOwl: OwlHollowLoopState["flyingOwl"] = { visible: false, dx: 0, dy: 0, flight: null, alpha: 0 };
   if (!inHollow) {
-    const u = (phase - 0.44) / 0.30;
-    const ang = u * Math.PI * 2;
-    const env = Math.sin(u * Math.PI);
-    flyingOwl = {
-      visible: true,
-      dx: Math.sin(ang) * 52 * env,
-      dy: -10 - env * 36 - Math.sin(ang * 2) * 8 * env,
-      wingAngle: Math.sin(tSec * 11) * 0.75,
-      facing: Math.cos(ang) >= 0 ? 1 : -1,
-      alpha: clamp01(env * 2.8),
-    };
+    const { x, y } = flightAt(owlFlight, t);
+    flyingOwl = { visible: true, dx: x, dy: y, flight: flightPose(owlFlight, t, { rate: 1.7, seed: seedOffset, owl: true }), alpha: smoothstep(0, 0.22, t) * smoothstep(0, 0.22, left) };
   }
 
   return { phase, stage, inHollow, eyeOpen, headTilt, hootRing, flyingOwl };

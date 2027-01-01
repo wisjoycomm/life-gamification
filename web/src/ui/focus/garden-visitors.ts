@@ -1,16 +1,17 @@
 /** The birds that visit the garden: they fly in, do something and fly away again. A tap on one scares it off. */
 import { birdSize, drawBird } from "./bird-art";
+import { flightPose, widthOf, type FlightPose, type Point } from "./bird-flight";
 import { ease } from "./tree-crown";
 import { clamp, lerpColor } from "./garden-palette";
 import { mulberry32 } from "./garden-pcg";
 import { HERO_X, HERO_Y, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
-import { chooseVisit, isFlight, isHop, isLanding, isOwl, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, type Flyer, type Guest, type Plan, type Point, type Spot } from "./visits";
+import { chooseVisit, isFlight, isLanding, isOwl, isStanding, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, untilFlight, type Flyer, type Guest, type Plan, type Spot } from "./visits";
 
 type Graphics = Garden["nestG"];
 
 /** Units of the picture for each second. */
-const speedOf = (guest: Guest) => (isOwl(guest) ? 46 : 64);
+const speedOf = (guest: Guest) => (isOwl(guest) ? 50 : 70);
 /** Seconds that an empty nest stays before the wind takes it apart. */
 const NEST_STAYS = 260;
 const TWIGS = 18;
@@ -122,55 +123,86 @@ export function moveVisitors(garden: Garden, dt: number) {
     const { guest } = visit.plan, speed = speedOf(guest);
     if (!moveFlyer(bird, dt, speed, (spot) => placeOf(garden, spot))) { visit.gone[i] = true; return; }
     g.visible = true;
-    showBird(garden, g, bird, guest, visit.seed + i * 3, still, shade);
+    showBird(garden, g, bird, guest, visit.seed + i * 3, still, shade, dt);
   });
   if (visit && visit.gone.every(Boolean)) endVisit(garden);
   moveNest(garden, dt);
   drawNest(garden, shade);
 }
 
-/** The shadow of a bird on the ground, and some blades in front of its feet, so that it stands in the grass and not on it. */
-function drawFooting(garden: Garden, x: number, y: number, size: number, seed: number) {
+/**
+ * The shadow of a bird on the ground, and some blades in front of its feet, so that it stands in the grass and not on it.
+ * `near` from 0 to 1 makes the shadow darker as the bird comes down, and `sunk` is how far its feet are in the grass.
+ */
+function drawFooting(garden: Garden, x: number, y: number, size: number, seed: number, near: number, sunk: number) {
   const { guestGroundG, guestGrassG } = garden;
-  for (const k of [1, 0.74, 0.48]) guestGroundG.ellipse(x - 0.4 * size, y + 0.5 * size, 8 * size * k, 1.9 * size * k).fill({ color: 0x17240f, alpha: 0.13 });
-  if (garden.state.biome === "beach") return;
+  for (const k of [1, 0.74, 0.48]) guestGroundG.ellipse(x - 0.4 * size, y + 0.5 * size, 8 * size * k, 1.9 * size * k).fill({ color: 0x17240f, alpha: 0.13 * near });
+  if (garden.state.biome === "beach" || sunk <= 0.02) return;
   const [base, mid, tip] = garden.currentGrass;
-  for (let i = 0; i < 5; i++) drawGrassBladeCluster(guestGrassG, x + (i - 2 + Math.sin(seed + i * 2.1) * 0.35) * 2.9 * size, y + (1 + (i % 2) * 0.8) * size, size * (0.34 + ((i * 3) % 4) * 0.05), Math.sin(seed * 2 + i) * 0.4 + Math.sin(garden.elapsed * 1.3 + i) * 0.08, 4, base, mid, tip, 0.96, 0.6);
+  for (let i = 0; i < 5; i++) drawGrassBladeCluster(guestGrassG, x + (i - 2 + Math.sin(seed + i * 2.1) * 0.35) * 2.9 * size, y + (1 + (i % 2) * 0.8) * size, size * (0.34 + ((i * 3) % 4) * 0.05) * sunk, Math.sin(seed * 2 + i) * 0.4 + Math.sin(garden.elapsed * 1.3 + i) * 0.08, 4, base, mid, tip, 0.96, 0.6);
 }
 
-function showBird(garden: Garden, g: Graphics, bird: Flyer, guest: Guest, seed: number, still: boolean, shade: (color: number) => number) {
-  const leg = bird.legs[bird.leg], hops = isHop(bird), moves = isFlight(leg), flies = moves && !hops, before = bird.legs.slice(0, bird.leg).findLast(isFlight), here = moves ? null : before?.to.at;
-  const act = moves ? null : leg.does, inNest = here === "nest", owl = isOwl(guest), part = bird.seconds > 0 ? bird.t / bird.seconds : 1;
-  if (act === "build" && garden.nest) garden.nest.goal = Math.max(garden.nest.goal, countTrips(bird) / NEST_TRIPS);
-  // Some beats, then it glides. Before it lands it beats fast.
-  const lands = flies && isLanding(leg.to) && part > 0.6, rate = owl ? 11 : 21;
-  const glide = flies && !lands && !bird.scared ? clamp((owl ? -0.1 : -0.35) - Math.sin(bird.t * (owl ? 1.9 : 3.4) + seed), 0, 0.25) * 4 : 0;
-  const twig = moves ? Boolean(leg.twig) : act === "build" && bird.t < 1;
-  const size = sizeInView(garden) * birdSize(guest), last = bird.legs[bird.leg - 1], landed = !moves && last && isFlight(last) && !still;
-  g.clear();
-  drawBird(g, guest, {
-    beat: flies ? (bird.t * rate * (lands ? 1.3 : 1) + seed) / (Math.PI * 2) : null, glide, brake: lands ? clamp((part - 0.6) * 3.4, 0, 1) : 0,
-    unfold: landed ? 1 - ease(0, owl ? 0.42 : 0.3, bird.t) : 0, act, t: bird.t, twig, seed,
-  }, shade);
+/** What changes little by little when a bird does something else, so that nothing about it jumps. */
+type Ease = { pitch: number; sink: number; settled: number; busy: number };
+const eases = new WeakMap<Flyer, Ease>();
 
-  // Song birds look over their shoulder now and then.
-  const back = act === "look" && !owl && Math.sin(bird.t * 1.05 + seed * 2) > 0.45 ? -1 : 1;
-  const peck = act === "peck" ? Math.max(0, Math.sin(bird.t * 6.4)) ** 3 : 0, busy = act === "build" ? Math.sin(bird.t * 9) * 0.16 : 0;
-  // The knees give way for a moment when it touches the ground.
-  const dip = landed ? Math.sin(Math.min(1, bird.t / 0.34) * Math.PI) * 0.16 : 0;
+function showBird(garden: Garden, g: Graphics, bird: Flyer, guest: Guest, seed: number, still: boolean, shade: (color: number) => number, dt: number) {
+  const leg = bird.legs[bird.leg], moves = isFlight(leg), { flight, age } = bird, owl = isOwl(guest), part = bird.seconds > 0 ? bird.t / bird.seconds : 1;
+  const act = moves ? null : leg.does, stands = isStanding(bird), before = bird.legs.slice(0, bird.leg).findLast(isFlight), here = moves ? null : before?.to.at;
+  if (act === "build" && garden.nest) garden.nest.goal = Math.max(garden.nest.goal, countTrips(bird) / NEST_TRIPS);
+  const soft = eases.get(bird) ?? { pitch: 0, sink: 0, settled: 0, busy: 0 }, follow = (from: number, to: number, pace: number) => from + (to - from) * (1 - Math.exp(-dt * pace));
+  const pose: FlightPose | null = flight && !still ? flightPose(flight, bird.t, { rate: (owl ? 11 : 21) / (Math.PI * 2), seed: seed / 6, owl }) : null;
+  const inNest = here === "nest" || (moves && leg.to.at === "nest" && part > 0.7);
+  eases.set(bird, soft);
+  soft.pitch = pose ? (bird.t < dt * 1.5 && !bird.scared ? pose.pitch : follow(soft.pitch, pose.pitch, 22)) : 0;
+  soft.sink = follow(soft.sink, inNest ? (act === "rest" ? 0.6 : -1) : 0, 7);
+  soft.settled = follow(soft.settled, act === "rest" ? 1 : 0, 3);
+  soft.busy = follow(soft.busy, act === "build" ? 1 : 0, 8);
+
+  // Song birds look over their shoulder now and then, and look ahead before they leave.
+  const leaves = untilFlight(bird), back = act === "look" && !owl && stands && bird.seconds - bird.t > 0.7 && Math.sin(age * 1.05 + seed * 2) > 0.45 ? -1 : 1;
+  const want = bird.facing * back;
+  if (still) bird.turned = want;
+  else bird.turned += clamp(want - bird.turned, -dt * 9, dt * 9);
+  const width = widthOf(bird.turned);
+
+  const size = sizeInView(garden) * birdSize(guest), came = stands && !still && before ? bird.t + standsSince(bird) : Infinity;
+  // Its wings fold after it came and open before it leaves.
+  const unfold = still || !stands ? 0 : Math.max(1 - ease(0.02, owl ? 0.5 : 0.36, came), 1 - ease(0, 0.2, leaves));
+  const twig = moves ? Boolean(leg.twig) : act === "build" && bird.t < 1;
+  g.clear();
+  drawBird(g, guest, { beat: null, ...pose, ...(pose ? { pitch: soft.pitch } : {}), unfold, settled: soft.settled, act, t: act === "sing" ? bird.t : age, twig, seed }, shade);
+
+  const calm = moves ? 1 : ease(0, 0.2, bird.seconds - bird.t), peck = act === "peck" ? Math.max(0, Math.sin(bird.t * 6.4)) ** 3 * calm : 0, busy = Math.sin(age * 9) * 0.16 * soft.busy;
+  // The knees give way when it touches the ground, and bend before it jumps into the air. It turns round with a small hop.
+  const dip = still ? 0 : came < 0.36 ? Math.sin(came / 0.36 * Math.PI) * 0.13 : leaves < 0.3 ? Math.sin((1 - leaves / 0.3) * Math.PI) * 0.13 : 0;
+  const hop = stands && !owl ? (1 - Math.abs(bird.turned)) * 1.5 * size : 0;
   const { x, y } = bird.at;
-  g.position.set(x, y + (inNest ? (act === "rest" ? 0.6 : -1) : 0));
-  g.scale.set((owl && !flies ? 1 : bird.facing * back) * size, size * (act === "rest" ? 0.97 + Math.sin(bird.t * 2) * 0.025 : owl && peck ? 1 - peck * 0.22 : 1 - dip));
-  g.rotation = bird.angle * bird.facing * (owl && !flies ? 0.3 : 1) + (owl || moves ? 0 : (peck * 0.85 + busy) * bird.facing * back);
+  g.position.set(x, y + soft.sink - hop);
+  g.scale.set((pose ? pose.width * bird.facing * width : owl ? 1 - 0.45 * unfold : width) * size, size * (1 - 0.03 * soft.settled + Math.sin(age * 2) * 0.025 * soft.settled - (owl ? peck * 0.22 : 0) - dip));
+  g.rotation = owl || pose ? 0 : (peck * 0.85 + busy) * width;
   g.alpha = 1;
-  if (here === "ground") drawFooting(garden, x, y, size, seed);
-  if (still && flies) {
+  if (still && flight && moves) {
     // No flight for whoever wants less motion: it fades in where it will sit, and out from there.
     const arrives = isLanding(leg.to), spot = arrives ? placeOf(garden, leg.to) : bird.from;
     g.position.set(spot.x, spot.y);
-    g.rotation = 0;
     g.alpha = arrives ? part : 1 - part;
+    return;
   }
+  // The ground under it: where it stands, hops, comes down or has just left.
+  const floor = here === "ground" || (moves && !flight) ? y : moves && leg.to.at === "ground" ? placeOf(garden, leg.to).y : before?.to.at === "ground" && flight?.leaves ? bird.from.y : null;
+  if (floor !== null) drawFooting(garden, x, here === "ground" ? y : floor, size, seed, ease(0, 1, 1 - (floor - y) / 30), here === "ground" ? Math.min(ease(0, 0.3, came), ease(0, 0.2, leaves)) : moves && !flight ? 1 : 0);
+}
+
+/** Seconds it has stood here before this step: one place may have several things to do. */
+function standsSince(bird: Flyer): number {
+  let seconds = 0;
+  for (let i = bird.leg - 1; i >= 0; i--) {
+    const leg = bird.legs[i];
+    if (isFlight(leg)) return bird.legs.slice(0, i).findLast(isFlight)?.to.at === "ground" && leg.to.at === "ground" ? Infinity : seconds;
+    seconds += leg.stay;
+  }
+  return Infinity;
 }
 
 /** How many loads of twigs it has brought until now. */

@@ -15,3 +15,5 @@ The same text can be much longer in the other language, and a small phone has li
 4. Stop the app, and run `git checkout -- web/next-env.d.ts`: the build rewrites that file.
 
 It sees each screen only as a new player first opens it. Look at filled forms, results and messages yourself.
+
+When it stops with timeouts at the garden, the computer is too slow for four gardens together: add `--at-once 2` (about three minutes).
