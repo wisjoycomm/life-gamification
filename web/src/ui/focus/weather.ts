@@ -66,7 +66,8 @@ const RAIN: Partial<Record<Weather, number>> = { drizzle: 0.4, rainbow: 0.5, rai
 export function soundsOf({ biome, land }: Place, weather: Weather): SoundLevels {
   const levels: SoundLevels = { wind: WIND[weather] ?? 0.35 }, rain = RAIN[weather];
   if (biome === "hills" && hillPlan(land).brook) levels.stream = 0.8;
-  if (biome === "lake") levels.waves = 0.4;
+  if (biome === "terraces") levels.stream = 0.5;
+  if (biome === "lake" || biome === "bay") levels.waves = 0.4;
   if (biome === "beach") levels.waves = 1;
   if (biome === "cliff") levels.falls = 0.8;
   if (rain) levels.rain = rain;

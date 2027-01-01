@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"life-gamification/server/internal/ai"
@@ -14,6 +15,7 @@ import (
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
@@ -27,9 +29,35 @@ func main() {
 	flag.Parse()
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	context.AfterFunc(ctx, stop) // A second signal ends the process at once.
+	if flag.Arg(0) == "premium" {
+		if err := premium(ctx, config.Load(), flag.Args()[1:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if err := run(ctx, config.Load(), *origin); err != nil {
 		log.Fatal(err)
 	}
+}
+
+// premium is the command `server premium <email> on|off`. It can run while the server does.
+func premium(ctx context.Context, cfg config.Config, args []string) error {
+	if len(args) != 2 || (args[1] != "on" && args[1] != "off") {
+		return errors.New("usage: server premium <email> on|off")
+	}
+	s, err := store.Open(ctx, store.SQLite, cfg.DBPath)
+	if err != nil {
+		return err
+	}
+	defer s.Close()
+	email := strings.ToLower(strings.TrimSpace(args[0]))
+	if err := s.SetPremium(ctx, email, args[1] == "on"); errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("no account has the email %s", email)
+	} else if err != nil {
+		return err
+	}
+	fmt.Printf("premium is %s for %s\n", args[1], email)
+	return nil
 }
 
 // run serves until ctx ends, then lets open requests finish and closes the database. Closing moves SQLite's

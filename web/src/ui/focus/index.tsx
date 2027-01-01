@@ -5,6 +5,7 @@ import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
 import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
+import { usePremium } from "../use-premium";
 import { cheer, usePartyStore } from "../../store/party";
 import { useStore } from "../../store/store";
 import {
@@ -36,7 +37,6 @@ import { PlacePanel } from "./place-panel";
 import { SeedPanel } from "./seed-panel";
 import { TimeWheel } from "./time-wheel";
 import { AirPanel } from "./air-panel";
-import { useAirChoice } from "./use-air-choice";
 import { createGardenAudio, type GardenAudio } from "./garden-audio";
 import { isNightly, mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
 import "./focus.css";
@@ -257,11 +257,11 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   useScreenOn(loaded && (session?.status === "running" || session?.status === "paused"));
 
-  const shownPlace = preview ?? currentPlace(focus);
+  const premium = usePremium(), shownPlace = preview ?? currentPlace(focus, premium);
   const { biome, land } = shownPlace, hour = hourOverride ?? new Date(now).getHours(), night = hour < 5 || hour >= 20;
-  // A choice saved by someone who may not choose, or no longer, waits without doing anything.
-  const choosesAir = useAirChoice(), ownMix = choosesAir ? mix : null;
-  const weather = !choosesAir || focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
+  // Only Premium chooses the weather and the sounds. What someone else saved waits without doing anything.
+  const ownMix = premium ? mix : null;
+  const weather = !premium || focus.weather === "auto" ? weatherAt(shownPlace, now, night) : focus.weather;
   /** The northern lights and falling stars bring their night along. */
   const gardenHour = isNightly(weather) && !night ? 22.5 : hourOverride;
   const levels = useMemo(() => mixLevels(soundsOf({ biome, land }, weather), ownMix), [biome, land, weather, ownMix]);
@@ -367,7 +367,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
 
   const placesLabel = opened ? `${t.places}. ${t.newPlace}: ${placeName(firstPlace(focus.home, opened.id))[lang]}` : t.places;
   const soundButton = <button type="button" className="focus-tool" aria-pressed={sound} aria-label={t.sound} title={t.sound} onClick={() => setAir({ sound: !sound })}><DockIcon name={sound ? "loud" : "quiet"} /></button>;
-  const airButton = choosesAir && (
+  const airButton = premium && (
     <button type="button" className="focus-tool" data-opens="air" aria-expanded={false} aria-label={t.air(weatherName)} title={t.air(weatherName)} onClick={() => setPanel("air")}>
       <DockIcon name={weather} />
     </button>
@@ -438,7 +438,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
               <div className="focus-tools" role="group" aria-label={t.garden}>
                 <a href="#trees" data-news={grownDone || Boolean(died && isRooted(died)) || undefined} aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
                 {online > 0 && <a className="focus-live" href="#friends" aria-label={t.live(online)} title={t.live(online)}>{online}</a>}
-                {!session && (
+                {premium && !session && (
                   <button type="button" data-opens="seeds" data-news={(seeds > 0 && !seedGrows) || undefined} aria-expanded={false} aria-label={t.seeds} title={t.seeds} onClick={() => setPanel("seeds")}>
                     <DockIcon name="seed" />
                   </button>

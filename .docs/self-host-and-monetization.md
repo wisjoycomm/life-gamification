@@ -36,7 +36,8 @@ Users pay a monthly/yearly subscription **not to fight the open-source license, 
 1. **Zero-Setup Hosting & Encrypted Backups:** Instant sign-up, cross-device realtime sync, automated encrypted Vault blob backups.
 2. **Managed OAuth Bridges:** One-click connect to **Strava, Fitbit, Steam, GitHub, WakaTime** using your verified production OAuth apps (self-hosters otherwise must register their own developer API keys).
 3. **Global Social & Co-op Servers:** Hosted high-availability WebSocket rooms for **Co-op Focus Garden**, **Friends Witness**, and **Weekly Boss Raids** across devices without port forwarding or domain setup.
-4. **Cloud Premium Polish (Phase 2):** AI Game Master, Multimodal Food/Skill Analyzer (Gemini 2.5 Flash API costs covered by subscription), AI Scenario Tests for `PROF`, high-res Yearly Chronicle PDF/poster packs, and choosing the weather and sounds of the garden (today only with the `DEV` tools).
+4. **Cloud Premium Polish (Phase 2):** AI Game Master, Multimodal Food/Skill Analyzer (Gemini 2.5 Flash API costs covered by subscription), AI Scenario Tests for `PROF`, high-res Yearly Chronicle PDF/poster packs.
+5. **Premium Garden (built, not on sale):** picking the seed, the weather and the sounds, rare trees, ten tree colors and two places of its own. Only looks, no strength. What is in it: `game-design.md`. How it is paid for is not decided.
 
 ### Key Guardrails for Long-Term Health
 - **Strict Boundary:** Never cripple core RPG mechanics (`8 stats`, `Vault`, `local-first`) in Self-Host — trust comes from an honest, complete Self-Host edition. Monetize **convenience, managed OAuth/realtime infrastructure, and AI compute**.
@@ -90,6 +91,15 @@ Claude can write new Rank-Up Tests and mark written answers. It is off until the
 3. Start the app again with `ANTHROPIC_API_KEY` and `LIFEOS_AI_MODEL`; `docker-compose.yml` passes them on. The server must be allowed to reach `api.anthropic.com` over HTTPS.
 
 Each player can ask 20 times a day, and all together as often as `LIFEOS_AI_DAILY_CALLS` says. Anybody who can reach the app can make an account, so this second limit is what keeps the bill down. Both are counted in memory: a restart begins the day again. When AI does not work, the server's log says why, for example `401` for a wrong key or `404` for a model that your account cannot use.
+
+### Give an account Premium
+Every account starts as Free. The owner of the server switches Premium on or off, also while the server runs:
+
+```bash
+docker compose exec server server premium player@example.com on
+```
+
+`off` takes it back. The app sees it the next time it syncs, at the latest when it is opened again. Without Docker it is the same command of the server binary, with the same `LIFEOS_DB_PATH`.
 
 ### Back up
 Back up the server database. Devices send what the player did, not totals, and forget it once the server has it, so they cannot refill an empty database. Stop the server first: while it runs, the latest changes are in a second file, `lifeos.db-wal`.

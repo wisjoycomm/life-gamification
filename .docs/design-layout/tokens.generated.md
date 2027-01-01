@@ -1,37 +1,39 @@
 # Colors by usage count
-- #1C1917: 603
-- #57534E: 397
-- #E5DFD3: 309
-- #FFFFFF: 246
-- #8C857B: 183
-- #F3EFE7: 126
-- #FAF8F4: 116
-- #2D6A4F: 54
-- #D6CFC2: 34
+- #1C1917: 649
+- #57534E: 481
+- #E5DFD3: 345
+- #FFFFFF: 257
+- #8C857B: 199
+- #F3EFE7: 135
+- #FAF8F4: 125
+- #2D6A4F: 65
+- #D6CFC2: 38
 - #3730A3: 33
-- #E5E0D3: 23
-- #B45309: 22
-- #FFFFFF/0.8: 21
-- #EDE8DD: 21
+- #E5E0D3: 27
+- #B45309: 26
+- #FFFFFF/0.8: 24
+- #EDE8DD: 22
+- #EFEAE0: 18
+- #E9F5EE: 17
 - #EEF0FF: 15
-- #EFEAE0: 14
-- #E9F5EE: 14
+- #FFFFFF/0.878: 14
 - #8F5835: 14
-- #FFFFFF/0.878: 11
-- #B7DEC9: 11
+- #B7DEC9: 12
+- #C7CCF5: 10
 - #F9A8D4: 10
 - #A86D42: 10
-- #C7CCF5: 10
 - #1C1917/0.6: 9
 - #F3D19C: 6
-- #E11D48: 5
 - #FEF5E7: 5
+- #E11D48: 5
 - #5C4033: 4
+- #FFFFFF/0.902: 3
 - #FFFFFF/0.839: 3
 - #E5DFD4: 3
 - #2F343A: 3
 - #BBA584: 3
 - #B91C1C: 2
+- #FFFFFF/0.78: 2
 - #FEF3C7: 2
 - #B47B48: 2
 - #E69DB0: 2
@@ -39,11 +41,11 @@
 - #22C55E: 2
 - #3B8C66: 2
 - #4F2D1A: 2
-- #FFFFFF/0.902: 2
-- #FFFFFF/0.78: 2
 - #57534E/0.78: 2
 - #F59E0B: 2
 - #E8E3D9: 2
+- #13120F/0.62: 1
+- #F7F8FF: 1
 - #8B5CF6/0.22: 1
 - #8B5CF6: 1
 - #6D28D9: 1
@@ -55,8 +57,6 @@
 - #FDA4AF/0.6: 1
 - #FDA4AF: 1
 - #7FDCB0: 1
-- #13120F/0.62: 1
-- #F7F8FF: 1
 - #E9F5EE/0.78: 1
 - #2D6A4F/0.78: 1
 - #1C1917/0.78: 1
@@ -69,70 +69,75 @@
 - #57534E/0.72: 1
 
 # Type styles by usage count
-- Inter Semi Bold 13/18: 84
+- Inter Semi Bold 13/18: 87
 - Inter Medium 14/20: 72
+- Inter Medium 11/14: 72
 - Inter Semi Bold 12.5/18: 69
-- Inter Medium 11/14: 64
 - Inter Semi Bold 8.5/20: 57
 - Inter Semi Bold 14/20: 52
 - Inter Medium 5.5/7: 50
-- Inter Bold 17/23: 42
+- Inter Bold 17/23: 46
 - Inter Bold 13/18: 38
 - Playfair Display Bold 7.48/9.98: 37
-- Inter Semi Bold 11/15.95: 32
-- Inter Bold 11/14: 30
-- Inter Semi Bold 5.99/8.39: 26
+- Inter Bold 11/14: 34
+- Inter Semi Bold 5.99/8.39: 27
+- Inter Bold 12/16: 27
 - Inter Bold 5.5/7: 25
 - Inter Bold 20.03/24.04: 25
 - Inter Bold 14/20: 24
+- Inter Semi Bold 17/40: 24
+- Inter Semi Bold 11/15.95: 24
+- Playfair Display Bold 26/35: 23
 - Inter Semi Bold 6.5/9.1: 22
-- Playfair Display Bold 26/35: 22
-- Inter Bold 12/16: 22
-- Inter Semi Bold 17/40: 21
+- Inter Medium 11/15.94: 22
 - Inter Bold 10/12: 21
 - Inter Semi Bold 7.5/10.5: 20
+- Inter Medium 15/20: 20
 - Inter Bold 12/14.4: 20
 - Inter Medium 12/17: 20
-- Inter Medium 11/15.94: 20
 - Inter Bold 13.17/31: 19
 - Inter Medium 5.5/6: 19
-- Inter Medium 15/20: 19
 - Inter Bold 10/14: 19
-- Inter Semi Bold 6/7.2: 18
+- Inter Semi Bold 5.98/7.18: 18
 - Inter Medium 13/18.85: 17
 - Inter Medium 13/18.84: 16
 - Inter Medium 11/18: 16
+- Inter Semi Bold 10.97/15.9: 16
 - Inter Bold 8.89/11: 16
 - Inter Medium 13/18: 15
+- Inter Medium 11/15.95: 15
+- Inter Semi Bold 9.97/11.96: 15
 - Inter Semi Bold 10/14: 14
-- Inter Medium 11/15.95: 13
 - Inter Medium 5.99/8.38: 12
 - Inter Semi Bold 6.43/9: 12
 - Inter Semi Bold 11/15: 12
 - Inter Bold 12/15: 12
 - Inter Medium 11/16: 11
 - Inter Medium 6.02/8.43: 11
+- Inter Semi Bold 15/21: 11
 - Inter Semi Bold 13/18.85: 10
 - Inter Bold 12.09/14.51: 10
-- Inter Semi Bold 15/21: 9
 - Inter Medium 12.5/18: 8
+- Inter Medium 6/8.4: 8
+- Inter Bold 26.35/62: 8
+- Inter Medium 11/12: 8
 - Inter Medium 10/14.5: 8
 - Inter Semi Bold 10.93/15.9: 8
 - Liberation Mono Medium 9/12: 7
 - Inter Medium 5.99/8.39: 7
-- Inter Medium 6/8.4: 7
 - Playfair Display Bold 14.97/19.96: 7
-- Inter Semi Bold 12/14.4: 7
-- Inter Bold 26.35/62: 7
-- Inter Medium 11/12: 7
+- Inter Semi Bold 11.96/14.36: 7
 - Playfair Display Bold 18/24: 7
 - Inter Semi Bold 10.99/15.94: 7
+- Inter Semi Bold 11.03/13.75: 7
 - Inter Medium 6.5/9.43: 6
-- Inter Semi Bold 10/12: 6
+- Inter Medium 12/16.8: 6
 - Inter Semi Bold 11/16.5: 6
 - Playfair Display Bold 20.99/27.99: 6
 - Inter Semi Bold 9.92/12.52: 6
 - Inter Bold 14/19: 6
+- Inter Semi Bold 10.95/15.88: 6
+- Inter Semi Bold 10/12: 6
 - Inter Regular 10.97/16.46: 6
 - Inter Bold 9.99/15.98: 6
 - Playfair Display Bold 40/54: 5
@@ -140,18 +145,21 @@
 - Inter Semi Bold 6.02/7.22: 5
 - Inter Medium 6.01/8.42: 5
 - Playfair Display Bold 7.5/10.01: 5
+- Inter Semi Bold 11.97/16.76: 5
+- Inter Semi Bold 11.02/15.98: 5
 - Inter Regular 12/18: 5
 - Inter Bold 12.07/14.49: 5
 - Inter Bold 12.1/14.52: 5
 - Inter Bold 12.03/14.43: 5
 - Inter Bold 10.96/14.94: 5
 - Inter Medium 10/14: 5
-- Inter Semi Bold 10.95/15.88: 5
+- Inter Semi Bold 10.06/12.08: 5
 - Inter Bold 11.98/14.37: 5
 - Playfair Display Bold 22/30: 4
+- Inter Medium 11.97/16.76: 4
+- Inter Semi Bold 11.98/16.77: 4
 - Inter Semi Bold 13/18.2: 4
 - Inter Semi Bold 12/16.8: 4
-- Inter Medium 12/16.8: 4
 - Inter Bold 11.04/13.25: 4
 - Inter Bold 11.07/13.28: 4
 - Inter Bold 11/13.2: 4
@@ -168,6 +176,7 @@
 - Inter Bold 11.05/15.07: 4
 - Inter Bold 10.97/14.96: 4
 - Inter Bold 10.92/14.89: 4
+- Inter Medium 14.06/20.39: 4
 - Inter Bold 11.98/17.97: 4
 - Inter Bold 12.02/18.03: 4
 - Liberation Mono Bold 10/12: 3
@@ -175,12 +184,13 @@
 - Playfair Display Bold 7.52/10.02: 3
 - Playfair Display Bold 7.5/10: 3
 - Inter Medium 6.5/9.42: 3
+- Inter Medium 6.01/8.41: 3
 - Inter Bold 20/28: 3
 - Inter Medium 5.98/8.38: 3
 - Inter Semi Bold 10.99/15.93: 3
-- Inter Medium 11.97/16.76: 3
-- Inter Semi Bold 11.98/16.77: 3
-- Inter Semi Bold 11.97/16.76: 3
+- Playfair Display Bold 16.96/21.95: 3
+- Inter Bold 12.05/16.86: 3
+- Inter Semi Bold 20/28: 3
 - Inter Bold 9.69/11.63: 3
 - Inter Bold 20/20: 3
 - Inter Medium 11/16.5: 3
@@ -194,21 +204,22 @@
 - Inter Semi Bold 10.05/14.08: 3
 - Inter Bold 11.01/15.01: 3
 - Inter Bold 9.54/12.05: 3
+- Inter Semi Bold 11.03/13.79: 3
+- Inter Bold 14.01/20.31: 3
 - Inter Bold 12.08/18.12: 3
 - Inter Bold 11.9/17.86: 3
 - Inter Medium 12/22: 2
 - Inter Medium 12/21: 2
 - Inter Bold 6/7.2: 2
-- Inter Medium 6.01/8.41: 2
 - Inter Medium 5.98/8.37: 2
 - Playfair Display Bold 28/36: 2
 - Inter Bold 40.07/48.08: 2
+- Inter Semi Bold 12.03/14.44: 2
 - Inter Medium 11.98/16.77: 2
 - Inter Semi Bold 12.86/18: 2
-- Inter Medium 10.15/12.18: 2
-- Playfair Display Bold 16.96/21.95: 2
-- Inter Bold 12.05/16.86: 2
-- Inter Semi Bold 20/28: 2
+- Inter Semi Bold 11.99/16.78: 2
+- Inter Semi Bold 12.04/16.85: 2
+- Inter Medium 12.02/16.82: 2
 - Playfair Display Bold 20.97/27.96: 2
 - Inter Medium 10.99/15.93: 2
 - Inter Bold 9.01/12.01: 2
@@ -229,7 +240,6 @@
 - Inter Semi Bold 10.97/10.97: 2
 - Inter Semi Bold 10.96/10.96: 2
 - Inter Semi Bold 10.94/10.94: 2
-- Inter Semi Bold 11.02/15.98: 2
 - Inter Semi Bold 12/18: 2
 - Inter Bold 9.95/13.93: 2
 - Inter Bold 10.02/14.53: 2
@@ -255,6 +265,12 @@
 - Inter Bold 10/14.5: 2
 - Inter Bold 10.03/14.04: 2
 - Inter Medium 12.01/17.01: 2
+- Inter Bold 13.91/20.3: 2
+- Inter Bold 13.91/20.17: 2
+- Inter Bold 14.01/20.3: 2
+- Inter Medium 10.15/12.18: 2
+- Inter Semi Bold 18/25.2: 2
+- Inter Semi Bold 10.07/12.08: 2
 - Playfair Display Bold 17.04/23.05: 2
 - Inter Regular 10.97/16.5: 2
 - Inter Bold 10.05/14.06: 2
@@ -280,26 +296,17 @@
 - Inter Semi Bold 6.02/8.42: 1
 - Inter Medium 6.02/8.42: 1
 - Inter Medium 5.97/8.36: 1
-- Inter Semi Bold 6.04/8.46: 1
 - Playfair Display Bold 7.49/9.98: 1
 - Inter Semi Bold 10.98/15.93: 1
 - Inter Medium 12.05/16.87: 1
 - Inter Medium 11.99/16.78: 1
-- Inter Semi Bold 12.03/14.44: 1
 - Inter Medium 12.03/16.84: 1
 - Playfair Display Bold 15.04/20.05: 1
 - Inter Semi Bold 11.97/16.75: 1
 - Inter Semi Bold 11.95/16.73: 1
 - Playfair Display Bold 15.01/20.01: 1
 - Playfair Display Bold 15/20: 1
-- Inter Medium 9.99/11.99: 1
-- Inter Medium 10.09/12.11: 1
-- Inter Medium 9.98/11.98: 1
-- Inter Medium 10.08/12.09: 1
-- Inter Semi Bold 18/25.2: 1
-- Inter Semi Bold 11.99/16.78: 1
-- Inter Semi Bold 12.04/16.85: 1
-- Inter Medium 12.02/16.82: 1
+- Inter Medium 12.02/16.83: 1
 - Inter Semi Bold 11.96/16.75: 1
 - Inter Semi Bold 12.01/16.82: 1
 - Inter Semi Bold 12.01/16.81: 1
@@ -310,7 +317,6 @@
 - Playfair Display Bold 15/15: 1
 - Playfair Display Bold 18.02/24.02: 1
 - Playfair Display Bold 18.01/24.02: 1
-- Inter Semi Bold 10.97/15.9: 1
 - Inter Bold 10.95/15.88: 1
 - Inter Semi Bold 11.04/11.04: 1
 - Inter Semi Bold 11/11: 1
@@ -357,6 +363,15 @@
 - Inter Medium 11.97/16.96: 1
 - Inter Medium 11.99/16.99: 1
 - Inter Medium 12.01/17.02: 1
+- Playfair Display Bold 20.93/27.91: 1
+- Inter Medium 10.96/15.9: 1
+- Inter Bold 14.06/20.39: 1
+- Playfair Display Bold 14.99/19.98: 1
+- Inter Medium 9.99/11.99: 1
+- Inter Medium 10.09/12.11: 1
+- Inter Medium 9.98/11.98: 1
+- Inter Medium 10.08/12.09: 1
+- Inter Semi Bold 12.03/16.84: 1
 - Playfair Display Bold 20/27: 1
 - Playfair Display Bold 16.95/22.94: 1
 - Inter Semi Bold 10/15: 1

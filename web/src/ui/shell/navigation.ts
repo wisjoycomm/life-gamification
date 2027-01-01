@@ -5,12 +5,12 @@ export const tabs = [
   ["focus", { en: "Garden", vi: "Vườn" }], ["soul", { en: "SOUL", vi: "SOUL" }], ["settings", { en: "Settings", vi: "Cài đặt" }],
 ] as const;
 
-/** Screens without a tab. Settings leads to Plan and Friends. Status, Hub, PROF and Rank-Up are frozen: only their address opens them. */
-const innerViews = ["plan", "friends", "vault", "trees", "reports", "status", "hub", "prof", "rankup"] as const;
+/** Screens without a tab. Settings leads to Plan, Friends and Premium. Status, Hub, PROF and Rank-Up are frozen: only their address opens them. */
+const innerViews = ["plan", "friends", "premium", "vault", "trees", "reports", "status", "hub", "prof", "rankup"] as const;
 export type View = (typeof tabs)[number][0] | (typeof innerViews)[number];
 
 /** The tab that a screen without a tab belongs to. */
-export const tabOf: Partial<Record<View, View>> = { trees: "focus", reports: "soul", plan: "settings", friends: "settings", vault: "settings" };
+export const tabOf: Partial<Record<View, View>> = { trees: "focus", reports: "soul", plan: "settings", friends: "settings", premium: "settings", vault: "settings" };
 
 export function viewHref(view: View) {
   return `/#${view}`;

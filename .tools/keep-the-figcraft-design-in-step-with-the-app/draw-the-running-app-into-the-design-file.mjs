@@ -51,13 +51,17 @@ await begin.locator('.focus-start').waitFor();
 await begin.waitForTimeout(500);
 const storageState = await first.storageState({ indexedDB: true });
 await first.close();
+/** The same device after signing in to an account with Premium, offline. Its row: SyncRow in web/src/store/db.ts. */
+const withPremium = structuredClone(storageState);
+withPremium.origins[0].indexedDB.find(({ name }) => name === 'lifeos').stores.find(({ name }) => name === 'sync')
+  .records.push({ value: { id: 'main', account: { id: 'kai', email: 'kai@example.com' }, signedIn: true, premium: true, rejected: [] } });
 
 /** A young tree in the middle of the garden, on a phone. */
 const byYoungTree = ({ points }) => points.every(([x, y]) => x > 110 && x < 280 && y > 380 && y < 580);
 
 async function read(id, browser, tracer) {
   const started = performance.now(), screen = screens[id], view = screen.wide ? desktop : phone;
-  const context = await browser.newContext({ viewport: view, ...look, ...(!screen.new && { storageState }) }), page = await context.newPage();
+  const context = await browser.newContext({ viewport: view, ...look, ...(!screen.new && { storageState: screen.premium ? withPremium : storageState }) }), page = await context.newPage();
   page.setDefaultTimeout(15_000);
   page.on('pageerror', (error) => errors.push(`${id}: ${error.message}`));
   // Ten in the morning of a fixed day, so that a picture does not depend on when it was made. Players cannot choose the

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useLang } from "../../config/language";
 import { useFocusStore } from "../../store/focus";
 import { currentPlace, dewOf, findLand, isUnlocked, ownedPlaces, PLACE_KINDS, placePrice, samePlace, TREES_TO_OPEN } from "../../store/places";
+import { usePremium } from "../use-premium";
 import { Button } from "../primitives";
 import type { GardenBiome } from "./garden-pcg";
 import { placeName, type Place } from "./garden-place";
@@ -12,14 +13,14 @@ import { usePanel } from "./use-panel";
 const text = {
   en: {
     title: "Your places", close: "Close", dew: (count: number) => `${count} dew`, earn: "Every minute of focus gives one drop of dew.",
-    yours: "Go to", locked: (kind: string, left: number) => `${kind} · opens in ${left} more ${left === 1 ? "tree" : "trees"}`,
+    yours: "Go to", premium: (kind: string) => `${kind} \u00b7 Premium`, locked: (kind: string, left: number) => `${kind} · opens in ${left} more ${left === 1 ? "tree" : "trees"}`,
     more: "Find new land", moreHint: "Another land of a kind you know, with its own mountains, shores and landmarks.",
     look: (name: string) => `You are looking at ${name}.`, again: "Look elsewhere", back: "Back", buy: (price: number) => `Settle here · ${price} dew`,
     missing: (count: number) => `${count} dew short: ${count} more minutes of focus.`,
   },
   vi: {
     title: "Vùng đất của bạn", close: "Đóng", dew: (count: number) => `${count} giọt sương`, earn: "Mỗi phút tập trung cho một giọt sương.",
-    yours: "Đi tới", locked: (kind: string, left: number) => `${kind} · trồng xong ${left} cây nữa`,
+    yours: "Đi tới", premium: (kind: string) => `${kind} \u00b7 Premium`, locked: (kind: string, left: number) => `${kind} · trồng xong ${left} cây nữa`,
     more: "Tìm vùng đất mới", moreHint: "Một nơi khác của cảnh bạn đã mở, với núi, bờ nước và công trình riêng.",
     look: (name: string) => `Bạn đang xem thử ${name}.`, again: "Xem chỗ khác", back: "Quay lại", buy: (price: number) => `Nhận nơi này · ${price} giọt`,
     missing: (count: number) => `Còn thiếu ${count} giọt: tập trung thêm ${count} phút.`,
@@ -29,7 +30,7 @@ const text = {
 /** The places of the player, at the foot of the garden, which shows the chosen one at once. */
 export function PlacePanel({ preview, onPreview, onClose }: { preview: Place | null; onPreview: (place: Place | null) => void; onClose: () => void }) {
   const lang = useLang(), t = text[lang], state = useFocusStore(), { visit, buyPlace } = state;
-  const owned = ownedPlaces(state), here = currentPlace(state), dew = dewOf(state), price = placePrice(state);
+  const premium = usePremium(), owned = ownedPlaces(state, premium), here = currentPlace(state, premium), dew = dewOf(state), price = placePrice(state);
   const heading = usePanel(onClose), [searching, setSearching] = useState(false);
 
 
@@ -45,7 +46,7 @@ export function PlacePanel({ preview, onPreview, onClose }: { preview: Place | n
         <>
           <p role="status">{preview ? t.look(placeName(preview)[lang]) : t.moreHint}</p>
           <div className="focus-targets" role="group" aria-label={t.more}>
-            {PLACE_KINDS.filter(({ id }) => isUnlocked(state, id)).map(({ id, label }) => (
+            {PLACE_KINDS.filter(({ id }) => isUnlocked(state, id, premium)).map(({ id, label }) => (
               <Button key={id} aria-pressed={preview?.biome === id} onClick={() => search(id)}>{label[lang]}</Button>
             ))}
           </div>
@@ -64,7 +65,9 @@ export function PlacePanel({ preview, onPreview, onClose }: { preview: Place | n
             ))}
           </div>
           <ul className="focus-locked">
-            {PLACE_KINDS.filter(({ id }) => !isUnlocked(state, id)).map(({ id, label }) => <li key={id}>{t.locked(label[lang], TREES_TO_OPEN[id] - state.forest.length)}</li>)}
+            {PLACE_KINDS.filter(({ id }) => !isUnlocked(state, id, premium)).map(({ id, label, premium: only }) => only
+              ? <li key={id}><a href="#premium">{t.premium(label[lang])}</a></li>
+              : <li key={id}>{t.locked(label[lang], TREES_TO_OPEN[id] - state.forest.length)}</li>)}
           </ul>
           <Button className="focus-start" onClick={() => { setSearching(true); search(here.biome); }}>{t.more}</Button>
           <p>{t.earn}</p>

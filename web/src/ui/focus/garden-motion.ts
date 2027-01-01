@@ -411,9 +411,9 @@ export function drawWaterGlints(garden: Garden) {
   const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY }, air } = garden;
   const biome = garden.state.biome ?? "hills", glint = garden.palette.sunCore;
   waterFxG.clear();
-  if (biome === "lake" || biome === "beach") {
+  if (biome === "lake" || biome === "beach" || biome === "bay") {
     // Sparks come and go on the ripples, most of them under the sun or the moon.
-    const top = farY + 13, deep = biome === "lake" ? 26 : 22;
+    const top = farY + 13, deep = biome === "beach" ? 22 : 26;
     for (let i = 0; i < 54; i++) {
       const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, turn = Math.floor(life), shine = Math.sin((life - turn) * Math.PI) ** 2;
       const a = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, b = a - Math.floor(a), c = (b * 97.13) % 1, t = (i * 0.381) % 1;

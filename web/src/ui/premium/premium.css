@@ -1,0 +1,13 @@
+.premium-screen { max-width: 430px; margin-inline: auto; }
+.premium-stage { position: relative; block-size: min(52dvh, 400px); overflow: hidden; border-radius: 24px; background: var(--bg-garden); }
+/* The garden is taller than its window, so that there is less grass and more of the place. */
+.premium-stage > div { position: absolute; inset: 0 0 -96px; }
+.premium-places { display: flex; gap: 6px; }
+.premium-places .ui-button { flex: 1; }
+.premium-places [aria-pressed="true"] { border-color: var(--accent-sage); background: var(--accent-sage-bg); color: var(--accent-sage); }
+.premium-trees { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px 6px; margin: 0; padding: 0; list-style: none; }
+.premium-trees li { display: grid; gap: 2px; align-content: start; text-align: center; font: 600 11px/1.25 var(--font-body); color: var(--ink-secondary); }
+.premium-table { inline-size: 100%; border-collapse: collapse; font-size: 14px; }
+.premium-table th, .premium-table td { padding: 9px 6px; border-block-end: 1px solid var(--border-hairline); text-align: start; vertical-align: top; overflow-wrap: normal; word-break: normal; }
+.premium-table thead th { white-space: nowrap; }
+.premium-table tbody td:last-child, .premium-table thead th:last-child { color: var(--accent-sage); font-weight: 700; }

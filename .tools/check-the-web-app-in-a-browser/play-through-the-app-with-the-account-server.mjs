@@ -12,12 +12,12 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
 
 const { values } = parseArgs({ options: {
-  only: { type: 'string', default: 'devices,party,reminder,raid,steam,ai' },
+  only: { type: 'string', default: 'devices,party,reminder,raid,steam,ai,premium' },
   shots: { type: 'string' },
   help: { type: 'boolean', short: 'h' },
 } });
 if (values.help) {
-  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid,steam,ai] [--shots <folder>]
+  console.log(`node play-through-the-app-with-the-account-server.mjs [--only devices,party,reminder,raid,steam,ai,premium] [--shots <folder>]
 
 Plays with real browsers, the web server and the account server together, which the unit tests cannot do:
   devices   one account on a computer and a phone: a Mystery Card item, a Hub Ticket, a session that is given up,
@@ -27,6 +27,7 @@ Plays with real browsers, the web server and the account server together, which 
   raid      a fight that is left and goes on, an answer that gets lost, two friends against one wyrm, and the chest.
   steam     signing in on a page that stands in for Steam, a weekly limit, the reward for a week, hidden playtime.
   ai        a Rank-Up Test that a stand-in for the Claude API writes and marks, what is never sent, and no reply.
+  premium   the command that gives an account Premium and takes it back, and what the garden then offers.
 Prints one line for each part that fails, and then exits with 1. Takes less than a minute.
 
 It starts its own servers with an empty database in .tmp/play-through/, and removes that folder when all is well.
@@ -643,7 +644,49 @@ async function ai({ add, step }) {
   assert.equal(await page.getByText('marked by AI').count(), 0);
 }
 
-const parts = { devices, party, reminder, raid, steam, ai };
+async function premium({ database, add, step }) {
+  const an = await add(true), { page, go, see } = an;
+  const command = (...args) => execFileSync(binary, ['premium', ...args], { env: { ...process.env, LIFEOS_DB_PATH: database }, encoding: 'utf8', stdio: 'pipe' });
+  const tools = async (edition, seeds) => {
+    await go('premium');
+    await see(`You have: ${edition}`);
+    await go('focus');
+    await page.locator('[data-opens="places"]').waitFor();
+    assert.equal(await page.locator('[data-opens="seeds"]').count(), seeds);
+    await page.locator('[data-opens="places"]').click();
+    assert.equal(await page.locator('.focus-places .focus-targets button', { hasText: 'Terraces' }).count(), seeds);
+  };
+  await step('a new account is Free: no choice of seeds, and the places of Premium are closed');
+  await an.open();
+  await an.begin('An');
+  await an.register('an@example.com');
+  await tools('Free', 0);
+
+  await step('the command gives Premium while the server runs');
+  assert.throws(() => command('nobody@example.com', 'on'), /no account has the email/);
+  assert.match(command('An@Example.com', 'on'), /premium is on/);
+  await an.open();
+  await tools('Premium', 1);
+
+  await step('Premium stays while the device is offline');
+  await an.context.route('**/api/v1/**', (route) => route.abort());
+  await an.open();
+  await tools('Premium', 1);
+  await an.context.unroute('**/api/v1/**');
+
+  await step('the command takes it back, and signing out ends it too');
+  command('an@example.com', 'off');
+  await an.open();
+  await tools('Free', 0);
+  command('an@example.com', 'on');
+  await an.open();
+  await tools('Premium', 1);
+  await go('account');
+  await an.click('Sign out');
+  await tools('Free', 0);
+}
+
+const parts = { devices, party, reminder, raid, steam, ai, premium };
 const chosen = values.only.split(',');
 for (const name of chosen) if (!Object.hasOwn(parts, name)) stop(`There is no part "${name}". Choose from ${Object.keys(parts).join(', ')}.`);
 if (values.shots) mkdirSync(values.shots, { recursive: true });

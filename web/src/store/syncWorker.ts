@@ -58,11 +58,12 @@ export async function api(path: string, body?: unknown): Promise<unknown> {
 }
 
 /** Revision 0: nothing was ever saved for this account. */
-export interface ServerState { base: EngineState; revision: number }
+export interface ServerState { base: EngineState; revision: number; /** Only the reply to `state` tells it. */ premium: boolean }
 
 /** Reads the character out of a reply. A captive portal can answer 200 with anything, so the shape is checked. */
 export function readState(reply: unknown): ServerState {
-  const { profile, days } = (reply ?? {}) as {
+  const { profile, days, premium } = (reply ?? {}) as {
+    premium?: unknown;
     profile?: SnapshotRow["profile"] & { revision?: number; maintenanceDay?: string }; days?: Record<string, unknown>;
   };
   const { stats, level, peakLevel, mana, mysterySeeds, hubTickets, tempoMode, comebackPact, maintenanceDay = "", revision = -1 } = profile ?? {};
@@ -71,7 +72,7 @@ export function readState(reply: unknown): ServerState {
     days: Object.entries(days ?? {}), seen: [], maintenanceDay,
   };
   if (!isSnapshot(row) || revision < 0) throw new ApiError(0);
-  return { base: fromRow(row), revision };
+  return { base: fromRow(row), revision, premium: premium === true };
 }
 
 function readRejections(reply: unknown, batch: readonly Intent[]): SyncRow["rejected"] {
@@ -102,6 +103,7 @@ async function exchange() {
   };
   if (stale || !base) {
     const server = readState(await request("state"));
+    await updateLink({ premium: server.premium });
     // A new account on a device without a character: onboarding makes the character first.
     if (server.revision === 0 && useStore.getState().fresh) return;
     base = server.base;

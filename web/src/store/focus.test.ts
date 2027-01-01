@@ -1,10 +1,44 @@
 import "fake-indexeddb/auto";
-import { expect, test } from "vitest";
+import { beforeEach, expect, test } from "vitest";
 import { initialState, newProfile } from "../core-engine";
-import { isMysterySeed, rollMysterySeed } from "../ui/focus/garden-pcg";
+import { describeTree, isMysterySeed, isPremiumColor, premiumColorOf, rollMysterySeed } from "../ui/focus/garden-pcg";
 import { cancelMs, canCancel, focusRemaining, isRooted, mergeFocusData, holdLeft, holdLimitMs, nearestChoice, strictLimitMs, witherLimit, useFocusStore, wiltAt } from "./focus";
 import { weekOf } from "./plan";
 import { db, useStore } from "./store";
+import { useSync } from "./syncWorker";
+
+const edition = (premium: boolean) => useSync.setState({ link: { id: "main", account: { id: "a", email: "" }, signedIn: true, premium, rejected: [] } });
+beforeEach(() => edition(true));
+
+test("Free plants plain trees by chance and cannot choose, and Premium can", () => {
+  const store = useFocusStore.getState(), seen = new Set<string>();
+  /** Another seed for one without roots. */
+  const next = () => {
+    useFocusStore.setState({ session: { id: "x", status: "paused", remaining: 1_000, pausedAt: 0 }, activeTree: { ...useFocusStore.getState().activeTree, grownMinutes: 0, sessions: [] }, preferredSpecies: "pine" });
+    store.replant(1);
+    return useFocusStore.getState().activeTree;
+  };
+  const planted = (count: number) => Array.from({ length: count }, () => { const tree = next(); return { ...describeTree(tree), species: tree.species, seed: tree.seed, variantIndex: tree.variantIndex }; });
+
+  edition(false);
+  const free = planted(400);
+  for (const tree of free) { seen.add(tree.species); expect([tree.rare, tree.variantIndex]).toEqual([null, undefined]); }
+  expect(seen.size).toBe(5); // The pine that was chosen before is only a wish.
+  useFocusStore.setState({ session: null });
+  const before = useFocusStore.getState().activeTree;
+  store.selectSpecies(before.species === "oak" ? "pine" : "oak");
+  store.plantMysterySeed();
+  expect(useFocusStore.getState().activeTree).toBe(before);
+
+  edition(true);
+  const paid = planted(400);
+  expect(paid.every(({ species }) => species === "pine")).toBe(true);
+  expect(paid.filter(({ rare }) => rare).length).toBeGreaterThan(60);
+  const own = paid.filter(({ variant }) => isPremiumColor(variant));
+  expect(Math.abs(own.length - 100)).toBeLessThan(50);
+  for (const { seed, variant } of own) expect(premiumColorOf(seed, "pine")).toBe(variant);
+  useFocusStore.setState({ ...store, session: null });
+});
 
 test("focus can be held, grows with or without a note, and withers once after the strict limit", () => {
   const { select, toggle, hold, observe, complete, abandon } = useFocusStore.getState();

@@ -16,7 +16,7 @@ test("the quick description says the same as the tree that grows", () => {
 
 test("the album has every color, form and wonder once, and each picture shows what its name says", () => {
   const items = ALBUM.flatMap(({ items: list }) => list);
-  expect(ALBUM_SIZE).toBe(26 + 5 + 6 + 6);
+  expect(ALBUM_SIZE).toBe(26 + 10 + 5 + 6 + 6);
   expect(new Set(items.map(({ id }) => id)).size).toBe(ALBUM_SIZE);
   for (const { id, kind, nth, has } of items) {
     const tree = treeOf(kind, nth);

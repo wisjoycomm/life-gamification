@@ -5,8 +5,8 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 296 flat shapes)
-      - frame `Vùng đất của bạn` @(8,514.4) 374×253.6 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
+        - (a painted picture: 288 flat shapes)
+      - frame `Vùng đất của bạn` @(8,493.6) 374×274.4 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
         - text `Vùng đất của bạn` @(11,20) 140.1×21.9 fill #1C1917 "Vùng đất của bạn" Playfair Display Bold 16.96/21.95px
         - frame `focus-dew` @(194.6,18.6) 116.4×24.8 fill #E9F5EE r12.4
           - text `2250 giọt sương` @(10,3.1) 102.4×16.9 fill #2D6A4F "2250 giọt sương" Inter Bold 12.05/16.86px
@@ -20,10 +20,12 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
             - text `Vườn Zen Trăng Thanh` @(9,8.7) 140.5×16.9 fill #57534E "Vườn Zen Trăng Thanh" Inter Semi Bold 12.04/16.85px center
           - frame `ui-button` @(191.8,42) 132.8×36 fill #FFFFFF stroke #E5DFD3 1px r18
             - text `Bãi biển Xanh Biếc` @(9,8.7) 114.8×16.8 fill #57534E "Bãi biển Xanh Biếc" Inter Semi Bold 11.98/16.77px center
-        - text `Vách đá · trồng xong 1 cây nữa` @(99.4,144.1) 181.2×16.8 fill #57534E "Vách đá · trồng xong 1 cây nữa" Inter Medium 12.02/16.82px
-        - frame `ui-button` @(11,169.8) 352×48 fill #1C1917 stroke #1C1917 1px r24
+        - text `Vách đá · trồng xong 1 cây nữa` @(14.4,144.1) 181.2×16.8 fill #57534E "Vách đá · trồng xong 1 cây nữa" Inter Medium 12.02/16.82px
+        - text `Ruộng bậc thang · Premium` @(201.6,144.1) 164×16.8 fill #57534E "Ruộng bậc thang · Premium" Inter Medium 12/16.8px
+        - text `Vịnh đá · Premium` @(134.9,164.9) 110.2×16.8 fill #57534E "Vịnh đá · Premium" Inter Medium 12.02/16.83px
+        - frame `ui-button` @(11,190.6) 352×48 fill #1C1917 stroke #1C1917 1px r24
           - text `Tìm vùng đất mới` @(109.5,13.5) 133×21 fill #FFFFFF "Tìm vùng đất mới" Inter Semi Bold 15/21px center
-        - text `Mỗi phút tập trung cho một giọt sương.` @(71.6,224.9) 230.7×16.8 fill #57534E "Mỗi phút tập trung cho một giọt sương." Inter Medium 12/16.8px center
+        - text `Mỗi phút tập trung cho một giọt sương.` @(71.6,245.7) 230.7×16.8 fill #57534E "Mỗi phút tập trung cho một giọt sương." Inter Medium 12/16.8px center
     - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
       - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
       - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25

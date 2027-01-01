@@ -226,6 +226,29 @@ func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 	return u, wrap(err)
 }
 
+// SetPremium turns Premium on or off for the account with that email. Returns ErrNotFound when there is none.
+func (s *Store) SetPremium(ctx context.Context, email string, on bool) error {
+	value := 0
+	if on {
+		value = 1
+	}
+	done, err := s.DB.ExecContext(ctx, s.q(`UPDATE users SET premium = ? WHERE email = ?`), value, email)
+	if err != nil {
+		return wrap(err)
+	}
+	if n, err := done.RowsAffected(); err != nil || n == 0 {
+		return errors.Join(err, ErrNotFound)
+	}
+	return nil
+}
+
+// Premium tells whether the account has Premium.
+func (s *Store) Premium(ctx context.Context, userID string) (bool, error) {
+	var value int
+	err := s.DB.QueryRowContext(ctx, s.q(`SELECT premium FROM users WHERE id = ?`), userID).Scan(&value)
+	return value == 1, wrap(err)
+}
+
 // CreateSession stores a session by the hash of its cookie token; the raw
 // token is never stored.
 func (s *Store) CreateSession(ctx context.Context, tokenHash, userID string, expiresAt time.Time) error {

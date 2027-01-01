@@ -1,10 +1,9 @@
 "use client";
 
-import { cheats } from "../../config/cheats";
+import { cheats, isCheatEnabled, setCheatEnabled, subscribeCheat } from "../../config/cheats";
 import { useState, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
-import { isCheatEnabled, setCheatEnabled, subscribeCheat } from "../dev/cheat-panel";
 import { Button, ButtonLink, Card } from "../primitives";
 import { useVault } from "../vault";
 import { AccountPanel } from "./account-panel";
@@ -18,7 +17,7 @@ type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 
 const text = {
   en: {
-    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", appSubtitle: "Vault & backup", plan: "Weekly plan", friends: "Friends", more: "More screens", tabs: "Settings groups",
+    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", appSubtitle: "Vault & backup", plan: "Weekly plan", friends: "Friends", premium: "Premium", more: "More screens", tabs: "Settings groups",
     groups: { vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
     vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
     vaultStatus: {
@@ -34,7 +33,7 @@ const text = {
     vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
   },
   vi: {
-    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", appSubtitle: "Kho & sao lưu", plan: "Kế hoạch tuần", friends: "Bạn bè", more: "Màn hình khác", tabs: "Nhóm cài đặt",
+    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", appSubtitle: "Kho & sao lưu", plan: "Kế hoạch tuần", friends: "Bạn bè", premium: "Premium", more: "Màn hình khác", tabs: "Nhóm cài đặt",
     groups: { vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
     vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
     vaultStatus: {
@@ -118,6 +117,7 @@ export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
       <nav className="settings-screens" aria-label={t.more}>
         <ButtonLink href="#plan" className="paper-secondary">{t.plan}</ButtonLink>
         <ButtonLink href="#friends" className="paper-secondary">{t.friends}</ButtonLink>
+        <ButtonLink href="#premium" className="paper-secondary">{t.premium}</ButtonLink>
       </nav>
 
       <LanguageSwitch />

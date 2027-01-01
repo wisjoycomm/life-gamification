@@ -9,13 +9,13 @@ import type { Graphics } from "pixi.js";
 
 /** What grows and lies around belongs to the land, or to the tree where there is no land of its own. */
 export const randomOf = ({ shape, state }: Garden, salt: number) => mulberry32((((shape.land || state.seed) ^ salt) >>> 0) || 1);
-const sunSide = (celestial: CelestialState) => (celestial.x < HERO_X ? -1 : 1);
+export const sunSide = (celestial: CelestialState) => (celestial.x < HERO_X ? -1 : 1);
 
 export const stoneColors = ({ palette: p }: Garden, { tint }: SkyLight): StoneColors =>
   ({ stone: tint(0x99a09b, 0.85), lit: tint(0xe9e2cc, 0.8), dark: tint(0x46525a, 0.9), moss: tint(p.meadowShadow, 0.85) });
 
 /** The near meadow. Its rim lies in the sun. */
-function frontMeadow(garden: Garden, celestial: CelestialState, light: SkyLight): number {
+export function frontMeadow(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { tint } = light;
   const ground = meadowColor(garden, light);
   range(garden.meadowG, garden.shape.meadow, ground, 1, 0, 250);

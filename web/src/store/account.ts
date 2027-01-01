@@ -37,7 +37,7 @@ function reasonOf(error: unknown, signingIn: boolean): SignInError {
 async function connect(account: SyncRow["account"], server: ServerState, keepWaiting: boolean): Promise<{ error?: SignInError }> {
   const { fresh, pending, rebase } = useStore.getState();
   const known = useSync.getState().link;
-  const link: SyncRow = { id: "main", rejected: [], ...(known?.account.id === account.id && known), account, signedIn: true };
+  const link: SyncRow = { id: "main", rejected: [], ...(known?.account.id === account.id && known), account, signedIn: true, premium: server.premium };
   try {
     // One write: dropped actions that stayed on disk next to the new link would be sent to this account later.
     await db.transaction("rw", db.sync, db.syncOutbox, async () => {

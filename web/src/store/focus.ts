@@ -3,11 +3,12 @@ import { persist } from "zustand/middleware";
 import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusDurations, toAction } from "../core-engine/intents";
-import { getSpeciesGrowthMinutes, isMysterySeed, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
+import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
 import { isMix, isWeatherChoice, type SoundId, type WeatherChoice } from "../ui/focus/weather";
 import { dewOf, firstPlace, isUnlocked, ownedPlaces, placePrice, samePlace, type PlaceData } from "./places";
+import { isPremium } from "./premium";
 import { act, useStore } from "./store";
 import { newId } from "./new-id";
 
@@ -112,12 +113,21 @@ interface FocusStore extends FocusData {
   buyPlace: (place: Place) => void;
 }
 
-const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id : choice;
+/** Only Premium chooses. A choice saved before Premium ended waits without doing anything. */
+const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" || !isPremium() ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id : choice;
+
+/** A seed by chance. In Free it never holds a rare form or a wonder. */
+function newSeed() {
+  const roll = () => Math.floor(Math.random() * 0x7fffffff) + 1;
+  let seed = roll();
+  if (!isPremium()) while (!isPlainSeed(seed)) seed = roll();
+  return seed;
+}
 
 /** `minutes` come from the tree before it. They never fill a whole tree. */
-function createActiveTree(species: TreeSpecies, seed = Math.floor(Math.random() * 0x7fffffff) + 1, minutes = 0): ActiveTree {
+function createActiveTree(species: TreeSpecies, seed = newSeed(), minutes = 0): ActiveTree {
   const targetMinutes = getSpeciesGrowthMinutes(species);
-  return { seed, species, grownMinutes: Math.min(minutes, targetMinutes - 1), targetMinutes, sessions: [] };
+  return { seed, species, variantIndex: isPremium() ? premiumColorOf(seed, species) : undefined, grownMinutes: Math.min(minutes, targetMinutes - 1), targetMinutes, sessions: [] };
 }
 
 /** Whether a session of its own has fed the tree. From then on it keeps its species until it is grown. */
@@ -298,7 +308,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   awaySince: null,
   history: [],
   preferredSpecies: "auto",
-  activeTree: createActiveTree("willow", 42),
+  activeTree: { ...createActiveTree("willow", 42), variantIndex: undefined },
   forest: [],
   dead: [],
   justMatured: null, justDied: null,
@@ -312,11 +322,11 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   mix: null,
   setAir: (air) => set(air),
   visit: (place) => {
-    if (ownedPlaces(get()).some((own) => samePlace(own, place))) set({ place });
+    if (ownedPlaces(get(), isPremium()).some((own) => samePlace(own, place))) set({ place });
   },
   buyPlace: (place) => {
     const state = get(), price = placePrice(state);
-    if (!isUnlocked(state, place.biome) || dewOf(state) < price || ownedPlaces(state).some((own) => samePlace(own, place))) return;
+    if (!isUnlocked(state, place.biome, isPremium()) || dewOf(state) < price || ownedPlaces(state, isPremium()).some((own) => samePlace(own, place))) return;
     set({ bought: [...state.bought, place], spent: state.spent + price, place });
   },
   select: (selection) => {
@@ -324,7 +334,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   },
   selectSpecies: (choice) => {
     const { session, activeTree } = get();
-    if (session) return;
+    if (session || !isPremium()) return;
     set(isRooted(activeTree) ? { preferredSpecies: choice } : {
       preferredSpecies: choice,
       justMatured: null, justDied: null,
@@ -352,7 +362,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     const { session, activeTree } = get();
     const seeds = () => useStore.getState().engine?.profile.mysterySeeds ?? 0;
     const before = seeds();
-    if (session || isMysterySeed(activeTree.seed)) return;
+    if (session || isMysterySeed(activeTree.seed) || !isPremium()) return;
     act({ kind: "seed_plant" });
     if (seeds() < before) set({ justMatured: null, justDied: null, activeTree: { ...activeTree, seed: rollMysterySeed(), variantIndex: undefined, withered: undefined } });
   },

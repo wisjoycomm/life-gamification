@@ -1,6 +1,6 @@
 "use client";
 
-import { cheats } from "../../config/cheats";
+import { cheats, devEdition, isCheatEnabled, setCheatEnabled, setDevFree, subscribeCheat } from "../../config/cheats";
 import { useState, useSyncExternalStore } from "react";
 import { initialState, MAX_STAT, STAT_KEYS, type Profile, type StatKey } from "../../core-engine";
 import { focusRemaining, timesWithered, useFocusStore, witherLimit, type MatureTreeRecord } from "../../store/focus";
@@ -32,38 +32,6 @@ import {
 } from "./dev-clock";
 import { GUESTS, STORIES } from "../focus/visits";
 import "./cheat-panel.css";
-
-export const CHEAT_STORAGE_KEY = "lifeos:dev-cheat";
-
-export function isCheatEnabled(): boolean {
-  if (!cheats) return false;
-  try {
-    if (typeof localStorage === "undefined") return true;
-    return localStorage.getItem(CHEAT_STORAGE_KEY) !== "0";
-  } catch {
-    return true;
-  }
-}
-
-export function setCheatEnabled(enabled: boolean): void {
-  try {
-    if (typeof localStorage !== "undefined") {
-      localStorage.setItem(CHEAT_STORAGE_KEY, enabled ? "1" : "0");
-    }
-  } catch { /* Storage can be disabled. */ }
-  if (typeof window !== "undefined") {
-    window.dispatchEvent(new Event("lifeos:cheat-change"));
-  }
-}
-
-export function subscribeCheat(callback: () => void) {
-  window.addEventListener("lifeos:cheat-change", callback);
-  window.addEventListener("storage", callback);
-  return () => {
-    window.removeEventListener("lifeos:cheat-change", callback);
-    window.removeEventListener("storage", callback);
-  };
-}
 
 function cloneProfile(base: Profile): Profile {
   return {
@@ -129,7 +97,7 @@ const pickGuest = () => { const birds = GUESTS.filter(({ night }) => !night); re
 export function CheatPanel() {
   if (!cheats) return null;
 
-  const enabled = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
+  const enabled = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false), edition = useSyncExternalStore(subscribeCheat, devEdition, () => null);
   const [open, setOpen] = useState(false);
   const [tab, setTab] = useState<"stats" | "focus">("stats");
   const engine = useStore((state) => state.engine);
@@ -502,6 +470,14 @@ export function CheatPanel() {
                     Real Date
                   </button>
                 )}
+              </div>
+
+              <div className="dev-group">
+                <p className="dev-label">Edition</p>
+                <div className="dev-btn-row">
+                  <button type="button" aria-pressed={edition !== false} onClick={() => setDevFree(false)}>Premium</button>
+                  <button type="button" aria-pressed={edition === false} onClick={() => setDevFree(true)}>Free</button>
+                </div>
               </div>
 
               <div className="dev-group">

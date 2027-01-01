@@ -7,6 +7,9 @@ import { currentPlace } from "../../store/places";
 import {
   growthStage,
   GROWTH_STAGES,
+  isPremiumColor,
+  PREMIUM_COLOR_CHANCE,
+  PREMIUM_VARIANTS,
   RARITY_LABELS,
   SPECIES_VARIANTS,
   TREE_MUTATIONS,
@@ -15,8 +18,10 @@ import {
   variantColors,
   type TreeSpecies,
 } from "../focus/garden-pcg";
-import { Button } from "../primitives";
-import { isKind, oneIn, traitMeta, traitsFor, treeOf, type GrownTree, type Kind, type Trait, type Traits, type TreeSeed } from "./kinds";
+import { isPremium } from "../../store/premium";
+import { usePremium } from "../use-premium";
+import { Button, ButtonLink } from "../primitives";
+import { colorsOf, isKind, needsPremium, oneIn, traitMeta, traitsFor, treeOf, type GrownTree, type Kind, type Trait, type Traits, type TreeSeed } from "./kinds";
 import { TreePicture } from "./tree-picture";
 
 const GardenStage = lazy(() => import("../focus/GardenStage"));
@@ -37,6 +42,7 @@ const text = {
     colorOdds: (count: number, tree: string) => `${tree}: 1 seed in ${count} has this color.`,
     formOdds: (count: number) => `About 1 seed in ${count} grows this form.`, wonderOdds: (count: number) => `About 1 seed in ${count} has this wonder.`,
     mystery: "Only a Mystery Seed has this color. It hides in the chest of a beaten Boss Raid and on some Mystery Cards.",
+    premium: "Only Premium grows this one.", see: "See Premium",
     another: "Another one like this", choose: (tree: string) => `Plant this species: ${tree}`, chooseNext: (tree: string) => `Take it for the next tree: ${tree}`,
   },
   vi: {
@@ -49,6 +55,7 @@ const text = {
     colorOdds: (count: number, tree: string) => `${tree}: cứ ${count} hạt thì có 1 hạt màu này.`,
     formOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mọc dáng này.`, wonderOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mang điều kỳ diệu này.`,
     mystery: "Chỉ Hạt giống bí ẩn mới cho màu này. Hạt nằm trong rương Boss Raid khi hạ được boss và ở vài Lá bài bí ẩn.",
+    premium: "Chỉ bản Premium trồng được loại này.", see: "Xem Premium",
     another: "Xem cây khác cùng loại", choose: (tree: string) => `Trồng loài này: ${tree}`, chooseNext: (tree: string) => `Chọn cho cây tiếp theo: ${tree}`,
   },
 };
@@ -66,7 +73,7 @@ function TreeDialog({ tree, title, onStep, onClose, children }: {
   const [age, setAge] = useState(1);
   const [growing, setGrowing] = useState(false);
   const [night, setNight] = useState(false);
-  const [place] = useState(() => currentPlace(useFocusStore.getState()));
+  const [place] = useState(() => currentPlace(useFocusStore.getState(), isPremium()));
   const stage = growthStage(age);
 
   useEffect(() => {
@@ -185,19 +192,24 @@ export function GrownTreeDialog({ trees, at, onMove, onClose }: {
   );
 }
 
+/** About one seed in how many has this color. Premium shares its seeds between the colors of everyone and its own. */
+const oneInColor = (species: TreeSpecies, variant: number, premium: boolean) => Math.round(isPremiumColor(variant)
+  ? PREMIUM_VARIANTS[species].length / PREMIUM_COLOR_CHANCE
+  : SPECIES_VARIANTS[species].length / (premium ? 1 - PREMIUM_COLOR_CHANCE : 1));
+
 /** Any tree that can grow. Every mix of species, color, form and wonder can be chosen here. */
 export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth: number }; trees: readonly Traits[]; onClose: () => void }) {
   const lang = useLang(), t = text[lang];
-  const { activeTree, session, selectSpecies } = useFocusStore();
+  const { activeTree, session, selectSpecies } = useFocusStore(), premium = usePremium();
   const [kind, setKind] = useState(start.kind);
   const [nth, setNth] = useState(start.nth);
   const tree = useMemo(() => treeOf(kind, nth), [kind, nth]);
   const { species, variant, trait } = kind;
-  const meta = traitMeta(trait), traits = traitsFor(variant), colors = SPECIES_VARIANTS[species], label = speciesLabel(species)[lang];
+  const meta = traitMeta(trait), traits = traitsFor(variant), locked = !premium && needsPremium(kind), label = speciesLabel(species)[lang];
   const choose = (change: Partial<Kind>) => {
     const next = { ...kind, ...change };
     // The colors are other ones in each species, and a Mystery Seed has no Rare forms.
-    if (typeof next.variant === "number") next.variant %= SPECIES_VARIANTS[next.species].length;
+    if (typeof next.variant === "number" && !isPremiumColor(next.variant)) next.variant %= SPECIES_VARIANTS[next.species].length;
     const possible = traitsFor(next.variant);
     setKind({ ...next, trait: possible.includes(next.trait) ? next.trait : possible[0] });
     setNth(0);
@@ -210,7 +222,7 @@ export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth
         ))}
       </div>
       <div className="tree-colors" role="group" aria-label={t.color}>
-        {[...colors.keys(), "mystery" as const].map((option) => {
+        {colorsOf(species).map((option) => {
           const { name, foliage, adornmentPrimary } = variantColors(species, option);
           return (
             <button
@@ -234,12 +246,13 @@ export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth
         </select>
       </label>
       <TraitList traits={[trait]} />
-      <p>{variant === "mystery" ? t.mystery : t.colorOdds(colors.length, label)}</p>
-      {meta && variant !== "mystery" && <p>{TREE_MUTATIONS.some(({ id }) => id === trait) ? t.formOdds(oneIn(meta.id)) : t.wonderOdds(oneIn(meta.id))}</p>}
+      {locked ? <p>{t.premium}</p> : <p>{variant === "mystery" ? t.mystery : t.colorOdds(oneInColor(species, variant, premium), label)}</p>}
+      {!locked && meta && variant !== "mystery" && <p>{TREE_MUTATIONS.some(({ id }) => id === trait) ? t.formOdds(oneIn(meta.id)) : t.wonderOdds(oneIn(meta.id))}</p>}
       <p>{t.count(trees.filter(isKind(kind)).length)}</p>
       <div className="tree-actions">
         <Button className="paper-secondary" onClick={() => setNth(nth + 1)}>{t.another}</Button>
-        {variant !== "mystery" && !session && (
+        {locked && <ButtonLink href="#premium">{t.see}</ButtonLink>}
+        {premium && variant !== "mystery" && !session && (
           <Button onClick={() => { selectSpecies(species); window.location.hash = "focus"; }}>{isRooted(activeTree) ? t.chooseNext(label) : t.choose(label)}</Button>
         )}
       </div>

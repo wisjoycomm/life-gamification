@@ -29,6 +29,8 @@ export interface SyncRow {
   account: { id: string; email: string };
   /** False after signing out, and when the server asks for a new sign-in. */
   signedIn: boolean;
+  /** The account has Premium, as the server said last. Ask store/premium.ts, not this. */
+  premium?: boolean;
   lastSyncAt?: string;
   /** Actions the server refused, newest first. Their XP is already taken back. */
   rejected: { intent: Intent; reason: string }[];

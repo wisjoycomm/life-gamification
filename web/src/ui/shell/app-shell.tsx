@@ -21,6 +21,7 @@ import { WeeklyPlan } from "../plan";
 import { PortfolioScreen } from "../prof";
 import { RankUp } from "../rankup/rankup";
 import { ChronicleReportsScreen } from "../reports";
+import { PremiumScreen } from "../premium";
 import { SettingsScreen } from "../settings";
 import { SoulScreen } from "../soul";
 import { TreeCollection } from "../trees";
@@ -138,6 +139,7 @@ function Shell() {
     trees: <TreeCollection />,
     hub: <GameHub />,
     friends: <FriendsScreen focusingFriends={buddies.map(({ name }) => name)} coopStreak={party?.streak} />,
+    premium: <PremiumScreen />,
     vault: <VaultLockScreen />,
     soul: <SoulScreen />,
     prof: <PortfolioScreen />,
