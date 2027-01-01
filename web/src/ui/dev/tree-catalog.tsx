@@ -7,6 +7,8 @@ import {
   findSeedForMutation,
   generateProceduralTree,
   getSpeciesVariants,
+  rollSeed,
+  withSelf,
   TREE_MUTATIONS,
   TREE_SPECIES,
   type ProceduralTree,
@@ -53,14 +55,14 @@ export function TreeCatalog() {
     const next: Record<string, number> = {};
     TREE_SPECIES.forEach((sp) => {
       getSpeciesVariants(sp.id).forEach((_, vi) => {
-        next[`${sp.id}:${vi}`] = Math.floor(Math.random() * 0x7fffffff) + 1;
+        next[`${sp.id}:${vi}`] = rollSeed();
       });
     });
     setCardSeeds(next);
     const nextMut = {} as Record<Exclude<TreeMutation, "none">, number>;
     TREE_MUTATIONS.forEach((mut) => {
       const start = Math.floor(Math.random() * 0x7fffffff) + 1;
-      nextMut[mut.id] = findSeedForMutation(mut.id, start);
+      nextMut[mut.id] = withSelf(findSeedForMutation(mut.id, start));
     });
     setMutationSeeds(nextMut);
   }
@@ -68,14 +70,14 @@ export function TreeCatalog() {
   function rerollCard(key: string) {
     setCardSeeds((prev) => ({
       ...prev,
-      [key]: Math.floor(Math.random() * 0x7fffffff) + 1,
+      [key]: rollSeed(),
     }));
   }
 
   function rerollMutation(mutId: Exclude<TreeMutation, "none">) {
     setMutationSeeds((prev) => ({
       ...prev,
-      [mutId]: findSeedForMutation(mutId, (prev[mutId] ?? 1) + 1),
+      [mutId]: withSelf(findSeedForMutation(mutId, ((prev[mutId] ?? 1) >>> 0) + 1)),
     }));
   }
 

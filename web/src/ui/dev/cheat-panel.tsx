@@ -10,6 +10,8 @@ import {
   findSeedForWonder,
   getSpeciesGrowthMinutes,
   getSpeciesVariants,
+  rollSeed,
+  withSelf,
   TREE_SPECIES,
   TREE_WONDERS,
   type TreeWonderKind,
@@ -171,7 +173,7 @@ export function CheatPanel() {
         const sp = TREE_SPECIES[(state.forest.length + idx) % TREE_SPECIES.length].id;
         const mins = getSpeciesGrowthMinutes(sp);
         return {
-          seed: Math.floor(Math.random() * 0x7fffffff) + 1,
+          seed: rollSeed(),
           species: sp,
           grownMinutes: mins,
           targetMinutes: mins,
@@ -215,7 +217,7 @@ export function CheatPanel() {
 
   function spawnWonderMature(kind: TreeWonderKind) {
     useFocusStore.setState((state) => {
-      const seed = findSeedForWonder(kind, state.activeTree.seed + 1);
+      const seed = withSelf(findSeedForWonder(kind, (state.activeTree.seed >>> 0) + 1));
       const mins = getSpeciesGrowthMinutes(state.activeTree.species);
       return {
         session: null,

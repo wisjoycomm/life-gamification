@@ -6,6 +6,8 @@ import { isRooted, useFocusStore } from "../../store/focus";
 import { currentPlace } from "../../store/places";
 import {
   growthStage,
+  treeCode,
+  withSelf,
   GROWTH_STAGES,
   isPremiumColor,
   PREMIUM_COLOR_CHANCE,
@@ -37,7 +39,7 @@ const text = {
     ages: "The life of this tree", grow: "Watch it grow", stop: "Stop", night: "Night",
     grown: (date: string) => `Fully grown on ${date}`, longAgo: "Grown in your first days", focus: (minutes: number) => `${minutes}m of focus`,
     sessions: "The sessions that grew it", minutes: (count: number) => `${count}m`, earlier: (minutes: number) => `${minutes}m from earlier sessions`,
-    species: "Species", color: "Color", trait: "Form or wonder", plain: "A plain tree", forms: "Rare forms", wonders: "Wonders",
+    code: "No.", species: "Species", color: "Color", trait: "Form or wonder", plain: "A plain tree", forms: "Rare forms", wonders: "Wonders",
     count: (count: number) => count === 0 ? "You have not grown one like this yet." : `You have grown ${count} like this.`,
     colorOdds: (count: number, tree: string) => `${tree}: 1 seed in ${count} has this color.`,
     formOdds: (count: number) => `About 1 seed in ${count} grows this form.`, wonderOdds: (count: number) => `About 1 seed in ${count} has this wonder.`,
@@ -50,7 +52,7 @@ const text = {
     ages: "Cuộc đời của cây", grow: "Xem cây lớn lên", stop: "Dừng", night: "Ban đêm",
     grown: (date: string) => `Trưởng thành ngày ${date}`, longAgo: "Lớn lên từ những ngày đầu của bạn", focus: (minutes: number) => `${minutes} phút tập trung`,
     sessions: "Những phiên đã nuôi cây", minutes: (count: number) => `${count} phút`, earlier: (minutes: number) => `${minutes} phút từ các phiên trước đó`,
-    species: "Loài", color: "Màu", trait: "Dáng hiếm hoặc điều kỳ diệu", plain: "Cây thường", forms: "Dáng hiếm", wonders: "Điều kỳ diệu",
+    code: "Mã cây", species: "Loài", color: "Màu", trait: "Dáng hiếm hoặc điều kỳ diệu", plain: "Cây thường", forms: "Dáng hiếm", wonders: "Điều kỳ diệu",
     count: (count: number) => count === 0 ? "Bạn chưa trồng được cây nào như thế này." : `Bạn đã trồng được ${count} cây như thế này.`,
     colorOdds: (count: number, tree: string) => `${tree}: cứ ${count} hạt thì có 1 hạt màu này.`,
     formOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mọc dáng này.`, wonderOdds: (count: number) => `Khoảng ${count} hạt mới có 1 hạt mang điều kỳ diệu này.`,
@@ -172,6 +174,7 @@ export function GrownTreeDialog({ trees, at, onMove, onClose }: {
       onStep={trees.length > 1 ? (by) => onMove(trees[(at + by + trees.length) % trees.length].index) : undefined}
     >
       <p className="paper-meta">{speciesLabel(tree.species)[lang]} &middot; {t.focus(tree.targetMinutes)}</p>
+      <p className="paper-meta">{t.code} {treeCode(tree.seed, tree.species, tree.variant)}</p>
       <p>{tree.completedAt > 0 ? t.grown(date(tree.completedAt, { day: "numeric", month: "long", year: "numeric" })) : t.longAgo}</p>
       <TraitList traits={[tree.mutation, ...tree.wonders]} />
       {sessions.length > 0 && (
@@ -203,7 +206,8 @@ export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth
   const { activeTree, session, selectSpecies } = useFocusStore(), premium = usePremium();
   const [kind, setKind] = useState(start.kind);
   const [nth, setNth] = useState(start.nth);
-  const tree = useMemo(() => treeOf(kind, nth), [kind, nth]);
+  // The first one is the kind as the album shows it. Each one after it has a self of its own.
+  const tree = useMemo(() => { const plain = treeOf(kind, nth); return nth === start.nth ? plain : { ...plain, seed: withSelf(plain.seed, nth) }; }, [kind, nth, start.nth]);
   const { species, variant, trait } = kind;
   const meta = traitMeta(trait), traits = traitsFor(variant), locked = !premium && needsPremium(kind), label = speciesLabel(species)[lang];
   const choose = (change: Partial<Kind>) => {

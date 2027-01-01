@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusDurations, toAction } from "../core-engine/intents";
-import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, rollMysterySeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
+import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, rollMysterySeed, rollSeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
 import { isMix, isWeatherChoice, type SoundId, type WeatherChoice } from "../ui/focus/weather";
@@ -120,9 +120,8 @@ const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" || !isPr
 
 /** A seed by chance. In Free it never holds a rare form or a wonder. */
 function newSeed() {
-  const roll = () => Math.floor(Math.random() * 0x7fffffff) + 1;
-  let seed = roll();
-  if (!isPremium()) while (!isPlainSeed(seed)) seed = roll();
+  let seed = rollSeed();
+  if (!isPremium()) while (!isPlainSeed(seed)) seed = rollSeed();
   return seed;
 }
 
