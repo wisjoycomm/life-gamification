@@ -174,7 +174,7 @@ async function device(browser, url, phone = false) {
   async function sendAccount(email) {
     await page.getByLabel('Email').fill(email);
     await page.locator('input[type=password]').fill('a long passphrase');
-    await page.locator('form button[type=submit]').click();
+    await page.locator('form:has(input[type=password]) button[type=submit]').click();
   }
   return {
     context, page, errors, click, see, go, sendAccount,
@@ -183,9 +183,13 @@ async function device(browser, url, phone = false) {
       await page.goto(address);
     },
     async begin(name) {
-      await page.getByLabel('Player name').fill(name);
-      await click('Skip and start');
       await page.locator('.app-shell').waitFor();
+      const before = await page.evaluate(() => location.hash);
+      await go('account');
+      await page.getByLabel('Player name').fill(name);
+      await page.locator('form:has(input[name=name]) button[type=submit]').click();
+      await see('Name saved.');
+      await go(before);
     },
     async register(email) {
       await go('account');
@@ -236,8 +240,7 @@ async function devices({ url, add, step }) {
   await step('a phone signs in and has the ticket too');
   const phone = await add(true);
   await phone.open();
-  await phone.see('Have an account? Sign in');
-  await phone.page.getByText('Have an account? Sign in').click();
+  await phone.go('account');
   await phone.sendAccount('an@example.com');
   await phone.go('status');
   await phone.see('Hub Ticket ×1');
@@ -368,7 +371,7 @@ async function reminder({ url, add, step }) {
   await an.register('an@example.com');
   await an.go('reminder');
   await an.page.getByLabel('Time').fill('07:15');
-  await an.click('Turn on');
+  await an.page.getByRole('switch').click();
   await an.see('On: every day at 07:15 on this device.');
 
   await step('it says what is about to rust, in the language of the app');
@@ -391,8 +394,8 @@ async function reminder({ url, add, step }) {
     await new Promise((ok) => { table.put(row).onsuccess = ok; });
     db.close();
   });
-  await an.go('settings');
-  await an.click('Tiếng Việt');
+  await an.go('language');
+  await an.page.getByText('Tiếng Việt').last().click();
   await until(async () => {
     await push();
     await sleep(300);
@@ -400,13 +403,13 @@ async function reminder({ url, add, step }) {
     assert.match(text, /^Sắp gỉ: DEX\./);
     assert.deepEqual(more, [], 'a new notification replaces the old one');
   });
-  await an.click('English');
+  await an.page.getByText('English').last().click();
 
   await step('signing out switches it off');
   await an.go('account');
   await an.click('Sign out');
   await an.go('reminder');
-  await an.see('Off on this device.');
+  await until(async () => assert.equal(await an.page.getByRole('switch').getAttribute('aria-checked'), 'false'));
   await until(async () => assert.equal(await an.page.evaluate(() => localStorage.getItem('test-push')), null));
 }
 
@@ -593,7 +596,7 @@ async function ai({ add, step }) {
   await page.getByRole('link', { name: /^AI can write new questions/ }).click();
   await see('Off for this device.');
   assert.equal(model.asked.length, 0);
-  await click('Turn on');
+  await page.getByRole('switch').click();
   await see('On for this device. Left today: 20 of 20 times.');
 
   await step('it writes a test and marks the answer');
@@ -660,6 +663,13 @@ async function premium({ database, add, step }) {
   await an.open();
   await an.begin('An');
   await an.register('an@example.com');
+  // The row of tools comes after the first session.
+  await an.page.evaluate(() => {
+    const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}');
+    Object.assign(saved.state, { duration: 30, target: 'INT', session: null, history: [{ status: 'withered' }], introduced: true });
+    localStorage['lifeos-focus'] = JSON.stringify(saved);
+  });
+  await an.open();
   await tools('Free', 0);
 
   await step('the command gives Premium while the server runs');

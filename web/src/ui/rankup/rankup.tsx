@@ -16,6 +16,7 @@ import {
 import { evaluateQuizAttempt, isRealAnswer, type AssessmentAnswer, type QuizAttemptResult, type RubricResult } from "../../core-engine/scoring";
 import type { LangText } from "../../core-engine/text";
 import { aiProvider, useAiHelp, useAiStore, watchAi } from "../../store/ai";
+import { usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { useSync } from "../../store/syncWorker";
 import { Button, ButtonLink, Card } from "../primitives";
@@ -91,6 +92,7 @@ export function RankUp({ profile }: { profile: Profile }) {
   const [calibrationResult, setCalibrationResult] = useState<CalibrationResult | null>(null);
   const [unlockNotice, setUnlockNotice] = useState<LangText | null>(null);
   const [seedNonce, setSeedNonce] = useState(1);
+  const setPlayer = usePlanStore((state) => state.setPlayer);
 
   const signedIn = useSync(({ link }) => link?.signedIn === true);
   const aiOn = useAiHelp();
@@ -298,7 +300,7 @@ export function RankUp({ profile }: { profile: Profile }) {
 
         {calibration && (
           <div>
-            <CalibrationForm key={calibration.id} quiz={calibration} onResult={setCalibrationResult} />
+            <CalibrationForm key={calibration.id} quiz={calibration} onResult={(result) => { setCalibrationResult(result); setPlayer({ focusAxes: result.recommendedFocusAxes }); }} />
             {calibrationResult && (
               <div className="rankup-result pass" role="status">
                 <strong>{t.readiness}: {calibrationResult.overallPct}%</strong>

@@ -7,6 +7,7 @@ import type { Intent } from "../../core-engine/intents";
 import { findQuest, TEMPO_LABELS } from "../../core-engine/quest-generator";
 import type { Lang } from "../../core-engine/text";
 import { resolveChoice, signIn, signOut, type Choice, type SignInError } from "../../store/account";
+import { playerNameLimit, usePlanStore } from "../../store/plan";
 import { useStore } from "../../store/store";
 import { sync, syncLabel, updateLink, useSync } from "../../store/syncWorker";
 import { Button, Card, TextField } from "../primitives";
@@ -37,7 +38,7 @@ const text = {
     differs: (email: string) => <>This device and <strong>{email}</strong> have different progress.</>,
     staysHere: "The plan, garden, journal and vault on this device stay as they are.",
     canSend: (count: number) => `The server counts actions, not totals: ${actions(count)} on this device can still be sent.`,
-    copyFirst: "To keep a copy of this device\u2019s character, cancel and download a backup first (Data tab).",
+    copyFirst: "To keep a copy of this device\u2019s character, cancel and download a backup first (Settings, Backup).",
     combine: "Combine both", useAccount: "Use the account\u2019s character", cancel: "Cancel",
     quest: "Quest", focus: (minutes: number) => `Focus ${minutes} min`, checkIn: "SOUL check-in",
     left: "A Focus tree died", tempo: "Tempo", rest: "Rest Day", seed: "Mystery Seed planted",
@@ -58,8 +59,9 @@ const text = {
     sentLater: (count: number) => `${actions(count)} on this device will be sent when you sign in again.`,
     staysLocal: "Your character stays on this device. Sign in again to keep it in sync.",
     notAccepted: "Not accepted by the server", noXp: "These actions did not count. The rest of your progress is not affected.", clear: "Clear list",
+    name: "Player name", saveName: "Save", saved: "Name saved.",
     keeps: "What an account keeps", onServer: "On the server: stats, XP, level, Mana, items, tempo, Rest Days, the PROF portfolio and your co-op party.",
-    onDevice: "Only on this device: weekly plan, focus garden, journal, vault and player name. A backup file (Data tab) holds those.",
+    onDevice: "Only on this device: weekly plan, focus garden, journal, vault and player name. A backup file (Settings, Backup) holds those.",
   },
   vi: {
     email: "Email", password: "Mật khẩu", newPassword: "Mật khẩu (ít nhất 12 ký tự)",
@@ -83,7 +85,7 @@ const text = {
     differs: (email: string) => <>Máy này và <strong>{email}</strong> có tiến trình khác nhau.</>,
     staysHere: "Kế hoạch, khu vườn, nhật ký và kho trên máy này giữ nguyên.",
     canSend: (count: number) => `Máy chủ đếm hành động, không đếm tổng điểm: ${count} hành động trên máy này vẫn gửi được.`,
-    copyFirst: "Để giữ một bản nhân vật của máy này, hãy hủy rồi tải bản sao lưu trước (thẻ Dữ liệu).",
+    copyFirst: "Để giữ một bản nhân vật của máy này, hãy hủy rồi tải bản sao lưu trước (Cài đặt, Sao lưu).",
     combine: "Gộp cả hai", useAccount: "Dùng nhân vật của tài khoản", cancel: "Hủy",
     quest: "Nhiệm vụ", focus: (minutes: number) => `Tập trung ${minutes} phút`, checkIn: "Check-in SOUL",
     left: "Một cây tập trung đã chết", tempo: "Nhịp độ", rest: "Ngày nghỉ", seed: "Trồng Hạt giống bí ẩn",
@@ -104,12 +106,13 @@ const text = {
     sentLater: (count: number) => `${count} hành động trên máy này sẽ được gửi khi bạn đăng nhập lại.`,
     staysLocal: "Nhân vật của bạn vẫn ở trên máy này. Đăng nhập lại để tiếp tục đồng bộ.",
     notAccepted: "Máy chủ không nhận", noXp: "Các hành động này không được tính. Phần còn lại của tiến trình không bị ảnh hưởng.", clear: "Xóa danh sách",
+    name: "Tên nhân vật", saveName: "Lưu", saved: "Đã lưu tên.",
     keeps: "Tài khoản giữ những gì", onServer: "Trên máy chủ: chỉ số, XP, Level, Mana, vật phẩm, nhịp độ, Ngày nghỉ, hồ sơ PROF và nhóm Co-op.",
-    onDevice: "Chỉ trên máy này: kế hoạch tuần, khu vườn, nhật ký, kho và tên nhân vật. File sao lưu (thẻ Dữ liệu) giữ những thứ này.",
+    onDevice: "Chỉ trên máy này: kế hoạch tuần, khu vườn, nhật ký, kho và tên nhân vật. File sao lưu (Cài đặt, Sao lưu) giữ những thứ này.",
   },
 } satisfies Record<string, { errors: Record<SignInError, string>; [key: string]: unknown }>;
 
-/** `onChoice` runs when this device and the account both have progress. That cannot happen before onboarding. */
+/** `onChoice` runs when this device and the account both have progress. A new character gives no choice. */
 export function SignInForm({ onChoice }: { onChoice?: (choice: Choice) => void }) {
   const t = text[useLang()];
   const known = useSync((state) => state.link?.account.email);
@@ -171,7 +174,7 @@ function ChoiceCard({ choice, onDone }: { choice: Choice; onDone: () => void }) 
 
   return (
     <Card className="paper-flow">
-      <h2 className="paper-kicker">{t.which}</h2>
+      <h2 className="settings-label">{t.which}</h2>
       <p role="status">
         {owner ? <>{t.replaces(owner, account.email)}{waiting > 0 && ` ${t.lost(waiting, owner)}`}</> : t.differs(account.email)}
       </p>
@@ -213,6 +216,26 @@ function describe(intent: Intent, lang: Lang) {
   }
 }
 
+export function NamePanel() {
+  const t = text[useLang()];
+  const playerName = usePlanStore((state) => state.plan?.playerName ?? "");
+  const setPlayer = usePlanStore((state) => state.setPlayer);
+  const [saved, setSaved] = useState(false);
+  return (
+    <Card>
+      <form className="settings-name" key={playerName} onChange={() => setSaved(false)} onSubmit={(event) => {
+        event.preventDefault();
+        setPlayer({ name: (event.currentTarget.elements.namedItem("name") as HTMLInputElement).value });
+        setSaved(true);
+      }}>
+        <TextField name="name" label={t.name} defaultValue={playerName} maxLength={playerNameLimit} autoComplete="nickname" />
+        <Button type="submit" className="paper-secondary">{t.saveName}</Button>
+      </form>
+      <p role="status">{saved && t.saved}</p>
+    </Card>
+  );
+}
+
 export function AccountPanel() {
   const lang = useLang();
   const t = text[lang];
@@ -232,7 +255,7 @@ export function AccountPanel() {
     <>
       <Card className="paper-flow">
         <div className="paper-row">
-          <h2 className="paper-kicker">{t.account}</h2>
+          <h2 className="settings-label">{t.account}</h2>
           <span className={!link?.signedIn ? "paper-pill" : problem ? "paper-pill paper-ochre" : "paper-pill paper-sage"} role="status">
             {link ? syncLabel({ link, problem }, waiting, lang) : t.notSignedIn}
           </span>
@@ -257,7 +280,7 @@ export function AccountPanel() {
       </Card>
       {link && link.rejected.length > 0 && (
         <Card className="paper-flow">
-          <h2 className="paper-kicker">{t.notAccepted}</h2>
+          <h2 className="settings-label">{t.notAccepted}</h2>
           <p className="paper-meta">{t.noXp}</p>
           <ul>
             {link.rejected.map(({ intent, reason }) => (
@@ -270,10 +293,12 @@ export function AccountPanel() {
           <div className="paper-actions"><Button className="paper-secondary" onClick={() => void updateLink({ rejected: [] })}>{t.clear}</Button></div>
         </Card>
       )}
-      <Card className="paper-flow">
-        <h2 className="paper-kicker">{t.keeps}</h2>
-        <p className="paper-meta">{t.onServer}</p>
-        <p className="paper-meta">{t.onDevice}</p>
+      <Card>
+        <details>
+          <summary className="settings-label">{t.keeps}</summary>
+          <p className="paper-meta">{t.onServer}</p>
+          <p className="paper-meta">{t.onDevice}</p>
+        </details>
       </Card>
     </>
   );

@@ -11,7 +11,7 @@ interface Store {
   engine: EngineState | null;
   /** The character after its last action. Only this one goes to the disk, so a wrong clock costs nothing until the player acts. */
   saved: EngineState | null;
-  /** True when this device has no saved character yet: the shell shows onboarding. */
+  /** True when this device has no saved character yet: the shell makes one. */
   fresh: boolean;
   /** Actions the server has not confirmed yet, oldest first. `saved` already includes them. */
   pending: Intent[];
@@ -19,7 +19,7 @@ interface Store {
   dispatch: (intent: Intent) => Promise<void>;
   /** Closes the days that ended since the last look. */
   look: () => void;
-  /** Replace and save the local state (used by onboarding and the dev panel). */
+  /** Replace and save the local state (used for a new character and by the dev panel). */
   setEngine: (engine: EngineState) => Promise<void>;
   /** Take over the server's state. Pending actions stay on top, except the `settled` ones the server answered. */
   rebase: (base: EngineState, settled?: ReadonlySet<Intent>) => Promise<void>;

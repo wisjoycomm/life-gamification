@@ -30,9 +30,10 @@ export function createVaultDb(name = "lifeos-vault") {
 
 export const vaultDb = createVaultDb();
 
+/** The password is a choice: without one, and until the player asks for one, the vault is off. */
 export async function loadVaultAccountState(accountId: string, db: VaultDB = vaultDb) {
   const [setup, pref] = await Promise.all([db.setups.get(accountId), db.prefs.get(accountId)]);
-  return { setup: setup ?? null, disabled: pref?.disabled === true };
+  return { setup: setup ?? null, disabled: pref ? pref.disabled : !setup };
 }
 
 /** Saves a new vault setup and encrypts any existing local plaintext documents in one transaction. */

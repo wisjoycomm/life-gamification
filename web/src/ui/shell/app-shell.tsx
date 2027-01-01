@@ -4,6 +4,7 @@ import { cheats } from "../../config/cheats";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
+import { initialState, newProfile } from "../../core-engine";
 import { TEMPO_LABELS } from "../../core-engine/quest-generator";
 import { isApp, startApp } from "../../platform";
 import { focusingFriends, friendsOnline, startParty, takeInvite, usePartyStore } from "../../store/party";
@@ -15,7 +16,6 @@ import { CheatPanel } from "../dev/cheat-panel";
 import { TreeCatalog } from "../dev/tree-catalog";
 import { FocusGarden } from "../focus";
 import { FriendsScreen } from "../friends";
-import { Onboarding } from "../onboarding";
 import dynamic from "next/dynamic";
 import { WeeklyPlan } from "../plan";
 import { PortfolioScreen } from "../prof";
@@ -30,7 +30,7 @@ import { blankProfile, blankState } from "../status/status-data";
 import { useNow } from "../use-now";
 import { useVault, VaultLockScreen, VaultProvider } from "../vault";
 import { LOCAL_ACCOUNT } from "../vault/storage";
-import { resolveView, settingsTab, tabOf, tabs, viewHref, type View } from "./navigation";
+import { resolveView, settingsPage, tabOf, tabs, viewHref, type View } from "./navigation";
 import { usePaperFx } from "./use-paper-fx";
 import { WorkspacePreview } from "./workspace-preview";
 import "./shell.css";
@@ -98,6 +98,10 @@ function Shell() {
     if (!useStore.getState().engine) void load(blankProfile).catch(() => { if (mounted) setUnavailable(true); });
     return () => { mounted = false; };
   }, [load]);
+  useEffect(() => {
+    // A new player goes straight into the garden. Memory is updated first, so play goes on even if this write fails; the next action saves again.
+    if (fresh) void useStore.getState().setEngine(initialState(newProfile(new Date().toISOString()))).catch(() => {});
+  }, [fresh]);
   useEffect(() => { void loadPlan(); }, [loadPlan]);
   useEffect(() => ready ? startSyncWorker() : undefined, [ready]);
   const account = useSync(({ link }) => link?.signedIn ? link.account.id : null);
@@ -145,11 +149,10 @@ function Shell() {
     prof: <PortfolioScreen />,
     reports: <ChronicleReportsScreen />,
     rankup: <RankUp profile={profile} />,
-    settings: <SettingsScreen key={hash} start={settingsTab(hash)} />,
+    settings: <SettingsScreen page={settingsPage(hash)} />,
   } satisfies Record<View, ReactNode>;
   const devPanel = cheats ? <CheatPanel /> : null;
   if (cheats && hash === "dev-trees") return <><TreeCatalog />{devPanel}</>;
-  if (fresh) return <Onboarding />;
   return (
     <div className="app-shell" data-view={view} data-vault-locked={!vaultOpen || undefined}>
       <nav className="shell-nav" aria-label={t.nav}>

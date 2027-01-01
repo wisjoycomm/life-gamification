@@ -2,7 +2,7 @@ import { App } from "@capacitor/app";
 import { Directory, Encoding, Filesystem } from "@capacitor/filesystem";
 import { Share } from "@capacitor/share";
 import { startSafeCopy, type CopyFiles } from "../store/safe-copy";
-import { resolveView, tabOf, viewHref } from "../ui/shell/navigation";
+import { resolveView, settingsPage, tabOf, viewHref } from "../ui/shell/navigation";
 import { backStep, backTo } from "./back";
 
 const base64 = (blob: Blob) => new Promise<string>((resolve, reject) => {
@@ -33,7 +33,7 @@ function listenForBack() {
     const step = backStep({ dialog: dialog !== null, panel: document.querySelector(".focus-dock[role=dialog]") !== null, hash });
     if (step === "dialog") dialog?.close();
     else if (step === "panel") window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
-    else if (step === "home") location.hash = viewHref(backTo(resolveView(hash), tabOf)).slice(2);
+    else if (step === "home") location.hash = viewHref(backTo(resolveView(hash), tabOf, settingsPage(hash) !== undefined)).slice(2);
     // Out of sight, not ended: a session keeps running.
     else void App.minimizeApp();
   });

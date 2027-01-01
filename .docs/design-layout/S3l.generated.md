@@ -1,7 +1,7 @@
 # S3l · Cây đã chết
 Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
 
-- frame `S3l · Cây đã chết` @(2160,1214) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+- frame `S3l · Cây đã chết` @(2160,2338) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip

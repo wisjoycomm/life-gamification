@@ -1,7 +1,7 @@
 import { growForest, placeForest } from "./garden-forest";
 import { drawGround } from "./garden-ground";
 import { placeCamera } from "./garden-camera";
-import { drawHills } from "./garden-hills";
+import { flagSpread, drawHills } from "./garden-hills";
 import { landShape } from "./garden-place";
 import {
   drawBreeze,
@@ -32,7 +32,7 @@ import {
 } from "./garden-scene";
 import { moveVisitors, tapVisitor } from "./garden-visitors";
 import { scare, type Plan } from "./visits";
-import { drawReactionStyle, moveReactions } from "./garden-reactions";
+import { drawReactionStyle, moveReactions, starFalls } from "./garden-reactions";
 import { drawSky, moveSky } from "./garden-sky";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
 import { moveShowers } from "./garden-showers";
@@ -45,6 +45,8 @@ export type GardenController = {
   rustle: (normX?: number, normY?: number, screenSpace?: boolean) => void;
   /** A session is done: the garden glows for a moment. */
   bloom: () => void;
+  /** A star falls and plants the flag of the newest goal on its hill. */
+  plantFlag: () => void;
   tap: (localX: number, localY: number) => boolean;
   /** For the dev panel: who is there leaves, and this visit comes next. */
   invite: (wish: Pick<Plan, "guest" | "story">) => void;
@@ -80,6 +82,7 @@ export function mountGardenScene(host: HTMLElement, initial: GardenState, callba
       live.bloom = 1;
       live.gust = Math.min(1.35, live.gust + 0.85);
     },
+    plantFlag() { live.star = 0; },
     tap: (localX, localY) => (garden ? tapVisitor(garden, localX, localY) : false),
     invite(wish) {
       live.wishedVisit = wish;
@@ -280,7 +283,7 @@ function syncStaticAndState(garden: Garden) {
     garden.lastPlaceKey = placeKey;
     garden.shape = landShape(land);
   }
-  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${wiltStep(garden.wilt)}|${Math.round(garden.cover * 14)}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}`;
+  const stateKey = `${placeKey}|${minuteBucket}|${moonBucket}|${garden.state.seed}|${garden.state.species}|${Boolean(garden.state.rooted)}|${garden.state.variantIndex ?? "auto"}|${wiltStep(garden.wilt)}|${Math.round(garden.cover * 14)}|${garden.visualM >= COLOR_SHOWS}|${garden.state.running}|${garden.state.hasSession}|${Boolean(garden.state.zenMode)}|${garden.state.weather}|${garden.state.target}|${Boolean(garden.state.lush)}|${garden.state.milestones?.reached ?? 0}/${garden.state.milestones?.open ?? 0}|${flagSpread(garden)}|${starFalls(garden)}`;
   if (stateKey !== garden.lastDrawnStateKey || garden.state.forest !== garden.lastForest) {
     garden.lastForest = garden.state.forest;
     if (garden.lastWeather !== garden.state.weather) {

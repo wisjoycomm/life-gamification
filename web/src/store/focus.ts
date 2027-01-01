@@ -73,6 +73,8 @@ type FocusData = PlaceData & {
   session: Session | null;
   awaySince: number | null;
   history: Outcome[];
+  /** The player has met the tree and SOUL, after the first session that went well. */
+  introduced: boolean;
   preferredSpecies: TreeSpecies | "auto";
   activeTree: ActiveTree;
   forest: MatureTreeRecord[];
@@ -282,6 +284,8 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
     ...p,
     duration: focusDurations.includes(p.duration as number) ? p.duration as number : currentState.duration,
     activity: isActivity(p.activity) ? p.activity : currentState.activity,
+    // Whoever played before there was an introduction needs none.
+    introduced: p.introduced ?? legacyHistory.length > 0,
     preferredSpecies: p.preferredSpecies ?? currentState.preferredSpecies,
     activeTree,
     forest: migratedForest,
@@ -307,6 +311,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   session: null,
   awaySince: null,
   history: [],
+  introduced: false,
   preferredSpecies: "auto",
   activeTree: { ...createActiveTree("willow", 42), variantIndex: undefined },
   forest: [],

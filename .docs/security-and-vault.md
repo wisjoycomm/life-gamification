@@ -25,11 +25,11 @@
 
 ## 2. Personal Vault (Zero-Knowledge Session Lock for `CHA` & `SOUL`)
 
-Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`Warmth`, `Respect`, `Friction`, personal notes) and **`SOUL` (Way of Life, Life Goals, Bucket List)** contains deeply personal life dreams, both modules are protected by one unified **Personal Vault** (`web/src/vault/`).
+Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`Warmth`, `Respect`, `Friction`, personal notes) and **`SOUL` (Way of Life, Life Goals, Bucket List)** contains deeply personal life dreams, both modules can be protected by one unified **Personal Vault** (`web/src/vault/`).
 
 ### 2.1 Session Lifecycle Rules
 - **Unlock once per active session:** Unlocking opens both `CHA` Diary and `SOUL` Chronicle seamlessly until locked.
-- **First-Visit Lock & Optional Opt-Out:** Both `Friends` (`CHA`) and `SOUL` gate behind the `Personal Vault` screen by default. Users who prefer no password can choose **Skip Vault** on first setup (or toggle **Personal Vault** on/off anytime in **Settings**). When disabled, `CHA` and `SOUL` documents are stored unencrypted in local IndexedDB (`plain`) without requiring a session unlock; toggling Vault back on encrypts existing local documents with `AES-256-GCM` into `entries`, and disabling an already-configured Vault requires unlocking first to decrypt existing documents back to `plain`.
+- **The password is a choice:** `Friends` (`CHA`) and `SOUL` open without a password at first (`loadVaultAccountState` in `web/src/ui/vault/storage.ts`). Players who want one turn on **Personal Vault** in **Settings → Password**, and from then on both gate behind the vault screen. Whoever made a password earlier keeps it. When disabled, `CHA` and `SOUL` documents are stored unencrypted in local IndexedDB (`plain`) without requiring a session unlock; toggling Vault back on encrypts existing local documents with `AES-256-GCM` into `entries`, and disabling an already-configured Vault requires unlocking first to decrypt existing documents back to `plain`.
 - **Mandatory Re-Auth on Exit:**
   - Leaving/closing the app (`pagehide`, `beforeunload`), switching tab/backgrounding (`visibilitychange` after short configurable grace `0s–30s`), idle timeout (`5 min`), or clicking **Lock Vault** immediately **zeroes and drops the `CryptoKey` from memory** and clears decrypted `CHA`/`SOUL` slices from Zustand.
   - Next visit requires unlocking again.
@@ -44,9 +44,9 @@ Because **`CHA` (Friends Relationship Diary)** contains private sentiments (`War
      - On devices without `prf`, biometric verification gates a server-assisted wrapped key share (`HttpOnly` authenticated endpoint returning only the wrapped blob after WebAuthn assertion verification) — never storing raw keys in `localStorage`/`IndexedDB`.
 3. **Recovery Key:** Generated once at Vault creation (`256-bit` Base32 phrase) wrapping a backup copy of the DEK so users can recover if they forget their Vault password.
 4. **Zero-Knowledge Storage:**
-   - When Personal Vault is enabled (default), both Dexie IndexedDB (`lifeos-vault` v2 `entries` table in `web/src/ui/vault/storage.ts`) and Go Server store **only `VaultEnvelope` ciphertext** (`ciphertextB64`, `ivB64`, `version`).
-   - If the user opts out via **Skip Vault** or **Settings**, local-only plaintext lives in Dexie's `plain` table and is never sent in plaintext to the server.
-   - A backup file (`Settings → Data`) holds the wrapped keys and ciphertext while the Vault has a password. Without a password it holds readable `CHA` & `SOUL` text, and the screen says so.
+   - When Personal Vault is enabled, both Dexie IndexedDB (`lifeos-vault` v2 `entries` table in `web/src/ui/vault/storage.ts`) and Go Server store **only `VaultEnvelope` ciphertext** (`ciphertextB64`, `ivB64`, `version`).
+   - Without a password (the default), local-only plaintext lives in Dexie's `plain` table and is never sent in plaintext to the server.
+   - A backup file (`Settings → Backup`) holds the wrapped keys and ciphertext while the Vault has a password. Without a password it holds readable `CHA` & `SOUL` text, and the screen says so.
    - Server **never** receives friend names, social URLs, sentiment tags, Way of Life text, or Bucket List text.
    - The web does not send the Vault to the server yet, not even as ciphertext. It belongs to the device, so it stays in place when another account signs in there.
 

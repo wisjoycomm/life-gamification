@@ -1,0 +1,33 @@
+# S0b · SOUL hỏi một điều
+Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
+
+- frame `S0b · SOUL hỏi một điều` @(1080,1214) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+  - frame `body` @(0,0) 390×844 fill #FAF8F4
+    - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
+      - frame `Picture` @(0,0) 390×776 clip
+        - (a painted picture: 268 flat shapes)
+      - frame `focus-dock` @(8,582) 374×186 fill #FFFFFF/0.941 stroke #E5E0D3 1px r22
+        - text `SOUL` @(168.4,35) 45.6×14 fill #B45309 "SOUL" Inter Bold 11.01/14.02px ls22%
+        - text `Bạn muốn tập trung để làm gì?` @(34.6,55) 304.8×28 fill #1C1917 "Bạn muốn tập trung để làm gì?" Playfair Display Bold 20.98/27.98px center
+        - frame `film-field` @(19,95) 336×54 fill #F3EFE7 stroke #E5DFD3 1px r27
+          - frame `input` @(5,5) 276×44 clip
+            - text `Value` @(17,11) 262×22 fill #1C1917/0.6 "Viết xong cuốn sách đầu tiên" Inter Medium 16/22px
+          - frame `Lưu` @(287,5) 44×44 fill #1C1917/0.3 r22
+            - frame `Icon` @(11,11) 22×22
+              - vector `path` @(4.6,6.9) 12.8×8.5 stroke #FFFFFF 2.2px
+        - text `Chỉ nằm trên máy này` @(124.9,154.5) 130.2×16 fill #57534E "Chỉ nằm trên máy này" Inter Medium 12.02/16.03px
+        - text `×` @(336.3,13) 21.4×28 fill #57534E "×" Inter Medium 20/28px center
+        - frame `Icon` @(157,-29) 60×60
+          - vector `path` @(25.5,16.5) 0×27.9 stroke #57534E 2.16px
+          - vector `path` @(25.5,16.4) 16.2×13.8 fill #B45309 stroke #B45309 0.1px
+          - vector `path` @(19.2,44.4) 13.5×0 stroke #57534E 2.16px
+    - frame `Màn hình chính` @(0,775) 390×69 fill #FFFFFF/0.878
+      - rectangle `Line` @(0,0) 390×1 fill #E5DFD3
+      - frame `Mark` @(49,1) 32×2.5 fill #1C1917 r1.25
+      - frame `span` @(58,15) 14×14 fill #1C1917 stroke #1C1917 1px r7
+      - text `Vườn` @(50.8,37) 34.5×14 fill #1C1917 "Vườn" Inter Bold 11/14px
+      - frame `span` @(189,16) 12×12 stroke #8C857B 1px r6
+      - text `SOUL` @(180.1,37) 35.9×14 fill #8C857B "SOUL" Inter Medium 11/14px
+      - frame `span` @(319,16) 12×12 stroke #8C857B 1px r6
+      - text `Cài đặt` @(306.6,37) 42.8×14 fill #8C857B "Cài đặt" Inter Medium 11/14px
+    - frame `canvas` @(0,0) 390×844 clip

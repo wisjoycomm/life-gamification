@@ -48,7 +48,7 @@ async function connect(account: SyncRow["account"], server: ServerState, keepWai
     return { error: "storage" };
   }
   useSync.setState({ link, problem: null });
-  // A new account on a device without a character: onboarding makes the character first.
+  // A new account on a device without a character: the shell makes the character first.
   // If this write fails, the next start fetches the character again.
   if (!fresh || server.revision > 0) await rebase(server.base, keepWaiting ? undefined : new Set(pending)).catch(() => {});
   reloadOtherTabs();

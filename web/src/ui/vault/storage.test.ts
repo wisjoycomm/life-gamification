@@ -28,8 +28,16 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-it("defaults to vault enabled with no setup", async () => {
+it("has no password until the player asks for one", async () => {
+  expect(await loadVaultAccountState("local", db)).toEqual({ setup: null, disabled: true });
+  await enableVaultStorage("local", db);
   expect(await loadVaultAccountState("local", db)).toEqual({ setup: null, disabled: false });
+});
+
+it("stays locked for whoever made a password", async () => {
+  const { setup } = await createVault("my-strong-passphrase");
+  await db.setups.put(setup, "local");
+  expect(await loadVaultAccountState("local", db)).toEqual({ setup, disabled: false });
 });
 
 it("supports skipping vault and reading/writing plain documents with conflict detection", async () => {

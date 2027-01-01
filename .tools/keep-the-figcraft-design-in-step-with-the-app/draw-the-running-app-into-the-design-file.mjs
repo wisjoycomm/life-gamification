@@ -43,9 +43,10 @@ const phone = { width: 390, height: 844 }, desktop = { width: 1440, height: 900 
 const first = await browser.newContext({ viewport: phone, ...look });
 const begin = await first.newPage();
 await begin.goto(values.url);
-await begin.locator('main.onboarding input').first().fill('Kai');
-await begin.getByRole('button', { name: 'Bỏ qua, vào luôn' }).click();
-await begin.locator('.app-shell').waitFor();
+await begin.goto(new URL('/#account', values.url).href);
+await begin.getByLabel('Tên nhân vật').fill('Kai');
+await begin.locator('form:has(input[name=name]) button[type=submit]').click();
+await begin.getByText('Đã lưu tên.').waitFor();
 await begin.goto(new URL('/#focus', values.url).href);
 await begin.locator('.focus-start').waitFor();
 await begin.waitForTimeout(500);
@@ -69,11 +70,11 @@ async function read(id, browser, tracer) {
   await page.addInitScript(() => { const Real = Date, off = new Real(2027, 0, 4, 10).getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; });
   if (!screen.new) {
     const at = new Date(2027, 0, 4, 10).getTime(), focus = typeof screen.focus === 'function' ? screen.focus() : screen.focus ?? {};
-    const text = JSON.stringify({ home: 1, kept: ['hills'], place: null, history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, `"at":${at}`);
+    const text = JSON.stringify({ introduced: true, home: 1, kept: ['hills'], place: null, history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, `"at":${at}`);
     await page.addInitScript((patch) => { const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}'); Object.assign(saved.state, JSON.parse(patch)); localStorage['lifeos-focus'] = JSON.stringify(saved); }, text);
   }
   await page.goto(new URL(screen.new ? '/' : `/#${screen.view}`, values.url).href);
-  await page.locator(screen.new ? 'main.onboarding input' : '.app-shell').first().waitFor();
+  await page.locator('.app-shell').first().waitFor();
   if (screen.view === 'focus') await page.locator('.focus-art canvas').waitFor();
   await page.waitForTimeout(700);
   await screen.after?.(page);

@@ -38,6 +38,8 @@ export type GardenState = {
   running: boolean;
   hasSession: boolean;
   zenMode?: boolean;
+  /** The film of the first day runs: no bird comes into the picture. */
+  film?: boolean;
   /** The garden is the whole screen, with room below for the controls. */
   fill?: boolean;
   /** Shows the tree as large as it fits, as in the collection. Only in Zen mode. */
@@ -149,6 +151,10 @@ export function startingValues(state: GardenState) {
     seedBurst: 0,
     /** The glow after a session, from 1 down to 0. */
     bloom: 0,
+    /** Seconds since a star began to fall for a new goal of SOUL. */
+    star: null as number | null,
+    /** The top of the flag of the newest goal. */
+    flag: null as { x: number; y: number } | null,
     shakeStress: 0,
     // The birds, see garden-visitors.ts.
     visit: null as { plan: Plan; birds: Flyer[]; gone: boolean[]; seed: number } | null,
@@ -158,8 +164,7 @@ export function startingValues(state: GardenState) {
     wishedVisit: null as Pick<Plan, "guest" | "story"> | null,
     visitedTree: "",
     /** The clumps of leaves that a bird can sit on. */
-    perches: [] as number[],
-    nest: null as { guest: Guest; clump: number; side: -1 | 1; seed: number; built: number; goal: number; falling: boolean; /** When its bird was last there. */ left: number } | null,
+    nest: null as { guest: Guest; side: -1 | 1; seed: number; built: number; goal: number; falling: boolean; /** When its bird was last there. */ left: number } | null,
     pendingRustle: null as { normX: number; normY: number; screenSpace: boolean } | null,
 
     // Weather. `air` moves to what the weather brings.
@@ -316,7 +321,11 @@ export function buildLayers(
 
   treeBody.addChild(art.back, art.wood, wondersGroundG, wondersTrunkG, art.sprouts, art.crown, blossomsG, wondersCrownG);
   if (treeLighting) treeBody.filters = [treeLighting.filter];
-  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, nestBackG, ...guestGs, nestG, bloomG);
+  heroTree.addChild(heroShadow, ghost, soilG, treeBody, rootForegroundG, sparklesG, wonderActorsG, bloomG);
+  // Birds and their nest are small, so they stand in front of the grass.
+  const guestLayer = new Container();
+  guestLayer.position.copyFrom(heroTree.position);
+  guestLayer.addChild(nestBackG, ...guestGs, nestG);
 
   const foregroundGrassLayer = new Container();
   const foregroundGrassG = new Graphics();
@@ -330,7 +339,8 @@ export function buildLayers(
   const particlesLayer = new Container();
   const windRibbonsG = new Graphics();
   const butterflyG = new Graphics();
-  particlesLayer.addChild(windRibbonsG, butterflyG, showers.petalsG);
+  const starG = new Graphics();
+  particlesLayer.addChild(windRibbonsG, butterflyG, showers.petalsG, starG);
   const fogG = new Graphics();
   fogG.alpha = state.fog ? 1 : 0;
   const hazeSprites = Array.from({ length: atlas ? 8 : 0 }, (_, i) => {
@@ -349,7 +359,7 @@ export function buildLayers(
   lanternLayer.addChild(...lanterns);
   particlesLayer.addChild(lanternLayer);
 
-  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, cloudShadowsLayer, nearBeamsLayer, hazeLayer, fogG, splashG, particlesLayer);
+  scene.addChild(skyLayer, hillsLayer, beamsLayer, heroTree, foregroundGrassLayer, guestLayer, cloudShadowsLayer, nearBeamsLayer, hazeLayer, fogG, splashG, particlesLayer);
 
   // The gray of the clouds, the rain and the light of a flash lie over the whole view, however near the camera is.
   const weatherLayer = new Container(), gloomSprite = new Sprite(Texture.WHITE), flashSprite = new Sprite(Texture.WHITE);
@@ -415,7 +425,7 @@ export function buildLayers(
     farHillsG, horizonMistG, farForestLayer, midHillsG, waterFxG, companionsLayer, meadowG, grainSprite, grassLayer,
     backGrassG, heroTree, ghost, heroShadow, soilG, treeBody, wondersGroundG, wondersTrunkG, blossomsG, wondersCrownG,
     rootForegroundG, sparklesG, wonderActorsG, bloomG, nestBackG, nestG, guestGs, fogG, lanternLayer, lanterns,
-    foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG,
+    foregroundGrassLayer, foregroundGrassG, backGrassField, frontGrassField, particlesLayer, windRibbonsG, butterflyG, starG,
     boltG, fallsG, hazeSprites, splashG, gloomSprite, flashSprite, rainTexture, rainSheets,
     birds, motes, leaves,
     ...showers,

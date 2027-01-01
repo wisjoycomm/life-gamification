@@ -1,11 +1,11 @@
 # S3h · Hạt giống
 Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
 
-- frame `S3h · Hạt giống` @(1080,6675) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+- frame `S3h · Hạt giống` @(1080,7786) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 288 flat shapes)
+        - (a painted picture: 296 flat shapes)
       - frame `Chọn hạt giống` @(8,642) 374×126 fill #FFFFFF/0.8 stroke #E5E0D3 1px r22 clip
         - text `Cho cây tiếp theo` @(112.7,13) 118.7×18 fill #1C1917 "Cho cây tiếp theo" Inter Bold 13/18px center
         - frame `button` @(11,39) 52×74 fill #E9F5EE stroke #B7DEC9 1px r14

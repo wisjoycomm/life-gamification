@@ -1,233 +1,128 @@
 "use client";
 
 import { cheats, isCheatEnabled, setCheatEnabled, subscribeCheat } from "../../config/cheats";
-import { useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
+import { useAiHelp } from "../../store/ai";
+import { usePlanStore } from "../../store/plan";
+import { useReminder } from "../../store/reminder";
+import { useStore } from "../../store/store";
+import { syncLabel, useSync } from "../../store/syncWorker";
 import { Button, ButtonLink, Card } from "../primitives";
+import type { SettingsPage } from "../shell/navigation";
+import { usePremium } from "../use-premium";
 import { useVault } from "../vault";
-import { AccountPanel } from "./account-panel";
+import { AccountPanel, NamePanel } from "./account-panel";
 import { AiPanel } from "./ai-panel";
-import { DataPanel } from "./data-panel";
-import { LanguageSwitch } from "./language-switch";
+import { BackupPanel } from "./backup-panel";
+import { LanguageList, languageNames } from "./language-switch";
+import { SettingsBack, SettingsGroup, SettingsIcon, SettingsRow } from "./parts";
+import { PrivacyPanel, useVaultStatus } from "./privacy-panel";
 import { ReminderPanel } from "./reminder-panel";
-import "./settings.css";
-
-type SettingsGroup = "vault" | "data" | "account" | "reminder" | "ai" | "dev";
 
 const text = {
   en: {
-    screen: "Settings", title: "Settings", subtitle: "Vault, backup, account, reminder & AI", appSubtitle: "Vault & backup", plan: "Weekly plan", friends: "Friends", premium: "Premium", more: "More screens", tabs: "Settings groups",
-    groups: { vault: "Vault", data: "Data", account: "Account", reminder: "Reminder", ai: "AI", dev: "Dev" },
-    vaultTitle: "Personal Vault (Friends & SOUL)", vaultLoading: "Loading vault settings\u2026",
-    vaultStatus: {
-      loading: "Loading", off: "Off \u00b7 No Password", setup: "Setup In Progress", notSetUp: "On \u00b7 Not Set Up",
-      unlocked: "On \u00b7 Unlocked", locked: "On \u00b7 Locked",
-    },
-    offHint: "Personal Vault lock is off. Friends and SOUL open directly without a password. Turning Vault on encrypts existing local data on this device.", enable: "Enable Personal Vault",
-    finishHint: "Finish saving your recovery key to activate Personal Vault encryption.", finish: "Finish Vault Setup",
-    noPassword: "Personal Vault is enabled, but no password has been created yet.", setPassword: "Set Up Password", disable: "Disable Vault",
-    lockedHint: "Unlock your Personal Vault first to disable password protection and keep your existing Friends Diary and SOUL Chronicle.", unlock: "Unlock Vault",
-    openHint: "Personal Vault is unlocked for this session and protects your Friends Diary and SOUL Chronicle with AES-256-GCM.", lock: "Lock Now",
-    confirmHint: "Store Friends & SOUL locally without a password? Existing encrypted data will be decrypted to this device.", confirm: "Confirm Disable", cancel: "Cancel",
-    vaultErrors: { enable: "Could not enable Personal Vault. Try again.", disable: "Could not disable Personal Vault. Unlock it and try again." },
+    title: "Settings", groups: { app: "App", data: "Data and privacy", more: "Activities", dev: "For developers" },
+    pages: { account: "Profile and account", language: "Language", reminder: "Daily reminder", ai: "AI for tests", privacy: "Personal Vault", backup: "Backup", dev: "Dev tools" },
+    plan: "Weekly plan", friends: "Friends", free: "Free", active: "Active", premium: "Premium",
+    noName: "No name yet", noAccount: "Not signed in", onPhone: "Only on this phone", on: "On", off: "Off",
   },
   vi: {
-    screen: "Cài đặt", title: "Cài đặt", subtitle: "Kho, sao lưu, tài khoản, nhắc việc & AI", appSubtitle: "Kho & sao lưu", plan: "Kế hoạch tuần", friends: "Bạn bè", premium: "Premium", more: "Màn hình khác", tabs: "Nhóm cài đặt",
-    groups: { vault: "Kho", data: "Dữ liệu", account: "Tài khoản", reminder: "Nhắc việc", ai: "AI", dev: "Dev" },
-    vaultTitle: "Kho cá nhân (Bạn bè & SOUL)", vaultLoading: "Đang tải cài đặt kho\u2026",
-    vaultStatus: {
-      loading: "Đang tải", off: "Tắt \u00b7 Không mật khẩu", setup: "Đang thiết lập", notSetUp: "Bật \u00b7 Chưa thiết lập",
-      unlocked: "Bật \u00b7 Đang mở", locked: "Bật \u00b7 Đang khóa",
-    },
-    offHint: "Khóa Kho cá nhân đang tắt. Bạn bè và SOUL mở thẳng, không cần mật khẩu. Bật kho sẽ mã hóa dữ liệu đang có trên máy này.", enable: "Bật Kho cá nhân",
-    finishHint: "Hãy lưu xong khóa khôi phục để bật mã hóa cho Kho cá nhân.", finish: "Hoàn tất thiết lập kho",
-    noPassword: "Kho cá nhân đã bật nhưng chưa có mật khẩu.", setPassword: "Tạo mật khẩu", disable: "Tắt kho",
-    lockedHint: "Hãy mở khóa Kho cá nhân trước. Khi đó bạn có thể tắt mật khẩu mà vẫn giữ Nhật ký quan hệ và Nhật ký SOUL.", unlock: "Mở khóa kho",
-    openHint: "Kho cá nhân đang mở trong phiên này và bảo vệ Nhật ký quan hệ, Nhật ký SOUL bằng AES-256-GCM.", lock: "Khóa ngay",
-    confirmHint: "Lưu Bạn bè & SOUL trên máy mà không có mật khẩu? Dữ liệu đang mã hóa sẽ được giải mã trên máy này.", confirm: "Xác nhận tắt", cancel: "Hủy",
-    vaultErrors: { enable: "Không bật được Kho cá nhân. Hãy thử lại.", disable: "Không tắt được Kho cá nhân. Hãy mở khóa rồi thử lại." },
+    title: "Cài đặt", groups: { app: "Ứng dụng", data: "Dữ liệu và riêng tư", more: "Hoạt động", dev: "Cho người phát triển" },
+    pages: { account: "Hồ sơ và tài khoản", language: "Ngôn ngữ", reminder: "Nhắc mỗi ngày", ai: "AI cho bài thi", privacy: "Kho cá nhân", backup: "Sao lưu", dev: "Công cụ Dev" },
+    plan: "Kế hoạch tuần", friends: "Bạn bè", free: "Miễn phí", active: "Đang dùng", premium: "Premium",
+    noName: "Chưa có tên", noAccount: "Chưa đăng nhập", onPhone: "Chỉ trên máy này", on: "Bật", off: "Tắt",
   },
 };
 
-export function SettingsScreen({ start = "data" }: { start?: SettingsGroup }) {
+/** A list in groups. Each line opens a page of its own; on a wide screen the page stands beside the list. */
+export function SettingsScreen({ page: asked }: { page?: SettingsPage }) {
   const lang = useLang();
   const t = text[lang];
+  // The phone app has no account yet (.docs/mobile-app.md, stage 4), and the reminder and AI need one.
+  const missing = (isApp && (asked === "reminder" || asked === "ai")) || (!cheats && asked === "dev");
+  const page = missing ? undefined : asked;
+  const shown = page ?? "account"; // Only a wide screen shows it when nothing was chosen.
+
+  // On a phone the list goes away when a page opens, and the focus would go with it.
+  const screen = useRef<HTMLElement>(null);
+  const before = useRef(page);
+  useEffect(() => {
+    const last = before.current;
+    before.current = page;
+    if (last === page) return;
+    const row = screen.current?.querySelector<HTMLElement>(`.settings-row[data-page="${last}"]`);
+    if (page) {
+      window.scrollTo(0, 0);
+      if (!row?.checkVisibility()) screen.current?.querySelector<HTMLElement>(".settings-page h1")?.focus();
+    } else row?.focus();
+  }, [page]);
+
   const cheatOn = useSyncExternalStore(subscribeCheat, isCheatEnabled, () => false);
   const vault = useVault();
-  const [vaultBusy, setVaultBusy] = useState(false);
-  const [confirmDisable, setConfirmDisable] = useState(false);
-  const [vaultError, setVaultError] = useState<"enable" | "disable">();
-  // The phone app has no account yet (.docs/mobile-app.md, stage 4), and the other groups need one.
-  const groups: readonly SettingsGroup[] = isApp ? (cheats ? ["data", "vault", "dev"] : ["data", "vault"]) : cheats
-    ? ["data", "account", "vault", "reminder", "ai", "dev"]
-    : ["data", "account", "vault", "reminder", "ai"];
-  const [group, setGroup] = useState(groups.includes(start) ? start : "data");
-
-  async function handleEnableVault() {
-    if (!vault || vaultBusy) return;
-    setVaultBusy(true);
-    setVaultError(undefined);
-    try {
-      await vault.enableVault();
-      window.location.hash = "vault";
-    } catch {
-      setVaultError("enable");
-    } finally {
-      setVaultBusy(false);
-    }
-  }
-
-  async function handleDisableVault() {
-    if (!vault || vaultBusy) return;
-    setVaultBusy(true);
-    setVaultError(undefined);
-    try {
-      await vault.disableVault();
-      setConfirmDisable(false);
-    } catch {
-      setVaultError("disable");
-    } finally {
-      setVaultBusy(false);
-    }
-  }
-
-  const vaultDisabled = vault?.disabled === true;
-  const vaultStatus = !vault || vault.disabled === undefined
-    ? { label: t.vaultStatus.loading, tone: "" }
-    : vaultDisabled
-      ? { label: t.vaultStatus.off, tone: "" }
-      : vault.recoveryPhrase
-        ? { label: t.vaultStatus.setup, tone: "paper-indigo" }
-        : !vault.setup
-          ? { label: t.vaultStatus.notSetUp, tone: "" }
-          : vault.unlocked
-            ? { label: t.vaultStatus.unlocked, tone: "paper-sage" }
-            : { label: t.vaultStatus.locked, tone: "paper-indigo" };
+  const vaultStatus = useVaultStatus();
+  const premium = usePremium();
+  const name = usePlanStore((state) => state.plan?.playerName);
+  const link = useSync((state) => state.link);
+  const problem = useSync((state) => state.problem);
+  const waiting = useStore((state) => state.pending.length);
+  const reminder = useReminder((state) => state.time);
+  const aiOn = useAiHelp();
+  const stopped = link !== null && (!link.signedIn || problem !== null);
+  const ListTitle = page ? "p" : "h1", PageTitle = page ? "h1" : "h2";
+  const row = (id: SettingsPage) => ({ page: id, label: t.pages[id], current: shown === id });
 
   return (
-    <section className="paper-screen settings-screen" aria-label={t.screen}>
-      <header className="paper-header">
-        <div>
-          <h1>{t.title}</h1>
-          <p className="paper-meta">{isApp ? t.appSubtitle : t.subtitle}</p>
-        </div>
-      </header>
-
-      <nav className="settings-screens" aria-label={t.more}>
-        <ButtonLink href="#plan" className="paper-secondary">{t.plan}</ButtonLink>
-        <ButtonLink href="#friends" className="paper-secondary">{t.friends}</ButtonLink>
-        <ButtonLink href="#premium" className="paper-secondary">{t.premium}</ButtonLink>
+    <section className="paper-screen settings-screen" aria-label={t.title} data-page={page} ref={screen}>
+      <nav className="settings-list" aria-label={t.title}>
+        <ListTitle className="settings-title">{t.title}</ListTitle>
+        <a className="ui-card settings-profile" href="#account" data-page="account" aria-current={shown === "account" ? "page" : undefined}>
+          <span className="settings-avatar" aria-hidden="true">{[...(name || "L")][0].toUpperCase()}</span>
+          <span>
+            <strong>{name || t.noName}</strong>
+            <span className={stopped ? "paper-meta settings-stopped" : "paper-meta"}>
+              {isApp ? t.onPhone : !link ? t.noAccount : stopped ? syncLabel({ link, problem }, waiting, lang) : link.account.email}
+            </span>
+          </span>
+          <SettingsIcon name="next" />
+        </a>
+        <SettingsGroup tone="settings-premium">
+          <SettingsRow page="premium" icon="premium" label={t.premium} value={premium ? t.active : t.free} />
+        </SettingsGroup>
+        <SettingsGroup title={t.groups.app}>
+          <SettingsRow {...row("language")} icon="language" value={languageNames[lang]} />
+          {!isApp && <>
+            <SettingsRow {...row("reminder")} icon="reminder" value={reminder === undefined ? undefined : reminder ?? t.off} />
+            <SettingsRow {...row("ai")} icon="ai" value={aiOn ? t.on : t.off} />
+          </>}
+        </SettingsGroup>
+        <SettingsGroup title={t.groups.data}>
+          <SettingsRow {...row("privacy")} icon="privacy" value={vaultStatus.label} />
+          <SettingsRow {...row("backup")} icon="backup" />
+        </SettingsGroup>
+        <SettingsGroup title={t.groups.more}>
+          <SettingsRow page="plan" icon="plan" label={t.plan} />
+          <SettingsRow page="friends" icon="friends" label={t.friends} />
+        </SettingsGroup>
+        {cheats && (
+          <SettingsGroup title={t.groups.dev}>
+            <SettingsRow {...row("dev")} icon="dev" />
+          </SettingsGroup>
+        )}
       </nav>
 
-      <LanguageSwitch />
-
-      <div className="settings-tabs" role="tablist" aria-label={t.tabs}>
-        {groups.map((id) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            id={`settings-tab-${id}`}
-            aria-selected={group === id}
-            aria-controls={`settings-panel-${id}`}
-            className="settings-tab"
-            onClick={() => setGroup(id)}
-          >
-            {t.groups[id]}
-          </button>
-        ))}
-      </div>
-
-      <div
-        className="settings-panel"
-        role="tabpanel"
-        id={`settings-panel-${group}`}
-        aria-labelledby={`settings-tab-${group}`}
-      >
-        {group === "vault" && (
-          <Card className="paper-flow settings-vault">
-            <div className="paper-row">
-              <h2 className="paper-kicker">{t.vaultTitle}</h2>
-              <span className={vaultStatus.tone ? `paper-pill ${vaultStatus.tone}` : "paper-pill"}>{vaultStatus.label}</span>
-            </div>
-            {!vault || vault.disabled === undefined ? (
-              <p role="status" className="paper-meta">{t.vaultLoading}</p>
-            ) : vaultDisabled ? (
-              <>
-                <p className="paper-meta">{t.offHint}</p>
-                <div className="paper-actions">
-                  <Button disabled={vaultBusy} onClick={() => void handleEnableVault()}>
-                    {t.enable}
-                  </Button>
-                </div>
-              </>
-            ) : vault.recoveryPhrase ? (
-              <>
-                <p className="paper-meta">{t.finishHint}</p>
-                <div className="paper-actions">
-                  <ButtonLink href="#vault">{t.finish}</ButtonLink>
-                </div>
-              </>
-            ) : !vault.setup ? (
-              <>
-                <p className="paper-meta">{t.noPassword}</p>
-                <div className="paper-actions">
-                  <ButtonLink href="#vault">{t.setPassword}</ButtonLink>
-                  <Button className="paper-secondary" disabled={vaultBusy} onClick={() => void handleDisableVault()}>
-                    {t.disable}
-                  </Button>
-                </div>
-              </>
-            ) : !vault.unlocked ? (
-              <>
-                <p className="paper-meta">{t.lockedHint}</p>
-                <div className="paper-actions">
-                  <ButtonLink href="#vault">{t.unlock}</ButtonLink>
-                </div>
-              </>
-            ) : (
-              <>
-                <p className="paper-meta">{t.openHint}</p>
-                {confirmDisable ? (
-                  <div className="settings-vault-confirm">
-                    <p className="paper-meta">{t.confirmHint}</p>
-                    <div className="paper-actions">
-                      <Button disabled={vaultBusy} onClick={() => void handleDisableVault()}>
-                        {t.confirm}
-                      </Button>
-                      <Button className="paper-secondary" disabled={vaultBusy} onClick={() => setConfirmDisable(false)}>
-                        {t.cancel}
-                      </Button>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="paper-actions">
-                    <Button className="paper-secondary" disabled={vaultBusy} onClick={vault.lock}>
-                      {t.lock}
-                    </Button>
-                    <Button className="paper-secondary" disabled={vaultBusy} onClick={() => { setVaultError(undefined); setConfirmDisable(true); }}>
-                      {t.disable}
-                    </Button>
-                  </div>
-                )}
-              </>
-            )}
-            {vaultError && <p role="alert">{t.vaultErrors[vaultError]}</p>}
-          </Card>
-        )}
-
-        {group === "data" && <DataPanel readableNotes={!vault?.setup} />}
-
-        {group === "account" && <AccountPanel />}
-
-        {group === "reminder" && <ReminderPanel />}
-
-        {group === "ai" && <AiPanel />}
-
-        {group === "dev" && cheats && (
-          <Card className="paper-flow settings-links">
-            <h2 className="paper-kicker">Dev Sandbox (Local Only)</h2>
+      <div className="settings-page">
+        <SettingsBack />
+        <PageTitle className="settings-title" tabIndex={-1}>{t.pages[shown]}</PageTitle>
+        {shown === "account" && <><NamePanel />{!isApp && <AccountPanel />}</>}
+        {shown === "language" && <LanguageList title={t.pages.language} />}
+        {shown === "reminder" && <ReminderPanel />}
+        {shown === "ai" && <AiPanel />}
+        {shown === "privacy" && <PrivacyPanel />}
+        {shown === "backup" && <BackupPanel readableNotes={!vault?.setup} />}
+        {shown === "dev" && cheats && (
+          <Card className="paper-flow">
             <p className="paper-meta">Show or hide the floating DEV button for testing stats, Rank-Up, and Focus Garden growth.</p>
             <div className="paper-actions">
               <Button className="paper-secondary" aria-pressed={cheatOn} onClick={() => setCheatEnabled(!cheatOn)}>

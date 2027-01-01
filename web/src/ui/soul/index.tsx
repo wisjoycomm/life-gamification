@@ -18,33 +18,11 @@ import { Button, ButtonLink, Card, StatValue, TextField } from "../primitives";
 import { OctagonMirror } from "../status/OctagonStage";
 import { VaultGate, useVault, useVaultDocument } from "../vault";
 import { newId } from "../../store/new-id";
+import { blankChronicle, type Chronicle, type Completion, type Dream, type Goal, type SoulCheckInRecord } from "./chronicle";
 
-type Completion = { clientEventId: string; occurredAt: string };
-type Dream = { id: string; title: string; steps: string[]; memory?: Completion & { text: string; rankPassed?: boolean } };
-type Goal = {
-  id: string;
-  title: string;
-  progress: number;
-  outcome?: string;
-  obstacle?: string;
-  ifThenPlan?: string;
-};
-type SoulCheckInRecord = { day: string; alignmentPct: number; reflection: string; xpAwarded: number };
-type Chronicle = {
-  identity: string;
-  avatar: string;
-  values?: string[];
-  antiVision?: string;
-  principles: string[];
-  goals: Goal[];
-  dreams: Dream[];
-  checkIns?: SoulCheckInRecord[];
-};
-
-const blank: Chronicle = { identity: "", avatar: "", values: [], principles: [], goals: [], dreams: [], checkIns: [] };
 const text = {
   en: {
-    screen: "SOUL Chronicle", mirror: "Your shape right now", journey: "Look back on your journey", vaultOff: "Vault Off", lock: "Lock Vault", locked: "Vault Locked",
+    screen: "SOUL Chronicle", mirror: "Your shape right now", journey: "Look back on your journey", lock: "Lock Vault", locked: "Vault Locked",
     opening: "Opening chronicle...", yourIdentity: "Your identity",
     avatar: "Avatar \u2192", nameAndTitle: "Display name and title", initials: "Avatar initials", saveIdentity: "Save Identity",
     compass: "Values Compass \u00b7 ACT & Schwartz", closeCompass: "Close guide", openCompass: "Open Compass \u2192",
@@ -68,7 +46,7 @@ const text = {
     alignment: "Alignment", saveCheckIn: "Save Compass Check-in", history: (count: number) => `Check-in history (${count})`,
   },
   vi: {
-    screen: "Nhật ký SOUL", mirror: "Hình dáng của bạn lúc này", journey: "Xem lại hành trình", vaultOff: "Kho đang tắt", lock: "Khóa kho", locked: "Kho đang khóa",
+    screen: "Nhật ký SOUL", mirror: "Hình dáng của bạn lúc này", journey: "Xem lại hành trình", lock: "Khóa kho", locked: "Kho đang khóa",
     opening: "Đang mở nhật ký...", yourIdentity: "Danh tính của bạn",
     avatar: "Avatar \u2192", nameAndTitle: "Tên hiển thị và danh xưng", initials: "Chữ viết tắt cho avatar", saveIdentity: "Lưu danh tính",
     compass: "La bàn Giá trị \u00b7 ACT & Schwartz", closeCompass: "Đóng hướng dẫn", openCompass: "Mở La bàn \u2192",
@@ -105,11 +83,7 @@ export function SoulScreen(props: Props) {
     <section className="paper-screen paper-soul" aria-label={t.screen}>
       <header className="paper-header">
         <h1>SOUL</h1>
-        {disabled ? (
-          <ButtonLink href="#settings" className="paper-secondary">
-            {t.vaultOff}
-          </ButtonLink>
-        ) : open ? (
+        {disabled ? null : open ? (
           <Button className="indigo" onClick={vault?.lock}>
             {t.lock}
           </Button>
@@ -136,7 +110,7 @@ function ChronicleScreen({ onBucketCrossed }: Props) {
   const soul = useStore((state) => state.engine?.profile.stats.SOUL);
   const dispatch = useStore((state) => state.dispatch);
   const hasEngine = useStore((state) => Boolean(state.engine));
-  const { data, error, save, saving } = useVaultDocument("soul_chronicle", blank);
+  const { data, error, save, saving } = useVaultDocument("soul_chronicle", blankChronicle);
 
   const [panel, setPanel] = useState("");
   const [message, setMessage] = useState<LangText>();

@@ -78,8 +78,8 @@ export const states = {
 export const cases = {
   name: 'B · Từng trường hợp', title: 'Vườn tập trung · Từng trường hợp', note: 'Mỗi hàng là một câu chuyện, đọc từ trái sang phải. Khung màu trên ảnh là nút được bấm. Dòng dưới ảnh là điều xảy ra với cây.',
   rows: [
-    { title: '1 · Lần đầu mở app', result: 'Tốt', color: good, note: 'Vào vườn chỉ với một lần bấm. Phiên đầu tiên có thêm lời dặn đừng rời app.', steps: [
-      { screen: 'S0', tap: 1, text: 'Có thể nhập tên, có thể bỏ qua.', then: 'Bỏ qua, vào luôn' }, { screen: 'S3t', tap: 1, text: 'Một hạt giống, và mức 30 phút chọn sẵn.', then: 'Bắt đầu' }, { screen: 'S3u', text: 'Lời dặn: rời 25 giây là cây héo.' }] },
+    { title: '1 · Lần đầu mở app', result: 'Tốt', color: good, note: 'Mở app là thấy vườn. Giới thiệu chỉ đến sau phiên đầu, gần như không chữ.', steps: [
+      { screen: 'S0', tap: 1, text: 'Một hạt giống, và mức 30 phút chọn sẵn.', then: 'Bắt đầu' }, { screen: 'S3u', text: 'Lời dặn: rời 25 giây là cây héo.', then: 'Hoàn thành' }, { screen: 'S0a', text: 'Phim: cây lớn lên qua ngày và đêm.', then: 'Hết phim' }, { screen: 'S0b', tap: 1, text: 'SOUL hỏi một mục tiêu. Viết xong, sao rơi cắm cờ trên đồi.' }] },
     { title: '2 · Làm xong một phiên', result: 'Tốt', color: good, note: 'Đường chính, sẽ lặp lại nhiều nhất.', steps: [
       { screen: 'S3', tap: 1, text: 'Cây có 150 phút.', then: 'Bắt đầu, 30 phút' }, { screen: 'S3a', text: 'Cây lớn dần theo giờ.', then: 'Đủ 30 phút' }, { screen: 'S3b', tap: 1, text: 'Chờ bấm. Ghi một dòng nếu muốn.', then: 'Hoàn thành' }, { screen: 'S3c', text: 'Cây có 180 phút. +120 XP (tới giới hạn của ngày), +30 giọt sương.' }] },
     { title: '3 · Cây lớn xong', result: 'Tốt', color: good, note: 'Cây cần 270 phút, đang có 250, làm thêm phiên 30 phút: 20 phút cho cây này, 10 phút thừa cho hạt sau.', steps: [

@@ -457,7 +457,7 @@ export function rankStatPriorities(
     let score = (mean - entry.value) * 2.4;
     const reasons: LangText[] = [];
 
-    // Axes picked by the onboarding quiz. The weight lifts SOUL (no weekly quota) above unpicked axes at equal stats.
+    // Axes picked by the 8-stat quiz. The weight lifts SOUL (no weekly quota) above unpicked axes at equal stats.
     if (focusAxes.includes(statKey)) {
       score += 1.6;
       reasons.push(REASON.focus);

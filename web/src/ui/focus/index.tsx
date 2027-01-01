@@ -19,6 +19,8 @@ import {
   subscribeDevShake,
 } from "../dev/dev-clock";
 import { Button, TextField } from "../primitives";
+import { Introduction, type Scene } from "../onboarding";
+import { blankChronicle } from "../soul/chronicle";
 import { useVaultDocument } from "../vault";
 import {
   COLOR_SHOWS,
@@ -42,13 +44,12 @@ import { isNightly, mixLevels, soundsOf, weatherAt, WEATHERS } from "./weather";
 import "./focus.css";
 
 const GardenStage = lazy(() => import("./GardenStage"));
-/** What the garden takes from SOUL: only how many goals are reached and how many are still open. */
-const NO_GOALS: { goals?: { id: string; title: string; progress: number }[]; dreams?: { memory?: unknown }[] } = {};
 const text = {
   en: {
     minutes: (count: number) => `${count}m`,
     live: (count: number) => `${count} live ${count === 1 ? "friend" : "friends"}`, stage: "Paper garden",
     collection: (count: number) => count > 0 ? `Collection \u00b7 ${count} ${count === 1 ? "tree" : "trees"}` : "Collection",
+    firstSeed: "Focus, and it grows",
     stay: "25s away and the tree withers", sound: "Sound", air: (now: string) => `Weather and sounds. Now: ${now}`,
     timeLeft: (minutes: number, seconds: number) => `${minutes} minutes ${seconds} seconds remaining`,
     note: "One line about this session (optional)", complete: "Complete session", 
@@ -77,6 +78,7 @@ const text = {
     minutes: (count: number) => `${count} phút`,
     live: (count: number) => `${count} bạn online`, stage: "Khu vườn giấy",
     collection: (count: number) => count > 0 ? `Bộ sưu tập \u00b7 ${count} cây` : "Bộ sưu tập",
+    firstSeed: "Tập trung để cây lớn",
     stay: "Rời 25 giây là cây héo", sound: "Âm thanh", air: (now: string) => `Thời tiết và âm thanh. Đang là: ${now}`,
     timeLeft: (minutes: number, seconds: number) => `Còn ${minutes} phút ${seconds} giây`,
     note: "Một dòng suy nghĩ (tùy chọn)", complete: "Hoàn thành phiên", 
@@ -145,6 +147,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     forest,
     justMatured,
     justDied,
+    introduced,
     select,
     toggle,
     observe,
@@ -185,6 +188,9 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   }, [loaded, session, duration, select]);
   const [shakeNonce, setShakeNonce] = useState(0);
   const [bloomNonce, setBloomNonce] = useState(0);
+  const [flagNonce, setFlagNonce] = useState(0), plantFlag = useCallback(() => setFlagNonce((n) => n + 1), []);
+  /** The film after the first session. */
+  const [scene, setScene] = useState<Scene | null>(null);
   const audioRef = useRef<GardenAudio | null>(null);
   const hourOverride = useSyncExternalStore(subscribeDevHour, getDevHourOverride, () => null);
   const moonPhaseOverride = useSyncExternalStore(subscribeDevMoon, getDevMoonPhaseOverride, () => null);
@@ -269,6 +275,9 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const closePanel = useCallback(() => { setPanel(null); setPreview(null); }, []);
   const outcome = history.at(-1);
   const withered = !session && Boolean(activeTree.withered);
+  /** Nothing has happened here yet: the garden shows only what a first session needs. */
+  const newcomer = loaded && !premium && !session && history.length === 0 && forest.length === 0 && !isRooted(activeTree);
+  const introducing = loaded && !session && !introduced && history.some(({ status }) => status === "grown");
   const farewell = session?.status === "running" && justDied !== null && now - justDied.completedAt < farewellMs;
   const died = !session || farewell ? justDied : null;
   const lastLife = timesWithered(activeTree) === witherLimit - 1;
@@ -281,7 +290,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   /** The kind of place that the newest tree has opened. */
   const opened = grownDone && placesSeenAt !== forest.length ? PLACE_KINDS.find(({ id }) => TREES_TO_OPEN[id] === forest.length && !focus.kept.includes(id)) : undefined;
   // The tree that has just grown up stands in front until the next session starts.
-  const soul = useVaultDocument("soul_chronicle", NO_GOALS).data;
+  // The picture takes only how many goals of SOUL are reached and how many are still open.
+  const soulDocument = useVaultDocument("soul_chronicle", blankChronicle), soul = soulDocument.data;
   const goalsDone = [...(soul?.goals ?? []).map((goal) => goal.progress >= 100), ...(soul?.dreams ?? []).map((dream) => Boolean(dream.memory))];
   const reached = goalsDone.filter(Boolean).length, open = goalsDone.length - reached;
   const milestones = useMemo(() => ({ reached, open }), [reached, open]);
@@ -352,7 +362,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const firstTime = running && history.length === 0;
   const fed = activeTree.sessions?.at(-1);
   const gained = !session && !withered && !grownDone && !died && fed && now - fed.at < 60_000 ? `${t.gained(fed.minutes)} \u00b7 ` : "";
-  const line = session?.status === "ready" ? t.timeUp : paused ? leaving ? cost : lastLife ? t.dying : t.withering : firstTime ? t.stay : seedGrows && !died ? t.seedGrows : gained + (gained && activeTree.healed === 0 ? t.healed : outlook);
+  const line = session?.status === "ready" ? t.timeUp : paused ? leaving ? cost : lastLife ? t.dying : t.withering : firstTime ? t.stay : newcomer ? "" : seedGrows && !died ? t.seedGrows : gained + (gained && activeTree.healed === 0 ? t.healed : outlook);
 
   /** In the first seconds it only cancels the session. Then the first press lets the tree wither slowly, so that the player can still go on. The second one ends it now. */
   const leave = () => {
@@ -380,7 +390,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
         <Suspense fallback={null}>
           <GardenStage
             fill
-            progress={pictured}
+            progress={scene?.grown ? 1 : pictured}
             forest={forestBehind}
             seed={shownTree.seed}
             species={shownTree.species}
@@ -392,9 +402,10 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             husk={husk}
             running={running}
             hasSession={Boolean(session)}
-            weather={weather}
+            film={scene !== null}
+            weather={scene ? "clear" : weather}
             target={target}
-            hourOverride={gardenHour}
+            hourOverride={scene?.hour ?? gardenHour}
             moonPhaseOverride={moonPhaseOverride}
             loopSpeed={loopSpeed}
             loopTimeOverride={loopTimeOverride}
@@ -404,6 +415,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
             lush={mood.lush}
             fog={mood.fog}
             bloomNonce={bloomNonce}
+            flagNonce={flagNonce}
             onLightning={(far) => audioRef.current?.thunder(far)}
             onTouch={() => setTouches((n) => n + 1)}
           />
@@ -418,23 +430,23 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
       {!panel && (
         <>
           {/* On top there are only words. Everything that can be pressed is below, near the thumb. */}
-          <div className="focus-notices">
+          <div className="focus-notices" hidden={Boolean(scene)}>
             <p className="sr-only" role="status">{message}</p>
             {/* During a session it fades, so that only the garden is left. A touch brings it back. */}
             <p className="focus-bubble" data-fades={(running && !firstTime && !farewell) || undefined} key={`${shownTree.seed}|${stage}|${withered}|${Boolean(session)}|${touches}`}>
-              <strong>{died ? t.deadTree(speciesLabel) : withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`}</strong>
+              <strong>{newcomer ? t.firstSeed : died ? t.deadTree(speciesLabel) : withered ? t.witheredTree(speciesLabel) : `${GROWTH_STAGES[stage].label[lang]} \u00b7 ${speciesLabel}`}</strong>
               {!withered && !died && rarity && (
                 <span className="focus-mutation-pill" data-rarity={rarity.rarity}>
                   &#10022; {RARITY_LABELS[rarity.rarity][lang]} &middot; {rarity.label[lang]}
                 </span>
               )}
-              <span>{line}</span>
+              {line && <span>{line}</span>}
             </p>
           </div>
 
-          <div className="focus-dock">
+          {introducing ? <Introduction soul={soulDocument} onScene={setScene} onFlag={plantFlag} /> : <div className="focus-dock" data-first={newcomer || undefined}>
             {/* Another screen counts as being away, and that withers the tree. So a running session has only its own line, and so has the moment of giving up. */}
-            {!running && !paused && (
+            {!running && !paused && !newcomer && (
               <div className="focus-tools" role="group" aria-label={t.garden}>
                 <a href="#trees" data-news={grownDone || Boolean(died && isRooted(died)) || undefined} aria-label={t.collection(forest.length)} title={t.collection(forest.length)}><DockIcon name="trees" />{forest.length > 0 && forest.length}</a>
                 {online > 0 && <a className="focus-live" href="#friends" aria-label={t.live(online)} title={t.live(online)}>{online}</a>}
@@ -504,7 +516,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
                 </div>
               </>
             )}
-          </div>
+          </div>}
         </>
       )}
     </section>

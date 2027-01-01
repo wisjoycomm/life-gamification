@@ -2,7 +2,7 @@
 .shell-main { max-width: 600px; margin-inline: auto; padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 /* Under the clock of a phone. Only the garden reaches the top edge. Elsewhere there is no inset, and this is nothing. */
 .app-shell:not([data-view="focus"]) { padding-top: env(safe-area-inset-top); }
-.app-shell:not([data-view="focus"])::before, .onboarding::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 19; height: env(safe-area-inset-top); background: var(--bg-paper); }
+.app-shell:not([data-view="focus"])::before { content: ""; position: fixed; inset: 0 0 auto; z-index: 19; height: env(safe-area-inset-top); background: var(--bg-paper); }
 .shell-main:not(.shell-workspace) :is(.paper-friends, .paper-soul, .paper-prof) { max-width: 430px; margin-inline: auto; }
 .shell-workspace, .shell-main > .shell-placeholder { padding: 18px 20px calc(72px + env(safe-area-inset-bottom)); }
 .shell-main:focus { outline: none; }
@@ -38,8 +38,6 @@
 /* The titles of SOUL are for feeling, not for scanning. */
 .app-shell .paper-soul h2 { color: var(--ink-primary); font: 700 18px/24px var(--font-display); }
 .shell-warning { color: var(--accent-brick); margin-bottom: 12px; font-size: 13px; }
-.onboarding { box-sizing: border-box; width: min(100%, 640px); min-height: 100dvh; margin-inline: auto; padding-block: calc(28px + env(safe-area-inset-top)) calc(28px + env(safe-area-inset-bottom)); }
-.onboarding h1 { font: 700 28px/36px var(--font-display); outline: none; }
 .shell-placeholder { display: grid; justify-items: start; gap: 12px; }
 .shell-placeholder h1 { font-size: 24px; }
 

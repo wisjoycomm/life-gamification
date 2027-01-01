@@ -6,7 +6,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "LifeOS RPG",
     short_name: "LifeOS",
-    description: "Local-first real-life RPG and habit tracker.",
+    description: "Focus, grow a tree, and keep what matters to you.",
     start_url: "/",
     display: "standalone",
     background_color: "#f4efe6",

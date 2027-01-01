@@ -113,7 +113,7 @@ export const fromRow = ({ profile, days, seen, maintenanceDay }: SnapshotRow): E
   days: new Map(days), seen: new Set(seen), maintenanceDay,
 });
 
-/** The character on the disk after its last action, and the actions the server has not confirmed. None before onboarding. */
+/** The character on the disk after its last action, and the actions the server has not confirmed. None on a device that has never opened the app. */
 export const readCharacter = (db: LifeDB) => db.transaction("r", db.snapshot, db.syncOutbox, async () => {
   const [row, outbox] = await Promise.all([db.snapshot.get("main"), db.syncOutbox.orderBy("seq").toArray()]);
   const pending = outbox.map(({ intent }) => intent);
