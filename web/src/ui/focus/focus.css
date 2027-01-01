@@ -81,7 +81,7 @@
   cursor: pointer;
 }
 .focus-run .focus-tool { flex: none; inline-size: 40px; }
-.focus-tools > [aria-pressed="true"] { color: var(--accent-sage); }
+.focus-tool[aria-pressed="true"] { color: var(--accent-sage); }
 .focus-tools > :hover, .focus-tool:hover { background: var(--bg-well); }
 .focus-tools > :focus-visible, .focus-tool:focus-visible, .focus-mute:focus-visible { outline: 2px solid var(--ink-primary); outline-offset: -1px; }
 .focus-tools .focus-icon, .focus-tool .focus-icon { inline-size: 20px; block-size: 20px; }

@@ -35,8 +35,8 @@ export const states = {
     {
       title: 'Trong mỗi trạng thái', widths: [210, 330, 260, 330, 470, 330], head: ['Trạng thái', 'Màn hình nói gì', 'Đồng hồ', 'Cây', 'Bấm được gì, và đi đâu', 'Tự xảy ra'],
       rows: [
-        ['1 · Chưa chạy', 'Tên cây, và phiên này sẽ tới giai đoạn nào', 'Số phút đang chọn', 'Đứng yên', 'Bắt đầu → 2. Bộ sưu tập, Hạt giống, Vùng đất, Thời tiết, Âm thanh', 'Không có gì'],
-        ['2 · Đang tập trung', 'Còn bao nhiêu phút tới giai đoạn sau. Chữ mờ dần để chỉ còn vườn', 'Chạy lùi', 'Lớn dần. Cây đang héo thì hồi lại trong 5 phút đầu', '10 giây đầu: Hủy → 1. Sau đó: Bỏ cuộc → 6. Thời tiết. Thanh tab ẩn đi', 'Đủ giờ → 3. Rời app quá 25 giây → 7'],
+        ['1 · Chưa chạy', 'Tên cây, và phiên này sẽ tới giai đoạn nào', 'Số phút đang chọn', 'Đứng yên', 'Bắt đầu → 2. Bộ sưu tập, Hạt giống, Vùng đất, Bật tắt tiếng', 'Không có gì'],
+        ['2 · Đang tập trung', 'Còn bao nhiêu phút tới giai đoạn sau. Chữ mờ dần để chỉ còn vườn', 'Chạy lùi', 'Lớn dần. Cây đang héo thì hồi lại trong 5 phút đầu', '10 giây đầu: Hủy → 1. Sau đó: Bỏ cuộc → 6. Bật tắt tiếng. Thanh tab ẩn đi', 'Đủ giờ → 3. Rời app quá 25 giây → 7'],
         ['3 · Hết giờ', '"Hết giờ"', '00:00', 'Khỏe', 'Ghi một dòng (không bắt buộc), Hoàn thành → 4 hoặc 5. Không còn nút Bỏ cuộc', 'Không có gì, chờ mãi được'],
         ['4 · Đã cộng phút', '"+30p", rồi giai đoạn kế tiếp, hoặc "Đã xóa một lần héo"', 'Số phút đang chọn', 'Lớn thêm đúng số phút của phiên', 'Như trạng thái 1', 'Không có gì'],
         ['5 · Cây trưởng thành', 'Tên hạt tiếp theo. Dấu báo ở Bộ sưu tập, và ở Vùng đất nếu có đất mới', 'Số phút đang chọn', 'Cây lớn đứng đó tới phiên sau', 'Như trạng thái 1. Bắt đầu → 2 với hạt mới', 'Không có gì'],

@@ -5,24 +5,21 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 289 flat shapes)
+        - (a painted picture: 292 flat shapes)
       - frame `focus-bubble` @(89.2,12) 211.6×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Ra nhánh · Phong đỏ thẫm` @(11,9) 189.6×20 fill #1C1917 "Ra nhánh · Phong đỏ thẫm" Playfair Display Bold 14.97/19.96px center
         - text `Còn 100p: Sum suê` @(46.4,30.1) 118.8×16.8 fill #57534E "Còn 100p: Sum suê" Inter Medium 11.97/16.76px center
       - frame `focus-dock` @(8,564) 374×204 fill #FFFFFF/0.8 stroke #E5E0D3 1px r34 clip
-        - frame `Icon` @(33.4,19) 20×20
+        - frame `Icon` @(42,19) 20×20
           - vector `path` @(10,10.9) 2.5×6.6 stroke #57534E 1.5px
           - vector `path` @(3.9,2.3) 12.2×10.7 stroke #57534E 1.5px
-        - text `7` @(58.4,21.1) 12.9×14.4 fill #57534E "7" Inter Semi Bold 11.96/14.36px
-        - frame `Icon` @(108.2,19) 20×20
+        - text `7` @(67,21.1) 12.9×14.4 fill #57534E "7" Inter Semi Bold 12/14.4px
+        - frame `Icon` @(134,19) 20×20
           - vector `path` @(3.8,3.8) 12.9×13.8 stroke #57534E 1.5px
-        - frame `Icon` @(177,19) 20×20
+        - frame `Icon` @(220,19) 20×20
           - vector `path` @(2.1,6.8) 15.7×9 stroke #57534E 1.5px
           - vector `circle` @(12.9,3.4) 3.3×3.3 stroke #57534E 1.5px
-        - frame `Icon` @(245.8,19) 20×20
-          - vector `circle` @(6.7,6.7) 6.7×6.6 stroke #57534E 1.5px
-          - vector `path` @(2.7,2.5) 14.5×14.5 stroke #57534E 1.5px
-        - frame `Icon` @(314.6,19) 20×20
+        - frame `Icon` @(306,19) 20×20
           - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
         - frame `ui-button` @(17.2,57) 101×36 fill #FFFFFF stroke #E5DFD3 1px r18
           - frame `Icon` @(13,9) 18×18

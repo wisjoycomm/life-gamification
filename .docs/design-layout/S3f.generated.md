@@ -5,7 +5,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×844 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×844 clip
-        - (a painted picture: 295 flat shapes)
+        - (a painted picture: 298 flat shapes)
       - frame `focus-bubble` @(89.2,12) 211.6×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Ra nhánh · Phong đỏ thẫm` @(11,9) 189.6×20 fill #1C1917 "Ra nhánh · Phong đỏ thẫm" Playfair Display Bold 14.97/19.96px center
         - text `Cây đang héo dần` @(49.9,30.1) 111.8×16.8 fill #57534E "Cây đang héo dần" Inter Medium 11.98/16.77px center
@@ -13,8 +13,7 @@ Coordinates are relative to the parent. Root 390×844. Frames are absolutely pos
         - text `Bỏ cuộc` @(18,23.7) 54.9×16.8 fill #B91C1C "Bỏ cuộc" Inter Semi Bold 11.98/16.77px center
         - text `28:57` @(125.9,8.5) 122.2×48.1 fill #1C1917 "28:57" Inter Bold 40.07/48.08px center
         - frame `Icon` @(335,23) 20×20
-          - vector `circle` @(6.7,6.7) 6.7×6.6 stroke #57534E 1.5px
-          - vector `path` @(2.7,2.5) 14.5×14.5 stroke #57534E 1.5px
+          - vector `path` @(3.3,4.7) 14×10.6 stroke #57534E 1.5px
         - frame `ui-button` @(9,63) 174×48 fill #FFFFFF stroke #E5DFD3 1px r24
           - text `Trồng cây mới` @(38.4,14.8) 97.2×18.2 fill #1C1917 "Trồng cây mới" Inter Semi Bold 13/18.2px center
         - frame `ui-button` @(191,63) 174×48 fill #1C1917 stroke #1C1917 1px r24

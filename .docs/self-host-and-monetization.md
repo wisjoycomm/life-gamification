@@ -36,7 +36,7 @@ Users pay a monthly/yearly subscription **not to fight the open-source license, 
 1. **Zero-Setup Hosting & Encrypted Backups:** Instant sign-up, cross-device realtime sync, automated encrypted Vault blob backups.
 2. **Managed OAuth Bridges:** One-click connect to **Strava, Fitbit, Steam, GitHub, WakaTime** using your verified production OAuth apps (self-hosters otherwise must register their own developer API keys).
 3. **Global Social & Co-op Servers:** Hosted high-availability WebSocket rooms for **Co-op Focus Garden**, **Friends Witness**, and **Weekly Boss Raids** across devices without port forwarding or domain setup.
-4. **Cloud Premium Polish (Phase 2):** AI Game Master, Multimodal Food/Skill Analyzer (Gemini 2.5 Flash API costs covered by subscription), AI Scenario Tests for `PROF`, and high-res Yearly Chronicle PDF/poster packs.
+4. **Cloud Premium Polish (Phase 2):** AI Game Master, Multimodal Food/Skill Analyzer (Gemini 2.5 Flash API costs covered by subscription), AI Scenario Tests for `PROF`, high-res Yearly Chronicle PDF/poster packs, and choosing the weather and sounds of the garden (today only with the `DEV` tools).
 
 ### Key Guardrails for Long-Term Health
 - **Strict Boundary:** Never cripple core RPG mechanics (`8 stats`, `Vault`, `local-first`) in Self-Host — trust comes from an honest, complete Self-Host edition. Monetize **convenience, managed OAuth/realtime infrastructure, and AI compute**.
