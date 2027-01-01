@@ -120,9 +120,10 @@ async function record(browser, lang, size) {
   console.log(`${file}  ${(frames / Number(values.fps)).toFixed(1)} s`);
 }
 
-const browser = await chromium.launch();
 const jobs = values.lang.split(',').flatMap((lang) => wanted.map((size) => [lang, size]));
-await Promise.all([0, 1].map(async () => {
+// A browser for each: in the same one they would wait for each other.
+await Promise.all([0, 1].slice(0, jobs.length).map(async () => {
+  const browser = await chromium.launch();
   for (let job; (job = jobs.shift());) await record(browser, ...job).catch((error) => { process.exitCode = 1; console.error(error.message); });
+  await browser.close();
 }));
-await browser.close();
