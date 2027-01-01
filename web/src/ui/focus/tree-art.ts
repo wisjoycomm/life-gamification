@@ -1,3 +1,4 @@
+import { secondAt, secondLeaves } from "./tree-self";
 import type { Container, Graphics, Sprite, Texture } from "pixi.js";
 import { lerpColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, type BranchSegment, type ProceduralTree, type TreeAdornment } from "./garden-pcg";
@@ -185,7 +186,10 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     const snowLit = shade(0xf7faff), snowDim = shade(0xb9c9e2);
     const shape = leafShapeOf(tree.species, tree.colors);
     const { sprays, single, strands } = stamps.of(shape);
-    const deadColors = lightScale(DEAD_LEAVES, shade, true), leafColors = lightScale(tree.colors.foliage, shade, false, shape === "blossom" ? 0xfffaf8 : undefined);
+    const deadColors = lightScale(DEAD_LEAVES, shade, true), sun = shape === "blossom" ? 0xfffaf8 : undefined, leafColors = lightScale(tree.colors.foliage, shade, false, sun);
+    const { self } = tree, secondColors = self && lightScale(secondLeaves(tree.colors.foliage, self), shade, false, sun);
+    /** The color of a leaf in this light, with so much of the second color. */
+    const leafColor = (value: number, second: number) => secondColors && second > 0 ? lerpColor(ramp(leafColors, value), ramp(secondColors, value), second) : ramp(leafColors, value);
     const greens = lightScale(FIRST_LEAVES, shade, false), firstColors = greens.map((color, i) => lerpColor(color, deadColors[i], wilt));
     const greenSprays = shape === "blossom" ? stamps.of("leaf").sprays : sprays;
     const [bark, barkDark, barkLight] = [WITHERED_COLORS.trunk, WITHERED_COLORS.trunkShadow, WITHERED_COLORS.trunkHighlight].map((dead, i) => shade(lerpColor(lerpColor(tree.colors.bark[i], dead, wilt), DEAD_WOOD, 0.45 * husk)));
@@ -209,6 +213,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     const top = Math.min(...shown.map(({ y, ry }) => y - ry)), bottom = Math.max(...shown.map(({ y, ry }) => y + ry));
     const lit = (clump: LiveClump) =>
       0.25 * (((clump.x - (left + right) / 2) / Math.max(1, (right - left) / 2)) * lx + ((clump.y - (top + bottom) / 2) / Math.max(1, (bottom - top) / 2)) * ly);
+    const secondIn = ({ x, y }: Point, roll: number) => self ? secondAt(self, (x - (left + right) / 2) / Math.max(1, (right - left) / 2), (y - (top + bottom) / 2) / Math.max(1, (bottom - top) / 2), roll) : 0;
     art.reach = Math.max(trunkRadius(tree, m) * 1.6, 5 + 20 * m, ...shown.map(({ x, rx }) => (Math.abs(x) + rx) * scale * 0.86));
     const young = mix(1.38, 1, ease(0.12, 0.7, m)), long = ease(0.2, 0.92, m);
 
@@ -236,7 +241,8 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         const from = COLOR_SHOWS + 0.2 * (spray.tone + 0.5), own = ease(from, from + 0.1, m);
         // A green leaf makes room for a flower.
         const flower = shape !== "blossom" || own > 0.5, turning = shape === "blossom" ? 1 - 0.45 * Math.sin(own * Math.PI) : 1;
-        const living = own >= 1 ? ramp(leafColors, value) : own <= 0 ? ramp(greens, value + 0.12) : shape === "blossom" ? ramp(flower ? leafColors : greens, value + 0.06) : lerpColor(ramp(greens, value + 0.12), ramp(leafColors, value), own);
+        const second = secondIn({ x, y }, dice(i * 3.1 + k * 7.7));
+        const living = own >= 1 ? leafColor(value, second) : own <= 0 ? ramp(greens, value + 0.12) : shape === "blossom" ? (flower ? leafColor(value + 0.06, second) : ramp(greens, value + 0.06)) : lerpColor(ramp(greens, value + 0.12), leafColor(value, second), own);
         // Snow lies on what looks up.
         const white = snow > 0 ? 0.96 * snow * ease(0.3, 0.6, 0.5 * (0.5 - spray.v * 0.5) + 0.5 * value + spray.tone * 0.12) : 0;
         const snowy = (color: number) => white > 0 ? lerpColor(color, lerpColor(snowDim, snowLit, clamp(value * 1.3 + 0.25, 0, 1)), white) : color;
@@ -252,7 +258,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         for (const { spray, size, picture } of list.slice(0, Math.ceil(clump.rx / 1.7))) {
           if (spray.v < -0.3) continue; // Above the crown there is only sky.
           const { x, y } = placeIn(place, spray.u * 0.86, spray.v * 0.8 + 0.1);
-          put(back, picture, x * scale, y * scale, size * 1.5 * far, spray.rot + 1, lerpColor(ramp(leafColors, 0.04 + open * 0.4 + spray.tone * 0.12), deadColors[1], ease(0, 0.6, wilt) * (1 - fresh)));
+          put(back, picture, x * scale, y * scale, size * 1.5 * far, spray.rot + 1, lerpColor(leafColor(0.04 + open * 0.4 + spray.tone * 0.12, secondIn({ x, y }, 0.5)), deadColors[1], ease(0, 0.6, wilt) * (1 - fresh)));
         }
       }
       const view = new pixi.Container();
@@ -280,7 +286,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       // The leaves of a short twig are as large as those of a long one, so it needs a picture of its own length.
       const thin = length / wide, texture = strands.reduce((best, next) => Math.abs(next.height / next.width - thin) < Math.abs(best.height / best.width - thin) ? next : best);
       const value = strand.back ? 0.08 + strand.tone * 0.12 : 0.46 + open * 1.4 + 0.2 * strand.u * lx + strand.tone * 0.42;
-      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, lerpColor(lerpColor(lerpColor(ramp(greens, value + 0.12), ramp(leafColors, value), own), ramp(deadColors, value), strand.stamp > 0 ? wilt * (1 - fresh) : wilt), snowDim, strand.back ? 0 : 0.42 * snow));
+      const sprite = put(strand.back ? back : view, texture, x * scale, y * scale, wide, 0, lerpColor(lerpColor(lerpColor(ramp(greens, value + 0.12), leafColor(value, secondIn({ x, y: y + length / scale / 2 }, Math.abs((strand.phase * 3.7) % 1))), own), ramp(deadColors, value), strand.stamp > 0 ? wilt * (1 - fresh) : wilt), snowDim, strand.back ? 0 : 0.42 * snow));
       sprite.anchor.set(0.5, 0);
       sprite.height = length;
       if (strand.stamp > 1) sprite.scale.x *= -1;

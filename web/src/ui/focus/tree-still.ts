@@ -99,7 +99,7 @@ export function drawOrbs(g: Graphics, tree: ProceduralTree, m: number, scale: nu
     }
     g.moveTo(x, y - orb.stemLen * scale * open).lineTo(x, y - r * 1.2).stroke({ color: string, width: 0.6, cap: "round", alpha: 0.8 });
     softGlow(g, x, y, r * 3.6, color, 0.36 * shine);
-    drawPaperLantern(g, x, y, r * 1.2, color);
+    drawPaperLantern(g, x, y, r * (tree.self ? 0.94 : 1.2), tree.self ? lerpColor(color, 0xffc873, 0.22) : color);
   }
 }
 

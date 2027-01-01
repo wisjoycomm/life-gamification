@@ -1,3 +1,4 @@
+import { colorsOfSelf, lightsOf, rollTreeSelf, shiftColor, type TreeSelf } from "./tree-self";
 import type { Bears } from "./tree-bears";
 import type { LangText } from "../../core-engine/text";
 import type { LeafShape } from "./leaf-stamps";
@@ -161,6 +162,8 @@ export type ProceduralTree = {
   mutationLabel: LangText | null;
   mutationRarity: MutationRarity | null;
   colors: TreeColorVariant;
+  /** What no other tree of its kind has. Null for a tree that is exactly like its kind. */
+  self: TreeSelf | null;
   branches: BranchSegment[];
   clumps: LeafClump[];
   adornments: TreeAdornment[];
@@ -660,10 +663,26 @@ export function premiumColorOf(seed: number, species: TreeSpecies): number | und
   return rng() < PREMIUM_COLOR_CHANCE ? PREMIUM_COLORS + Math.floor(rng() * PREMIUM_VARIANTS[species].length) : undefined;
 }
 
-/** Free new seeds end at 0x7fffffff, so a seed from here on can only come from a Mystery Seed. */
+/**
+ * A seed is a number in two parts. The lower 32 bits are the kind: its branches, its color, its rare form and its wonders.
+ * What stands above them is the self of this one tree, see tree-self.ts: two trees of one kind with another self have other colors,
+ * flowers and lights. Trees from before there was a self have nothing there and stay as they were.
+ */
+const SELF = 0x1_0000_0000, SELVES = 0x1f_ffff;
+/** New kinds end at 0x7fffffff, so one from here on can only come from a Mystery Seed. */
 export const MYSTERY_SEEDS = 0xface0000;
 export const isMysterySeed = (seed: number) => seed >>> 16 === MYSTERY_SEEDS >>> 16;
-export const rollMysterySeed = () => MYSTERY_SEEDS + Math.floor(Math.random() * 0x10000);
+/** The same kind with another self: one by chance, or a certain one. */
+export const withSelf = (kind: number, self = 1 + Math.floor(Math.random() * SELVES)) => self * SELF + (kind >>> 0);
+export const rollSeed = () => withSelf(Math.floor(Math.random() * 0x7fffffff) + 1);
+export const rollMysterySeed = () => withSelf(MYSTERY_SEEDS + Math.floor(Math.random() * 0x10000));
+export function treeSelfOf(seed: number): TreeSelf | null {
+  const self = Math.floor(seed / SELF);
+  return self > 0 ? rollTreeSelf(mulberry32((Math.imul(self, 0x9e3779b1) ^ seed ^ 0x2c1b3c6d) >>> 0)) : null;
+}
+/** What is written beside a tree: the code that it shares with its kind, and its own. */
+export const treeCode = (seed: number, species: TreeSpecies, variant: TreeVariant) =>
+  [species.slice(0, 3), variant === "mystery" ? "X" : String(variant + 1).padStart(2, "0"), (seed >>> 0).toString(36), ...seed >= SELF ? [Math.floor(seed / SELF).toString(36)] : []].join("-").toUpperCase();
 
 export function getSpeciesVariants(species: TreeSpecies): readonly TreeColorVariant[] {
   return SPECIES_VARIANTS[species];
@@ -838,6 +857,15 @@ function variantOf(seed: number, species: TreeSpecies, roll: number, chosen?: nu
 /** Whether nothing about the tree is rare: no form and no wonder. Free only plants such seeds. */
 export const isPlainSeed = (seed: number) => describeTree({ seed, species: "oak" }).rare === null;
 
+/** The wonders in the lights of the tree that carries them. The owl, the door and the nest keep the colors of wood and feathers. */
+function wonderOfSelf({ kind, scale, color, accent }: TreeWonder, self: TreeSelf, lights: readonly number[]): Partial<TreeWonder> {
+  const size = { scale: scale * self.wonder.size };
+  if (kind === "glow_mushrooms") return { ...size, color: shiftColor(0xd9844a, { hue: self.wonder.hue, strong: 0.95 }), accent: lights[0] };
+  if (kind === "fairy_lanterns") return { ...size, color: lights[0], accent: lights[1] };
+  if (kind === "wind_chime") return { ...size, color: shiftColor(color, { hue: self.wonder.hue }), accent: shiftColor(accent, { hue: self.glow.hue }) };
+  return size;
+}
+
 /** What a tree is, without drawing it: quick enough for a whole forest. */
 export function describeTree({ seed, species, variantIndex }: { seed: number; species: TreeSpecies; variantIndex?: number }) {
   const safeSeed = (seed >>> 0) || 1;
@@ -860,7 +888,8 @@ export function generateProceduralTree(
     : TREE_SPECIES[Math.floor(rng() * TREE_SPECIES.length)];
   const species = picked.id;
   const barkStyle = SPECIES_BARK[species];
-  const colors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
+  const kindColors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
+  const self = treeSelfOf(seed), colors = self ? colorsOfSelf(kindColors, self) : kindColors, lights = self && lightsOf(self);
   const branches: BranchSegment[] = [];
   const aerialRoots: AerialRoot[] = [];
   const glowOrbs: GlowOrb[] = [];
@@ -963,7 +992,7 @@ export function generateProceduralTree(
       x: clamp(ox, -108, 108),
       y: finalY,
       r: (lantern ? range(rng, 2.5, 3.7) : range(rng, 2.0, 3.3)),
-      color: glowOrbs.length % 2 === 0 ? colors.adornmentPrimary : 0xfde68a,
+      color: lights ? lights[glowOrbs.length % 3] : glowOrbs.length % 2 === 0 ? colors.adornmentPrimary : 0xfde68a,
       appearM,
       stemLen: actualStem > 0 ? actualStem : undefined,
     });
@@ -1478,7 +1507,7 @@ export function generateProceduralTree(
   const leafRng = mulberry32(((safeSeed ^ 0x2545f491) >>> 0) || 1);
   const clumps = species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species, mutation, leafRng);
   const strands = species === "willow" ? hangStrands(clumps, leafRng) : [];
-  const adornments = decorate(clumps, species, colors, leafRng);
+  const adornments = decorate(clumps, species, colors, leafRng, self?.bears);
 
   const wonderKinds = rollTreeWonders(safeSeed, mutation);
   const wonders: TreeWonder[] = [];
@@ -1588,6 +1617,8 @@ export function generateProceduralTree(
     }
   }
 
+  if (self && lights) for (const wonder of wonders) Object.assign(wonder, wonderOfSelf(wonder, self, lights));
+
   const rare = rarityOf(mutation, wonders.map(({ kind }) => kind));
 
   return {
@@ -1600,6 +1631,7 @@ export function generateProceduralTree(
     mutationLabel: mutationMeta?.label ?? null,
     mutationRarity: mutationMeta?.rarity ?? null,
     colors,
+    self,
     branches,
     clumps,
     adornments,

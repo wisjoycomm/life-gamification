@@ -1,3 +1,4 @@
+import { shiftColor, type TreeSelf } from "./tree-self";
 import type { BranchSegment, ProceduralTree, TreeAdornment, TreeColorVariant, TreeMutation, TreeSpecies } from "./garden-pcg";
 import { lerpColor } from "./garden-palette";
 import { bearsOf } from "./tree-bears";
@@ -253,9 +254,9 @@ export function hangStrands(clumps: readonly LeafClump[], rng: Rng): WillowStran
 }
 
 /** Hangs flowers and fruit in the crown. They keep a little away from each other. */
-export function decorate(clumps: readonly LeafClump[], species: TreeSpecies, colors: TreeColorVariant, rng: Rng): TreeAdornment[] {
+export function decorate(clumps: readonly LeafClump[], species: TreeSpecies, colors: TreeColorVariant, rng: Rng, self?: TreeSelf["bears"]): TreeAdornment[] {
   const fruit = colors.adornmentKind === "fruit";
-  const { size, many } = bearsOf(colors.bears);
+  const plain = bearsOf(colors.bears), size = plain.size * (self?.size ?? 1), many = plain.many * (self?.many ?? 1);
   const most = Math.round((species === "blossom" ? 58 : species === "fruit" ? 34 : species === "pine" ? 11 : 16) * many);
   const apart = (species === "blossom" ? 6.5 : species === "fruit" ? 9.5 : 13) / Math.sqrt(many);
   const found: TreeAdornment[] = [];
@@ -281,6 +282,11 @@ export function decorate(clumps: readonly LeafClump[], species: TreeSpecies, col
       center: colors.adornmentCenter,
       appearM: mix(0.66, 0.92, rng()),
     });
+  }
+  // On some trees all of them are alike, on others no two.
+  if (self) for (const item of found) {
+    const hue = (rng() - 0.5) * self.mixed * (fruit ? 30 : 64);
+    Object.assign(item, { color: shiftColor(item.color, { hue }), secondary: shiftColor(item.secondary, { hue }) });
   }
   return found;
 }

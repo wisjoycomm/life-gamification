@@ -1,11 +1,12 @@
 import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
-import { COLOR_SHOWS, computeCelestial, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
+import { COLOR_SHOWS, computeCelestial, FORM_SHOWS, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene";
-import { drawButterfly, drawFallingLeafShape, drawSparkleStar } from "./garden-shapes";
+import { drawButterfly, drawFallingLeafShape, drawSparkleStar, softGlow } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
 import { gustAt } from "./garden-wind";
 import { ease } from "./tree-crown";
+import { lightsOf, type TreeSelf } from "./tree-self";
 import { fallingShapeOf } from "./tree-still";
 import { isDry, isWindy } from "./weather";
 import { evalAdornmentLifecycle, evalShakeDropChance, stepFallingBody } from "./wonder-loops";
@@ -489,6 +490,27 @@ export function moveParticles(garden: Garden, dt: number) {
   });
 }
 
+/** What floats around a rare tree with a self of its own. It falls, rises or circles, or does something between them. */
+function drawAura(g: Garden["sparklesG"], self: TreeSelf, reach: number, scale: number, elapsed: number, strength: number) {
+  const { aura } = self, lights = lightsOf(self), high = 104 * scale;
+  for (let i = 0; i < aura.count; i++) {
+    const roll = (i * 0.618) % 1, life = (elapsed * aura.speed * (0.7 + roll * 0.6) + roll) % 1, shown = Math.sin(life * Math.PI) * strength;
+    if (shown < 0.03) continue;
+    const turn = i * 2.4 + elapsed * aura.speed * 3.2, up = aura.rise < 0 ? 1 - life : life;
+    const drift = { x: Math.sin(i * 12.9) * reach * 0.95, y: -6 - high * (0.5 + (up - 0.5) * (0.35 + 0.65 * Math.abs(aura.rise))) };
+    const circle = { x: Math.cos(turn) * reach * (0.8 + roll * 0.3), y: -high * 0.55 + Math.sin(turn) * high * 0.24 };
+    const x = drift.x + (circle.x - drift.x) * aura.swirl + Math.sin(elapsed * 0.9 + i * 1.7) * aura.sway, y = drift.y + (circle.y - drift.y) * aura.swirl;
+    const color = lights[i % 3], size = aura.size * (0.75 + roll * 0.5);
+    softGlow(g, x, y, 4.6 * size, color, shown * 0.55);
+    // Each tree has its own share of petals, leaves, glints and plain lights.
+    const form = (aura.form + roll * 0.4) % 1;
+    if (form < 0.3) drawFallingLeafShape(g, "petal", x, y, 1.5 * size, elapsed * 0.8 + i, color, lights[(i + 1) % 3], shown * 0.9);
+    else if (form < 0.55) drawFallingLeafShape(g, "willow", x, y, 1.6 * size, elapsed * 0.6 + i * 2, color, lights[(i + 1) % 3], shown * 0.9);
+    else if (form < 0.75) drawSparkleStar(g, x, y, 1.9 * size, color, shown * 0.85);
+    else g.circle(x, y, 0.62 * size).fill({ color: 0xfffdf2, alpha: shown * 0.95 });
+  }
+}
+
 export function drawRaritySparkles(garden: Garden, dt: number) {
   const { sparklesG } = garden;
   if (garden.seedBurst > 0) garden.seedBurst = Math.max(0, garden.seedBurst - dt * 1.8);
@@ -506,8 +528,10 @@ export function drawRaritySparkles(garden: Garden, dt: number) {
       });
     }
     if (rarity !== null) {
-      const sparkleCount = rarity === "Mythic" ? 14 : rarity === "Epic" ? 10 : 6;
-      const sparkleColors = rarity === "Mythic"
+      const { self } = garden.cachedTree;
+      const sparkleCount = Math.round((rarity === "Mythic" ? 14 : rarity === "Epic" ? 10 : 6) * (self?.aura.glitter ?? 1));
+      if (self && garden.visualM >= FORM_SHOWS && !garden.reducedMotion.matches) drawAura(sparklesG, self, reach, tScale, garden.elapsed, (1 - garden.wilt) * ease(FORM_SHOWS, FORM_SHOWS + 0.12, garden.visualM));
+      const sparkleColors = self ? lightsOf(self) : rarity === "Mythic"
         ? [0xfef08a, 0xfda4af, 0xffffff, 0xa7f3d0]
         : rarity === "Epic"
           ? [0xe9d5ff, 0xfef08a, 0x67e8f9]
