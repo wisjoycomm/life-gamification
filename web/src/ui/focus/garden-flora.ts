@@ -20,7 +20,8 @@ function noise(x: number, y: number, seed: number) {
 }
 
 /** Sand keeps only a few clumps at the sides. */
-const bare = (biome: GardenBiome, x: number, y: number, seed: number) => biome === "beach" && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
+const isSand = (biome: GardenBiome) => biome === "beach" || biome === "desert";
+const bare = (biome: GardenBiome, x: number, y: number, seed: number) => isSand(biome) && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
 const LOWEST = 404;
 const highest = (biome: GardenBiome, x: number) =>
   biome === "beach" ? 184 : sampleMeadowY(Math.max(0, Math.min(W, x))) + 3;
@@ -51,7 +52,7 @@ function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
 export function meadowCarpet(seed: number, biome: GardenBiome, lush = false): { tufts: Tuft[]; flowers: Flower[] } {
   const tufts: Tuft[] = [];
   const flowers: Flower[] = [];
-  const sparse = biome === "beach";
+  const sparse = isSand(biome);
 
   function rows(rng: () => number, from: number, to: number, tight: number, add: (tuft: Tuft) => void) {
     for (let y = from; y < to;) {

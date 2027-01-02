@@ -22,8 +22,8 @@ const text = {
     compare: "What each edition has",
     rows: [
       ["Seed", "By chance", "Your choice"],
-      ["Trees", "5 species", "+10 colors, rare forms, wonders"],
-      ["Places", "5 kinds", "+Terraces, Karst Bay"],
+      ["Trees", "6 species", "+12 colors, rare forms, wonders"],
+      ["Places", "6 kinds", "+Terraces, Karst Bay"],
       ["Weather & sounds", "By chance", "Your choice"],
     ],
     fair: "Premium is only for looks. It gives no extra XP or stats.",
@@ -34,8 +34,8 @@ const text = {
     compare: "Mỗi bản có gì",
     rows: [
       ["Hạt giống", "Ngẫu nhiên", "Tự chọn"],
-      ["Cây", "5 loài", "+10 màu riêng, dáng hiếm, điều kỳ diệu"],
-      ["Cảnh", "5 kiểu", "+Ruộng bậc thang, Vịnh đá"],
+      ["Cây", "6 loài", "+12 màu riêng, dáng hiếm, điều kỳ diệu"],
+      ["Cảnh", "6 kiểu", "+Ruộng bậc thang, Vịnh đá"],
       ["Thời tiết & âm thanh", "Ngẫu nhiên", "Tự chọn"],
     ],
     fair: "Premium chỉ để đẹp hơn, không cho thêm XP hay chỉ số.",

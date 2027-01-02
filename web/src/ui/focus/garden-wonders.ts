@@ -15,7 +15,7 @@ function turnLeaves(garden: Garden, timeSec: number, windVal: number) {
   if (garden.wilt >= 1) return;
   const shade = (color: number) => tintTreeColor(color, garden.currentNightShade, garden.currentMistShift);
   const shape = fallingShapeOf(tree), fresh = shade(tree.colors.foliage[3]), dry = shape === "petal" ? fresh : lerpColor(fresh, shade(0xf0b440), 0.85);
-  const seasons = garden.visualM >= 0.995 && tree.species !== "pine";
+  const seasons = garden.visualM >= 0.995 && tree.species !== "pine" && tree.species !== "palm";
 
   art.leaves.forEach((leaf, i) => {
     const turn = seasons && i % 17 === 0 ? evalLeafTurnover(timeSec, i, tree.seed) : undefined;

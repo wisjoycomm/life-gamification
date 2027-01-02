@@ -32,12 +32,15 @@ export function buildRainTexture(TextureCtor: typeof Texture): Texture | null {
 }
 
 const DAY_CLOUD = [0x64748a, 0x7b8b9d, 0x97a4b0, 0xb0b9bf] as const, NIGHT_CLOUD = [0x0c1220, 0x131b2c, 0x1d2739, 0x283245] as const;
+const DAY_DUST = [0xb98550, 0xcb975e, 0xdaab72, 0xe3b981] as const, NIGHT_DUST = [0x1d1512, 0x2a1e18, 0x382920, 0x443228] as const;
 
 /** The colors of the sky under the clouds, and in the light of a flash. */
 export function cloudySky(garden: Garden) {
-  const { air: { gloom }, flash, currentCelestial: { daylight }, currentSkyStops: stops } = garden;
-  if (gloom < 0.005 && flash <= 0) return stops;
-  return stops.map((clear, i) => lerpColor(lerpColor(clear, lerpColor(NIGHT_CLOUD[i], DAY_CLOUD[i], daylight), gloom * 0.9), 0xdfe6ff, flash * 0.5)) as [number, number, number, number];
+  const { air: { gloom, sand, heat }, flash, currentCelestial: { daylight }, currentSkyStops: stops } = garden;
+  if (gloom < 0.005 && flash <= 0 && sand < 0.005 && heat < 0.005) return stops;
+  // Dust takes the color of the sand up into the sky, and heat bleaches it.
+  return stops.map((pure, i) => lerpColor(lerpColor(pure, lerpColor(0x2b2230, 0xf7e6bd, daylight), heat * [0.3, 0.36, 0.44, 0.5][i] * (0.3 + 0.7 * daylight)), lerpColor(NIGHT_DUST[i], DAY_DUST[i], daylight), sand * [0.8, 0.86, 0.92, 0.96][i]))
+    .map((clear, i) => lerpColor(lerpColor(clear, lerpColor(NIGHT_CLOUD[i], DAY_CLOUD[i], daylight), gloom * 0.9 * (1 - sand)), 0xdfe6ff, flash * 0.5)) as [number, number, number, number];
 }
 
 /** A crooked line down the sky with some arms. Points as x, y, x, y. */
@@ -78,6 +81,7 @@ export function moveWeather(garden: Garden, dt: number) {
   gloomSprite.height = flashSprite.height = viewH;
   // Clouds full of snow are lighter than clouds full of rain.
   gloomSprite.tint = lerpColor(lerpColor(0x5b678c, 0x8796aa, daylight), 0xc3d0e2, Math.max(air.snow, garden.cover) * 0.75 * daylight);
+  if (air.sand > 0) gloomSprite.tint = lerpColor(gloomSprite.tint as number, lerpColor(0x6b4a38, 0xd99c62, daylight), air.sand);
   gloomSprite.alpha = air.gloom * 0.62 * (1 - garden.flash * 0.7);
 
   // Three sheets of rain: the near one is larger and falls faster.
@@ -85,10 +89,18 @@ export function moveWeather(garden: Garden, dt: number) {
   garden.rainLean += (lean - garden.rainLean) * Math.min(1, dt * 1.5);
   const reach = Math.hypot(viewW, viewH) * 1.1;
   rainSheets.forEach((sheet, i) => {
-    sheet.visible = air.rain > 0.01;
+    sheet.visible = air.rain > 0.01 || air.sand > 0.01;
     if (!sheet.visible) return;
     sheet.position.set(viewW / 2, viewH / 2);
     sheet.width = sheet.height = reach;
+    if (air.sand > air.rain) {
+      // The same streaks lie down and are sand that the wind drives over the land.
+      sheet.rotation = -1.5 - i * 0.05 + Math.sin(elapsed * 0.3 + i) * 0.03;
+      sheet.tilePosition.y += (300 + i * 260) * (0.5 + air.sand) * (still ? 0.25 : 1) * dt;
+      sheet.tint = lerpColor(0x8a6a52, [0xf0cc94, 0xe2b376, 0xfbe3b6][i], daylight);
+      sheet.alpha = (air.sand * air.sand * 0.5 + air.sand * 0.12) * (0.8 + 0.2 * Math.sin(elapsed * 0.7 + i * 2)) * [0.5, 0.6, 0.7][i];
+      return;
+    }
     sheet.rotation = garden.rainLean * (1 + i * 0.12);
     sheet.tilePosition.y += (430 + i * 230) * (0.8 + air.rain * 0.3) * (still ? 0.4 : 1) * dt;
     sheet.tint = lerpColor(0x9fb0d6, 0xf1f6fb, daylight);
@@ -97,10 +109,11 @@ export function moveWeather(garden: Garden, dt: number) {
 
   // Banks of haze drift over the land.
   hazeSprites.forEach((bank, i) => {
-    bank.visible = air.haze > 0.01;
-    bank.position.set(HERO_X + Math.sin(elapsed * (0.035 + i * 0.009) + i * 2.1) * (70 + i * 22) + (i % 2 ? 90 : -90), 88 + i * 21);
-    bank.tint = lerpColor(0x8494b4, 0xf0f2f1, daylight);
-    bank.alpha = air.haze * (0.5 + 0.12 * Math.sin(elapsed * 0.13 + i * 1.7)) * (0.55 + daylight * 0.45);
+    const thick = Math.max(air.haze, air.sand * 1.1, air.heat * 0.22);
+    bank.visible = thick > 0.01;
+    bank.position.set(HERO_X + Math.sin(elapsed * (0.035 + i * 0.009) * (1 + air.sand * 4) + i * 2.1) * (70 + i * 22) + (i % 2 ? 90 : -90), 88 + i * 21);
+    bank.tint = lerpColor(lerpColor(0x8494b4, 0xf0f2f1, daylight), lerpColor(0x5d4636, 0xe0b27a, daylight), Math.max(air.sand, air.heat * 0.5) / Math.max(0.01, air.haze + air.sand + air.heat * 0.5));
+    bank.alpha = thick * (0.5 + 0.12 * Math.sin(elapsed * 0.13 + i * 1.7)) * (0.55 + daylight * 0.45);
   });
 
   // Drops burst on the ground: a small ring and two beads.
@@ -114,6 +127,15 @@ export function moveWeather(garden: Garden, dt: number) {
       const x = left + b * wide, near = c ** 0.8, y = HERO_Y - 7 + near * (floor - HERO_Y + 7), size = 0.8 + near * 1.3, fade = (1 - t) * 0.6;
       splashG.ellipse(x, y, size * (0.5 + t * 1.7), size * (0.2 + t * 0.6)).stroke({ color, width: 0.35, alpha: fade });
       for (const way of [-1, 1]) splashG.circle(x + way * size * t * 1.9, y - size * Math.sin(t * Math.PI) * 1.7, 0.26 + near * 0.16).fill({ color, alpha: fade });
+    }
+  }
+
+  if (air.sand > 0.05) {
+    // Grains run over the ground in thin lines.
+    const left = -scene.x / scene.scale.x, wide = viewW / scene.scale.x, color = lerpColor(0x8b6f58, 0xfbe6bd, daylight);
+    for (let i = 0; i < 70 * air.sand; i++) {
+      const near = (i * 0.5698) % 1, t = (elapsed * (still ? 0.06 : 0.28 + near * 0.3) * (0.6 + air.sand * 0.6) + i * 0.7549) % 1, y = HERO_Y - 14 + near * 118 + Math.sin(t * 9 + i) * 1.5, long = (7 + near * 22) * (0.6 + air.sand * 0.6);
+      splashG.moveTo(left + t * (wide + long) - long, y).quadraticCurveTo(left + t * (wide + long) - long / 2, y - 1 - near, left + t * (wide + long), y + Math.sin(i) * 0.8).stroke({ color, width: 0.35 + near * 0.5, alpha: 0.5 * Math.sin(t * Math.PI), cap: "round" });
     }
   }
 
@@ -171,5 +193,21 @@ export function moveRunningWater(garden: Garden) {
       const t = (elapsed * 0.17 * pace + i / 4) % 1;
       fallsG.ellipse(x + Math.sin(i * 2.4 + elapsed * 0.3) * 4, y + deep - 6 + t * 7, 4 + t * 8, 1.6 + t * 2.6).fill({ color, alpha: 0.16 * Math.sin(t * Math.PI) });
     }
+  }
+}
+
+/** Dust between the viewer and everything behind the tree, and the trembling air over hot ground that looks like water from far away. */
+export function drawFarAir(garden: Garden) {
+  const { waterFxG, air, elapsed, currentCelestial: { daylight }, currentSkyStops: stops } = garden, still = garden.reducedMotion.matches;
+  if (air.sand > 0.05) {
+    const dust = lerpColor(NIGHT_DUST[3], DAY_DUST[3], daylight), thick = air.sand ** 2;
+    for (let i = 0; i < 9; i++) waterFxG.rect(HERO_X - 700, 40 + i * 12, 1400, 250 - i * 12).fill({ color: dust, alpha: 0.085 * thick + 0.02 * air.sand });
+  }
+  const shine = air.heat * daylight * (1 - air.gloom);
+  if (shine > 0.02) for (let i = 0; i < 46; i++) {
+    const wave = Math.sin(elapsed * (still ? 0.3 : 1.1 + (i % 5) * 0.23) + i * 2.1), far = (i * 0.5698) % 1, x = HERO_X + (((i * 0.7549) % 1) - 0.5) * 620;
+    // Close to the middle line of each patch it is brightest.
+    const patch = Math.max(0, Math.sin(x * 0.019 + 1)) ** 0.7;
+    waterFxG.ellipse(x + wave * 2.5, 158 + far * 8 + wave * 0.3, (9 + 20 * ((i * 0.27) % 1)) * (0.5 + patch * 0.5), 0.3 + far * 0.5 + wave * 0.12).fill({ color: lerpColor(stops[1], 0xffffff, 0.4), alpha: shine * patch * (0.42 + 0.14 * wave) });
   }
 }

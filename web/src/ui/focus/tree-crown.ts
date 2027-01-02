@@ -2,6 +2,7 @@ import { shiftColor, type TreeSelf } from "./tree-self";
 import type { BranchSegment, ProceduralTree, TreeAdornment, TreeColorVariant, TreeMutation, TreeSpecies } from "./garden-pcg";
 import { lerpColor } from "./garden-palette";
 import { bearsOf } from "./tree-bears";
+import { ribOf, type Rib } from "./tree-palm";
 
 type Rng = () => number;
 type Point = { x: number; y: number };
@@ -71,8 +72,15 @@ export const branchGrowth = (seg: BranchSegment, m: number) => Math.pow(clamp((m
 /** Where the end of a branch is when the tree has grown to `m`. Before the branch is out, that is a place on its parent. */
 export function tipAt(branches: readonly BranchSegment[], index: number, m: number, upTo = 1): Point {
   const seg = branches[index];
+  if (seg.frond) return pointOnQuad(ribAt(branches, index, m).rib, upTo);
   const t = Math.min(upTo, branchGrowth(seg, m));
   return t > 0 || seg.parent < 0 ? pointOnQuad(seg, t) : tipAt(branches, seg.parent, m, seg.at);
+}
+
+/** A feather of a palm when the tree has grown to `m`: it stands on the top of the trunk, wherever that is by then. */
+export function ribAt(branches: readonly BranchSegment[], index: number, m: number, sag = 0): { rib: Rib; open: number; size: number } {
+  const seg = branches[index], open = ease(0, 1, branchGrowth(seg, m)), size = mix(0.5, 1, ease(0.1, 0.72, m));
+  return { rib: ribOf(seg.frond!, tipAt(branches, seg.parent, m), open, size, sag), open, size };
 }
 
 /** How large the whole tree is drawn, and how thick its wood, against the grown tree. */
@@ -82,10 +90,11 @@ export function crownSize({ clumps }: Pick<ProceduralTree, "clumps">) {
   const scale = treeScaleAt(1);
   return { reach: Math.max(...clumps.map(({ x, rx }) => Math.abs(x) + rx)) * scale, top: Math.max(...clumps.map(({ y, ry }) => ry - y)) * scale };
 }
-export const girthAt = (m: number) => 0.045 + 0.955 * Math.pow(clamp(m, 0, 1), 1.3);
+/** A palm is thick before it is tall. */
+export const girthAt = (m: number, species?: TreeSpecies) => species === "palm" ? 0.06 + 0.94 * ease(0.05, 0.6, m) : 0.045 + 0.955 * Math.pow(clamp(m, 0, 1), 1.3);
 
 type CrownStyle = { gap: number; pad: number; min: number; max: number; squash: number; size: number; cover: number };
-const CROWNS: Record<Exclude<TreeSpecies, "pine">, CrownStyle> = {
+const CROWNS: Record<Exclude<TreeSpecies, "pine" | "palm">, CrownStyle> = {
   oak: { gap: 19, pad: 8.5, min: 13.5, max: 24, squash: 0.84, size: 11.4, cover: 4 },
   blossom: { gap: 19, pad: 8.5, min: 13, max: 23, squash: 0.76, size: 10.2, cover: 4 },
   fruit: { gap: 17, pad: 8, min: 12.5, max: 20, squash: 0.9, size: 10.6, cover: 4 },
@@ -116,7 +125,7 @@ function fillDisc(count: number, size: number, rng: Rng, upright: boolean): Spra
  * Gathers the ends of the branches into clumps that lie on each other like the scales of a fish: the lower ones
  * in front. On a willow the upper ones are in front, because their twigs hang over the others.
  */
-export function growClumps(branches: readonly BranchSegment[], species: Exclude<TreeSpecies, "pine">, mutation: TreeMutation, rng: Rng): LeafClump[] {
+export function growClumps(branches: readonly BranchSegment[], species: Exclude<TreeSpecies, "pine" | "palm">, mutation: TreeMutation, rng: Rng): LeafClump[] {
   const style = CROWNS[species];
   const parents = new Set(branches.map((seg) => seg.parent));
   const ends = branches.flatMap((seg, index) => seg.depth >= 2 || seg.depth === 1 && !parents.has(index) ? [index] : []);
@@ -202,9 +211,14 @@ export function leafOpen(i: number, count: number, full: number) {
 }
 
 /** A clump when the tree has grown to `m`. `full` says how many of its leaves are out, 0 to 1, and `leaf` how large the boughs of a pine are. */
-export type LiveClump = { x: number; y: number; rx: number; ry: number; full: number; leaf: number };
+export type LiveClump = { x: number; y: number; rx: number; ry: number; full: number; leaf: number; /** The rib of a feather of a palm. */ rib?: Rib };
 
-export function clumpAt(tree: Pick<ProceduralTree, "branches">, clump: LeafClump, m: number): LiveClump {
+/** `sag` is how far the feathers of a palm hang because it withers. */
+export function clumpAt(tree: Pick<ProceduralTree, "branches">, clump: LeafClump, m: number, sag = 0): LiveClump {
+  if (tree.branches[clump.ends[0]].frond) {
+    const { rib, open, size } = ribAt(tree.branches, clump.ends[0], m, sag), { x, y } = pointOnQuad(rib, 0.5);
+    return { x, y, rx: Math.abs(rib.x1 - rib.x0) / 2 + 5 * open * size, ry: Math.max(Math.abs(rib.y1 - rib.y0) / 2, 4 * open * size) + 5 * open * size, full: open, leaf: open * size, rib };
+  }
   if (clump.skirt) {
     const { at, top } = clump.skirt, seg = tree.branches[clump.ends[0]];
     const passed = seg.startM + (seg.endM - seg.startM) * at;

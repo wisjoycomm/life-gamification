@@ -3,7 +3,7 @@ import { persist } from "zustand/middleware";
 import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusDurations, toAction } from "../core-engine/intents";
-import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, rollMysterySeed, rollSeed, TREE_SPECIES, type TreeSpecies } from "../ui/focus/garden-pcg";
+import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, growsIn, rollMysterySeed, rollSeed, speciesOf, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "../ui/focus/garden-pcg";
 import type { Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
 import { huntAt, sightRarity, weatherAt } from "../ui/focus/climate";
@@ -89,6 +89,8 @@ type FocusData = PlaceData & {
   introduced: boolean;
   preferredSpecies: TreeSpecies | "auto";
   activeTree: ActiveTree;
+  /** Trees that wait in other places. A date palm grows only in the desert, so the garden there has a tree of its own. At most one for each such place. */
+  waiting: ActiveTree[];
   forest: MatureTreeRecord[];
   /** Cards that friends gave to the player. They open no place and buy nothing. */
   received: MatureTreeRecord[];
@@ -129,8 +131,28 @@ interface FocusStore extends FocusData {
   buyPlace: (place: Place) => void;
 }
 
-/** Only Premium chooses. A choice saved before Premium ended waits without doing anything. */
-const pickSpecies = (choice: TreeSpecies | "auto") => choice === "auto" || !isPremium() ? TREE_SPECIES[Math.floor(Math.random() * TREE_SPECIES.length)].id : choice;
+/** Only Premium chooses, and only among what grows there. A choice that does not count waits without doing anything. */
+function pickSpecies(choice: TreeSpecies | "auto", biome: GardenBiome) {
+  const all = speciesOf(biome);
+  return choice === "auto" || !isPremium() || !growsIn(choice, biome) ? all[Math.floor(Math.random() * all.length)] : choice;
+}
+const hereOf = (state: FocusData) => currentPlace(state, isPremium()).biome;
+/** A seed that looks like any other one, for a place where the player has not planted yet. */
+const firstSeed = (biome: GardenBiome): ActiveTree => ({ ...createActiveTree(speciesOf(biome)[0], 1), variantIndex: undefined });
+/** The tree that stands in this kind of place: the one that grows, or the one that waits there. */
+export const treeIn = ({ activeTree, waiting }: Pick<FocusData, "activeTree" | "waiting">, biome: GardenBiome): ActiveTree =>
+  [activeTree, ...waiting].find(({ species }) => growsIn(species, biome)) ?? firstSeed(biome);
+
+/** Goes to a place. Where the tree of this garden cannot grow, it waits, and the one of the other place goes on. */
+function moveTo(state: FocusData, place: Place): Partial<FocusData> {
+  if (growsIn(state.activeTree.species, place.biome)) return { place };
+  const found = state.waiting.find(({ species }) => growsIn(species, place.biome));
+  return {
+    place, justMatured: null, justDied: null,
+    activeTree: found ?? createActiveTree(pickSpecies(state.preferredSpecies, place.biome)),
+    waiting: [...state.waiting.filter((tree) => tree !== found), state.activeTree],
+  };
+}
 
 /** A seed by chance. In Free it never holds a rare form or a wonder. */
 function newSeed() {
@@ -235,14 +257,14 @@ function bury(state: FocusData, now: number) {
     // Only a seed: another one takes its place, with the minutes that the tree before it left over. It costs nothing.
     return {
       ...settle(state, { status: "withered" }), justDied: { ...tree, wis: false, stood },
-      activeTree: createActiveTree(pickSpecies(state.preferredSpecies), isMysterySeed(seed) ? rollMysterySeed() : undefined, grownMinutes),
+      activeTree: createActiveTree(pickSpecies(state.preferredSpecies, hereOf(state)), isMysterySeed(seed) ? rollMysterySeed() : undefined, grownMinutes),
     };
   }
   const wis = deathCostsWis(now);
   if (wis) act({ kind: "focus_abandon" }, new Date(now), state.session?.id);
   return {
     ...settle(state, { status: "withered" }), dead: [...state.dead, tree], justDied: { ...tree, wis, stood },
-    activeTree: createActiveTree(pickSpecies(state.preferredSpecies)),
+    activeTree: createActiveTree(pickSpecies(state.preferredSpecies, hereOf(state))),
   };
 }
 
@@ -293,19 +315,15 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
             h = Math.imul(h, 0x01000193);
           }
           const safeSeed = (h >>> 0) || 1;
-          const sp = TREE_SPECIES[safeSeed % TREE_SPECIES.length].id;
+          const all = speciesOf("hills"), sp = all[safeSeed % all.length];
           const mins = getSpeciesGrowthMinutes(sp);
           return { seed: safeSeed, species: sp, grownMinutes: mins, targetMinutes: mins, completedAt: 0 };
         });
-  const rawActive = p.activeTree;
-  const activeSpecies = rawActive && TREE_SPECIES.some((s) => s.id === rawActive.species)
-    ? rawActive.species
-    : currentState.activeTree.species;
-  const targetMinutes = getSpeciesGrowthMinutes(activeSpecies);
-  const activeTree: ActiveTree = rawActive && Number.isFinite(rawActive.seed)
-    ? {
+  const readTree = (rawActive: ActiveTree, species: TreeSpecies): ActiveTree => {
+    const targetMinutes = getSpeciesGrowthMinutes(species);
+    return {
         seed: rawActive.seed,
-        species: activeSpecies,
+        species,
         variantIndex: typeof rawActive.variantIndex === "number" ? rawActive.variantIndex : undefined,
         grownMinutes: Math.max(0, Math.min(targetMinutes, Number(rawActive.grownMinutes) || 0)),
         targetMinutes,
@@ -314,7 +332,12 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
         withers: rawActive.withers,
         healed: rawActive.healed,
         stood: rawActive.stood,
-      }
+      };
+  };
+  const isKnown = (species: TreeSpecies) => TREE_SPECIES.some(({ id }) => id === species);
+  const rawActive = p.activeTree;
+  const activeTree = rawActive && Number.isFinite(rawActive.seed)
+    ? readTree(rawActive, isKnown(rawActive.species) ? rawActive.species : currentState.activeTree.species)
     : currentState.activeTree;
   return {
     ...currentState,
@@ -325,6 +348,7 @@ export function mergeFocusData(persistedState: unknown, currentState: FocusData)
     introduced: p.introduced ?? legacyHistory.length > 0,
     preferredSpecies: p.preferredSpecies ?? currentState.preferredSpecies,
     activeTree,
+    waiting: Array.isArray(p.waiting) ? p.waiting.filter((tree) => Number.isFinite(tree?.seed) && isKnown(tree.species)).map((tree) => readTree(tree, tree.species)) : [],
     forest: migratedForest.map((tree, i) => tree.id ? tree : { ...tree, id: oldCardId(isLand(p.home) ? p.home : 0, tree, i) }),
     justMatured: p.justMatured ?? null,
     received: Array.isArray(p.received) ? p.received : [],
@@ -352,6 +376,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   introduced: false,
   preferredSpecies: "auto",
   activeTree: { ...createActiveTree("willow", 42), variantIndex: undefined },
+  waiting: [],
   forest: [],
   received: [],
   dead: [],
@@ -366,12 +391,15 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
   mix: null,
   setAir: (air) => set(air),
   visit: (place) => {
-    if (ownedPlaces(get(), isPremium()).some((own) => samePlace(own, place))) set({ place });
+    const state = get();
+    if (state.session && !growsIn(state.activeTree.species, place.biome)) return;
+    if (ownedPlaces(state, isPremium()).some((own) => samePlace(own, place))) set(moveTo(state, place));
   },
   buyPlace: (place) => {
     const state = get(), price = placePrice(state);
     if (!isUnlocked(state, place.biome, isPremium()) || dewOf(state) < price || ownedPlaces(state, isPremium()).some((own) => samePlace(own, place))) return;
-    set({ bought: [...state.bought, place], spent: state.spent + price, place });
+    if (state.session && !growsIn(state.activeTree.species, place.biome)) return;
+    set({ ...moveTo(state, place), bought: [...state.bought, place], spent: state.spent + price });
   },
   select: (selection) => {
     if (!get().session) set(selection.activity ? { ...selection, target: statFor(selection.activity) } : selection);
@@ -382,7 +410,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
     set(isRooted(activeTree) ? { preferredSpecies: choice } : {
       preferredSpecies: choice,
       justMatured: null, justDied: null,
-      activeTree: createActiveTree(pickSpecies(choice), activeTree.seed, activeTree.grownMinutes),
+      activeTree: createActiveTree(pickSpecies(choice, hereOf(get())), activeTree.seed, activeTree.grownMinutes),
     });
   },
   selectVariant: (species, variantIndex, seed) => {
@@ -484,7 +512,7 @@ export const useFocusStore = create<FocusStore>()(persist((set, get) => ({
         forest: [...state.forest, matured],
         justMatured: matured, justDied: null,
         // What the grown tree did not need feeds the next seed.
-        activeTree: createActiveTree(pickSpecies(state.preferredSpecies), undefined, minutes - targetMinutes),
+        activeTree: createActiveTree(pickSpecies(state.preferredSpecies, hereOf(state)), undefined, minutes - targetMinutes),
       });
       return;
     }

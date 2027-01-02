@@ -13,6 +13,7 @@ import {
   getSpeciesVariants,
   rollSeed,
   withSelf,
+  speciesOf,
   TREE_SPECIES,
   TREE_WONDERS,
   type TreeWonderKind,
@@ -172,10 +173,9 @@ export function CheatPanel() {
   function addGrownTrees(count: number) {
     useFocusStore.setState((state) => {
       const added: MatureTreeRecord[] = Array.from({ length: count }, (_, idx) => {
-        const sp = TREE_SPECIES[(state.forest.length + idx) % TREE_SPECIES.length].id;
-        const mins = getSpeciesGrowthMinutes(sp);
-        // Every card shows another region and some sight of it.
-        const biome = GARDEN_BIOMES[(state.forest.length + idx) % GARDEN_BIOMES.length].id, sights = sightsOf(biome);
+        // Every card shows another region, something that grows there and some sight of it.
+        const nth = state.forest.length + idx, biome = GARDEN_BIOMES[nth % GARDEN_BIOMES.length].id, sights = sightsOf(biome), all = speciesOf(biome);
+        const sp = all[nth % all.length], mins = getSpeciesGrowthMinutes(sp);
         return {
           seed: rollSeed(),
           species: sp,

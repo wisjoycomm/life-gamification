@@ -1,10 +1,11 @@
 import { drawSand, stoneColors } from "./garden-biomes";
+import { drawDesertFloor, PLAIN } from "./garden-desert";
 import { boulder } from "./garden-land";
 import { clamp, lerpColor, WITHERED_COLORS } from "./garden-palette";
 import type { Graphics } from "pixi.js";
 import { inRootClearing, meadowCarpet, type Flower } from "./garden-flora";
 import type { CelestialState } from "./garden-pcg";
-import { choicesOf } from "./garden-place";
+import { choicesOf, desertView } from "./garden-place";
 import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
 import type { SkyLight } from "./garden-sky";
@@ -62,12 +63,13 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   const biome = garden.state.biome ?? "hills";
   const { tint, mistCol } = light;
 
-  const groundShade = biome === "beach" ? lerpColor(bottomFillColor, 0x9c8253, 0.22) : lerpColor(tint(p.meadowShadow, 0.85), tint(0x6f5f3c, 0.9), wilt);
+  const desert = biome === "desert", sandy = biome === "beach" || desert;
+  const groundShade = desert ? lerpColor(bottomFillColor, tint(0x94512f, 0.9), 0.3) : biome === "beach" ? lerpColor(bottomFillColor, 0x9c8253, 0.22) : lerpColor(tint(p.meadowShadow, 0.85), tint(0x6f5f3c, 0.9), wilt);
 
   meadowG.rect(-140, 240, W + 280, 440).fill(bottomFillColor);
 
   // The ground grows darker toward the front, in soft washes without hard stripes.
-  const depthAlpha = biome === "beach" ? 0.04 : 0.11;
+  const depthAlpha = sandy ? 0.04 : 0.11;
   /** The color of the bare ground there. Grass grows out of it without an edge. */
   const groundAt = (y: number) => lerpColor(bottomFillColor, groundShade, 1 - (1 - depthAlpha) ** clamp((y - 192) / 9, 0, 8));
   const edge = (i: number) => (i < 8 ? 196 + i * 9 : 680), sag = (i: number) => (i >= 8 ? 0 : i % 2 ? -8 : 8);
@@ -83,7 +85,10 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
       .closePath()
       .fill(groundAt(top + 9));
   }
-  if (biome === "beach") drawSand(garden, light, celestial);
+  if (desert) {
+    if (desertView(shape.land) !== "stones") drawSand(garden, light, celestial, true);
+    drawDesertFloor(garden, light, celestial, bottomFillColor);
+  } else if (biome === "beach") drawSand(garden, light, celestial);
   else {
     // A sunlit clearing under the tree. It has no edge.
     for (let i = 0; wilt < 1 && i < 8; i++) {
@@ -97,7 +102,8 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   const petals = shape.flowers ? FLOWERS[shape.flowers] : [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
   const carpet = meadowCarpet(shape.land || garden.state.seed, biome, garden.state.lush);
 
-  const dry = (color: number, dead: number) => lerpColor(tint(color, 0.85), dead, wilt);
+  // What grows in the desert is half dry.
+  const dry = (color: number, dead: number) => lerpColor(tint(desert ? lerpColor(color, 0xb9a35e, 0.5) : color, 0.85), dead, wilt);
   const toneColors = p.blades.map(([base, mid, top]) => [dry(base, WITHERED_COLORS.leafDark), dry(mid, WITHERED_COLORS.leaf), dry(top, WITHERED_COLORS.leaf)] as const);
   garden.currentGrass = toneColors[1];
   const backClusters: GrassClusterSpec[] = [];
@@ -107,7 +113,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   garden.grassGraphics.forEach((g, idx) => {
     const tuft = garden.cachedMeadow.grass[idx];
     g.clear();
-    if (!tuft || inRootClearing(tuft.x, tuft.y) || backGrassField || biome === "beach" || biome === "zen") return;
+    if (!tuft || inRootClearing(tuft.x, tuft.y) || backGrassField || sandy || biome === "zen") return;
     drawGrassBladeCluster(g, 0, 0, tuft.s * 0.92, tuft.lean, 3, ...toneColors[1], 0.9);
     g.position.set(tuft.x, tuft.y);
   });
@@ -127,7 +133,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   });
 
   // Stones lie on the grass that they press down, and some blades stand in front of them.
-  if (biome !== "beach") {
+  if (!sandy) {
     const sun = celestial.x < HERO_X ? -1 : 1, stones = stoneColors(garden, light);
     for (const [x, y, r] of stonesOf(garden, biome === "cliff" ? CRAGS : STONES)) {
       boulder(foregroundGrassG, x, y, r, stones, sun);
@@ -148,6 +154,11 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
 
   // Soft feathered aerial-perspective valley mist between distant ridge and midground hills (no straight rect seams)
   const valleyMistCol = lerpColor(garden.currentHorizonColor, mistCol, 0.35);
+  if (desert) {
+    // Over the dunes the edge of a cloud of mist would show, so here it is dust that gets thicker toward the ground.
+    for (let i = 0; i < 9; i++) horizonMistG.rect(-250, PLAIN - 4 - i * 3, W + 500, 12 + i * 3).fill({ color: valleyMistCol, alpha: 0.032 });
+    return;
+  }
   horizonMistG
     .ellipse(W * 0.14, fy + 10, 145, 19)
     .fill({ color: valleyMistCol, alpha: p.night ? 0.12 : 0.16 })

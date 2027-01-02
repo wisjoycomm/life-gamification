@@ -162,14 +162,14 @@ function isFocusText(text: unknown) {
   try {
     const saved: unknown = JSON.parse(text);
     if (!isObject(saved) || !isObject(saved.state)) return false;
-    const { duration, target, activity, session, history, forest, activeTree, justMatured, received, dead, justDied, home, bought, kept, spent, place } = saved.state;
+    const { duration, target, activity, session, history, forest, activeTree, justMatured, received, dead, waiting, justDied, home, bought, kept, spent, place } = saved.state;
     return focusDurations.includes(duration as number) && STAT_KEYS.includes(target as StatKey) && optional(activity, isActivity)
       && (session === null || isObject(session) && optional(session.id, isEventId) && optional(session.held, isNumber)
         && optional(session.dry, (dry) => isObject(dry) && isNumber(dry.wilt) && isNumber(dry.remaining)) && (session.status === "ready" && optional(session.endedAt, isNumber)
         || session.status === "running" && isNumber(session.endsAt)
         || session.status === "paused" && isNumber(session.remaining) && optional(session.pausedAt, isNumber)))
       && listOf(history, (item) => isObject(item) && (item.status === "withered" || item.status === "grown" && isText(item.note)))
-      && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree)
+      && optional(forest, (trees) => listOf(trees, isTree)) && optional(activeTree, isTree) && optional(waiting, (trees) => listOf(trees, isTree))
       && [justMatured, justDied].every((last) => optional(last, (tree) => tree === null || isTree(tree))) && [dead, received].every((list) => optional(list, (trees) => listOf(trees, isTree)))
       && [home, spent].every((count) => optional(count, isCount)) && optional(bought, (places) => listOf(places, isPlace))
       && optional(kept, (kinds) => listOf(kinds, isBiome)) && optional(place, (now) => now === null || isPlace(now));

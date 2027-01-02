@@ -2,11 +2,12 @@ import { colorsOfSelf, lightsOf, rollTreeSelf, shiftColor, type TreeSelf } from 
 import type { Bears } from "./tree-bears";
 import type { LangText } from "../../core-engine/text";
 import type { LeafShape } from "./leaf-stamps";
+import { growPalm, hangDates, type Frond } from "./tree-palm";
 import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand } from "./tree-crown";
 
-export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine";
+export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm";
 
-export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay";
+export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay" | "desert";
 
 /** The order never changes: the first land of each kind comes from its place here. `premium`: only Premium has it. */
 export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText; premium?: true }[] = [
@@ -17,6 +18,7 @@ export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText; premium
   { id: "beach", label: { en: "Beach", vi: "Bãi biển" } },
   { id: "terraces", label: { en: "Terraces", vi: "Ruộng bậc thang" }, premium: true },
   { id: "bay", label: { en: "Karst Bay", vi: "Vịnh đá" }, premium: true },
+  { id: "desert", label: { en: "Desert", vi: "Sa mạc" } },
 ];
 
 export type TreeColorVariant = {
@@ -64,9 +66,11 @@ export type BranchSegment = {
   /** The branch it grows from, as a place in `branches` (-1 for a trunk), and how far along that one. */
   parent: number;
   at: number;
+  /** A feather of a palm. It moves with the top of the trunk, and the numbers above are its place on the grown tree. */
+  frond?: Frond;
 };
 
-export type BarkStyle = "furrowed" | "lenticel" | "orchard" | "gnarled" | "scaly";
+export type BarkStyle = "furrowed" | "lenticel" | "orchard" | "gnarled" | "scaly" | "ringed";
 
 export type AerialRoot = {
   x: number;
@@ -200,7 +204,15 @@ export const TREE_SPECIES: readonly {
   { id: "fruit", label: { en: "Fruit Tree", vi: "Cây ăn quả" }, short: { en: "Fruit", vi: "Ăn quả" }, growthMinutes: 270, shapeSummary: { en: "A small round crown, heavy with fruit", vi: "Tán tròn nhỏ, trĩu quả" } },
   { id: "willow", label: { en: "Willow", vi: "Cây liễu" }, short: { en: "Willow", vi: "Liễu" }, growthMinutes: 300, shapeSummary: { en: "An arched crown with twigs that hang down", vi: "Tán cong, cành lá buông rủ" } },
   { id: "pine", label: { en: "Cedar Pine", vi: "Cây thông" }, short: { en: "Pine", vi: "Thông" }, growthMinutes: 330, shapeSummary: { en: "A straight trunk with rings of boughs", vi: "Thân thẳng, lá xếp thành từng tầng" } },
+  { id: "palm", label: { en: "Date Palm", vi: "Cây chà là" }, short: { en: "Date palm", vi: "Chà là" }, growthMinutes: 360, shapeSummary: { en: "A bare trunk with a crown of long feathers", vi: "Thân trơn, ngọn xòe lá dài" } },
 ];
+/** Trees that grow in only one kind of place. There nothing else grows, and the others grow everywhere else. */
+const HOMES: Partial<Record<TreeSpecies, GardenBiome>> = { palm: "desert" };
+export const speciesOf = (biome: GardenBiome): TreeSpecies[] => {
+  const own = TREE_SPECIES.filter(({ id }) => HOMES[id] === biome);
+  return (own.length > 0 ? own : TREE_SPECIES.filter(({ id }) => !HOMES[id])).map(({ id }) => id);
+};
+export const growsIn = (species: TreeSpecies, biome: GardenBiome) => speciesOf(biome).includes(species);
 
 export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
   return TREE_SPECIES.find((item) => item.id === species)?.growthMinutes ?? AVERAGE_TREE_GROWTH_MINUTES;
@@ -483,6 +495,48 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffffff,
     },
   ],
+  palm: [
+    {
+      name: { en: "Amber Date Palm", vi: "Chà là hổ phách" },
+      bark: [0x7a5c40, 0x4b3626, 0xa98660],
+      foliage: [0x2c4a34, 0x4b7248, 0x7d9f5f, 0xc3cf8e],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xc2701c,
+      adornmentSecondary: 0xf2b24a,
+      adornmentCenter: 0xffefc4,
+    },
+    {
+      name: { en: "Golden Date Palm", vi: "Chà là vàng óng" },
+      bark: [0x84664a, 0x523c2a, 0xb3926c],
+      foliage: [0x27512f, 0x43803d, 0x79ae4b, 0xcbdc77],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xe3a81c,
+      adornmentSecondary: 0xffdc63,
+      adornmentCenter: 0xfff6cf,
+    },
+    {
+      name: { en: "Ruby Date Palm", vi: "Chà là hồng ngọc" },
+      bark: [0x6f4f3c, 0x432d22, 0x9c7659],
+      foliage: [0x1f4636, 0x3a6c4f, 0x67996a, 0xb0c995],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x9c2026,
+      adornmentSecondary: 0xdf5a48,
+      adornmentCenter: 0xffd9c9,
+    },
+    {
+      name: { en: "Blue Oasis Palm", vi: "Chà là ốc đảo lam" },
+      bark: [0x77695c, 0x494039, 0xa3927f],
+      foliage: [0x2b5260, 0x4d7f88, 0x86b1ad, 0xcfe3d4],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x6a3420,
+      adornmentSecondary: 0xb8683c,
+      adornmentCenter: 0xf4d4b2,
+    },
+  ],
 };
 
 /** Colors that only a Mystery Seed grows. */
@@ -535,6 +589,16 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     adornmentKind: "fruit",
     adornmentPrimary: 0x9be7ff,
     adornmentSecondary: 0xe2f9ff,
+    adornmentCenter: 0xffffff,
+  },
+  palm: {
+    name: { en: "Mirage Palm", vi: "Chà là ảo ảnh" },
+    bark: [0x3f5560, 0x28383f, 0x66828d],
+    foliage: [0x0f6a86, 0x1db3b0, 0x7fe6c0, 0xfff0a8],
+    bears: "dates",
+    adornmentKind: "fruit",
+    adornmentPrimary: 0xffb74a,
+    adornmentSecondary: 0xffe9a6,
     adornmentCenter: 0xffffff,
   },
 };
@@ -652,6 +716,28 @@ export const PREMIUM_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffffff,
     },
   ],
+  palm: [
+    {
+      name: { en: "Moonlit Palm", vi: "Chà là ánh trăng" },
+      bark: [0x6d6c7c, 0x454455, 0xa09fb2],
+      foliage: [0x5f79a6, 0x93aed3, 0xcadcf1, 0xffffff],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xf0c75a,
+      adornmentSecondary: 0xfff0b8,
+      adornmentCenter: 0xffffff,
+    },
+    {
+      name: { en: "Sunset Palm", vi: "Chà là hoàng hôn" },
+      bark: [0x5c3a3a, 0x3a2326, 0x8a5b54],
+      foliage: [0x8a2453, 0xd8504f, 0xfb9a55, 0xffe08f],
+      bears: "dates",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x7a2a68,
+      adornmentSecondary: 0xd069a4,
+      adornmentCenter: 0xffe0f0,
+    },
+  ],
 };
 export const PREMIUM_COLORS = 100;
 export const isPremiumColor = (variant: TreeVariant) => typeof variant === "number" && variant >= PREMIUM_COLORS;
@@ -736,6 +822,7 @@ const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
   fruit: "orchard",
   willow: "gnarled",
   pine: "scaly",
+  palm: "ringed",
 };
 
 export function rollTreeMutation(seed: number): TreeMutation {
@@ -885,7 +972,7 @@ export function generateProceduralTree(
 
   const picked = options?.species
     ? (TREE_SPECIES.find((item) => item.id === options.species) ?? TREE_SPECIES[0])
-    : TREE_SPECIES[Math.floor(rng() * TREE_SPECIES.length)];
+    : TREE_SPECIES[Math.floor(rng() * speciesOf("hills").length)];
   const species = picked.id;
   const barkStyle = SPECIES_BARK[species];
   const kindColors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
@@ -901,12 +988,12 @@ export function generateProceduralTree(
   const asymmetry = range(rng, -0.35, 0.35);
 
   const rootSpreadMul = mutation === "ancient_banyan" ? 1.32 : mutation === "twin_trunks" || mutation === "heart_arch" ? 1.18 : 1;
-  const rootLeft = (species === "oak"
+  const rootLeft = (species === "palm" ? range(rng, 1.3, 1.5) : species === "oak"
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
       : range(rng, 1.48, 1.76)) * clamp(girthFactor, 0.9, 1.16) * rootSpreadMul;
-  const rootRight = (species === "oak"
+  const rootRight = (species === "palm" ? range(rng, 1.3, 1.5) : species === "oak"
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
@@ -936,6 +1023,7 @@ export function generateProceduralTree(
           ? range(rng, 15.8, 19.0)
           : species === "pine"
             ? range(rng, 15.4, 18.4)
+            : species === "palm" ? range(rng, 11, 13.4)
             : range(rng, 13.4, 16.4)
   ) * girthFactor;
 
@@ -1008,7 +1096,13 @@ export function generateProceduralTree(
     }
   }
 
-  if (species === "pine") {
+  const palm = species === "palm" ? growPalm({ rng, mutation, stature, wide: clamp(widthFactor, 0.86, 1.14), trunkW, lean: leanDir }) : null;
+  if (palm) {
+    branches.push(...palm.branches);
+    aerialRoots.push(...palm.roots);
+    if (mutation === "lantern_canopy") for (let i = 0; i < 9; i++) { const { x, y } = palm.tips[Math.floor(i * palm.tips.length / 9)]; maybePushOrb(x * 0.9, y - 2, 0.6 + i * 0.03, true); }
+    if (mutation === "ancient_banyan") for (const [i, { x, y }] of palm.tips.entries()) maybePushOrb(x + range(rng, -6, 6), y + range(rng, -14, 2), 0.66 + i * 0.02, false);
+  } else if (species === "pine") {
     const tall = clamp(range(rng, 106, 126) * clamp(stature, 0.86, 1.1), 94, 130);
     const wide = range(rng, 34, 41) * clamp(widthFactor, 0.86, 1.16);
     const sway = range(rng, -5, 5);
@@ -1499,15 +1593,15 @@ export function generateProceduralTree(
     archOrbs.forEach(([ox, oy], idx) => maybePushOrb(ox, oy, 0.66 + idx * 0.04, false));
   }
 
-  if (species !== "pine") {
+  if (species !== "pine" && !palm) {
     standUp(branches, [...aerialRoots, ...glowOrbs], mutation === "windswept" ? 36 : 8);
     linkBranches(branches);
   }
   // The leaves have dice of their own, so the wood of a seed stays the same when the leaves change.
   const leafRng = mulberry32(((safeSeed ^ 0x2545f491) >>> 0) || 1);
-  const clumps = species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species, mutation, leafRng);
+  const clumps = palm ? palm.clumps : species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species as Exclude<TreeSpecies, "pine" | "palm">, mutation, leafRng);
   const strands = species === "willow" ? hangStrands(clumps, leafRng) : [];
-  const adornments = decorate(clumps, species, colors, leafRng, self?.bears);
+  const adornments = palm ? hangDates(clumps, palm.hearts, colors, leafRng, self?.bears) : decorate(clumps, species, colors, leafRng, self?.bears);
 
   const wonderKinds = rollTreeWonders(safeSeed, mutation);
   const wonders: TreeWonder[] = [];
@@ -1515,8 +1609,9 @@ export function generateProceduralTree(
     const placeRng = mulberry32(((safeSeed ^ 0x243f6a88) >>> 0) || 1);
     const trunks = branches.filter((b) => b.depth === 0);
     const primaryTrunk = trunks[0] ?? branches[0];
-    const boughs12 = branches.filter((b) => (b.depth === 1 || b.depth === 2) && Math.abs(b.x1) >= 10);
-    const outerBoughs = branches.filter((b) => b.depth === 2 && Math.abs(b.x1) >= 14);
+    const limbs = palm ? branches.filter(({ frond }) => frond) : branches;
+    const boughs12 = limbs.filter((b) => (b.depth === 1 || b.depth === 2) && Math.abs(b.x1) >= 10);
+    const outerBoughs = limbs.filter((b) => b.depth === 2 && Math.abs(b.x1) >= 14);
     let nestBranch: BranchSegment | undefined;
 
     for (const kind of wonderKinds) {
@@ -1565,7 +1660,7 @@ export function generateProceduralTree(
         const seg = pool.length > 0 ? pool[Math.floor(placeRng() * pool.length)] : primaryTrunk;
         nestBranch = seg;
         if (seg) {
-          const pt = pointOnQuad(seg, 0.68);
+          const pt = pointOnQuad(seg, palm ? 0.14 : 0.68); // On a palm the nest sits in the middle of the crown.
           wonders.push({
             kind,
             x: pt.x,
@@ -1902,7 +1997,7 @@ export function generateForestSlots(
       } else if (biome === "cliff" || biome === "bay") {
         x = isLeft ? clamp(x, 18, 124) : clamp(x, 226, 332);
         y = 171 + d * 11;
-      } else if (biome === "beach") {
+      } else if (biome === "beach" || biome === "desert") {
         x = isLeft ? clamp(x, 18, 122) : clamp(x, 228, 332);
         y = 172 + d * 12;
       } else {
@@ -1942,6 +2037,9 @@ export function generateForestSlots(
         const side = farIdx % 2 === 0 ? headlands.left : headlands.right;
         x = range(rng, side.xMin + 8, side.xMax - 8);
         y = farY + side.topOffset + 3 + d * 4;
+      } else if (biome === "desert") {
+        // At the foot of the dunes.
+        y = farY + 23 + d * 6;
       } else {
         const farSurface = sampleCurvePairY(curves.far, x);
         const midSurface = sampleCurvePairY(curves.mid, x);

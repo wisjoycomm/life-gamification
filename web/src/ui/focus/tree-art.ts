@@ -4,6 +4,7 @@ import { lerpColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, type BranchSegment, type ProceduralTree, type TreeAdornment } from "./garden-pcg";
 import { drawPlantedSeed } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
+import { leafletAt } from "./tree-palm";
 import { branchGrowth, clamp, clumpAt, ease, girthAt, leafOpen, mix, placeIn, pointOnQuad, tipAt, treeScaleAt, type LiveClump, type WillowStrand } from "./tree-crown";
 
 export type TreeLook = {
@@ -25,7 +26,7 @@ export type TreeLook = {
 
 /** A leaf sprite and where it rests. `left` is how much of it was not shaken off, and `wait` the seconds until that grows again. */
 export type LeafView = { sprite: Sprite; x: number; y: number; rot: number; scaleX: number; scaleY: number; color: number; left: number; wait: number; clump: number };
-export type ClumpView = { view: Container; x: number; y: number; r: number };
+export type ClumpView = { view: Container; x: number; y: number; r: number; /** A feather of a palm: it hardly leaves its place, and turns around it. */ feather: boolean };
 export type StrandView = { sprite: Sprite; phase: number; length: number };
 
 type Point = { x: number; y: number };
@@ -103,6 +104,32 @@ function paintBark(g: Graphics, cuts: readonly Cut[], style: ProceduralTree["bar
     g.stroke({ color, width, alpha, cap: "round", join: "round" });
   };
   const thin = clamp(thick * 0.1, 0.4, 0.95);
+  if (style === "ringed") {
+    // What is left of the old feathers: rows of stubs that go around the trunk and stand out at its sides.
+    const far = [0];
+    for (let i = 1; i < cuts.length; i++) far.push(far[i - 1] + Math.hypot(cuts[i].x - cuts[i - 1].x, cuts[i].y - cuts[i - 1].y));
+    const step = thick * 0.62, at = (d: number): Cut => {
+      let i = 1;
+      while (i < cuts.length - 1 && far[i] < d) i++;
+      const t = clamp((d - far[i - 1]) / Math.max(0.01, far[i] - far[i - 1]), 0, 1), a = cuts[i - 1], b = cuts[i];
+      return { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), nx: mix(a.nx, b.nx, t), ny: mix(a.ny, b.ny, t), left: mix(a.left, b.left, t), right: mix(a.right, b.right, t) };
+    };
+    for (let row = 0, d = far[Math.min(first, far.length - 1)] + step * 0.4; d < far[far.length - 1]; d += step, row++) {
+      const cut = at(d), up = at(d + step * 1.05), low = at(Math.max(0, d - step * 0.35)), shift = row % 2 ? 0.25 : 0;
+      for (const side of [-1, 1]) {
+        const a = across(low, side * 0.9), b = across(up, side * 0.94), tip = across(up, side * (1.14 + 0.12 * dice(seed + row * 3.1 + side)));
+        g.poly([a.x, a.y, tip.x, tip.y, b.x, b.y]).fill(side < 0 ? light : dark);
+      }
+      for (let k = -2; k <= 2; k++) {
+        const from = (k + shift) * 0.5 - 0.25, mid = from + 0.25, to = from + 0.5;
+        if (to < -0.95 || from > 0.95) continue;
+        const a = across(up, clamp(from, -0.96, 0.96)), b = across(low, clamp(mid, -0.96, 0.96)), c = across(up, clamp(to, -0.96, 0.96)), m = across(cut, clamp(mid, -0.96, 0.96));
+        g.poly([a.x, a.y, b.x, b.y, c.x, c.y, m.x, m.y]).fill({ color: light, alpha: 0.24 + 0.2 * dice(seed + row + k * 2.7) });
+        g.moveTo(a.x, a.y).quadraticCurveTo(mix(a.x, b.x, 0.8), mix(a.y, b.y, 0.8), b.x, b.y).quadraticCurveTo(mix(c.x, b.x, 0.8), mix(c.y, b.y, 0.8), c.x, c.y).stroke({ color: dark, width: thin * 1.1, alpha: 0.6, cap: "round" });
+      }
+    }
+    return;
+  }
   if (style === "scaly" || style === "lenticel") {
     const rows = Math.round(cuts.length * 0.9);
     for (let row = first + 1; row < rows; row++) {
@@ -172,7 +199,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
   function paint(tree: ProceduralTree, look: TreeLook) {
     const { m, wilt = 0, fresh = 0, husk = 0, snow = 0 } = look;
     const shade = look.shade ?? ((color: number) => color);
-    const scale = treeScaleAt(m), girth = girthAt(m) * (1 - 0.3 * husk);
+    const scale = treeScaleAt(m), girth = girthAt(m, tree.species) * (1 - 0.3 * husk);
     const away = Math.hypot(look.light.x, look.light.y, 0.6);
     const lx = look.light.x / away, ly = look.light.y / away, lz = 0.6 / away;
     back.removeChildren();
@@ -185,7 +212,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
 
     const snowLit = shade(0xf7faff), snowDim = shade(0xb9c9e2);
     const shape = leafShapeOf(tree.species, tree.colors);
-    const { sprays, single, strands } = stamps.of(shape);
+    const { sprays, single, strands } = stamps.of(shape), sag = Math.max(ease(0, 1, wilt) * 0.8, husk);
     const deadColors = lightScale(DEAD_LEAVES, shade, true), sun = shape === "blossom" ? 0xfffaf8 : undefined, leafColors = lightScale(tree.colors.foliage, shade, false, sun);
     const { self } = tree, secondColors = self && lightScale(secondLeaves(tree.colors.foliage, self), shade, false, sun);
     /** The color of a leaf in this light, with so much of the second color. */
@@ -199,7 +226,11 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     const limp = wilt > 0 && m < 0.3 ? hangHead(tree, m, wilt) : undefined, dried = husk > 0 ? dryUp(tree, m, husk) : undefined;
     const bow: Bow | undefined = limp && dried ? (place, size) => dried(limp(place, size), size) : dried ?? limp;
     const live = art.live = tree.clumps.map((clump) => {
-      const place = clumpAt(tree, clump, m), there = bow?.(place) ?? place;
+      const place = clumpAt(tree, clump, m, sag), there = bow?.(place) ?? place;
+      if (place.rib && bow) {
+        const { x0, y0, cx, cy, x1, y1 } = place.rib, a = bow({ x: x0, y: y0 }), b = bow({ x: cx, y: cy }), c = bow({ x: x1, y: y1 });
+        there.rib = { x0: a.x, y0: a.y, cx: b.x, cy: b.y, x1: c.x, y1: c.y };
+      }
       return husk > 0 ? { ...there, rx: there.rx * (1 - 0.4 * husk), ry: there.ry * (1 - 0.4 * husk) } : there;
     });
 
@@ -220,21 +251,24 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     tree.clumps.forEach((clump, k) => {
       const place = live[k];
       if (place.full <= 0) return;
-      const { skirt } = clump, open = lit(place), all = clump.sprays.length;
+      const { skirt } = clump, open = lit(place), all = clump.sprays.length, { rib } = place, frond = tree.branches[clump.ends[0]].frond;
       // A pine opens its needles ring by ring. Another crown gets more leaves for as long as it grows.
       const out = skirt ? ease(0.1, 0.27, m) : 1;
       if (out <= 0) return;
       // This many leaves still hang on a dead tree.
-      const kept = Math.max(3, all * Math.max(0.3, place.full) * (skirt ? 0.45 : 0.3)) * (1 - 0.86 * husk);
-      const grown = skirt ? place.leaf * mix(1.12, 1, m) : young;
+      const kept = Math.max(3, all * Math.max(0.3, place.full) * (rib ? 0.9 : skirt ? 0.45 : 0.3)) * (1 - (rib ? 0.4 : 0.86) * husk);
+      const grown = rib ? place.leaf : skirt ? place.leaf * mix(1.12, 1, m) : young;
       const list = clump.sprays.slice(0, Math.ceil(wilt === 1 ? kept : all)).flatMap((spray, i) => {
         const when = dice(i * 1.7 + k * 5.3), dry = ease(0.35 * when, 0.35 * when + 0.35, wilt) * (i < kept ? 1 : 1 - fresh), fallen = ease(0.4 + 0.45 * when, 0.55 + 0.45 * when, wilt);
-        const opened = out * mix(skirt ? 1 : leafOpen(i, all, place.full), clamp(kept - i, 0, 1) * Math.min(1, place.full * 3.3), fallen);
+        const opened = out * mix(skirt || rib ? 1 : leafOpen(i, all, place.full), clamp(kept - i, 0, 1) * Math.min(1, place.full * 3.3), fallen);
         if (opened <= 0) return [];
-        const { x, y } = placeIn(place, spray.u, spray.v, skirt?.droop);
+        const lies = rib && leafletAt(rib, spray, spray.size * grown), { x, y } = lies ?? placeIn(place, spray.u, spray.v, skirt?.droop);
         const ball = Math.sqrt(Math.max(0, 1 - spray.u * spray.u - spray.v * spray.v));
         // The tips of a pine's boughs are light and lie on the shadow under the next ring.
-        const value = skirt
+        const value = lies && frond
+          // The side of a feather that looks at the sky shines, and the feathers behind the trunk lie in the shade of the others.
+          ? 0.4 + 0.2 * frond.near - 0.24 * Math.sin(lies.rot) * (ly < 0 ? 1 : -1) + 0.14 * Math.cos(lies.rot) * lx + 0.16 * (spray.u - 0.4) + open * 0.8 + spray.tone * 0.22
+          : skirt
           ? 0.05 + 0.5 * spray.v + 0.3 * (spray.u * lx + 0.3) + spray.tone * 0.2 + 0.12 * (k / tree.clumps.length) + open * 0.6
           : 0.33 + 0.62 * (spray.u * lx + spray.v * ly + ball * lz) + open + spray.tone * 0.26;
         // Every leaf comes out in fresh green and takes the color of the tree in its own time.
@@ -247,12 +281,12 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         const white = snow > 0 ? 0.96 * snow * ease(0.3, 0.6, 0.5 * (0.5 - spray.v * 0.5) + 0.5 * value + spray.tone * 0.12) : 0;
         const snowy = (color: number) => white > 0 ? lerpColor(color, lerpColor(snowDim, snowLit, clamp(value * 1.3 + 0.25, 0, 1)), white) : color;
         return [{
-          spray, x: x * scale, y: y * scale + 2.5 * scale * dry, value, picture: (flower ? sprays : greenSprays)[spray.stamp],
-          color: snowy(dry > 0 ? lerpColor(living, ramp(deadColors, value), dry) : living), rot: skirt ? spray.rot : mix(spray.rot, spray.rot * 0.4 + 0.5, dry),
+          spray, x: x * scale, y: y * scale + (lies ? 0 : 2.5 * scale * dry), value, picture: (flower ? sprays : greenSprays)[spray.stamp],
+          color: snowy(dry > 0 ? lerpColor(living, ramp(deadColors, value), dry) : living), rot: lies ? lies.rot + 0.3 * dry * Math.cos(lies.rot) : skirt ? spray.rot : mix(spray.rot, spray.rot * 0.4 + 0.5, dry),
           size: spray.size * scale * grown * opened * turning * (1 - 0.3 * husk),
         }];
       });
-      if (!skirt && wilt < 0.75 && m > 0.3) {
+      if (!skirt && !rib && wilt < 0.75 && m > 0.3) {
         // Leaves behind the branches close the gaps with shadow.
         const far = ease(0.3, 0.6, m) * (1 - ease(0.35, 0.75, wilt));
         for (const { spray, size, picture } of list.slice(0, Math.ceil(clump.rx / 1.7))) {
@@ -262,13 +296,23 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         }
       }
       const view = new pixi.Container();
-      const cx = place.x * scale, cy = place.y * scale;
+      // A feather swings from its foot.
+      const cx = (rib?.x0 ?? place.x) * scale, cy = (rib?.y0 ?? place.y) * scale;
       view.pivot.set(cx, cy);
       view.position.set(cx, cy);
       crown.addChild(view);
-      art.clumps.push({ view, x: cx, y: cy, r: place.rx * scale });
+      art.clumps.push({ view, x: cx, y: cy, r: place.rx * scale, feather: Boolean(rib) });
+      if (rib) {
+        const parts = 7, wide = 0.11, rough = lerpColor(lerpColor(leafColor(0.78 + 0.16 * frond!.near, 0), bark, 0.34), deadColors[2], ease(0.1, 0.7, wilt));
+        for (let i = 0; i < parts; i++) {
+          const a = pointOnQuad(rib, i / parts), b = pointOnQuad(rib, (i + 1) / parts), long = Math.hypot(b.x - a.x, b.y - a.y) * scale * 1.45;
+          if (long < 0.3) continue;
+          const sprite = put(view, single, (a.x + b.x) / 2 * scale, (a.y + b.y) / 2 * scale, long, Math.atan2(b.y - a.y, b.x - a.x), rough);
+          sprite.scale.y *= mix(2.1, 0.7, i / (parts - 1)) * scale * place.leaf / (long * wide);
+        }
+      }
       for (const strand of tree.strands) if (strand.clump === k) hang(strand, place, view, open);
-      list.sort(skirt ? (a, b) => b.spray.v - a.spray.v : (a, b) => a.value - b.value);
+      list.sort(rib ? (a, b) => a.spray.u - b.spray.u : skirt ? (a, b) => b.spray.v - a.spray.v : (a, b) => a.value - b.value);
       for (const { x, y, size, rot, color, picture } of list) {
         const sprite = put(view, picture, x, y, size, rot, color);
         art.leaves.push({ sprite, x, y, rot, scaleX: sprite.scale.x, scaleY: sprite.scale.y, color, left: 1, wait: 0, clump: art.clumps.length - 1 });
@@ -295,11 +339,11 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
   }
 
   function paintWood(tree: ProceduralTree, m: number, scale: number, girth: number, base: number, dark: number, light: number, lx: number, ly: number, husk: number, bow?: Bow) {
-    const forks = forksOf(tree);
+    const forks = forksOf(tree), palm = tree.species === "palm";
     const grown = tree.branches.flatMap((seg, index) => {
       const t = branchGrowth(seg, m);
-      if (t <= 0) return [];
-      const cuts = cutsOf(seg, t, scale, girth, !forks.has(index), tree.species === "pine" || seg.depth > 1 ? undefined : forks.get(index));
+      if (t <= 0 || seg.frond) return []; // The feathers of a palm bring their own ribs.
+      const cuts = cutsOf(seg, t, scale, girth, !palm && !forks.has(index), tree.species === "pine" || palm || seg.depth > 1 ? undefined : forks.get(index));
       if (seg.depth === 0) {
         // The trunk widens into its roots. Its round foot goes on a little below the grass.
         const [ground] = cuts;
@@ -315,7 +359,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
         });
         [0.42, 0.76, 0.94].forEach((narrow, i) => { cuts[i].left *= narrow; cuts[i].right *= narrow; });
       }
-      if (husk > 0 && seg.depth > 0 && !forks.has(index)) {
+      if (husk > 0 && seg.depth > 0 && !palm && !forks.has(index)) {
         // A twig that carries no other one curls down.
         const end = cuts[cuts.length - 1], long = Math.hypot(end.x - cuts[0].x, end.y - cuts[0].y);
         cuts.forEach((cut, i) => { const u = i / (cuts.length - 1); cut.y += 0.4 * husk * long * u * u; cut.x -= 0.12 * husk * (end.x - cuts[0].x) * u * u; });
@@ -341,7 +385,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
       const goesOn = seg.depth === 0 || seg.at >= (forks.get(seg.parent)?.at ?? 1) - 0.03, first = goesOn ? 0 : 1, half = cuts[Math.floor(cuts.length / 2)];
       if (half.left < 0.55) continue;
       const toLight = half.nx * lx + half.ny * ly, side = toLight >= 0 ? 1 : -1, clear = Math.min(1, Math.abs(toLight) * 1.5);
-      if (seg.depth > 0) (goesOn ? band(wood, cuts, -1, 1).fill({ color: dark, alpha: 0.1 + 0.09 * seg.depth }) : softBand(wood, cuts, -1, 1, first, dark, 0.1 + 0.09 * seg.depth));
+      if (seg.depth > 0 && !palm) (goesOn ? band(wood, cuts, -1, 1).fill({ color: dark, alpha: 0.1 + 0.09 * seg.depth }) : softBand(wood, cuts, -1, 1, first, dark, 0.1 + 0.09 * seg.depth));
       softBand(wood, cuts, -side * 0.12, -side, first, dark, 0.24 + 0.16 * clear);
       softBand(wood, cuts, -side * 0.56, -side, first, dark, 0.2 + 0.14 * clear);
       softBand(wood, cuts, side * 0.36, side * 0.9, first, light, 0.2 + 0.3 * clear);
@@ -392,7 +436,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     if (old <= 0) return;
     limbs.forEach(({ depth, cuts }, k) => {
       const middle = cuts[Math.floor(cuts.length * 0.45)];
-      if (depth > 1 || middle.left < 1.8) return;
+      if (depth > 1 || middle.left < 1.8 || tree.species === "palm") return;
       const spots = depth === 0 ? 9 : 5, seed = (tree.seed % 97) + k * 13.7;
       for (let i = 0; i < spots; i++) {
         const at = mix(0.12, 0.9, dice(seed + i * 3.1)), cut = cuts[Math.round(at * (cuts.length - 1))], place = across(cut, mix(-0.55, 0.65, dice(seed + i * 5.7))), r = mix(0.7, 1.7, dice(seed + i)) * old;
@@ -436,6 +480,9 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
           const angle = -Math.PI / 2 + (i - 5) * 0.27 + limp * (i - 5) * 0.09, size = (9 - Math.abs(i - 5) * 0.5) * open;
           if (size > 0.4) wood.moveTo(x, y).quadraticCurveTo(x + Math.cos(angle) * size * 0.6, y + Math.sin(angle) * size * 0.75, x + Math.cos(angle) * size, y + Math.sin(angle) * size).stroke({ color: ramp(colors, 0.45 + (i % 3) * 0.22), width: 0.95, cap: "round" });
         }
+      } else if (tree.species === "palm") {
+        // A young date palm looks like grass: one blade after the other.
+        for (const [i, turn] of [0.06, -0.34, 0.42, -0.72, 0.8].entries()) add(0.2, -Math.PI / 2 + turn, [17, 15, 14, 12, 11][i], 0.5 + (i % 3) * 0.18, 0.012 + i * 0.022);
       } else if (tree.species === "willow") {
         for (let i = 0; i < 9; i++) {
           const way = i % 2 ? 1 : -1, t = 0.3 + i * 0.085;
@@ -508,13 +555,13 @@ function forksOf(tree: ProceduralTree) {
 /** Half the width of the trunk where it leaves the ground, without its roots. */
 export function trunkRadius(tree: ProceduralTree, m: number) {
   const trunks = tree.branches.filter(({ depth }) => depth === 0);
-  return (trunks[0]?.w0 ?? 12) / 2 * girthAt(m) * (trunks.length > 1 ? 1.3 : 1);
+  return (trunks[0]?.w0 ?? 12) / 2 * girthAt(m, tree.species) * (trunks.length > 1 ? 1.3 : 1);
 }
 
 /** Roots that leave the trunk at the ground and go under the grass. */
 function rootsOf(tree: ProceduralTree, m: number): Cut[][] {
   const grown = ease(0.26, 0.66, m);
-  if (grown <= 0) return [];
+  if (grown <= 0 || tree.species === "palm") return [];
   const r = trunkRadius(tree, m), scale = treeScaleAt(m);
   // A root starts inside the trunk, also when that leans.
   const trunks = tree.branches.filter(({ depth, y0 }) => depth === 0 && y0 > -1);

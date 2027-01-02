@@ -27,6 +27,8 @@ export function drawSky(garden: Garden, celestial: CelestialState) {
     return lerpColor(color, DRY_SKY[i], (0.2 + daylight * 0.55) * wilt);
   }) as [number, number, number, number];
 
+  // The air of the desert is full of fine dust: its sky is paler, and warm over the ground.
+  if (garden.state.biome === "desert") for (const [i, warm] of [0xa9c3cf, 0xc9cdbf, 0xe9d3a8, 0xf3cf98].entries()) bandColors[i] = lerpColor(bandColors[i], warm, [0.16, 0.3, 0.46, 0.55][i] * daylight * (1 - twilight * 0.7));
   app.renderer.background.color = bandColors[0];
   garden.currentCelestial = celestial;
   garden.currentSkyStops = bandColors;
@@ -110,6 +112,8 @@ export function moveSky(garden: Garden, dt: number) {
     const breath = Math.sin(elapsed * 0.09 + i * 2.4) * 0.03 * motion;
     const swell = cloud.scale * (1 + air.gloom * 0.4);
     cloud.view.scale.set(swell * (1 + breath), swell * (1 - breath));
+    // In flying sand they are gone.
+    cloud.body.alpha = cloud.lit.alpha = 1 - 0.95 * air.sand;
     // Clouds that bring rain are gray, and lightning shines through them.
     const { daylight: day } = garden.currentCelestial;
     cloud.body.tint = lerpColor(lerpColor(cloud.shade, lerpColor(0x161d2e, 0x5f6d80, day), air.gloom * 0.85), 0xcdd6ff, flash * 0.7);

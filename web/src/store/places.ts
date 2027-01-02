@@ -14,10 +14,10 @@ export type PlaceData = {
   /** Where the garden is now. */
   place: Place | null;
 };
-type Grown = { forest: readonly { targetMinutes: number }[]; activeTree: { grownMinutes: number } };
+type Grown = { forest: readonly { targetMinutes: number }[]; activeTree: { grownMinutes: number }; /** Trees that grow on in other places. */ waiting?: readonly { grownMinutes: number }[] };
 
 /** How many grown trees open a kind of place. The kinds of Premium need none. */
-export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8, terraces: 0, bay: 0 };
+export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8, desert: 12, terraces: 0, bay: 0 };
 /** The kinds in the order in which they open, and those of Premium after them. */
 export const PLACE_KINDS = [...GARDEN_BIOMES].sort((a, b) => Number(a.premium ?? false) - Number(b.premium ?? false) || TREES_TO_OPEN[a.id] - TREES_TO_OPEN[b.id]);
 export const isPremiumPlace = (biome: GardenBiome) => Boolean(GARDEN_BIOMES.find(({ id }) => id === biome)!.premium);
@@ -41,8 +41,8 @@ export function currentPlace(data: PlaceData & Pick<Grown, "forest">, premium: b
 }
 
 /** Every minute that a tree has grown gives one drop of dew. */
-export const dewOf = ({ forest, activeTree, spent }: Pick<PlaceData, "spent"> & Grown) =>
-  Math.max(0, Math.floor(forest.reduce((sum, { targetMinutes }) => sum + targetMinutes, activeTree.grownMinutes)) - spent);
+export const dewOf = ({ forest, activeTree, waiting = [], spent }: Pick<PlaceData, "spent"> & Grown) =>
+  Math.max(0, Math.floor([activeTree, ...waiting].reduce((sum, { grownMinutes }) => sum + grownMinutes, 0) + forest.reduce((sum, { targetMinutes }) => sum + targetMinutes, 0)) - spent);
 
 /** Each place costs more than the one before it, up to a limit. */
 export const placePrice = ({ bought }: Pick<PlaceData, "bought">) => Math.min(800, 200 + bought.length * 100);

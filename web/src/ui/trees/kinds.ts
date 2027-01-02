@@ -71,7 +71,7 @@ const MODELS: Record<Exclude<Trait, "none">, readonly [TreeSpecies, number]> = {
 };
 /** The form in which the album shows the tree of a Mystery Seed. */
 const MYSTERY_FORMS: Record<TreeSpecies, TreeMutation> = {
-  oak: "lantern_canopy", blossom: "heart_arch", fruit: "heart_arch", willow: "ancient_banyan", pine: "twisted_spiral",
+  oak: "lantern_canopy", blossom: "heart_arch", fruit: "heart_arch", willow: "ancient_banyan", pine: "twisted_spiral", palm: "lantern_canopy",
 };
 const traitItem = (trait: Exclude<Trait, "none">, has: AlbumItem["has"]): AlbumItem => {
   const [species, variant] = MODELS[trait], { label, rarity } = traitMeta(trait)!;

@@ -83,6 +83,7 @@ const HINTS: Partial<Record<Weather, LangText>> = {
   meteors: { en: "Night of falling stars", vi: "Đêm có mưa sao băng" }, petals: { en: "4\u201312 April", vi: "4\u201312 tháng 4" },
   hail: { en: "Afternoon rain, or a storm", vi: "Mưa chiều hoặc giông" }, blizzard: { en: "While it snows", vi: "Khi đang có tuyết" },
   snow: { en: "Winter", vi: "Mùa đông" }, storm: { en: "Season of storms", vi: "Mùa giông" },
+  sandstorm: { en: "While dust or wind is in the air", vi: "Khi trời có bụi hoặc gió" },
 };
 
 /** A sight of this region that is still to be found. */
