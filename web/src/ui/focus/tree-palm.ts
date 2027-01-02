@@ -1,9 +1,11 @@
-/** The date palm: a trunk without limbs, and a crown of long feathers at its top that climbs while they open. Pure. */
+/** The palms, with dates or with coconuts: a trunk without limbs, and a crown of long feathers at its top that climbs while they open. Pure. */
 import { lerpColor } from "./garden-palette";
-import type { AerialRoot, BranchSegment, TreeAdornment, TreeColorVariant, TreeMutation } from "./garden-pcg";
+import type { AerialRoot, BranchSegment, TreeAdornment, TreeColorVariant, TreeMutation, TreeSpecies } from "./garden-pcg";
 import { bearsOf } from "./tree-bears";
 import { clamp, ease, mix, pointOnQuad, type LeafClump, type Spray } from "./tree-crown";
 import { shiftColor, type TreeSelf } from "./tree-self";
+
+export const isPalm = (species: TreeSpecies) => species === "palm" || species === "coconut";
 
 type Rng = () => number;
 type Point = { x: number; y: number };
@@ -36,10 +38,10 @@ export function leafletAt(rib: Rib, { u, v, rot }: Pick<Spray, "u" | "v" | "rot"
 /** When each part of the trunk has grown: the crown sits on the ground for a while, as on a real palm. */
 const CLIMB = [0.02, 0.34, 0.54, 0.73, 0.9] as const;
 
-export function growPalm({ rng, mutation, stature, wide, trunkW, lean }: { rng: Rng; mutation: TreeMutation; stature: number; wide: number; trunkW: number; lean: -1 | 1 }) {
+export function growPalm({ rng, coco, mutation, stature, wide, trunkW, lean }: { rng: Rng; /** A coconut palm: slender, leaning, with fewer and softer feathers. */ coco: boolean; mutation: TreeMutation; stature: number; wide: number; trunkW: number; lean: -1 | 1 }) {
   const branches: BranchSegment[] = [], clumps: LeafClump[] = [], hearts: number[] = [], roots: AerialRoot[] = [], tips: Point[] = [];
   const twins = mutation === "twin_trunks" || mutation === "heart_arch", old = mutation === "ancient_banyan";
-  const tall = clamp(range(rng, 68, 84) * clamp(stature, 0.8, 1.14), 58, 92), sway = range(rng, -9, 9), curl = range(rng, 4, 9) * lean;
+  const tall = clamp(range(rng, 68, 84) * clamp(stature, 0.8, 1.14) * (coco ? 1.34 : 1), 58, coco ? 114 : 92), sway = coco ? lean * range(rng, 20, 33) : range(rng, -9, 9), curl = range(rng, 4, 9) * (coco ? -lean : lean);
   for (const side of twins ? [-1, 1] as const : [0] as const) {
     const high = tall * (mutation === "twin_trunks" && side > 0 ? 0.74 : mutation === "windswept" ? 0.84 : 1);
     /** The line of the trunk, from 0 at the ground to 1 at the crown. */
@@ -51,35 +53,35 @@ export function growPalm({ rng, mutation, stature, wide, trunkW, lean }: { rng: 
               : sway * f * f + curl * Math.sin(f * Math.PI),
       y: -high * f,
     });
-    const thick = trunkW * (twins ? 0.82 : old ? 1.35 : 1);
+    const thick = trunkW * (twins ? 0.82 : old ? 1.35 : 1) * (coco ? 0.5 : 1), foot = coco ? 1.45 : 1;
     let last = -1;
     for (let i = 0; i < 4; i++) {
       const from = line(i / 4), to = line((i + 1) / 4), half = line((i + 0.5) / 4);
       last = branches.push({
         x0: from.x, y0: from.y, cx: 2 * half.x - (from.x + to.x) / 2, cy: 2 * half.y - (from.y + to.y) / 2, x1: to.x, y1: to.y,
-        w0: thick * (1 - 0.05 * i), w1: thick * (1 - 0.05 * (i + 1)), depth: i ? 1 : 0, startM: CLIMB[i], endM: CLIMB[i + 1], parent: last, at: i ? 1 : 0,
+        w0: thick * (1 - 0.05 * i) * (i ? 1 : foot), w1: thick * (1 - 0.05 * (i + 1)), depth: i ? 1 : 0, startM: CLIMB[i], endM: CLIMB[i + 1], parent: last, at: i ? 1 : 0,
       }) - 1;
     }
-    const top = line(1), count = Math.round(range(rng, 17, 23)) - (twins ? 5 : 0) + (old ? 5 : 0), first = rng() * 6.28, long = clamp(range(rng, 43, 51) * wide, 36, 58) * (twins ? 0.82 : old ? 1.08 : 1);
+    const top = line(1), count = Math.round(range(rng, 17, 23) * (coco ? 0.76 : 1)) - (twins ? 5 : 0) + (old ? 5 : 0), first = rng() * 6.28, long = clamp(range(rng, 43, 51) * wide * (coco ? 0.98 : 1), 36, 58) * (twins ? 0.82 : old ? 1.08 : 1);
     const fronds = Array.from({ length: count }, (_, i): Frond & { from: number } => {
       // Around the trunk in steps of the golden angle, the youngest upright in the middle and the oldest hanging.
-      const age = (i + 0.5) / count, turn = first + i * 2.39996, steep = mix(1.3, -0.62, Math.pow(age, 0.86)) + (rng() - 0.5) * 0.18;
+      const age = (i + 0.5) / count, turn = first + i * 2.39996, steep = mix(1.3, coco ? -0.34 : -0.62, Math.pow(age, 0.86)) + (rng() - 0.5) * 0.18;
       const near = Math.cos(steep) * Math.sin(turn), flat = Math.cos(steep) * Math.cos(turn) * 1.06
         + (mutation === "windswept" ? lean * 0.5 : mutation === "heart_arch" ? side * 0.34 : mutation === "twin_trunks" ? side * 0.12 : 0);
       const up = Math.sin(steep) * (mutation === "windswept" ? 0.72 : 1) - 0.12 * near;
       return {
         side: flat < 0 ? -1 : 1, rise: Math.atan2(up, Math.abs(flat)), long: long * clamp(Math.hypot(flat, up), 0.62, 1.12) * range(rng, 0.93, 1.07),
-        bow: range(rng, 0.24, 0.42), near, from: 0.07 + 0.6 * Math.pow(age, 0.9),
+        bow: range(rng, 0.24, 0.42) + (coco ? 0.13 : 0), near, from: 0.07 + 0.6 * Math.pow(age, 0.9),
       };
     });
     // Those at the back first, so that the near ones lie on them.
     for (const { from, ...frond } of fronds.sort((a, b) => a.near - b.near)) {
       const rib = ribOf(frond, top, 1, 1, 0), index = branches.push({ ...rib, w0: 2, w1: 0.5, depth: 2, startM: from, endM: from + 0.26, parent: last, at: 1, frond }) - 1;
       if (Math.abs(rib.x1) > 14) tips.push({ x: rib.x1, y: rib.y1 });
-      const pairs = Math.round(frond.long / 2.9), sprays: Spray[] = [];
+      const pairs = Math.round(frond.long / (coco ? 3.5 : 2.9)), sprays: Spray[] = [];
       for (let k = 0; k < pairs; k++) {
         const u = mix(0.13, 1, k / (pairs - 1)), full = Math.pow(Math.sin(Math.PI * mix(0.17, 0.9, u)), 0.55);
-        for (const v of [-1, 1]) sprays.push({ u, v, size: frond.long * 0.35 * full * range(rng, 0.9, 1.1), rot: (rng() - 0.5) * 0.2, tone: rng() - 0.5, stamp: Math.floor(rng() * 3) });
+        for (const v of [-1, 1]) sprays.push({ u, v, size: frond.long * (coco ? 0.4 : 0.35) * full * range(rng, 0.9, 1.1), rot: (rng() - 0.5) * 0.2, tone: rng() - 0.5, stamp: Math.floor(rng() * 3) });
       }
       const middle = pointOnQuad(rib, 0.5);
       clumps.push({ x: middle.x, y: middle.y, rx: Math.abs(rib.x1 - rib.x0) / 2 + 5, ry: Math.max(Math.abs(rib.y1 - rib.y0) / 2, 4) + 5, ends: [index], sprays });
@@ -94,7 +96,7 @@ export function growPalm({ rng, mutation, stature, wide, trunkW, lean }: { rng: 
   return { branches, clumps, hearts, roots, tips };
 }
 
-/** Bunches of dates around the top of the trunk. */
+/** Bunches of dates or nuts around the top of the trunk. */
 export function hangDates(clumps: readonly LeafClump[], hearts: readonly number[], colors: TreeColorVariant, rng: Rng, self?: TreeSelf["bears"]): TreeAdornment[] {
   const plain = bearsOf(colors.bears), count = Math.max(2, Math.round((hearts.length > 1 ? 4 : 6) * plain.many * (self?.many ?? 1)));
   return hearts.flatMap((clump) => Array.from({ length: count }, (_, i): TreeAdornment => {

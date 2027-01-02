@@ -3,7 +3,7 @@ import type { StatKey } from "../../core-engine";
 import { clamp, PALETTE } from "./garden-palette";
 import type { Flyer, Guest, Plan } from "./visits";
 import { computeCelestial, generateMeadowLayout, generateProceduralTree, type GardenBiome, type TreeSpecies } from "./garden-pcg";
-import { landShape } from "./garden-place";
+import { landShape, type Place } from "./garden-place";
 import { createAtmosphericSkyMesh, createTreeLightingFilter, type AtmosphericSkyHandle, type TreeLightingHandle } from "./garden-shaders";
 import { createGardenTextureAtlas, type GardenTextureAtlas } from "./garden-textures";
 import { createGrassFieldMesh, type GrassFieldMeshHandle } from "./grass-shader";
@@ -450,3 +450,6 @@ export type Garden = ReturnType<typeof startingValues> & ReturnType<typeof build
   /** Draws what has changed, now and not with the next frame. */
   redraw: () => void;
 };
+
+/** The land that is in the picture. */
+export const placeOf = (garden: Garden): Place => ({ biome: garden.state.biome ?? "hills", land: garden.shape.land });

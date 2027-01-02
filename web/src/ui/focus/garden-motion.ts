@@ -1,8 +1,8 @@
 import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
 import { POOL } from "./garden-desert";
-import { desertView } from "./garden-place";
+import { homeScene, viewOf } from "./garden-place";
 import { COLOR_SHOWS, computeCelestial, FORM_SHOWS, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
-import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene";
+import { H, HERO_X, HERO_Y, LOOSE_LEAVES, placeOf, W, type Garden } from "./garden-scene";
 import { drawButterfly, drawFallingLeafShape, drawSparkleStar, softGlow } from "./garden-shapes";
 import { wonderWorldPoint } from "./garden-wonder-shapes";
 import { drawAnimatedWonders } from "./garden-wonders";
@@ -18,7 +18,7 @@ const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 :
 /** After dark the motes are fireflies. */
 const isFireflyTime = (garden: Garden) => garden.currentCelestial.daylight < 0.35;
 /** They need damp ground: in the desert they live only at the water. */
-const tooDry = (garden: Garden) => garden.state.biome === "desert" && desertView(garden.shape.land) !== "oasis";
+const tooDry = (garden: Garden) => garden.state.biome === "desert" && viewOf(placeOf(garden)).id !== "oasis";
 
 /** Motes, leaves, birds and the butterfly in the colors of the palette. */
 export function drawParticlesStyle(garden: Garden) {
@@ -410,22 +410,22 @@ export function drawBreeze(garden: Garden) {
 
 export function drawWaterGlints(garden: Garden) {
   const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY }, air } = garden;
-  const biome = garden.state.biome ?? "hills", glint = garden.palette.sunCore;
+  const place = placeOf(garden), view = viewOf(place), biome = homeScene(place), glint = garden.palette.sunCore;
   waterFxG.clear();
-  if (biome === "desert" && desertView(garden.shape.land) === "oasis") {
+  if (view.id === "oasis") {
     for (let i = 0; i < 26; i++) {
       const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, shine = Math.sin((life % 1) * Math.PI) ** 2, u = Math.sin(Math.floor(life) * 12.9898 + i * 78.233), v = Math.sin(i * 2.4) * Math.sqrt(1 - u * u);
       waterFxG.ellipse(HERO_X + u * POOL.wide * 0.84, POOL.y + v * POOL.high * 0.8, 1.9 * (0.4 + shine), 0.34).fill({ color: glint, alpha: shine * 0.8 * (1 - air.gloom * 0.75) });
     }
   }
-  if (biome === "lake" || biome === "beach" || biome === "bay") {
+  if (view.water || biome === "lake" || biome === "beach" || biome === "bay") {
     // Sparks come and go on the ripples, most of them under the sun or the moon.
-    const top = farY + 13, deep = biome === "beach" ? 22 : 26;
+    const [top, deep] = view.water ?? [farY + 13, biome === "beach" ? 22 : 26];
     for (let i = 0; i < 54; i++) {
       const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, turn = Math.floor(life), shine = Math.sin((life - turn) * Math.PI) ** 2;
       const a = Math.sin(turn * 12.9898 + i * 78.233) * 43758.5453, b = a - Math.floor(a), c = (b * 97.13) % 1, t = (i * 0.381) % 1;
       const y = top + t * deep, x = i % 3 ? lightX + (b - c) * (30 + t * 40) : -80 + b * (W + 160);
-      if (biome === "lake" && y > garden.shape.bank(x) - 2) continue;
+      if (biome !== "beach" && biome !== "bay" && y > garden.shape.bank(x) - 2) continue;
       waterFxG.ellipse(x, y, (0.8 + t * 2.4) * (0.4 + shine), 0.2 + t * 0.35).fill({ color: glint, alpha: shine * (i % 3 ? 0.85 : 0.5) * (1 - air.gloom * 0.75) });
     }
   }

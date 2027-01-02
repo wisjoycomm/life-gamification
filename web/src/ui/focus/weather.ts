@@ -1,6 +1,6 @@
 /** The weather of the garden and what one hears in it. Pure. */
 import type { LangText } from "../../core-engine/text";
-import { desertView, hillPlan, type Place } from "./garden-place";
+import { hillPlan, homeScene, viewOf, type Place } from "./garden-place";
 
 export const WEATHERS = [
   { id: "clear", label: { en: "Clear", vi: "Trời quang" } }, { id: "cloud", label: { en: "Clouds", vi: "Mây" } }, { id: "wind", label: { en: "Windy", vi: "Gió" } },
@@ -49,14 +49,13 @@ export const coverOf = (weather?: Weather) => weather === "snow" ? 0.95 : weathe
 const WIND: Partial<Record<Weather, number>> = { wind: 1, blizzard: 1, storm: 0.7, mist: 0.2, snow: 0.2, aurora: 0.25, meteors: 0.2, dust: 0.7, heat: 0.15, sandstorm: 1 };
 const RAIN: Partial<Record<Weather, number>> = { drizzle: 0.4, rainbow: 0.5, rain: 0.8, hail: 0.9, storm: 1 };
 /** What one hears: the water that is in the picture, and the weather over it. */
-export function soundsOf({ biome, land }: Place, weather: Weather): SoundLevels {
-  const levels: SoundLevels = { wind: WIND[weather] ?? 0.35 }, rain = RAIN[weather];
-  if (biome === "hills" && hillPlan(land).brook) levels.stream = 0.8;
+export function soundsOf(place: Place, weather: Weather): SoundLevels {
+  const levels: SoundLevels = { wind: WIND[weather] ?? 0.35, ...viewOf(place).sounds }, biome = homeScene(place), rain = RAIN[weather];
+  if (biome === "hills" && hillPlan(place.land).brook) levels.stream = 0.8;
   if (biome === "terraces") levels.stream = 0.5;
   if (biome === "lake" || biome === "bay") levels.waves = 0.4;
   if (biome === "beach") levels.waves = 1;
   if (biome === "cliff") levels.falls = 0.8;
-  if (biome === "desert" && desertView(land) === "oasis") levels.stream = 0.3;
   if (rain) levels.rain = rain;
   if (weather === "storm") levels.thunder = 1;
   return levels;

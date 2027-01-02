@@ -1,6 +1,7 @@
 import { clamp, lerpColor, snowed, tintTreeColor } from "./garden-palette";
 import { computeCelestial, generateProceduralTree } from "./garden-pcg";
-import { HERO_X, type Garden } from "./garden-scene";
+import { homeScene } from "./garden-place";
+import { HERO_X, placeOf, type Garden } from "./garden-scene";
 import { DAYLIGHT, drawFoot, drawShadow, FRAME } from "./tree-still";
 
 /** A seed that gives every kind of tree its plain form. */
@@ -31,7 +32,7 @@ export function drawHeroTree(garden: Garden, m: number) {
 
   art.paint(tree, { m, wilt, fresh, husk, snow: cover, light: { x: aside, y: -0.8 }, shade });
   heroShadow.clear();
-  drawShadow(heroShadow, art.reach, lerpColor(garden.state.biome === "beach" ? 0x6b5233 : garden.state.biome === "desert" ? 0x6e4326 : p.meadowShadow, 0x141c38, 1 - celestial.daylight), -aside * 20);
+  drawShadow(heroShadow, art.reach, lerpColor(homeScene(placeOf(garden)) === "beach" ? 0x6b5233 : garden.state.biome === "desert" ? 0x6e4326 : p.meadowShadow, 0x141c38, 1 - celestial.daylight), -aside * 20);
   soilG.clear();
   rootForegroundG.clear();
   sparklesG.clear();

@@ -2,7 +2,7 @@ import { shiftColor, type TreeSelf } from "./tree-self";
 import type { BranchSegment, ProceduralTree, TreeAdornment, TreeColorVariant, TreeMutation, TreeSpecies } from "./garden-pcg";
 import { lerpColor } from "./garden-palette";
 import { bearsOf } from "./tree-bears";
-import { ribOf, type Rib } from "./tree-palm";
+import { isPalm, ribOf, type Rib } from "./tree-palm";
 
 type Rng = () => number;
 type Point = { x: number; y: number };
@@ -91,13 +91,16 @@ export function crownSize({ clumps }: Pick<ProceduralTree, "clumps">) {
   return { reach: Math.max(...clumps.map(({ x, rx }) => Math.abs(x) + rx)) * scale, top: Math.max(...clumps.map(({ y, ry }) => ry - y)) * scale };
 }
 /** A palm is thick before it is tall. */
-export const girthAt = (m: number, species?: TreeSpecies) => species === "palm" ? 0.06 + 0.94 * ease(0.05, 0.6, m) : 0.045 + 0.955 * Math.pow(clamp(m, 0, 1), 1.3);
+export const girthAt = (m: number, species?: TreeSpecies) => species && isPalm(species) ? 0.06 + 0.94 * ease(0.05, 0.6, m) : 0.045 + 0.955 * Math.pow(clamp(m, 0, 1), 1.3);
 
 type CrownStyle = { gap: number; pad: number; min: number; max: number; squash: number; size: number; cover: number };
-const CROWNS: Record<Exclude<TreeSpecies, "pine" | "palm">, CrownStyle> = {
+/** The species whose leaves sit in clumps at the ends of their limbs. */
+export type Crowned = Exclude<TreeSpecies, "pine" | "palm" | "coconut">;
+const CROWNS: Record<Crowned, CrownStyle> = {
   oak: { gap: 19, pad: 8.5, min: 13.5, max: 24, squash: 0.84, size: 11.4, cover: 4 },
   blossom: { gap: 19, pad: 8.5, min: 13, max: 23, squash: 0.76, size: 10.2, cover: 4 },
   fruit: { gap: 17, pad: 8, min: 12.5, max: 20, squash: 0.9, size: 10.6, cover: 4 },
+  banyan: { gap: 18, pad: 8.5, min: 13.5, max: 25, squash: 0.7, size: 10.8, cover: 4.2 },
   willow: { gap: 14, pad: 7, min: 12.5, max: 17, squash: 0.7, size: 13.5, cover: 2.4 },
 };
 /** The open middle of a Heart Arch stays free of leaves. */
@@ -125,7 +128,7 @@ function fillDisc(count: number, size: number, rng: Rng, upright: boolean): Spra
  * Gathers the ends of the branches into clumps that lie on each other like the scales of a fish: the lower ones
  * in front. On a willow the upper ones are in front, because their twigs hang over the others.
  */
-export function growClumps(branches: readonly BranchSegment[], species: Exclude<TreeSpecies, "pine" | "palm">, mutation: TreeMutation, rng: Rng): LeafClump[] {
+export function growClumps(branches: readonly BranchSegment[], species: Crowned, mutation: TreeMutation, rng: Rng): LeafClump[] {
   const style = CROWNS[species];
   const parents = new Set(branches.map((seg) => seg.parent));
   const ends = branches.flatMap((seg, index) => seg.depth >= 2 || seg.depth === 1 && !parents.has(index) ? [index] : []);

@@ -53,7 +53,7 @@ console.log(JSON.stringify({
   forms: pcg.TREE_MUTATIONS.map(({ id, label: name, rarity: rare, weight, summary }) => ({ id, name: name.vi, rarity: rare, weight, looks: summary.vi })),
   wonders: pcg.TREE_WONDERS.map(({ id, label: name, weight, summary }) => ({ id, name: name.vi, weight, looks: summary.vi })),
   wondersPremium: wonders(pcg.rollSeed), wondersMystery: wonders(pcg.rollMysterySeed), rarityPremium: rarity(pcg.rollSeed), rarityMystery: rarity(pcg.rollMysterySeed),
-  species: pcg.TREE_SPECIES.map(({ id, label: name, shapeSummary }) => ({ id, name: name.vi, looks: shapeSummary.vi, minutes: pcg.getSpeciesGrowthMinutes(id), /** How many species grow where it does. */ among: pcg.speciesOf(pcg.GARDEN_BIOMES.find((biome) => pcg.growsIn(id, biome.id)).id).length })),
+  species: pcg.TREE_SPECIES.map(({ id, label: name, shapeSummary }) => ({ id, name: name.vi, looks: shapeSummary.vi, minutes: pcg.getSpeciesGrowthMinutes(id), premium: pcg.isPremiumSpecies(id), /** How many species grow where it does. */ among: pcg.speciesOf(pcg.GARDEN_BIOMES.find((biome) => pcg.growsIn(id, biome.id)).id).length })),
   stages: pcg.GROWTH_STAGES.map(({ label: name, from }) => ({ name: name.vi, from })),
   colors: pcg.TREE_SPECIES.flatMap(({ id: species, label: name }) => {
     const normal = pcg.SPECIES_VARIANTS[species].length, premium = pcg.PREMIUM_VARIANTS[species].length;

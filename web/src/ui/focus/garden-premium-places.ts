@@ -10,7 +10,7 @@ import type { SkyLight } from "./garden-sky";
 import type { Graphics } from "pixi.js";
 
 /** A house on stilts with a deep thatched roof. Its window glows in the dark. */
-function stiltHouse(g: Graphics, x: number, y: number, s: number, { wood, roof, lit, night }: { wood: number; roof: number; lit: number; night: number }) {
+export function stiltHouse(g: Graphics, x: number, y: number, s: number, { wood, roof, lit, night }: { wood: number; roof: number; lit: number; night: number }) {
   g.ellipse(x, y + 0.4 * s, 9 * s, 1.2 * s).fill({ color: wood, alpha: 0.35 });
   for (const dx of [-6, -2, 2, 6]) g.rect(x + dx * s - 0.35 * s, y - 4.5 * s, 0.7 * s, 4.8 * s).fill(wood);
   g.rect(x - 7 * s, y - 5.2 * s, 14 * s, 0.9 * s).fill(wood).rect(x - 6 * s, y - 9 * s, 12 * s, 4 * s).fill(lerpColor(wood, lit, 0.35));
@@ -22,7 +22,7 @@ function stiltHouse(g: Graphics, x: number, y: number, s: number, { wood, roof, 
 }
 
 /** The rice of the steps, by land: ripe, under water, young. */
-const RICE = [[0xc9932c, 0xe5b944, 0xf8dd7e], [0x7fb0b8, 0xa9ccd0, 0xd8e9e4], [0x4f8f3f, 0x74b04c, 0xb7d873]] as const;
+export const RICE = [[0xc9932c, 0xe5b944, 0xf8dd7e], [0x7fb0b8, 0xa9ccd0, 0xd8e9e4], [0x4f8f3f, 0x74b04c, 0xb7d873]] as const;
 
 export function drawTerraces(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, midHillsG, palette: p, currentHorizonColor: haze, shape, wilt } = garden, { tint, bandColors } = light;
@@ -95,10 +95,19 @@ export function drawTerraces(garden: Garden, celestial: CelestialState, light: S
   return frontMeadow(garden, celestial, light);
 }
 
-type Rock = { rock: number; lit: number; dark: number; green: number; greenLit: number; shade: number };
+export type Rock = { rock: number; lit: number; dark: number; green: number; greenLit: number; shade: number };
+
+/** The limestone and the woods on it. `fog`: how much of it is lost in the air. */
+export function rockColors({ currentHorizonColor: haze, shape }: Garden, { tint }: SkyLight) {
+  const deep = tint(0x2a8a80, 0.82), autumn = shape.woods === 1;
+  return (fog: number): Rock => {
+    const veil = (color: number) => lerpColor(color, lerpColor(haze, tint(0x8fb3c4, 0.8), 0.35), fog);
+    return { rock: veil(tint(0x8b9490, 0.86)), lit: veil(tint(0xe3dcc6, 0.82)), dark: veil(tint(0x46545a, 0.9)), green: veil(tint(autumn ? 0x8a6a35 : 0x3d6b44, 0.9)), greenLit: veil(tint(autumn ? 0xd8a24a : 0x86ad58, 0.86)), shade: lerpColor(deep, tint(0x2f4f4c, 0.9), 0.5) };
+  };
+}
 
 /** A tower of limestone that stands in the water: steep grey walls with streaks, woods on its head and on its ledges. */
-function karst(g: Graphics, rng: () => number, x: number, base: number, wide: number, high: number, c: Rock, sun: number, mirrored: number) {
+export function karst(g: Graphics, rng: () => number, x: number, base: number, wide: number, high: number, c: Rock, sun: number, mirrored: number) {
   const levels = 9, lean = (rng() - 0.5) * 0.16 * high, left: [number, number][] = [], right: [number, number][] = [];
   for (let i = 0; i <= levels; i++) {
     const t = i / levels, half = (wide / 2) * (1 - 0.34 * t ** 2.6) * (i === 0 ? 0.9 : 1), y = base - t * high;
@@ -142,7 +151,7 @@ function karst(g: Graphics, rng: () => number, x: number, base: number, wide: nu
 }
 
 /** A junk with ribbed sails the color of rust. */
-function junk(g: Graphics, x: number, y: number, s: number, way: number, colors: { hull: number; sail: number; sailLit: number; rib: number; shade: number }, night: number) {
+export function junk(g: Graphics, x: number, y: number, s: number, way: number, colors: { hull: number; sail: number; sailLit: number; rib: number; shade: number }, night: number) {
   const px = (dx: number) => x + dx * s * way;
   g.ellipse(x, y + 2.4 * s, 13 * s, 1.1 * s).fill({ color: colors.shade, alpha: 0.5 });
   for (const [mast, foot, tall, wide] of [[-4.6, -1.2, 15, 7], [3.2, -1.4, 19, 9]] as const) {
@@ -163,10 +172,7 @@ export function drawBay(garden: Garden, celestial: CelestialState, light: SkyLig
   const { mirror: m, land } = shape, { at, pick } = choicesOf(land, 0x7f4a7c15), stones = stoneColors(garden, light);
   const sky = sampleSky(bandColors, 0.72), far = lerpColor(tint(0x86c7bd, 0.72), sky, 0.5), deep = tint(0x2a8a80, 0.82);
 
-  const colors = (fog: number): Rock => {
-    const veil = (color: number) => lerpColor(color, lerpColor(haze, tint(0x8fb3c4, 0.8), 0.35), fog);
-    return { rock: veil(tint(0x8b9490, 0.86)), lit: veil(tint(0xe3dcc6, 0.82)), dark: veil(tint(0x46545a, 0.9)), green: veil(tint(shape.woods === 1 ? 0x8a6a35 : 0x3d6b44, 0.9)), greenLit: veil(tint(shape.woods === 1 ? 0xd8a24a : 0x86ad58, 0.86)), shade: lerpColor(deep, tint(0x2f4f4c, 0.9), 0.5) };
-  };
+  const colors = rockColors(garden, light);
   // Row behind row the towers get paler, until the last ones are only shadows in the haze.
   const clear = (x: number) => Math.min(1, 0.4 + Math.max(0, Math.abs(x - HERO_X) - 14) / 70);
   for (const [fog, step, wide, high, base] of [[0.7, 20, 23, 44, 0], [0.46, 34, 27, 56, 1]] as const) {

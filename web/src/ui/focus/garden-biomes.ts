@@ -25,7 +25,7 @@ export function frontMeadow(garden: Garden, celestial: CelestialState, light: Sk
 }
 
 /** A wooded shore far away, in two rows of trees with haze under them. */
-function farShore(garden: Garden, rng: () => number, line: Line, sun: number, { tint }: SkyLight, floor: number) {
+export function farShore(garden: Garden, rng: () => number, line: Line, sun: number, { tint }: SkyLight, floor: number) {
   const { farHillsG: g, palette: p, currentHorizonColor: haze } = garden, tree = lerpColor(tint(p.farTree), tint(woodColors(garden)[0]), garden.shape.woods ? 0.4 : 0), hill = tint(p.farHill);
   treeline(g, rng, { from: -190, to: W + 190, step: 5, size: 11, yAt: line, colors: [lerpColor(tree, haze, 0.45), lerpColor(tree, haze, 0.34)], sun, alpha: 0.8 });
   range(g, line, hill, 0.94, 2, floor);
@@ -123,7 +123,7 @@ export function drawLake(garden: Garden, celestial: CelestialState, light: SkyLi
 }
 
 /** A gate of the shrine: two leaning posts, a bent roof and a beam. */
-function torii(g: Graphics, x: number, y: number, h: number, red: number, dark: number, lit: number) {
+export function torii(g: Graphics, x: number, y: number, h: number, red: number, dark: number, lit: number) {
   const half = h * 0.42;
   g.ellipse(x, y, half * 1.5, h * 0.05).fill({ color: dark, alpha: 0.35 });
   for (const side of [-1, 1]) {
@@ -137,7 +137,7 @@ function torii(g: Graphics, x: number, y: number, h: number, red: number, dark: 
 }
 
 /** A pagoda with bent roofs. Its windows glow in the dark. */
-function pagoda(g: Graphics, x: number, y: number, size: number, roof: number, wall: number, lit: number, glow: number) {
+export function pagoda(g: Graphics, x: number, y: number, size: number, roof: number, wall: number, lit: number, glow: number) {
   for (let floor = 0; floor < 4; floor++) {
     const w = size * (0.46 - floor * 0.07), low = y - floor * size * 0.27;
     g.rect(x - w * 0.56, low - size * 0.2, w * 1.12, size * 0.2).fill(wall).rect(x - w * 0.12, low - size * 0.15, w * 0.24, size * 0.1).fill({ color: 0xfde08a, alpha: glow })
@@ -148,7 +148,7 @@ function pagoda(g: Graphics, x: number, y: number, size: number, roof: number, w
 }
 
 /** A stalk of bamboo that bends under its leaves. */
-function bamboo(g: Graphics, rng: () => number, x: number, y: number, tall: number, colors: { stem: number; lit: number; joint: number; leaf: number; leafLit: number }) {
+export function bamboo(g: Graphics, rng: () => number, x: number, y: number, tall: number, colors: { stem: number; lit: number; joint: number; leaf: number; leafLit: number }) {
   const bend = (x < HERO_X ? 1 : -1) * tall * (0.06 + rng() * 0.12), wide = 1.1 + rng() * 0.6;
   const at = (t: number) => ({ x: x + bend * t * t, y: y - tall * t });
   for (let i = 0; i < 9; i++) {
@@ -244,25 +244,26 @@ export function drawZen(garden: Garden, celestial: CelestialState, light: SkyLig
   return ground;
 }
 
+/** Rows of soft balls that shine on top: clouds seen from above. */
+export function cloudSea({ currentHorizonColor: haze }: Garden, { tint }: SkyLight, rng: () => number, sun: number, g: Graphics, from: number, to: number, rows: number, size: number, veil: number) {
+  const white = lerpColor(tint(0xffffff, 0.8), haze, 0.12), hollow = lerpColor(tint(0xa9bfd3, 0.9), haze, 0.35);
+  for (let row = 0; row < rows; row++) {
+    const t = row / Math.max(1, rows - 1), y = from + (to - from) * t, r = size * (0.6 + t * 0.8);
+    g.rect(-220, y, W + 440, 260 - y).fill({ color: lerpColor(haze, hollow, 0.3 + t * 0.4), alpha: veil });
+    for (let x = -210 + rng() * r; x < W + 210; x += r * (0.7 + rng() * 0.8)) {
+      const cy = y + (rng() - 0.5) * r * 0.3, ball = r * (0.7 + rng() * 0.6);
+      for (const part of [1, 0.84, 0.66, 0.46]) g.ellipse(x - sun * (1 - part) * ball * 0.1, cy + (1 - part) * ball * 0.1, ball * part, ball * 0.36 * part).fill({ color: hollow, alpha: 0.12 });
+      for (const part of [0.86, 0.68, 0.5, 0.32]) g.ellipse(x + sun * (1 - part) * ball * 0.35, cy - (1.1 - part) * ball * 0.24, ball * part, ball * 0.3 * part).fill({ color: white, alpha: 0.2 });
+    }
+  }
+}
+
 export function drawCliff(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, midHillsG, meadowG, currentHorizonColor: haze, palette: p } = garden;
   const { tint } = light;
   const rng = randomOf(garden, 0x3c6ef372), sun = sunSide(celestial), fy = garden.cachedMeadow.farY, stones = stoneColors(garden, light), { stone, lit, dark } = stones;
   const { shape } = garden, { mirror: m } = shape, { at } = choicesOf(shape.land, 0x510e527f), [k1, k2, k3, tall, broad] = [at(0.9, 0, 6), at(0, 0, 6), at(0, 0, 6), at(30, 20, 46), at(0.024, 0.017, 0.034)];
-  const white = lerpColor(tint(0xffffff, 0.8), haze, 0.12), hollow = lerpColor(tint(0xa9bfd3, 0.9), haze, 0.35);
-
-  /** Rows of soft balls that shine on top: clouds seen from above. */
-  function cloudSea(g: Graphics, from: number, to: number, rows: number, size: number, veil: number) {
-    for (let row = 0; row < rows; row++) {
-      const t = row / Math.max(1, rows - 1), y = from + (to - from) * t, r = size * (0.6 + t * 0.8);
-      g.rect(-220, y, W + 440, 260 - y).fill({ color: lerpColor(haze, hollow, 0.3 + t * 0.4), alpha: veil });
-      for (let x = -210 + rng() * r; x < W + 210; x += r * (0.7 + rng() * 0.8)) {
-        const cy = y + (rng() - 0.5) * r * 0.3, ball = r * (0.7 + rng() * 0.6);
-        for (const part of [1, 0.84, 0.66, 0.46]) g.ellipse(x - sun * (1 - part) * ball * 0.1, cy + (1 - part) * ball * 0.1, ball * part, ball * 0.36 * part).fill({ color: hollow, alpha: 0.12 });
-        for (const part of [0.86, 0.68, 0.5, 0.32]) g.ellipse(x + sun * (1 - part) * ball * 0.35, cy - (1.1 - part) * ball * 0.24, ball * part, ball * 0.3 * part).fill({ color: white, alpha: 0.2 });
-      }
-    }
-  }
+  const white = lerpColor(tint(0xffffff, 0.8), haze, 0.12);
 
   // Sharp peaks stand out of the clouds.
   const peaks: Line = (x) => fy + 10 - tall * Math.abs(Math.sin(x * broad + k1)) ** 1.6 - 5 * Math.abs(Math.sin(x * 0.11 + k2)) - 2 * Math.sin(x * 0.31 + k3);
@@ -275,7 +276,7 @@ export function drawCliff(garden: Garden, celestial: CelestialState, light: SkyL
   }
   if (shape.snow) snowCaps(farHillsG, peaks, fy - tall * 0.3, white, 0.36);
   hazeUnder(farHillsG, peaks, haze, 0.13, 9, 4, 175);
-  cloudSea(farHillsG, fy + 6, fy + 16, 3, 15, 0.16);
+  cloudSea(garden, light, rng, sun, farHillsG, fy + 6, fy + 16, 3, 15, 0.16);
 
   // Islands that float over the clouds, with grass on top, roots under them and a thin fall of water.
   const grassTop = tint(p.meadow, 0.88), grassLit = tint(0xd9dc84, 0.85);
@@ -300,7 +301,7 @@ export function drawCliff(garden: Garden, celestial: CelestialState, light: SkyL
       for (let k = 0; k < 6; k++) farHillsG.poly([fall - 2.4, y, fall + 2.4, y, fall + 3 + k * 0.5, y + 16 + k * 5, fall - 3 - k * 0.5, y + 16 + k * 5]).fill({ color: white, alpha: 0.2 });
     }
   });
-  cloudSea(midHillsG, fy + 24, fy + 42, 5, 22, 0.14);
+  cloudSea(garden, light, rng, sun, midHillsG, fy + 24, fy + 42, 5, 22, 0.14);
 
   // Crags hold the ledge on both sides, and the grass goes over the edge.
   const ground = frontMeadow(garden, celestial, light);

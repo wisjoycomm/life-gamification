@@ -22,7 +22,7 @@ const text = {
     compare: "What each edition has",
     rows: [
       ["Seed", "By chance", "Your choice"],
-      ["Trees", "6 species", "+12 colors, rare forms, wonders"],
+      ["Trees", "7 species", "+Banyan, 16 colors, rare forms, wonders"],
       ["Places", "6 kinds", "+Terraces, Karst Bay"],
       ["Weather & sounds", "By chance", "Your choice"],
     ],
@@ -34,7 +34,7 @@ const text = {
     compare: "Mỗi bản có gì",
     rows: [
       ["Hạt giống", "Ngẫu nhiên", "Tự chọn"],
-      ["Cây", "6 loài", "+12 màu riêng, dáng hiếm, điều kỳ diệu"],
+      ["Cây", "7 loài", "+Cây đa, 16 màu riêng, dáng hiếm, điều kỳ diệu"],
       ["Cảnh", "6 kiểu", "+Ruộng bậc thang, Vịnh đá"],
       ["Thời tiết & âm thanh", "Ngẫu nhiên", "Tự chọn"],
     ],
@@ -45,7 +45,7 @@ const text = {
 
 /** A tree in a color of Premium for each of its places. */
 const VIEWS: Partial<Record<GardenBiome, { land: number; seed: number; species: TreeSpecies; color: number }>> = {
-  terraces: { land: 3, seed: 11, species: "oak", color: 1 }, bay: { land: 2, seed: 11, species: "willow", color: 0 },
+  terraces: { land: 3, seed: 11, species: "oak", color: 1 }, bay: { land: 2, seed: 11, species: "banyan", color: 0 },
 };
 const NO_FOREST: never[] = [];
 const PLACES = GARDEN_BIOMES.filter(({ premium }) => premium);

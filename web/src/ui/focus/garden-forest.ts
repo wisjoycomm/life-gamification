@@ -1,6 +1,7 @@
 import { lerpColor, snowed, tintTreeColor } from "./garden-palette";
 import { generateForestSlots, generateProceduralTree, MAX_FOREST_TREES, type CelestialState } from "./garden-pcg";
-import type { ForestTree, Garden } from "./garden-scene";
+import { homeScene } from "./garden-place";
+import { placeOf, type ForestTree, type Garden } from "./garden-scene";
 import { DAYLIGHT, FRAME } from "./tree-still";
 
 /** How many pixels the picture of a tree has for one unit of the grown tree. */
@@ -9,7 +10,7 @@ const SHARPNESS = { near: 2.4, far: 1.5 };
 /** The grown trees behind the one of the session. */
 export function placeForest(garden: Garden, celestial: CelestialState) {
   const { Sprite, Texture } = garden.pixi;
-  const { forestPictures, still, palette: p, state: { forest, biome } } = garden;
+  const { forestPictures, still, palette: p, state: { forest } } = garden;
   for (const { sprite } of garden.companions) sprite.destroy();
 
   // Every tree keeps its place. When the meadow is full, a new one takes the place of the oldest.
@@ -17,7 +18,7 @@ export function placeForest(garden: Garden, celestial: CelestialState) {
   const first = Math.max(0, forest.length - MAX_FOREST_TREES);
   forest.slice(first).forEach((tree, i) => { standing[(first + i) % MAX_FOREST_TREES] = tree; });
   const { farY, midY } = garden.cachedMeadow;
-  const slots = generateForestSlots(standing.length, standing.map(({ seed }) => seed), { farY, midY, biome, islets: garden.shape.islets, headlands: garden.shape.headlands });
+  const slots = generateForestSlots(standing.length, standing.map(({ seed }) => seed), { farY, midY, biome: homeScene(placeOf(garden)), islets: garden.shape.islets, headlands: garden.shape.headlands });
   const night = lerpColor(0xffffff, 0x8f9bc0, 1 - celestial.daylight);
 
   garden.companions = standing.map(({ seed, species, variantIndex }, i) => {

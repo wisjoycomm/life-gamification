@@ -2,10 +2,10 @@ import { colorsOfSelf, lightsOf, rollTreeSelf, shiftColor, type TreeSelf } from 
 import type { Bears } from "./tree-bears";
 import type { LangText } from "../../core-engine/text";
 import type { LeafShape } from "./leaf-stamps";
-import { growPalm, hangDates, type Frond } from "./tree-palm";
-import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand } from "./tree-crown";
+import { growPalm, hangDates, isPalm, type Frond } from "./tree-palm";
+import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand, type Crowned } from "./tree-crown";
 
-export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm";
+export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm" | "coconut" | "banyan";
 
 export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay" | "desert";
 
@@ -70,7 +70,7 @@ export type BranchSegment = {
   frond?: Frond;
 };
 
-export type BarkStyle = "furrowed" | "lenticel" | "orchard" | "gnarled" | "scaly" | "ringed";
+export type BarkStyle = "furrowed" | "lenticel" | "orchard" | "gnarled" | "scaly" | "ringed" | "scarred";
 
 export type AerialRoot = {
   x: number;
@@ -205,14 +205,19 @@ export const TREE_SPECIES: readonly {
   { id: "willow", label: { en: "Willow", vi: "Cây liễu" }, short: { en: "Willow", vi: "Liễu" }, growthMinutes: 300, shapeSummary: { en: "An arched crown with twigs that hang down", vi: "Tán cong, cành lá buông rủ" } },
   { id: "pine", label: { en: "Cedar Pine", vi: "Cây thông" }, short: { en: "Pine", vi: "Thông" }, growthMinutes: 330, shapeSummary: { en: "A straight trunk with rings of boughs", vi: "Thân thẳng, lá xếp thành từng tầng" } },
   { id: "palm", label: { en: "Date Palm", vi: "Cây chà là" }, short: { en: "Date palm", vi: "Chà là" }, growthMinutes: 360, shapeSummary: { en: "A bare trunk with a crown of long feathers", vi: "Thân trơn, ngọn xòe lá dài" } },
+  { id: "coconut", label: { en: "Coconut Palm", vi: "Cây dừa" }, short: { en: "Coconut", vi: "Dừa" }, growthMinutes: 315, shapeSummary: { en: "A slender trunk that leans to the sea", vi: "Thân mảnh, nghiêng ra biển" } },
+  { id: "banyan", label: { en: "Banyan", vi: "Cây đa" }, short: { en: "Banyan", vi: "Đa" }, growthMinutes: 420, shapeSummary: { en: "A wide crown with roots that hang to the ground", vi: "Tán rộng, rễ phụ buông xuống đất" } },
 ];
 /** Trees that grow in only one kind of place. There nothing else grows, and the others grow everywhere else. */
-const HOMES: Partial<Record<TreeSpecies, GardenBiome>> = { palm: "desert" };
+const HOMES: Partial<Record<TreeSpecies, GardenBiome>> = { palm: "desert", coconut: "beach", banyan: "bay" };
 export const speciesOf = (biome: GardenBiome): TreeSpecies[] => {
   const own = TREE_SPECIES.filter(({ id }) => HOMES[id] === biome);
   return (own.length > 0 ? own : TREE_SPECIES.filter(({ id }) => !HOMES[id])).map(({ id }) => id);
 };
 export const growsIn = (species: TreeSpecies, biome: GardenBiome) => speciesOf(biome).includes(species);
+
+/** A species whose home only Premium opens. */
+export const isPremiumSpecies = (species: TreeSpecies) => GARDEN_BIOMES.every(({ id, premium }) => premium || !growsIn(species, id));
 
 export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
   return TREE_SPECIES.find((item) => item.id === species)?.growthMinutes ?? AVERAGE_TREE_GROWTH_MINUTES;
@@ -537,6 +542,94 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xf4d4b2,
     },
   ],
+  coconut: [
+    {
+      name: { en: "Tall Coconut", vi: "Dừa ta" },
+      bark: [0x85766a, 0x54493f, 0xb5a696],
+      foliage: [0x24502f, 0x3f7a3c, 0x78a84a, 0xcfdc7e],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x8a8a3c,
+      adornmentSecondary: 0xc9b765,
+      adornmentCenter: 0xfbf3cf,
+    },
+    {
+      name: { en: "Xiem Coconut", vi: "Dừa xiêm" },
+      bark: [0x8b7d70, 0x594d44, 0xbcad9d],
+      foliage: [0x1d5638, 0x33854a, 0x6cb45a, 0xc6e388],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x4f9a3f,
+      adornmentSecondary: 0x9fcf62,
+      adornmentCenter: 0xf4ffd8,
+    },
+    {
+      name: { en: "Fire Coconut", vi: "Dừa lửa" },
+      bark: [0x80695c, 0x4f4038, 0xae9484],
+      foliage: [0x35562a, 0x5d8038, 0x97aa48, 0xdfd67e],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xe2702a,
+      adornmentSecondary: 0xffb35c,
+      adornmentCenter: 0xfff0d2,
+    },
+    {
+      name: { en: "Pandan Coconut", vi: "Dừa dứa" },
+      bark: [0x887f70, 0x575147, 0xb9b09e],
+      foliage: [0x205a4d, 0x388872, 0x72b78f, 0xc4e6b4],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x8cc06a,
+      adornmentSecondary: 0xd2ec9c,
+      adornmentCenter: 0xfbffe6,
+    },
+  ],
+  banyan: [
+    {
+      name: { en: "Village Banyan", vi: "Đa làng" },
+      bark: [0x6a5d50, 0x42382f, 0x948372],
+      foliage: [0x1f4a2c, 0x33703d, 0x569a4e, 0x9ccb72],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xc9542f,
+      adornmentSecondary: 0xf0a050,
+      adornmentCenter: 0xfff0cf,
+      leaf: "oval",
+    },
+    {
+      name: { en: "Limestone Banyan", vi: "Đa núi đá" },
+      bark: [0x7c7a74, 0x4f4e4b, 0xa9a69e],
+      foliage: [0x24504a, 0x3b776b, 0x64a18d, 0xaad4bb],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xa8455a,
+      adornmentSecondary: 0xe08f93,
+      adornmentCenter: 0xfff0ee,
+      leaf: "oval",
+    },
+    {
+      name: { en: "Golden Banyan", vi: "Đa lá vàng" },
+      bark: [0x70593f, 0x463628, 0x9a7f5d],
+      foliage: [0x5f6a22, 0x8f9630, 0xc2bd45, 0xeedf7c],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xb23a2c,
+      adornmentSecondary: 0xee8a4a,
+      adornmentCenter: 0xfff2d0,
+      leaf: "oval",
+    },
+    {
+      name: { en: "Copper Banyan", vi: "Đa lá đồng" },
+      bark: [0x645049, 0x3e302d, 0x8d736a],
+      foliage: [0x6a3128, 0x97493a, 0xc77354, 0xeeb083],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x6d2f55,
+      adornmentSecondary: 0xb5668f,
+      adornmentCenter: 0xffe6f2,
+      leaf: "oval",
+    },
+  ],
 };
 
 /** Colors that only a Mystery Seed grows. */
@@ -600,6 +693,27 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
     adornmentPrimary: 0xffb74a,
     adornmentSecondary: 0xffe9a6,
     adornmentCenter: 0xffffff,
+  },
+  coconut: {
+    name: { en: "Pearl Coconut", vi: "Dừa ngọc trai" },
+    bark: [0x4a5568, 0x2f3747, 0x748198],
+    foliage: [0x126a73, 0x2bb0a4, 0x93e8cf, 0xfff6e0],
+    bears: "coconut",
+    adornmentKind: "fruit",
+    adornmentPrimary: 0xffd9e6,
+    adornmentSecondary: 0xffffff,
+    adornmentCenter: 0xfff6fb,
+  },
+  banyan: {
+    name: { en: "Starlit Banyan", vi: "Đa tinh tú" },
+    bark: [0x3c3a5a, 0x26253b, 0x62608a],
+    foliage: [0x1d2f7a, 0x3f5fc0, 0x7fb4ee, 0xe9f2ff],
+    bears: "fig",
+    adornmentKind: "fruit",
+    adornmentPrimary: 0xffd45e,
+    adornmentSecondary: 0xfff3b8,
+    adornmentCenter: 0xffffff,
+    leaf: "oval",
   },
 };
 /** Colors that only Premium grows. A tree has one of them by its `variantIndex`, counted from PREMIUM_COLORS. */
@@ -738,6 +852,52 @@ export const PREMIUM_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
       adornmentCenter: 0xffe0f0,
     },
   ],
+  coconut: [
+    {
+      name: { en: "Moonlight Coconut", vi: "Dừa ánh trăng" },
+      bark: [0x7a7a8c, 0x4d4c5e, 0xb0b0c6],
+      foliage: [0x5470a8, 0x88a8d8, 0xc4daf4, 0xffffff],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xe9c65c,
+      adornmentSecondary: 0xfff2c0,
+      adornmentCenter: 0xffffff,
+    },
+    {
+      name: { en: "Coral Coconut", vi: "Dừa san hô" },
+      bark: [0x6a4a4c, 0x412c30, 0x9a7272],
+      foliage: [0x93304f, 0xdd5d5b, 0xffa274, 0xffe2ae],
+      bears: "coconut",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0x6b3a8a,
+      adornmentSecondary: 0xc183d8,
+      adornmentCenter: 0xfbe6ff,
+    },
+  ],
+  banyan: [
+    {
+      name: { en: "Silver Banyan", vi: "Đa bạc" },
+      bark: [0x6c7280, 0x454a57, 0x9ca3b3],
+      foliage: [0x7590a6, 0xa8c0d0, 0xd8e6ec, 0xffffff],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xc64a78,
+      adornmentSecondary: 0xf5a3c0,
+      adornmentCenter: 0xffffff,
+      leaf: "oval",
+    },
+    {
+      name: { en: "Amethyst Banyan", vi: "Đa thạch anh tím" },
+      bark: [0x54435f, 0x352a3e, 0x80698e],
+      foliage: [0x4b2f7c, 0x7449ab, 0xa678d6, 0xdcbcf6],
+      bears: "fig",
+      adornmentKind: "fruit",
+      adornmentPrimary: 0xf0b43e,
+      adornmentSecondary: 0xffe28e,
+      adornmentCenter: 0xffffff,
+      leaf: "oval",
+    },
+  ],
 };
 export const PREMIUM_COLORS = 100;
 export const isPremiumColor = (variant: TreeVariant) => typeof variant === "number" && variant >= PREMIUM_COLORS;
@@ -823,6 +983,8 @@ const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
   willow: "gnarled",
   pine: "scaly",
   palm: "ringed",
+  coconut: "scarred",
+  banyan: "gnarled",
 };
 
 export function rollTreeMutation(seed: number): TreeMutation {
@@ -974,6 +1136,8 @@ export function generateProceduralTree(
     ? (TREE_SPECIES.find((item) => item.id === options.species) ?? TREE_SPECIES[0])
     : TREE_SPECIES[Math.floor(rng() * speciesOf("hills").length)];
   const species = picked.id;
+  /** A banyan grows its limbs like an oak. */
+  const broad = species === "oak" || species === "banyan";
   const barkStyle = SPECIES_BARK[species];
   const kindColors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
   const self = treeSelfOf(seed), colors = self ? colorsOfSelf(kindColors, self) : kindColors, lights = self && lightsOf(self);
@@ -988,12 +1152,12 @@ export function generateProceduralTree(
   const asymmetry = range(rng, -0.35, 0.35);
 
   const rootSpreadMul = mutation === "ancient_banyan" ? 1.32 : mutation === "twin_trunks" || mutation === "heart_arch" ? 1.18 : 1;
-  const rootLeft = (species === "palm" ? range(rng, 1.3, 1.5) : species === "oak"
+  const rootLeft = (isPalm(species) ? range(rng, 1.3, 1.5) : broad
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
       : range(rng, 1.48, 1.76)) * clamp(girthFactor, 0.9, 1.16) * rootSpreadMul;
-  const rootRight = (species === "palm" ? range(rng, 1.3, 1.5) : species === "oak"
+  const rootRight = (isPalm(species) ? range(rng, 1.3, 1.5) : broad
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
@@ -1003,7 +1167,7 @@ export function generateProceduralTree(
   const windDir = leanDir;
 
   const trunkLen = (
-    species === "oak"
+    broad
       ? range(rng, 30, 41)
       : species === "fruit"
         ? range(rng, 19, 27)
@@ -1015,7 +1179,7 @@ export function generateProceduralTree(
   ) * stature;
 
   const trunkW = (
-    species === "oak"
+    broad
       ? range(rng, 19.5, 24.0)
       : species === "fruit"
         ? range(rng, 16.0, 19.5)
@@ -1023,7 +1187,7 @@ export function generateProceduralTree(
           ? range(rng, 15.8, 19.0)
           : species === "pine"
             ? range(rng, 15.4, 18.4)
-            : species === "palm" ? range(rng, 11, 13.4)
+            : isPalm(species) ? range(rng, 11, 13.4)
             : range(rng, 13.4, 16.4)
   ) * girthFactor;
 
@@ -1055,7 +1219,7 @@ export function generateProceduralTree(
     customTarget?: { x1: number; y1: number; cx: number; cy: number };
   };
   const maxBranches = Math.round(range(rng, 92, 122));
-  const maxAerial = mutation === "ancient_banyan" ? 11 : 5;
+  const maxAerial = mutation === "ancient_banyan" ? 11 : species === "banyan" ? 9 : 5;
 
   const trunkBend = mutation === "windswept"
     ? -windDir * range(rng, 0.30, 0.44) * trunkLen
@@ -1067,7 +1231,7 @@ export function generateProceduralTree(
           ? range(rng, -0.05, 0.05) * trunkLen
           : species === "willow"
             ? -leanDir * range(rng, 0.20, 0.36) * trunkLen
-            : species === "oak"
+            : broad
               ? range(rng, -0.16, 0.16) * trunkLen
               : undefined;
 
@@ -1096,7 +1260,7 @@ export function generateProceduralTree(
     }
   }
 
-  const palm = species === "palm" ? growPalm({ rng, mutation, stature, wide: clamp(widthFactor, 0.86, 1.14), trunkW, lean: leanDir }) : null;
+  const palm = isPalm(species) ? growPalm({ rng, coco: species === "coconut", mutation, stature, wide: clamp(widthFactor, 0.86, 1.14), trunkW, lean: leanDir }) : null;
   if (palm) {
     branches.push(...palm.branches);
     aerialRoots.push(...palm.roots);
@@ -1225,7 +1389,7 @@ export function generateProceduralTree(
       const bend = bendOverride ?? (
         species === "blossom"
           ? range(rng, -0.44, 0.44)
-          : species === "oak"
+          : broad
             ? range(rng, -0.36, 0.36)
             : species === "willow"
               ? range(rng, -0.32, 0.32)
@@ -1258,7 +1422,7 @@ export function generateProceduralTree(
         if (depth >= 1 && depth <= 2 && Math.abs(x1) > 10) maybePushAerial(x1, y1);
         const middle = pointOnQuad(seg, 0.5);
         if (depth === 1 && Math.abs(middle.x) > 10) maybePushAerial(middle.x, middle.y);
-      } else if (species === "oak" && colors.name.en === "Jade Banyan" && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 && aerialRoots.length < 5) {
+      } else if ((species === "banyan" || colors.name.en === "Jade Banyan") && depth >= 1 && depth <= 2 && Math.abs(x1) > 18 && aerialRoots.length < maxAerial) {
         maybePushAerial(x1, y1);
       }
 
@@ -1454,7 +1618,7 @@ export function generateProceduralTree(
         continue;
       }
 
-      if (species === "oak" && depth === 0) {
+      if (broad && depth === 0) {
         // Variable 3-5 gnarled primary limbs staggered along upper trunk
         const oakCount = rng() < 0.25 ? 3 : rng() < 0.78 ? 4 : 5;
         const spreadArc = 1.06 * clamp(widthFactor, 0.84, 1.20);
@@ -1538,7 +1702,7 @@ export function generateProceduralTree(
               : 2;
       const baseSpread = (species === "fruit"
         ? range(rng, 0.44, 0.78)
-        : species === "oak"
+        : broad
           ? range(rng, 0.46, 0.80)
           : range(rng, 0.36, 0.68)) * clamp(widthFactor, 0.84, 1.18);
 
@@ -1599,7 +1763,7 @@ export function generateProceduralTree(
   }
   // The leaves have dice of their own, so the wood of a seed stays the same when the leaves change.
   const leafRng = mulberry32(((safeSeed ^ 0x2545f491) >>> 0) || 1);
-  const clumps = palm ? palm.clumps : species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species as Exclude<TreeSpecies, "pine" | "palm">, mutation, leafRng);
+  const clumps = palm ? palm.clumps : species === "pine" ? growSkirts(branches, tiers, leafRng) : growClumps(branches, species as Crowned, mutation, leafRng);
   const strands = species === "willow" ? hangStrands(clumps, leafRng) : [];
   const adornments = palm ? hangDates(clumps, palm.hearts, colors, leafRng, self?.bears) : decorate(clumps, species, colors, leafRng, self?.bears);
 
@@ -1962,7 +2126,9 @@ export function generateForestSlots(
   count: number,
   seeds: readonly number[],
   terrain?: {
-    farY: number; midY: number; biome?: GardenBiome;
+    farY: number; midY: number;
+    /** Null where a view has a scene of its own. Its trees stand on the banks at both sides. */
+    biome?: GardenBiome | null;
     /** Where the islands of the cliff and the capes of the beach are, when the land has its own. */
     islets?: readonly { xMin: number; xMax: number; topOffset: number }[];
     headlands?: Record<"left" | "right", { xMin: number; xMax: number; topOffset: number }>;
@@ -1971,7 +2137,7 @@ export function generateForestSlots(
   const total = Math.max(0, Math.min(Math.floor(count), MAX_FOREST_TREES));
   const farY = terrain?.farY ?? 134;
   const midY = terrain?.midY ?? 154;
-  const biome = terrain?.biome ?? "hills";
+  const biome = terrain?.biome === undefined ? "hills" : terrain.biome;
   const islets = terrain?.islets ?? CLIFF_ISLETS, headlands = terrain?.headlands ?? BEACH_HEADLANDS;
   const curves = getHillCurves(farY, midY);
   const slots: ForestSlot[] = [];
@@ -1994,7 +2160,7 @@ export function generateForestSlots(
       } else if (biome === "zen") {
         x = isLeft ? clamp(x, 16, 122) : clamp(x, 228, 334);
         y = 158 + d * 14;
-      } else if (biome === "cliff" || biome === "bay") {
+      } else if (biome === "cliff" || biome === "bay" || !biome) {
         x = isLeft ? clamp(x, 18, 124) : clamp(x, 226, 332);
         y = 171 + d * 11;
       } else if (biome === "beach" || biome === "desert") {
@@ -2022,7 +2188,10 @@ export function generateForestSlots(
       const d = clamp(base.depth + range(rng, -0.08, 0.08), 0, 1);
       let y = farY + 6;
 
-      if (biome === "lake") {
+      if (!biome) {
+        x = x < 175 ? clamp(x, 20, 112) : clamp(x, 238, 330);
+        y = 166 + d * 4;
+      } else if (biome === "lake") {
         const farSurface = sampleCurvePairY(curves.far, x);
         y = farSurface + 4 + d * 7;
       } else if (biome === "zen") {

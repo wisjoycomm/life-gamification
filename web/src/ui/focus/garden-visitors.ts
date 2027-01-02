@@ -4,7 +4,8 @@ import { flightPose, widthOf, type FlightPose, type Point } from "./bird-flight"
 import { ease } from "./tree-crown";
 import { clamp, lerpColor } from "./garden-palette";
 import { mulberry32 } from "./garden-pcg";
-import { HERO_X, HERO_Y, type Garden } from "./garden-scene";
+import { homeScene } from "./garden-place";
+import { HERO_X, HERO_Y, placeOf as landInView, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
 import { chooseVisit, isFlight, isLanding, isOwl, isStanding, moveFlyer, NEST_TRIPS, newFlyer, planVisit, scare, untilFlight, type Flyer, type Guest, type Plan, type Spot } from "./visits";
 
@@ -137,7 +138,7 @@ export function moveVisitors(garden: Garden, dt: number) {
 function drawFooting(garden: Garden, x: number, y: number, size: number, seed: number, near: number, sunk: number) {
   const { guestGroundG, guestGrassG } = garden;
   for (const k of [1, 0.74, 0.48]) guestGroundG.ellipse(x - 0.4 * size, y + 0.5 * size, 8 * size * k, 1.9 * size * k).fill({ color: 0x17240f, alpha: 0.13 * near });
-  if (garden.state.biome === "beach" || sunk <= 0.02) return;
+  if (homeScene(landInView(garden)) === "beach" || sunk <= 0.02) return;
   const [base, mid, tip] = garden.currentGrass;
   for (let i = 0; i < 5; i++) drawGrassBladeCluster(guestGrassG, x + (i - 2 + Math.sin(seed + i * 2.1) * 0.35) * 2.9 * size, y + (1 + (i % 2) * 0.8) * size, size * (0.34 + ((i * 3) % 4) * 0.05) * sunk, Math.sin(seed * 2 + i) * 0.4 + Math.sin(garden.elapsed * 1.3 + i) * 0.08, 4, base, mid, tip, 0.96, 0.6);
 }

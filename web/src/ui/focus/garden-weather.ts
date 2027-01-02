@@ -181,7 +181,6 @@ export function moveRunningWater(garden: Garden) {
       waterFxG.ellipse(x + side * wide, y, 0.35 + wide * 0.2, 0.18 + t * 0.2).fill({ color, alpha: Math.sin(t * Math.PI) * (0.35 + daylight * 0.35) });
     }
   }
-  if (garden.state.biome !== "cliff") return;
   for (const { x, y } of garden.waterfalls) {
     const deep = 40;
     for (let i = 0; i < 28; i++) {

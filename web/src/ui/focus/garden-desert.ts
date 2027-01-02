@@ -4,8 +4,8 @@ import { boulder, glitter, hazeUnder, palm, range, reeds, sunnyEdge } from "./ga
 import { softGlow } from "./garden-shapes";
 import { clamp, lerpColor, sampleSky } from "./garden-palette";
 import type { CelestialState } from "./garden-pcg";
-import { choicesOf, desertView, type Line } from "./garden-place";
-import { HERO_X, W, type Garden } from "./garden-scene";
+import { choicesOf, viewOf, type Line } from "./garden-place";
+import { HERO_X, placeOf, W, type Garden } from "./garden-scene";
 import type { SkyLight } from "./garden-sky";
 import type { Graphics } from "pixi.js";
 
@@ -77,7 +77,7 @@ function dunesOf(land: number, many: "sea" | "few") {
 
 /** The line along which the flags of the SOUL goals stand. */
 export function desertRidge(garden: Garden): Line {
-  const { land } = garden.shape, view = desertView(land), { far, near } = dunesOf(land, view === "dunes" ? "sea" : "few");
+  const { land } = garden.shape, view = viewOf(placeOf(garden)).id, { far, near } = dunesOf(land, view === "dunes" ? "sea" : "few");
   const lines = [...far.map((dune) => ridgeOf(dune, 153)), ...near.map((dune) => ridgeOf(dune, 164))];
   return view === "dunes" ? (x) => Math.min(PLAIN, ...lines.map((line) => line(x))) : (x) => garden.cachedMeadow.farY + garden.shape.ranges[2](x);
 }
@@ -172,7 +172,7 @@ function shrub(g: Graphics, rng: () => number, x: number, y: number, r: number, 
 
 export function drawDesert(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, midHillsG, meadowG, shape, currentHorizonColor: haze, palette: p } = garden, { tint, bandColors } = light, { land, mirror: m } = shape;
-  const rng = randomOf(garden, 0x6a09e667), sun = sunSide(celestial), view = desertView(land), { at, often, pick } = choicesOf(land, 0x1f83d9ab ^ 0x77), night = 1 - celestial.daylight;
+  const rng = randomOf(garden, 0x6a09e667), sun = sunSide(celestial), view = viewOf(placeOf(garden)).id, { at, often, pick } = choicesOf(land, 0x1f83d9ab ^ 0x77), night = 1 - celestial.daylight;
   const dyed = (day: number, dark: number, strength = 0.92) => lerpColor(tint(day, strength), dark, night * 0.4);
   const sands: SandColors = { lit: dyed(0xffd79a, 0x5a5f8c), sand: dyed(0xe3a767, 0x363f6a), shade: dyed(0xa6633f, 0x1d2750), deep: dyed(0x7e4532, 0x151d40) };
   const mist = (part: number): SandColors => ({ lit: lerpColor(sands.lit, haze, part), sand: lerpColor(sands.sand, haze, part), shade: lerpColor(sands.shade, haze, part), deep: lerpColor(sands.deep, haze, part) });
@@ -253,7 +253,7 @@ export function drawDesert(garden: Garden, celestial: CelestialState, light: Sky
 
 /** What lies on the sand in front: ripples are drawn by the beach, this adds the shrubs, the stones and a track. */
 export function drawDesertFloor(garden: Garden, light: SkyLight, celestial: CelestialState, ground: number) {
-  const g = garden.meadowG, { land } = garden.shape, rng = randomOf(garden, 0x3ad8025f), view = desertView(land), sun = sunSide(celestial), { tint } = light, night = 1 - celestial.daylight;
+  const g = garden.meadowG, { land } = garden.shape, rng = randomOf(garden, 0x3ad8025f), view = viewOf(placeOf(garden)).id, sun = sunSide(celestial), { tint } = light, night = 1 - celestial.daylight;
   const dyed = (day: number, dark: number) => lerpColor(tint(day, 0.92), dark, night * 0.4);
   const stones = view === "stones" ? { stone: dyed(0x564a45, 0x1a1f3c), lit: dyed(0xb39d8d, 0x4a5078), dark: dyed(0x2a2220, 0x0c1024), moss: 0 } : { ...stoneColors(garden, light), stone: dyed(0xb07f5c, 0x343a5e), lit: dyed(0xf2c99a, 0x656b92), dark: dyed(0x6b412c, 0x141a36) };
   const free = (x: number, y: number) => Math.abs(x - HERO_X) > 44 || y > 216;

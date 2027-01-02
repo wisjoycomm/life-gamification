@@ -14,6 +14,7 @@ Drawing code cannot be checked by a test. This puts pictures of the garden on on
    - Between two stages: `--species willow --at 0.17,0.2,0.23,0.26,0.3`
    - The five landscapes by day and night: `--at 1 --biome hills,lake,zen,cliff,beach --hour 10,17.6,21 --size 390x760 --forest 14`
    - Several lands of one landscape: `--at 0.5 --biome lake --land 11,222,3333,44444`
+   - One region from its four sides: `--at 0.3 --biome zen --view 0,1,2,3`
    - Details: `--scale 2 --crop 0,150,420,330`
    - Weather: `--weather rain`, or several such as `--weather snow,hail,aurora` (`-h` lists all)
    - A tree that was given up: `--withered`. How it withers and comes back: `--at 0.6 --wilt 1,0.85,0.7,0.55,0.4,0.2,0`

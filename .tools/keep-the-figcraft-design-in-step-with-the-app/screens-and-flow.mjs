@@ -4,9 +4,11 @@
 
 const now = () => Date.now();
 const tree = (grown, more = {}) => ({ seed: 7, species: 'oak', variantIndex: 1, grownMinutes: grown, targetMinutes: 390, sessions: [{ at: 1, minutes: 50, note: '' }], ...more });
+/** Lands from this number on show one of four sides of their region (WIDE_LAND in web/src/ui/focus/garden-place.ts). */
+const WIDE = 0x80000000;
 /** What each tree of the forest has seen: the region, the land, the sky, and when (month, day and hour in Vietnam). */
-const seen = [['zen', 5, 'petals', 4, 8, 9], ['lake', 2, 'aurora', 1, 12, 22], ['beach', 3, 'rainbow', 10, 6, 16], ['hills', 9, 'clear', 5, 3, 8], ['cliff', 4, 'storm', 8, 20, 15], ['hills', 9, 'snow', 1, 30, 10], ['lake', 2, 'mist', 9, 14, 7]];
-const forest = (count) => ['blossom', 'pine', 'fruit', 'willow', 'oak', 'blossom', 'pine'].slice(0, count).map((species, i) => {
+const seen = [['zen', WIDE + 2, 'petals', 4, 8, 9], ['lake', 2, 'aurora', 1, 12, 22], ['beach', WIDE + 6, 'rainbow', 10, 6, 16], ['hills', 9, 'clear', 5, 3, 8], ['cliff', 4, 'storm', 8, 20, 15], ['hills', 9, 'snow', 1, 30, 10], ['lake', 2, 'mist', 9, 14, 7]];
+const forest = (count) => ['blossom', 'pine', 'coconut', 'willow', 'oak', 'blossom', 'pine'].slice(0, count).map((species, i) => {
   const [biome, land, weather, month, day, hour] = seen[i], at = Date.UTC(2026, month - 1, day, hour - 7, 20);
   return { id: `${(0x5e1f3a90 + i * 0x1234567).toString(16)}-0000-4000-8000-000000000000`, owner: 'Kai', seed: 100 + i * 37, species, variantIndex: i % 3, grownMinutes: 300, targetMinutes: 300, completedAt: at, sessions: [{ at, minutes: 90, note: '', sight: { place: { biome, land }, weather, at, wild: true } }] };
 });
@@ -66,7 +68,7 @@ export const screens = {
   S14: { name: 'Free và Premium', view: 'premium', press: ['.premium-places button:last-child', 'a[href="#account"]'] },
   S14a: { name: 'Vườn của Premium', view: 'focus', premium: true, focus: { activeTree: tree(150, { variantIndex: 101 }), forest: forest(7), place: { biome: 'terraces', land: 4 }, bought: [{ biome: 'terraces', land: 4 }] }, press: ['[data-opens=seeds]', '[data-opens=places]', '[data-opens=air]'] },
   S14b: { name: 'Thời tiết và âm thanh', view: 'focus', premium: true, focus: { activeTree: tree(150), forest: forest(7) }, after: open('air') },
-  S14c: { name: 'Vùng đất của Premium', view: 'focus', premium: true, focus: { activeTree: tree(150), forest: forest(7), place: { biome: 'bay', land: 4 }, bought: [{ biome: 'bay', land: 4 }] }, after: open('places') },
+  S14c: { name: 'Vùng đất của Premium', view: 'focus', premium: true, focus: { activeTree: { ...tree(190), species: 'banyan', variantIndex: 0, targetMinutes: 420 }, waiting: [tree(150)], forest: forest(7), place: { biome: 'bay', land: WIDE + 2 }, bought: [{ biome: 'bay', land: WIDE + 2 }] }, after: open('places') },
   G0: { name: 'Hạt giống', view: 'focus', fine: true, focus: { activeTree: tree(0), forest: [] } },
   G1: { name: 'Nảy mầm', view: 'focus', fine: true, focus: { activeTree: tree(22), forest: [] } },
   G2: { name: 'Cây non', view: 'focus', fine: true, focus: { activeTree: tree(80), forest: [] } },

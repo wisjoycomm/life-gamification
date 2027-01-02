@@ -3,7 +3,7 @@ import type { MatureTreeRecord } from "../../store/focus";
 import {
   describeTree,
   getMutationMeta,
-  isPremiumColor,
+  isPremiumColor, isPremiumSpecies,
   MYSTERY_SEEDS,
   PREMIUM_COLORS,
   PREMIUM_VARIANTS,
@@ -71,7 +71,7 @@ const MODELS: Record<Exclude<Trait, "none">, readonly [TreeSpecies, number]> = {
 };
 /** The form in which the album shows the tree of a Mystery Seed. */
 const MYSTERY_FORMS: Record<TreeSpecies, TreeMutation> = {
-  oak: "lantern_canopy", blossom: "heart_arch", fruit: "heart_arch", willow: "ancient_banyan", pine: "twisted_spiral", palm: "lantern_canopy",
+  oak: "lantern_canopy", blossom: "heart_arch", fruit: "heart_arch", willow: "ancient_banyan", pine: "twisted_spiral", palm: "lantern_canopy", coconut: "heart_arch", banyan: "ancient_banyan",
 };
 const traitItem = (trait: Exclude<Trait, "none">, has: AlbumItem["has"]): AlbumItem => {
   const [species, variant] = MODELS[trait], { label, rarity } = traitMeta(trait)!;
@@ -80,8 +80,8 @@ const traitItem = (trait: Exclude<Trait, "none">, has: AlbumItem["has"]): AlbumI
 
 /** Every color of a species: the ones that anybody grows, the ones of Premium and the one of a Mystery Seed. */
 export const colorsOf = (species: TreeSpecies): TreeVariant[] => [...SPECIES_VARIANTS[species].keys(), ...[...PREMIUM_VARIANTS[species].keys()].map((n) => PREMIUM_COLORS + n), "mystery"];
-/** What Free never grows: rare forms, wonders, and the colors of Premium and of a Mystery Seed. */
-export const needsPremium = ({ variant, trait }: Pick<Kind, "variant" | "trait">) => trait !== "none" || variant === "mystery" || isPremiumColor(variant);
+/** What Free never grows: the trees of the places of Premium, rare forms, wonders, and the colors of Premium and of a Mystery Seed. */
+export const needsPremium = ({ species, variant, trait }: Kind) => isPremiumSpecies(species) || trait !== "none" || variant === "mystery" || isPremiumColor(variant);
 
 /** Every kind of tree that can grow. */
 export const ALBUM: readonly { id: TreeSpecies | "forms" | "wonders"; items: AlbumItem[] }[] = [

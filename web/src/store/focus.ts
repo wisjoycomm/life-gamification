@@ -4,7 +4,7 @@ import { creditedXp, type StatKey } from "../core-engine";
 import { activityStat, isActivity, type ActivityId } from "../core-engine/activities";
 import { focusDurations, toAction } from "../core-engine/intents";
 import { getSpeciesGrowthMinutes, isMysterySeed, isPlainSeed, premiumColorOf, growsIn, rollMysterySeed, rollSeed, speciesOf, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "../ui/focus/garden-pcg";
-import type { Place } from "../ui/focus/garden-place";
+import { WIDE_LAND, type Place } from "../ui/focus/garden-place";
 import { savedBiome } from "../ui/focus/saved-biome";
 import { huntAt, sightRarity, weatherAt } from "../ui/focus/climate";
 import { isMix, isWeatherChoice, type SoundId, type Weather, type WeatherChoice } from "../ui/focus/weather";
@@ -89,7 +89,7 @@ type FocusData = PlaceData & {
   introduced: boolean;
   preferredSpecies: TreeSpecies | "auto";
   activeTree: ActiveTree;
-  /** Trees that wait in other places. A date palm grows only in the desert, so the garden there has a tree of its own. At most one for each such place. */
+  /** Trees that wait in other places. Some regions have a tree of their own (`speciesOf`), and the garden there has its own one. At most one for each such region. */
   waiting: ActiveTree[];
   forest: MatureTreeRecord[];
   /** Cards that friends gave to the player. They open no place and buy nothing. */
@@ -106,7 +106,7 @@ type FocusData = PlaceData & {
   mix: SoundId[] | null;
 };
 
-const newLand = () => Math.floor(Math.random() * 0x7fffffff) + 1;
+const newLand = () => WIDE_LAND + Math.floor(Math.random() * 0x7fffffff) + 1;
 
 interface FocusStore extends FocusData {
   select: (selection: Partial<Pick<FocusData, "duration" | "activity">>) => void;

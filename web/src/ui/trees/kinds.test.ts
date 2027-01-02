@@ -6,7 +6,7 @@ const minutes = { grownMinutes: 1, targetMinutes: 1 };
 
 test("the quick description says the same as the tree that grows", () => {
   for (let seed = 1; seed <= 400; seed++) {
-    const tree = { seed: seed % 8 === 0 ? 0xface0000 + seed : seed * 7919, species: TREE_SPECIES[(seed >> 3) % 6].id, variantIndex: seed % 3 === 0 ? seed : undefined };
+    const tree = { seed: seed % 8 === 0 ? 0xface0000 + seed : seed * 7919, species: TREE_SPECIES[(seed >> 3) % 8].id, variantIndex: seed % 3 === 0 ? seed : undefined };
     const grown = generateProceduralTree(tree.seed, tree), told = describeTree(tree);
     expect([told.name, told.mutation, told.rare?.rarity ?? null, told.rare?.label ?? null], JSON.stringify(tree))
       .toEqual([grown.variantName, grown.mutation, grown.rarity, grown.rarityLabel]);
@@ -16,7 +16,7 @@ test("the quick description says the same as the tree that grows", () => {
 
 test("the album has every color, form and wonder once, and each picture shows what its name says", () => {
   const items = ALBUM.flatMap(({ items: list }) => list);
-  expect(ALBUM_SIZE).toBe(30 + 12 + 6 + 6 + 6);
+  expect(ALBUM_SIZE).toBe(38 + 16 + 8 + 6 + 6);
   expect(new Set(items.map(({ id }) => id)).size).toBe(ALBUM_SIZE);
   for (const { id, kind, nth, has } of items) {
     const tree = treeOf(kind, nth);
@@ -42,11 +42,11 @@ test("every mix of a species, a color and a trait can be looked at, and another 
 });
 
 test("the collection counts grown trees of any number", () => {
-  const forest = Array.from({ length: 300 }, (_, i) => ({ seed: i === 7 ? 0xface0001 : i + 1, species: TREE_SPECIES[i % 6].id, ...minutes, completedAt: i }));
+  const forest = Array.from({ length: 400 }, (_, i) => ({ seed: i === 7 ? 0xface0001 : i + 1, species: TREE_SPECIES[i % 8].id, ...minutes, completedAt: i }));
   const trees = describeForest(forest);
   const counts = countKinds(trees);
-  expect(TREE_SPECIES.map(({ id }) => ALBUM.find((section) => section.id === id)!.items.reduce((sum, item) => sum + counts.get(item.id)!, 0))).toEqual([50, 50, 50, 50, 50, 50]);
-  expect(counts.get(`${TREE_SPECIES[7 % 6].id}-mystery`)).toBe(1);
+  expect(TREE_SPECIES.map(({ id }) => ALBUM.find((section) => section.id === id)!.items.reduce((sum, item) => sum + counts.get(item.id)!, 0))).toEqual([50, 50, 50, 50, 50, 50, 50, 50]);
+  expect(counts.get(`${TREE_SPECIES[7 % 8].id}-mystery`)).toBe(1);
   expect(countKinds([]).get("oak-0")).toBe(0);
 });
 

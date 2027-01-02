@@ -4,7 +4,7 @@ import { lerpColor, WITHERED_COLORS } from "./garden-palette";
 import { COLOR_SHOWS, type BranchSegment, type ProceduralTree, type TreeAdornment } from "./garden-pcg";
 import { drawPlantedSeed } from "./garden-shapes";
 import { leafShapeOf, type LeafStampBook } from "./leaf-stamps";
-import { leafletAt } from "./tree-palm";
+import { isPalm, leafletAt } from "./tree-palm";
 import { branchGrowth, clamp, clumpAt, ease, girthAt, leafOpen, mix, placeIn, pointOnQuad, tipAt, treeScaleAt, type LiveClump, type WillowStrand } from "./tree-crown";
 
 export type TreeLook = {
@@ -104,6 +104,16 @@ function paintBark(g: Graphics, cuts: readonly Cut[], style: ProceduralTree["bar
     g.stroke({ color, width, alpha, cap: "round", join: "round" });
   };
   const thin = clamp(thick * 0.1, 0.4, 0.95);
+  if (style === "scarred") {
+    // Every feather that falls leaves a thin ring, close together at the top.
+    for (let i = Math.max(1, first), k = 0; i < cuts.length; i++) for (const t of [0, 0.5]) {
+      const a = cuts[i - 1], b = cuts[i], cut: Cut = { x: mix(a.x, b.x, t), y: mix(a.y, b.y, t), nx: mix(a.nx, b.nx, t), ny: mix(a.ny, b.ny, t), left: mix(a.left, b.left, t), right: mix(a.right, b.right, t) };
+      const p = across(cut, -0.98), q = across(cut, 0.98), low = cut.left * (0.34 + 0.14 * dice(seed + k++));
+      g.moveTo(p.x, p.y).quadraticCurveTo(cut.x, cut.y + low, q.x, q.y).stroke({ color: dark, width: thin * 0.95, alpha: 0.5, cap: "round" });
+      g.moveTo(p.x, p.y + thin).quadraticCurveTo(cut.x, cut.y + low + thin, mix(p.x, q.x, 0.62), mix(p.y, q.y, 0.62) + low * 0.5 + thin).stroke({ color: light, width: thin * 0.7, alpha: 0.4, cap: "round" });
+    }
+    return;
+  }
   if (style === "ringed") {
     // What is left of the old feathers: rows of stubs that go around the trunk and stand out at its sides.
     const far = [0];
@@ -339,7 +349,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
   }
 
   function paintWood(tree: ProceduralTree, m: number, scale: number, girth: number, base: number, dark: number, light: number, lx: number, ly: number, husk: number, bow?: Bow) {
-    const forks = forksOf(tree), palm = tree.species === "palm";
+    const forks = forksOf(tree), palm = isPalm(tree.species);
     const grown = tree.branches.flatMap((seg, index) => {
       const t = branchGrowth(seg, m);
       if (t <= 0 || seg.frond) return []; // The feathers of a palm bring their own ribs.
@@ -436,7 +446,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
     if (old <= 0) return;
     limbs.forEach(({ depth, cuts }, k) => {
       const middle = cuts[Math.floor(cuts.length * 0.45)];
-      if (depth > 1 || middle.left < 1.8 || tree.species === "palm") return;
+      if (depth > 1 || middle.left < 1.8 || isPalm(tree.species)) return;
       const spots = depth === 0 ? 9 : 5, seed = (tree.seed % 97) + k * 13.7;
       for (let i = 0; i < spots; i++) {
         const at = mix(0.12, 0.9, dice(seed + i * 3.1)), cut = cuts[Math.round(at * (cuts.length - 1))], place = across(cut, mix(-0.55, 0.65, dice(seed + i * 5.7))), r = mix(0.7, 1.7, dice(seed + i)) * old;
@@ -480,7 +490,7 @@ export function createTreeArt(pixi: Pick<typeof import("pixi.js"), "Container" |
           const angle = -Math.PI / 2 + (i - 5) * 0.27 + limp * (i - 5) * 0.09, size = (9 - Math.abs(i - 5) * 0.5) * open;
           if (size > 0.4) wood.moveTo(x, y).quadraticCurveTo(x + Math.cos(angle) * size * 0.6, y + Math.sin(angle) * size * 0.75, x + Math.cos(angle) * size, y + Math.sin(angle) * size).stroke({ color: ramp(colors, 0.45 + (i % 3) * 0.22), width: 0.95, cap: "round" });
         }
-      } else if (tree.species === "palm") {
+      } else if (isPalm(tree.species)) {
         // A young date palm looks like grass: one blade after the other.
         for (const [i, turn] of [0.06, -0.34, 0.42, -0.72, 0.8].entries()) add(0.2, -Math.PI / 2 + turn, [17, 15, 14, 12, 11][i], 0.5 + (i % 3) * 0.18, 0.012 + i * 0.022);
       } else if (tree.species === "willow") {
@@ -561,7 +571,7 @@ export function trunkRadius(tree: ProceduralTree, m: number) {
 /** Roots that leave the trunk at the ground and go under the grass. */
 function rootsOf(tree: ProceduralTree, m: number): Cut[][] {
   const grown = ease(0.26, 0.66, m);
-  if (grown <= 0 || tree.species === "palm") return [];
+  if (grown <= 0 || isPalm(tree.species)) return [];
   const r = trunkRadius(tree, m), scale = treeScaleAt(m);
   // A root starts inside the trunk, also when that leans.
   const trunks = tree.branches.filter(({ depth, y0 }) => depth === 0 && y0 > -1);

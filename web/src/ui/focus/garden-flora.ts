@@ -20,10 +20,10 @@ function noise(x: number, y: number, seed: number) {
 }
 
 /** Sand keeps only a few clumps at the sides. */
-const isSand = (biome: GardenBiome) => biome === "beach" || biome === "desert";
-const bare = (biome: GardenBiome, x: number, y: number, seed: number) => isSand(biome) && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
+const isSand = (biome: GardenBiome | null) => biome === "beach" || biome === "desert";
+const bare = (biome: GardenBiome | null, x: number, y: number, seed: number) => isSand(biome) && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
 const LOWEST = 404;
-const highest = (biome: GardenBiome, x: number) =>
+const highest = (biome: GardenBiome | null, x: number) =>
   biome === "beach" ? 184 : sampleMeadowY(Math.max(0, Math.min(W, x))) + 3;
 
 function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
@@ -49,7 +49,7 @@ function tuftAt(x: number, y: number, seed: number, rng: () => number): Tuft {
  * The grass in rows from the back to the front, and the flowers in drifts. A lush meadow keeps every
  * clump of the plain one, and has more clumps and flowers after them.
  */
-export function meadowCarpet(seed: number, biome: GardenBiome, lush = false): { tufts: Tuft[]; flowers: Flower[] } {
+export function meadowCarpet(seed: number, biome: GardenBiome | null, lush = false): { tufts: Tuft[]; flowers: Flower[] } {
   const tufts: Tuft[] = [];
   const flowers: Flower[] = [];
   const sparse = isSand(biome);

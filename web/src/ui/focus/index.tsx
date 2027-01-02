@@ -305,8 +305,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const milestones = useMemo(() => ({ reached, open }), [reached, open]);
   const openGoals = (soul?.goals ?? []).filter((goal) => goal.progress < 100).slice(0, 3);
   const chosenGoal = openGoals.find((goal) => goal.id === goalId);
-  // Behind the garden stand the trees that can grow there.
-  const forestBehind = useMemo(() => (grownDone ? forest.slice(0, -1) : forest).filter(({ species }) => growsIn(species, biome)), [forest, grownDone, biome]);
+  // Behind the garden stand the trees that can grow there, and the older ones that grew up there before the region had a tree of its own.
+  const forestBehind = useMemo(() => (grownDone ? forest.slice(0, -1) : forest).filter(({ species, sessions }) => growsIn(species, biome) || sessions?.at(-1)?.sight?.place.biome === biome), [forest, grownDone, biome]);
   const shownTreeData = useMemo(
     () => generateProceduralTree(shownTree.seed, { species: shownTree.species, variantIndex: shownTree.variantIndex }),
     [shownTree.seed, shownTree.species, shownTree.variantIndex],

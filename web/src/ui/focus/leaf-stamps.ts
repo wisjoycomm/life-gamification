@@ -3,7 +3,7 @@ import type { TreeColorVariant, TreeSpecies } from "./garden-pcg";
 
 export type LeafShape = "leaf" | "oval" | "lobed" | "maple" | "ginkgo" | "blossom" | "willow" | "needle" | "palm";
 
-const SPECIES_LEAF: Record<TreeSpecies, LeafShape> = { oak: "lobed", blossom: "blossom", fruit: "oval", willow: "willow", pine: "needle", palm: "palm" };
+const SPECIES_LEAF: Record<TreeSpecies, LeafShape> = { oak: "lobed", blossom: "blossom", fruit: "oval", willow: "willow", pine: "needle", palm: "palm", coconut: "palm", banyan: "oval" };
 export const leafShapeOf = (species: TreeSpecies, colors: TreeColorVariant): LeafShape => colors.leaf ?? SPECIES_LEAF[species];
 
 /** Grey pictures of leaves. A sprite gives them their color with its tint. */

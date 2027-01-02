@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { mergeFocusData, useFocusStore } from "../../store/focus";
-import { desertView, hillPlan } from "./garden-place";
+import { hillPlan, viewOf } from "./garden-place";
 import { AIR_PARTS, airOf, isMix, mixLevels, soundsOf, WEATHERS } from "./weather";
 
 test("every weather brings a whole set of parts from 0 to 1", () => {
@@ -13,7 +13,7 @@ test("one hears the water that is in the picture and the weather over it", () =>
   expect(soundsOf({ biome: "hills", land: 0 }, "clear").stream).toBeUndefined();
   expect(soundsOf({ biome: "beach", land: 1 }, "clear")).toMatchObject({ waves: 1 });
   expect(soundsOf({ biome: "cliff", land: 1 }, "clear").falls).toBeGreaterThan(0);
-  const oasis = Array.from({ length: 40 }, (_, i) => i + 1).find((land) => desertView(land) === "oasis")!;
+  const oasis = Array.from({ length: 40 }, (_, i) => i + 1).find((land) => viewOf({ biome: "desert", land }).id === "oasis")!;
   expect(soundsOf({ biome: "desert", land: oasis }, "heat").stream).toBeGreaterThan(0);
   expect(soundsOf({ biome: "desert", land: 0 }, "sandstorm")).toEqual({ wind: 1 });
   expect(soundsOf({ biome: "zen", land: 1 }, "rain")).not.toHaveProperty("thunder");

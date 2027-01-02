@@ -3,7 +3,7 @@
  * same mountains, shores and landmarks. Land 0 is the plain form that every scene is built around. Pure.
  */
 import type { LangText } from "../../core-engine/text";
-import { BEACH_HEADLANDS, CLIFF_ISLETS, GARDEN_BIOMES, mulberry32, sampleFarHillY, sampleMeadowY, sampleMidHillY, type GardenBiome } from "./garden-pcg";
+import { BEACH_HEADLANDS, CLIFF_ISLETS, mulberry32, sampleFarHillY, sampleMeadowY, sampleMidHillY, type GardenBiome } from "./garden-pcg";
 import { HERO_X, W } from "./garden-scene";
 
 export type Line = (x: number) => number;
@@ -86,12 +86,38 @@ export function hillPlan(land: number) {
   return { home: choices.at(52, 88, 128), house: choices.pick(3), brook: choices.often(0.45, false), choices };
 }
 
-/** One desert, seen from four places. */
-const DESERT_VIEWS = ["dunes", "oasis", "village", "stones"] as const;
-const DESERT_NAMES: Record<(typeof DESERT_VIEWS)[number], LangText> = {
-  dunes: { en: "Dunes", vi: "Cồn cát" }, oasis: { en: "Oasis", vi: "Ốc đảo" }, village: { en: "Village", vi: "Làng đất" }, stones: { en: "Stone Desert", vi: "Đồng đá" },
+/** One place that a region is seen from. */
+export type View = {
+  id: string; name: LangText;
+  /** How clearly the mountains stand behind it, 1 where nothing is said, and whether snow lies on them. */
+  mountains?: number; snow?: true;
+  /** The open water of a view that has a scene of its own: where its far shore is, and how far it reaches to the front. */
+  water?: readonly [top: number, deep: number];
+  /** What one hears there. The first views have their sounds in weather.ts. */
+  sounds?: { stream?: number; waves?: number; falls?: number };
 };
-export const desertView = (land: number) => DESERT_VIEWS[choicesOf(land, 0x3c6ef372).pick(4)];
+const view = (id: string, en: string, vi: string, more: Omit<View, "id" | "name"> = {}): View => ({ id, name: { en, vi }, ...more });
+
+/** Every region is one real place, seen from four sides. The first view is the one that the region is built around. */
+export const VIEWS: Record<GardenBiome, readonly View[]> = {
+  hills: [view("hills", "Hills", "Đồi cỏ"), view("alpine", "Alpine Lake", "Hồ chân núi", { water: [149, 24], sounds: { waves: 0.3 } }), view("autumn", "Autumn Wood", "Rừng thu", { mountains: 0.5 }), view("town", "Old Town", "Làng cổ")],
+  lake: [view("lake", "Lake", "Hồ nước"), view("islands", "Pine Islands", "Đảo thông", { mountains: 0.35, water: [141, 32], sounds: { waves: 0.4 } }), view("fell", "Bare Hill", "Đồi trọc", { mountains: 0.6 }), view("cabin", "Log Cabin", "Nhà gỗ", { mountains: 0.35 })],
+  zen: [view("zen", "Zen", "Vườn Zen"), view("bamboo", "Bamboo Grove", "Rừng tre", { mountains: 0.4 }), view("bridge", "Red Bridge", "Cầu đỏ", { mountains: 0.7, water: [152, 22], sounds: { stream: 0.4 } }), view("cherries", "Cherry Hill", "Đồi anh đào", { mountains: 0.6 })],
+  cliff: [view("cliff", "Cliff", "Vách đá"), view("foot", "Cliff Foot", "Chân vách", { mountains: 0, water: [146, 28], sounds: { waves: 1 } }), view("karren", "Stone Field", "Đồng đá vôi", { mountains: 0.25 }), view("tower", "Watchtower", "Tháp canh", { mountains: 0, water: [144, 30], sounds: { waves: 0.6 } })],
+  beach: [view("beach", "Beach", "Bãi biển"), view("heights", "Son Tra Heights", "Đỉnh Sơn Trà", { mountains: 0.55, water: [136, 36], sounds: { waves: 0.3 } }), view("pass", "Hai Van Pass", "Đèo Hải Vân", { mountains: 0.25, water: [143, 30], sounds: { waves: 0.5 } }), view("river", "Han River", "Sông Hàn", { mountains: 0.5, water: [150, 24], sounds: { waves: 0.3 } })],
+  terraces: [view("terraces", "Terraces", "Ruộng bậc thang"), view("mound", "Round Hills", "Đồi mâm xôi", { mountains: 0.8, sounds: { stream: 0.3 } }), view("hamlet", "Cloud Hamlet", "Bản trong mây"), view("mill", "Water Wheel", "Suối cọn nước", { sounds: { stream: 0.9 } })],
+  bay: [view("bay", "Karst Bay", "Vịnh đá"), view("peak", "Island Peak", "Đỉnh đảo", { mountains: 0, water: [122, 48], sounds: { waves: 0.2 } }), view("floating", "Floating Village", "Làng chài", { mountains: 0.2, water: [144, 32], sounds: { waves: 0.4 } }), view("cave", "Cave Mouth", "Cửa hang", { mountains: 0.2, water: [144, 30], sounds: { waves: 0.5 } })],
+  desert: [view("dunes", "Dunes", "Cồn cát", { mountains: 0.16 }), view("oasis", "Oasis", "Ốc đảo", { mountains: 0.45, sounds: { stream: 0.3 } }), view("village", "Village", "Làng đất", { snow: true }), view("stones", "Stone Desert", "Đồng đá", { mountains: 0.3 })],
+};
+
+/**
+ * Lands from this number on are seen from any of the four places. The older ones were drawn when a region had only
+ * its first view, and they keep it: a garden and a card never change their picture. The desert always had all four.
+ */
+export const WIDE_LAND = 0x80000000;
+export const viewOf = ({ biome, land }: Place): View => VIEWS[biome][biome === "desert" || land >= WIDE_LAND ? choicesOf(land, 0x3c6ef372).pick(4) : 0];
+/** The region whose own ground, water and light are in the picture. Null where the view has a scene of its own, on plain grass. */
+export const homeScene = (place: Place): GardenBiome | null => (place.biome === "desert" || viewOf(place) === VIEWS[place.biome][0] ? place.biome : null);
 
 const NAMES: readonly LangText[] = [
   { en: "Misty", vi: "Sương Sớm" }, { en: "Quiet", vi: "Tĩnh Lặng" }, { en: "Golden", vi: "Nắng Vàng" }, { en: "Silver", vi: "Ánh Bạc" },
@@ -103,6 +129,6 @@ export const placeWord = (land: number) => Math.imul(land, 0x9e3779b1) >>> 28;
 
 /** A name of its own for every place, such as "Misty Lake". */
 export function placeName({ biome, land }: Place): LangText {
-  const kind = biome === "desert" ? DESERT_NAMES[desertView(land)] : GARDEN_BIOMES.find(({ id }) => id === biome)!.label, word = NAMES[placeWord(land)];
+  const kind = viewOf({ biome, land }).name, word = NAMES[placeWord(land)];
   return { en: `${word.en} ${kind.en}`, vi: `${kind.vi} ${word.vi}` };
 }

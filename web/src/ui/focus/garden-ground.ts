@@ -5,8 +5,8 @@ import { clamp, lerpColor, WITHERED_COLORS } from "./garden-palette";
 import type { Graphics } from "pixi.js";
 import { inRootClearing, meadowCarpet, type Flower } from "./garden-flora";
 import type { CelestialState } from "./garden-pcg";
-import { choicesOf, desertView } from "./garden-place";
-import { HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
+import { choicesOf, homeScene, viewOf } from "./garden-place";
+import { HERO_X, HERO_Y, placeOf, W, type Garden } from "./garden-scene";
 import { drawGrassBladeCluster } from "./garden-shapes";
 import type { SkyLight } from "./garden-sky";
 import type { GrassClusterSpec } from "./grass-shader";
@@ -60,7 +60,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
   const p = garden.palette, { shape } = garden;
   const { wilt } = garden;
   const fy = garden.cachedMeadow.farY;
-  const biome = garden.state.biome ?? "hills";
+  const place = placeOf(garden), biome = homeScene(place);
   const { tint, mistCol } = light;
 
   const desert = biome === "desert", sandy = biome === "beach" || desert;
@@ -86,7 +86,7 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
       .fill(groundAt(top + 9));
   }
   if (desert) {
-    if (desertView(shape.land) !== "stones") drawSand(garden, light, celestial, true);
+    if (viewOf(place).id !== "stones") drawSand(garden, light, celestial, true);
     drawDesertFloor(garden, light, celestial, bottomFillColor);
   } else if (biome === "beach") drawSand(garden, light, celestial);
   else {

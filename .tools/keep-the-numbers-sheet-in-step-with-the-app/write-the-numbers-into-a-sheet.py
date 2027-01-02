@@ -33,7 +33,7 @@ CONDITION = {
 BEARS = {
     "acorn": "Quả sồi", "keys": "Quả có cánh", "ginkgo": "Quả bạch quả", "fig": "Sung", "apple": "Táo", "mandarin": "Quýt", "lemon": "Chanh vàng", "peach": "Đào", "plum": "Mận", "pear": "Lê",
     "starfruit": "Khế", "oakStar": "Hoa sao", "cherry": "Hoa anh đào", "wisteria": "Hoa tử đằng", "flame": "Hoa phượng", "cassia": "Hoa muồng", "bells": "Hoa chuông", "magnolia": "Hoa mộc lan",
-    "lotus": "Hoa sen", "catkin": "Hoa đuôi sóc", "pussy": "Nụ liễu tơ", "plume": "Bông lau", "barrel": "Nón tròn", "longCone": "Nón dài", "rosette": "Nón hoa hồng", "globes": "Quả cầu", "crystal": "Nón pha lê", "dates": "Chà là",
+    "lotus": "Hoa sen", "catkin": "Hoa đuôi sóc", "pussy": "Nụ liễu tơ", "plume": "Bông lau", "barrel": "Nón tròn", "longCone": "Nón dài", "rosette": "Nón hoa hồng", "globes": "Quả cầu", "crystal": "Nón pha lê", "dates": "Chà là", "coconut": "Quả dừa",
 }
 STORY = {
     "nest": ("Làm tổ", "Mang cành về 4 lần, nằm nghỉ rồi bay đi. Sau đó tổ có sẵn và nó có thể quay về"), "sit": ("Đậu hót", "Đứng trong cỏ, hót, rồi bay đi"),
@@ -198,7 +198,7 @@ KINDS = {
     "glowSea": ("Theo mùa", "Biển phát sáng", None, "Sóng lóe xanh trong đêm", "Đêm tối, nước ấm có tảo sáng", "maldives phuket florida halong"),
     "iceDrift": ("Theo mùa", "Băng trôi", None, "Tảng băng lững lờ trên nước", "Cuối đông và mùa hè vùng cực", "svalbard nuuk reykjavik quebec yellowknife"),
 }
-DRAWN = {"Sồi", "Thông", "Anh đào", "Liễu", "Chà là"}
+DRAWN = {"Sồi", "Thông", "Anh đào", "Liễu", "Chà là", "Dừa", "Đa"}
 
 
 def plan():
@@ -243,7 +243,7 @@ def places(book, n):
     page = Page(book, "Khí hậu và nơi", [24, 9, 34, 12, 10, 24, 14, 11, 11, 10, 60, 24, 22])
     page.note(f"{len(groups)} nhóm khí hậu, mỗi nhóm nhiều nơi: {len(found)} nơi có thật, {sum(bool(p['built']) for p in found)} nơi đang có trong app. Mỗi nơi có nhiều góc nhìn (trang Góc nhìn).")
     page.note("Nhiệt độ và thời tiết đếm từ trạm gần nhất, 2020–2024. Trạm có thể thấp hơn hoặc ấm hơn cảnh thật. Mã Köppen, cây và góc nhìn ghi theo trí nhớ, sẽ tra lại trước khi vẽ.")
-    page.note("Trong app, chà là chỉ mọc ở rìa Sahara, và ở đó chỉ có nó. 5 loài còn lại mọc ở mọi nơi khác.")
+    page.note("Trong app, chà là chỉ mọc ở rìa Sahara, dừa chỉ ở Đà Nẵng, đa chỉ ở Hạ Long, và ở đó không có loài khác. 5 loài còn lại mọc ở 5 nơi kia.")
     rows = []
     for p in found:
         r, seen = app.get(p["built"]), {k: v for k, v in p["by"].items() if v}
@@ -257,7 +257,7 @@ def views(book, n):
     found = plan()
     page = Page(book, "Góc nhìn", [24, 34, 46, 44])
     page.note(f"{sum(len(p['views']) for p in found)} góc nhìn của {len(found)} nơi. Cùng một nơi, đứng chỗ khác thì thành nền khác.")
-    page.note(f"App bây giờ: {sum(bool(p['built']) for p in found)} nơi. Rìa Sahara có đủ 4 góc, mỗi mảnh đất là một góc. Nơi khác mới có 1 góc. Đất ngẫu nhiên nên núi, bờ, cây cỏ của mỗi người khác nhau.")
+    page.note(f"App bây giờ: {sum(bool(p['built']) for p in found)} nơi. Nơi nào cũng có đủ 4 góc, mỗi mảnh đất là một góc. Đất có từ trước vẫn giữ góc đầu. Đất ngẫu nhiên nên núi, bờ, cây cỏ của mỗi người khác nhau.")
     rows = [[p["group"], p["name"], view, "Đang có" if p["built"] and i < p.get("drawn", 1) else "Chưa làm"] for p in found for i, view in enumerate(p["views"])]
     page.sheet.freeze_panes = f"C{page.table('GocNhin', ['Nhóm khí hậu', 'Nơi thật', 'Góc nhìn', 'Trong app'], rows)}"
 
@@ -295,7 +295,8 @@ def colors(book, n):
     page.row += 1
     premium = page.value("Hạt có màu Premium", n["premiumColorChance"], "0%")
     shares, minutes = {s["name"]: s["among"] for s in n["species"]}, {s["name"]: s["minutes"] for s in n["species"]}
-    rows = [[c["species"], c["color"], BEARS[c["bears"]], {"free": "Mọi người", "premium": "Premium", "mystery": "Hạt bí ẩn"}[c["kind"]], 1 / shares[c["species"]] / c["many"] if c["kind"] == "free" else 0,
+    locked = {s["name"] for s in n["species"] if s["premium"]}  # Only Premium opens their home.
+    rows = [[c["species"], c["color"], BEARS[c["bears"]], {"free": "Mọi người", "premium": "Premium", "mystery": "Hạt bí ẩn"}["premium" if c["kind"] == "free" and c["species"] in locked else c["kind"]], 1 / shares[c["species"]] / c["many"] if c["kind"] == "free" and c["species"] not in locked else 0,
              f"=(1-{premium})/{shares[c['species']]}/{c['many']}" if c["kind"] == "free" else f"={premium}/{shares[c['species']]}/{c['many']}" if c["kind"] == "premium" else 0, 1 / shares[c["species"]] if c["kind"] == "mystery" else 0, None, None, minutes[c["species"]]] for c in n["colors"]]
     first = page.table("Mau", ["Loài", "Màu", "Hoa, quả", "Ai có", "Cơ hội, Free", "Cơ hội, Premium", "Cơ hội, hạt bí ẩn", "Lá", "Hoa, quả", "Phút để lớn"], rows, {5: "0.0%", 6: "0.0%", 7: "0%"})
     page.sheet.cell(first - 1, 9).value = "Màu hoa, quả"
@@ -326,7 +327,7 @@ def trees(book, n):
                [lambda row, f=f: [f["name"], RARITY[f["rarity"]][0], f["weight"], f"={form}*C{row}/SUM({weights})", f'=IF(B{row}="Hiếm",0,C{row}/(SUM({weights})-SUMIF({kinds},"Hiếm",{weights})))', f["looks"]] for f in n["forms"]], {4: "0.0%", 5: "0.0%"}, title="Dáng hiếm")
     page.table("KyDieu", ["Điều kỳ diệu", "Trọng số", "Hạt thường", "Hạt bí ẩn", "Cho bản", "Trông thế nào"], [[w["name"], w["weight"], round(n["wondersPremium"][w["id"]], 3), round(n["wondersMystery"][w["id"]], 3), "Premium", w["looks"]] for w in n["wonders"]], {3: "0.0%", 4: "0.0%"}, title="Điều kỳ diệu (đếm từ 300.000 hạt, một cây có thể có nhiều)")
     page.table("BacCay", ["Bậc của cây", "Hạt thường", "Hạt bí ẩn"], [[{"none": "Không hiếm"}.get(k) or RARITY[k][0], round(n["rarityPremium"][k], 3), round(n["rarityMystery"][k], 3)] for k in ("none", "Rare", "Epic", "Mythic")], {2: "0.0%", 3: "0.0%"}, title="Cộng lại (đếm từ 300.000 hạt)")
-    page.table("Loai", ["Loài", "Phút để lớn", "Cơ hội", "Mọc ở", "Trông thế nào"], [[s["name"], s["minutes"], 1 / s["among"], "Rìa Sahara" if s["id"] == "palm" else "Mọi nơi khác", s["looks"]] for s in n["species"]], {2: "0", 3: "0%"}, title="Loài cây (Premium chọn được)")
+    page.table("Loai", ["Loài", "Phút để lớn", "Cơ hội", "Mọc ở", "Trông thế nào"], [[s["name"], s["minutes"], 1 / s["among"], {"palm": "Rìa Sahara", "coconut": "Đà Nẵng", "banyan": "Vịnh Hạ Long (Premium)"}.get(s["id"], "5 nơi kia"), s["looks"]] for s in n["species"]], {2: "0", 3: "0%"}, title="Loài cây (Premium chọn được)")
 
 
 def rules(book, n):

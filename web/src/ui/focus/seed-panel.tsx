@@ -34,6 +34,8 @@ const PICTURES: Record<TreeSpecies | "auto", ReactNode> = {
   fruit: <><path d="M0-3.6L.4-6.8" stroke="#5c4033" strokeWidth="1.3" strokeLinecap="round" /><ellipse cx="3" cy="-5.2" rx="2.6" ry="1.3" fill="#22c55e" /><circle cy="1.4" r="4.9" fill="#e11d48" /><circle cx="-1.5" cy="-.1" r="1.8" fill="#fda4af" opacity=".6" /></>,
   willow: <><path d="M0-5.4Q4.4-.5 0 5.6-4.4-.5 0-5.4z" fill="#3b8c66" /><path d="M-.8-2.6Q-1.8.6-.4 3.4M0 5.2Q2.4 7.2 1.2 8.6" fill="none" stroke="#7fdcb0" strokeLinecap="round" /></>,
   palm: <><path d="M0-6.8C4.2-5 4.4 4.6 0 7-4.4 4.6-4.2-5 0-6.8z" fill="#a9774a" /><ellipse cx="-1.6" cy="-.4" rx=".9" ry="3.6" fill="#dcae78" opacity=".8" /><path d="M.6-5Q1.1 0 .6 5.2" fill="none" stroke="#5d3a20" strokeLinecap="round" /></>,
+  coconut: <><circle cy=".4" r="6.2" fill="#7a5233" /><ellipse cx="-2" cy="-1.6" rx="2" ry="2.7" fill="#b98a5c" opacity=".7" />{[[.7, .2], [2.9, .8], [1.5, 2.6]].map(([x, y]) => <circle key={x} cx={x} cy={y} r=".85" fill="#3b2416" />)}</>,
+  banyan: <><path d="M0-6.4C2.4-3.6 6-1.6 5.2 2.4 4.2 7.2-4.2 7.2-5.2 2.4-6-1.6-2.4-3.6 0-6.4z" fill="#bf4c36" /><ellipse cx="-2" cy=".7" rx="1.3" ry="2.5" fill="#f0a070" opacity=".8" /><circle cy="5" r="1" fill="#6a2620" /></>,
   pine: <><path d="M0-7.4Q5.6-1.6 4.2 4.2 0 8-4.2 4.2-5.6-1.6 0-7.4z" fill="#4f2d1a" />{SCALES.map(({ x, y, r, fill }, i) => <ellipse key={i} cx={x} cy={y + 1} rx={r} ry="1.5" fill={fill} />)}</>,
 };
 

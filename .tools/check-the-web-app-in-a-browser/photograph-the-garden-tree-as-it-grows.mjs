@@ -14,6 +14,7 @@ const { values } = parseArgs({ options: {
   hour: { type: 'string', default: '10' },
   biome: { type: 'string', default: 'hills' },
   land: { type: 'string', default: '1' },
+  view: { type: 'string' },
   size: { type: 'string', default: '300x380' },
   scale: { type: 'string', default: '1' },
   weather: { type: 'string', default: 'clear' },
@@ -34,6 +35,8 @@ for each age. Look at it after a change to how trees, the light or the ground ar
 --species, --seed, --variant, --at, --hour, --biome, --land and --weather take one value or several with commas.
   --at     ages from 0 to 1              --hour   the clock, such as 6.5 or 22
   --land   the number of the land, which decides its mountains, shores and landmarks
+  --view   0 to 3, one or several: lands that show the region from this side (the order of VIEWS in garden-place.ts).
+           --land 2 is then the second land with that view
   --size   of one picture, 300x380       --scale  pixels for each point, 2 is sharper
   --crop   x,y,w,h of each picture       --forest how many grown trees stand behind
   --weather clear, cloud, wind, mist, drizzle, rain, rainbow, storm, hail, snow, blizzard, petals, aurora, meteors,
@@ -49,6 +52,23 @@ players cannot choose the weather, and Playwright, which is not a dependency of 
   process.exit(0);
 }
 
+/** The same dice as in web/src/ui/focus/garden-place.ts: lands from 2^31 on are seen from any of four sides. */
+function viewOf(land) {
+  const a = ((((Math.imul(land, 0x9e3779b1) ^ 0x3c6ef372) >>> 0) || 1) + 0x6d2b79f5) | 0;
+  let t = Math.imul(a ^ (a >>> 15), 1 | a);
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+  return Math.floor((((t ^ (t >>> 14)) >>> 0) / 4294967296) * 4);
+}
+function landsOf() {
+  const lands = values.land.split(',').map(Number);
+  if (values.view === undefined) return lands;
+  return values.view.split(',').map(Number).flatMap((view) => lands.map((nth) => {
+    let land = 2 ** 31, left = nth;
+    while (left > 0) if (viewOf(++land) === view) left--;
+    return land;
+  }));
+}
+
 const stop = (message) => { console.error(message); process.exit(2); };
 let chromium;
 try {
@@ -60,12 +80,12 @@ try {
 await fetch(values.url).catch(() => stop(`Nothing answers at ${values.url}. Start the web app first.`));
 
 // TREE_SPECIES in web/src/ui/focus/garden-pcg.ts.
-const MINUTES = { oak: 390, blossom: 210, fruit: 270, willow: 300, pine: 330, palm: 360 };
+const MINUTES = { oak: 390, blossom: 210, fruit: 270, willow: 300, pine: 330, palm: 360, coconut: 315, banyan: 420 };
 const list = (text) => text.split(',');
 const [width, height] = values.size.split('x').map(Number);
 const crop = values.crop && (([x, y, w, h]) => ({ x, y, width: w, height: h }))(values.crop.split(',').map(Number));
 const rows = list(values.species).flatMap((species) => list(values.seed).flatMap((seed) => list(values.variant).flatMap((variant) =>
-  list(values.hour).flatMap((hour) => list(values.biome).flatMap((biome) => list(values.land).flatMap((land) => list(values.weather).map((weather) => ({ weather, species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome, land: Number(land) }))))))));
+  list(values.hour).flatMap((hour) => list(values.biome).flatMap((biome) => landsOf().flatMap((land) => list(values.weather).map((weather) => ({ weather, species, seed: Number(seed), variant: Number(variant), hour: Number(hour), biome, land: Number(land) }))))))));
 for (const { species } of rows) if (!(species in MINUTES)) stop(`No species "${species}".`);
 
 const browser = await chromium.launch();
@@ -110,7 +130,7 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
         session: dies !== undefined ? { status: 'running', endsAt: Date.now() + 25 * 60_000 } : wilt === 1 || dead ? null : { status: 'running', endsAt: Date.now() + 50 * 60_000 - (wilt ? 5 * 60_000 * (1 - wilt) ** (1 / 0.7) : 0) },
         activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(wilt && { withered: true }), ...(dies !== undefined && { withers: 2, grownMinutes: Math.max(0, at * target - 25) }) },
         ...(dead && { justDied: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], completedAt: 1, wis: false } }),
-        forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: row.biome === 'desert' ? 'palm' : kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
+        forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: { desert: 'palm', beach: 'coconut', bay: 'banyan' }[row.biome] ?? kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
     }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: row.weather });
     await page.goto(`${values.url}/#focus`);

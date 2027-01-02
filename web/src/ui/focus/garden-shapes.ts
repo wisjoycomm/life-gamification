@@ -107,7 +107,7 @@ export function drawFallingLeafShape(
     return;
   }
 
-  if (shape === "willow" || shape === "palm") {
+  if (shape === "willow" || shape === "palm" || shape === "coconut") {
     const L = size * 1.45;
     const W = size * 0.34;
     const [p0x, p0y] = pt(-L, 0);
@@ -190,6 +190,21 @@ export function drawPlantedSeed(
     g.moveTo(cx - 0.8 * s, cy - 2.6 * s)
       .quadraticCurveTo(cx - 1.8 * s, cy + 0.6 * s, cx - 0.4 * s, cy + 3.4 * s)
       .stroke({ color: dye(0xa7f3d0), width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
+    return;
+  }
+
+  if (choice === "coconut") {
+    // A round nut in its husk, with the three eyes
+    g.circle(cx, cy + 0.4 * s, 5.3 * s).fill({ color: dye(0x7a5233), alpha }).ellipse(cx - 1.7 * s, cy - 1.3 * s, 1.7 * s, 2.3 * s).fill({ color: dye(0xb98a5c), alpha: alpha * 0.7 });
+    for (const [x, y] of [[0.6, 0.2], [2.5, 0.7], [1.3, 2.2]] as const) g.circle(cx + x * s, cy + y * s, 0.7 * s).fill({ color: dye(0x3b2416), alpha });
+    for (const x of [-3.6, -1.2, 3.4]) g.moveTo(cx + x * 0.5 * s, cy - 4.4 * s).quadraticCurveTo(cx + x * 1.3 * s, cy + 0.4 * s, cx + x * 0.5 * s, cy + 5 * s).stroke({ color: dye(0x573822), width: 0.5 * s, alpha: alpha * 0.55 });
+    return;
+  }
+
+  if (choice === "banyan") {
+    // A small ripe fig
+    g.moveTo(cx, cy - 5.4 * s).bezierCurveTo(cx + 2 * s, cy - 3 * s, cx + 5 * s, cy - 1.4 * s, cx + 4.4 * s, cy + 2 * s).bezierCurveTo(cx + 3.6 * s, cy + 6 * s, cx - 3.6 * s, cy + 6 * s, cx - 4.4 * s, cy + 2 * s).bezierCurveTo(cx - 5 * s, cy - 1.4 * s, cx - 2 * s, cy - 3 * s, cx, cy - 5.4 * s).closePath().fill({ color: dye(0xbf4c36), alpha })
+      .ellipse(cx - 1.7 * s, cy + 0.6 * s, 1.1 * s, 2.1 * s).fill({ color: dye(0xf0a070), alpha: alpha * 0.8 }).circle(cx, cy + 4.3 * s, 0.9 * s).fill({ color: dye(0x6a2620), alpha });
     return;
   }
 

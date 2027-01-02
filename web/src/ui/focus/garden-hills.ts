@@ -3,10 +3,11 @@ import { boulder, grassySlope, hazeUnder, homestead, inBloom, meadowColor, range
 import { softGlow } from "./garden-shapes";
 import { lerpColor } from "./garden-palette";
 import type { CelestialState, GardenBiome } from "./garden-pcg";
-import { desertView, hillPlan, type Line } from "./garden-place";
+import { hillPlan, homeScene, viewOf, type Line } from "./garden-place";
 import { desertRidge, drawDesert } from "./garden-desert";
 import { drawBay, drawTerraces } from "./garden-premium-places";
-import { HERO_X, W, type Garden } from "./garden-scene";
+import { drawView } from "./garden-views";
+import { HERO_X, placeOf, W, type Garden } from "./garden-scene";
 import { starFalls } from "./garden-reactions";
 import type { SkyLight } from "./garden-sky";
 
@@ -107,16 +108,13 @@ function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyL
 
 const biomes: Record<GardenBiome, typeof drawRollingHills> = { hills: drawRollingHills, lake: drawLake, zen: drawZen, cliff: drawCliff, beach: drawBeach, terraces: drawTerraces, bay: drawBay, desert: drawDesert };
 
-/** How clearly the mountains stand behind each view of the desert. Under the Atlas lies the village. */
-const DESERT_MOUNTAINS = { dunes: 0.16, oasis: 0.45, village: 1, stones: 0.3 };
-
 /** The land behind the tree. Returns the color of the ground in front. */
 export function drawHills(garden: Garden, celestial: CelestialState, light: SkyLight): number {
   const { farHillsG, horizonMistG, midHillsG, meadowG, waterFxG } = garden;
   const p = garden.palette;
   const { tint } = light;
   const fy = garden.cachedMeadow.farY;
-  const biome = garden.state.biome ?? "hills";
+  const biome = garden.state.biome ?? "hills", view = viewOf(placeOf(garden)), isHome = homeScene(placeOf(garden));
 
   farHillsG.clear();
   horizonMistG.clear();
@@ -128,7 +126,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
 
   // Three mountain ranges, the farthest almost lost in the sky. One side of each lies in the sun.
   const [farthest, farRange, nearRange] = garden.shape.ranges.map((line): Line => (x) => fy + line(x));
-  const faint = biome === "bay" ? 0.3 : biome === "beach" ? 0.5 : biome === "desert" ? DESERT_MOUNTAINS[desertView(garden.shape.land)] : 1, haze = garden.currentHorizonColor, sun = celestial.x < HERO_X ? -1 : 1;
+  const faint = view.mountains ?? (isHome === "bay" ? 0.3 : isHome === "beach" ? 0.5 : 1), haze = garden.currentHorizonColor, sun = celestial.x < HERO_X ? -1 : 1;
   const bluish = lerpColor(tint(0x7fa0b4, 0.8), garden.currentSkyStops[1], 0.25), rangeCol = tint(biome === "desert" ? 0xb98e74 : p.farHill, 0.85);
   const sunny = lerpColor(garden.currentHaloColor, haze, 0.4), shaded = lerpColor(bluish, tint(0x4b6480), 0.45);
   for (const [line, color, light, dark, deep, mist] of [
@@ -137,13 +135,19 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
     [nearRange, lerpColor(rangeCol, haze, 0.2), 0.26, 0.24, 18, 0.1],
   ] as const) {
     // Hills stand in front of the mountains, but at the sea only the water does.
-    const floor = biome === "beach" || biome === "desert" || biome === "cliff" || biome === "bay" ? 175 : fy + 26;
+    const floor = !isHome || biome === "beach" || biome === "desert" || biome === "cliff" || biome === "bay" ? 175 : fy + 26;
     range(farHillsG, line, color, faint, 0, floor);
     // Uphill to the right means that the slope looks to the left.
     slopes(farHillsG, line, sun, sunny, light * faint * (0.25 + 0.75 * celestial.daylight), deep);
     slopes(farHillsG, line, -sun, shaded, dark * faint, deep);
-    if ((biome === "desert" ? desertView(garden.shape.land) === "village" : garden.shape.snow) && biome !== "bay" && biome !== "terraces" && line !== nearRange) snowCaps(farHillsG, line, fy - (line === farthest ? 52 : 40), lerpColor(tint(0xffffff, 0.75), haze, 0.18), 0.3 * faint);
+    if ((biome === "desert" ? view.snow : garden.shape.snow) && biome !== "bay" && biome !== "terraces" && line !== nearRange) snowCaps(farHillsG, line, fy - (line === farthest ? 52 : 40), lerpColor(tint(0xffffff, 0.75), haze, 0.18), 0.3 * faint);
     hazeUnder(farHillsG, line, haze, mist, 12, 4, floor);
+  }
+  if (!isHome) {
+    // A view with a scene of its own says where the flags can be seen.
+    const { ground, ridge } = drawView(garden, view.id, celestial, light);
+    drawMilestones(garden, ridge, light);
+    return ground;
   }
   if (biome !== "desert") drawMilestones(garden, nearRange, light);
   const ground = biomes[biome](garden, celestial, light);

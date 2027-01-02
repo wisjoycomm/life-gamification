@@ -8,7 +8,7 @@ const BEARS = {
   acorn: { size: 1.35, many: 1.3 }, keys: { size: 1.7, many: 1.3 }, ginkgo: { size: 1.2, many: 1.5 },
   fig: { size: 1.35, many: 1.5 }, apple: { size: 1.15, many: 0.9 }, mandarin: { size: 1.1, many: 1 },
   lemon: { size: 1.1, many: 1 }, peach: { size: 1.2, many: 0.9 }, plum: { size: 0.95, many: 1.15 },
-  pear: { size: 1.2, many: 0.9 }, starfruit: { size: 1.4, many: 0.9 }, dates: { size: 1, many: 1 },
+  pear: { size: 1.2, many: 0.9 }, starfruit: { size: 1.4, many: 0.9 }, dates: { size: 1, many: 1 }, coconut: { size: 1.35, many: 0.8 },
   // Flowers
   oakStar: { size: 1.35, many: 1.5 }, cherry: { size: 1, many: 1.1 }, wisteria: { size: 1.15, many: 0.75 },
   flame: { size: 1.15, many: 1 }, cassia: { size: 1.1, many: 0.8 }, bells: { size: 1.1, many: 0.95 },
@@ -237,6 +237,16 @@ const DRAW: Record<Bears, Draw> = {
     g.circle(0, 0.62, 0.32).fill({ color: second, alpha: a }).circle(0, 0.62, 0.17).fill({ color: middle, alpha: a });
   },
 
+  coconut({ g, a, r, color, second, middle, shade }) {
+    // Nuts close together on a short stem, the near ones in front.
+    g.moveTo(0, -0.9).quadraticCurveTo(0.1, -0.3, 0, 0.4).stroke({ color: shade(0xa9863f), width: Math.max(0.5, r * 0.24), alpha: a, cap: "round" });
+    for (const [i, [x, y, s]] of ([[-0.75, 0.25, 0.68], [0.78, 0.3, 0.66], [0.02, 0.1, 0.62], [-0.38, 0.95, 0.76], [0.48, 1, 0.74]] as const).entries()) {
+      const tone = i < 3 ? dark(color, 0.2) : color;
+      g.ellipse(x, y, s * 0.9, s).fill({ color: dark(color, 0.42), alpha: a }).ellipse(x - s * 0.05, y - s * 0.05, s * 0.82, s * 0.92).fill({ color: tone, alpha: a })
+        .ellipse(x - s * 0.24, y - s * 0.26, s * 0.4, s * 0.48).fill({ color: second, alpha: a * 0.6 }).ellipse(x - s * 0.32, y - s * 0.38, s * 0.14, s * 0.2).fill({ color: middle, alpha: a * 0.75 })
+        .ellipse(x, y - s * 0.86, s * 0.34, s * 0.16).fill({ color: shade(0x8c7136), alpha: a });
+    }
+  },
   dates({ g, a, r, color, second, middle, shade }) {
     // A bow of thin orange stems with the dates in rows, longest in the middle.
     const stem = shade(0xd99a3c);

@@ -1,6 +1,6 @@
 /** Which places a player has, and what another one costs. Pure. */
 import { GARDEN_BIOMES, type GardenBiome } from "../ui/focus/garden-pcg";
-import { placeWord, type Place } from "../ui/focus/garden-place";
+import { placeWord, viewOf, VIEWS, WIDE_LAND, type Place } from "../ui/focus/garden-place";
 
 export type PlaceData = {
   /** The player's own number. The first place of every kind comes from it, so no two players have the same. 0: not chosen yet. */
@@ -26,9 +26,9 @@ export const samePlace = (a: Place, b: Place) => a.biome === b.biome && a.land =
 export const isUnlocked = ({ kept, forest }: Pick<PlaceData, "kept"> & Pick<Grown, "forest">, biome: GardenBiome, premium: boolean) =>
   isPremiumPlace(biome) ? premium : forest.length >= TREES_TO_OPEN[biome] || kept.includes(biome);
 
-/** The land of a kind that belongs to the player from the start. */
+/** The land of a kind that belongs to the player from the start. Older players have lands that show the first view, see `WIDE_LAND`. */
 export const firstPlace = (home: number, biome: GardenBiome): Place =>
-  ({ biome, land: home && ((Math.imul(home, 0x9e3779b1) ^ Math.imul(GARDEN_BIOMES.findIndex(({ id }) => id === biome) + 1, 0x85ebca6b)) >>> 1 || 1) });
+  ({ biome, land: home && ((Math.imul(home, 0x9e3779b1) ^ Math.imul(GARDEN_BIOMES.findIndex(({ id }) => id === biome) + 1, 0x85ebca6b)) >>> 1 || 1) + (home >= WIDE_LAND ? WIDE_LAND : 0) });
 
 /** Without Premium its places wait, also those that were paid for. */
 export function ownedPlaces(data: Pick<PlaceData, "home" | "bought" | "kept"> & Pick<Grown, "forest">, premium: boolean): Place[] {
@@ -47,13 +47,13 @@ export const dewOf = ({ forest, activeTree, waiting = [], spent }: Pick<PlaceDat
 /** Each place costs more than the one before it, up to a limit. */
 export const placePrice = ({ bought }: Pick<PlaceData, "bought">) => Math.min(800, 200 + bought.length * 100);
 
-/** Some land of this kind that the player does not have, with a name that is still free where there is one. */
+/** Some land of this kind that the player does not have, seen from a side they do not have yet, with a name that is still free where there is one. */
 export function findLand(biome: GardenBiome, owned: readonly Place[], random = Math.random): Place {
-  const names = new Set(owned.filter((own) => own.biome === biome).map(({ land }) => placeWord(land)));
+  const mine = owned.filter((own) => own.biome === biome), names = new Set(mine.map(({ land }) => placeWord(land))), views = new Set(mine.map(viewOf)), isNew = views.size < VIEWS[biome].length;
   let land = 0;
   for (let i = 0; i < 40; i++) {
-    land = Math.floor(random() * 0x7fffffff) + 1;
-    if (!names.has(placeWord(land))) break;
+    land = WIDE_LAND + Math.floor(random() * 0x7fffffff) + 1;
+    if (!names.has(placeWord(land)) && !(isNew && views.has(viewOf({ biome, land })))) break;
   }
   return { biome, land };
 }

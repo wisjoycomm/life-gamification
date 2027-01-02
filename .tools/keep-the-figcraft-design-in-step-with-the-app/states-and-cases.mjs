@@ -56,15 +56,15 @@ export const states = {
         ['Số lần héo của một cây', '3 lần là chết', 'Đếm theo từng cây. Xong 3 phiên liên tiếp mà không héo thì xóa một lần.'],
         ['Hạt chưa có phiên nào', 'Chỉ thay hạt khác', 'Héo lần thứ 3 thì hạt khác thay vào. Không trừ WIS, không vào bộ sưu tập. Hạt bí ẩn thì thay bằng hạt bí ẩn.'],
         ['Cây chết thì trừ', '0,1 WIS', 'Tối đa một lần mỗi ngày, và không bao giờ làm tụt cấp hay hạng. Người mới ở mức thấp nhất nên không bị trừ.'],
-        ['Cây cần bao nhiêu phút', 'Hoa 210 · Quả 270 · Liễu 300 · Thông 330 · Sồi 390', 'Phút thừa của phiên cuối chuyển sang hạt sau.'],
+        ['Cây cần bao nhiêu phút', 'Hoa 210 · Quả 270 · Liễu 300 · Dừa 315 · Thông 330 · Chà là 360 · Sồi 390 · Đa 420', 'Phút thừa của phiên cuối chuyển sang hạt sau.'],
         ['Giọt sương', '1 phút cây lớn = 1 giọt', 'Dùng mua vùng đất: 200 giọt, mỗi lần sau thêm 100, cao nhất 800. Cây chết thì mất luôn giọt sương của nó.'],
-        ['Loại đất tự mở', 'Đồi cỏ 0 · Hồ nước 1 · Vườn Zen 3 · Bãi biển 5 · Vách đá 8 cây', 'Tính theo số cây đã trưởng thành. Cây chết không tính.'],
+        ['Loại đất tự mở', 'Đồi cỏ 0 · Hồ nước 1 · Vườn Zen 3 · Bãi biển 5 · Vách đá 8 · Sa mạc 12 cây', 'Tính theo số cây đã trưởng thành. Cây chết không tính.'],
       ],
     },
     {
       title: 'May rủi nằm ở đâu', widths: [230, 330, 520, 330, 330, 190], head: ['Chuyện gì', 'Quyết định lúc nào', 'Theo cái gì', 'Người chơi đổi được không', 'Code, trong web/src/', 'Trang trong sheet'],
       rows: [
-        ['Loài và màu cây', 'Lúc hạt được tạo ra', 'Sa mạc: chỉ chà là. Nơi khác: ngẫu nhiên đều giữa 5 loài kia. Rồi giữa các màu của loài', 'Premium chọn được loài, chỉ khi hạt chưa có phiên nào', 'ui/focus/garden-pcg.ts · describeTree', 'Loài và màu'],
+        ['Loài và màu cây', 'Lúc hạt được tạo ra', 'Sa mạc: chà là. Đà Nẵng: dừa. Hạ Long: đa. Nơi khác: ngẫu nhiên đều giữa 5 loài còn lại. Rồi giữa các màu của loài', 'Premium chọn được loài, chỉ khi hạt chưa có phiên nào', 'ui/focus/garden-pcg.ts · describeTree', 'Loài và màu'],
         ['Dáng hiếm, điều kỳ diệu', 'Cùng lúc với hạt, nhưng chỉ hiện dần khi cây lớn', 'Chỉ bản Premium. Hạt bí ẩn luôn có dáng hiếm', 'Không. Bỏ hạt cũng không quay lại được', 'ui/focus/garden-pcg.ts · rollTreeMutation', 'Cây hiếm'],
         ['Thời tiết thường', 'Ba giờ đổi một lần', 'Khí hậu thật của vùng đó: tháng mấy, buổi nào', 'Chọn vùng. Premium chọn thẳng thời tiết, nhưng không tính là săn được', 'ui/focus/climate.ts · weatherAt', 'Thời tiết theo tháng'],
         ['Cảnh hiếm', 'Mỗi 15 phút của phiên, tối đa 6 lần', 'Phải đủ điều kiện trước, rồi mới quay số. Lần sau dễ trúng hơn lần trước', 'Chọn vùng, chọn lúc, ngồi lâu hơn', 'ui/focus/climate.ts · huntAt', 'Săn cảnh hiếm'],

@@ -18,13 +18,17 @@ export function leafClump(g: Graphics, x: number, y: number, r: number, seed: nu
 }
 
 /** Pines and round trees from `from` to `to`, standing on the line `yAt`. `lit` is the color of the side to the sun, and `sun` that side, -1 or 1. */
-export function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, lit, firs, sun, alpha }: {
+export function treeline(g: Graphics, rng: () => number, { from, to, step, size, yAt, colors, lit, firs, sun, alpha, pines = 0.62, trunk }: {
   from: number; to: number; step: number; size: number; yAt: Line; colors: readonly [number, number]; lit?: number;
   /** The color of the firs, where the other trees are in bloom. */
   firs?: number; sun: number; alpha: number;
+  /** The share of the pines. */
+  pines?: number;
+  /** The color of the stems, where it is not the one of the leaves. */
+  trunk?: number;
 }) {
   const stand: { x: number; h: number; pine: boolean; color: number; roll: number }[] = [];
-  for (let x = from; x <= to; x += step * (0.55 + rng() * 0.75)) stand.push({ x, h: size * (0.55 + rng() * 0.9), pine: rng() < 0.62, color: colors[rng() < 0.5 ? 0 : 1], roll: rng() });
+  for (let x = from; x <= to; x += step * (0.55 + rng() * 0.75)) stand.push({ x, h: size * (0.55 + rng() * 0.9), pine: rng() < pines, color: colors[rng() < 0.5 ? 0 : 1], roll: rng() });
   // The large ones stand behind the small ones, so that a wood has depth.
   for (const { x, h, pine, color: plain, roll } of stand.sort((a, b) => b.h - a.h)) {
     const color = pine ? firs ?? plain : plain;
@@ -37,7 +41,7 @@ export function treeline(g: Graphics, rng: () => number, { from, to, step, size,
       }
       continue;
     }
-    g.rect(x - h * 0.03, y - h * 0.2, h * 0.06, h * 0.2).fill({ color, alpha });
+    g.rect(x - h * 0.03, y - h * 0.2, h * 0.06, h * 0.2).fill({ color: trunk ?? color, alpha });
     const balls = [[0, 0.5, 0.3], [-0.24, 0.32, 0.23], [0.25, 0.34, 0.24], [-0.12, 0.64, 0.2], [0.14 + roll * 0.06, 0.62, 0.19]] as const;
     for (const [i, [bx, by, r]] of balls.entries()) leafClump(g, x + bx * h, y - by * h, r * h, roll * 9 + i);
     g.fill({ color, alpha });

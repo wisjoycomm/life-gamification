@@ -1,6 +1,6 @@
 import { afterEach, expect, test } from "vitest";
-import { GARDEN_BIOMES, generateForestSlots } from "../ui/focus/garden-pcg";
-import { landShape, placeName } from "../ui/focus/garden-place";
+import { GARDEN_BIOMES, generateForestSlots, growsIn, speciesOf, TREE_SPECIES } from "../ui/focus/garden-pcg";
+import { landShape, placeName, viewOf, VIEWS, WIDE_LAND } from "../ui/focus/garden-place";
 import { treeIn, useFocusStore } from "./focus";
 import { useSync } from "./syncWorker";
 import { currentPlace, dewOf, findLand, firstPlace, ownedPlaces, placePrice, TREES_TO_OPEN } from "./places";
@@ -67,6 +67,28 @@ test("two players have different lands, and one land never changes", () => {
   expect(owned.map(({ land }) => land)).not.toContain(findLand("lake", owned).land);
 });
 
+test("every region is seen from four sides, and the lands that players already have keep the first one", () => {
+  for (const { id: biome } of GARDEN_BIOMES) {
+    expect(new Set(VIEWS[biome].map(({ id }) => id)).size).toBe(4);
+    const seen = (from: number) => Array.from({ length: 400 }, (_, i) => VIEWS[biome].indexOf(viewOf({ biome, land: from + i * 104_729 })));
+    const counts = [0, 1, 2, 3].map((view) => seen(WIDE_LAND + 1).filter((other) => other === view).length);
+    expect(Math.min(...counts), biome).toBeGreaterThan(60);
+    if (biome !== "desert") expect(new Set(seen(1)), biome).toEqual(new Set([0]));
+    // Who buys more land sees the other sides first.
+    const owned = [firstPlace(WIDE_LAND + 77, biome)];
+    for (let i = 0; i < 3; i++) owned.push(findLand(biome, owned));
+    expect(new Set(owned.map(viewOf)).size, biome).toBe(4);
+  }
+  expect(firstPlace(77, "zen").land).toBeLessThan(WIDE_LAND);
+  expect(firstPlace(WIDE_LAND + 77, "zen").land).toBeGreaterThanOrEqual(WIDE_LAND);
+});
+
+test("each species grows somewhere, and the trees of the tropics only at home", () => {
+  for (const { id } of TREE_SPECIES) expect(GARDEN_BIOMES.some(({ id: biome }) => growsIn(id, biome)), id).toBe(true);
+  expect([speciesOf("desert"), speciesOf("beach"), speciesOf("bay")]).toEqual([["palm"], ["coconut"], ["banyan"]]);
+  expect(speciesOf("zen")).toEqual(["oak", "blossom", "fruit", "willow", "pine"]);
+});
+
 test("the grown trees stand on every land", () => {
   const turned = Array.from({ length: 300 }, (_, i) => landShape(i + 1).side).filter((side) => side < 0).length;
   expect(Math.abs(turned - 150)).toBeLessThan(45);
@@ -83,7 +105,7 @@ test("the grown trees stand on every land", () => {
 test("the desert has a tree of its own, and the one of home waits for its player", () => {
   reset(TREES_TO_OPEN.desert);
   const store = useFocusStore.getState(), oak = store.activeTree, desert = firstPlace(77, "desert"), hills = firstPlace(77, "hills");
-  store.visit(firstPlace(77, "beach"));
+  store.visit(firstPlace(77, "lake"));
   expect(useFocusStore.getState()).toMatchObject({ activeTree: oak, waiting: [] });
   store.visit(desert);
   const palm = useFocusStore.getState().activeTree;
