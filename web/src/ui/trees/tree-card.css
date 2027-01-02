@@ -46,7 +46,7 @@
 .tree-card-place small { font: 500 3.2cqw/1.4 var(--font-body); opacity: 0.82; white-space: nowrap; }
 .tree-card-sky { display: flex; gap: 1.4cqw; align-items: center; align-self: start; color: var(--card-gem); font: 700 3.9cqw/1.5 var(--font-body); white-space: nowrap; }
 .tree-card-sky svg { inline-size: 4.8cqw; block-size: 4.8cqw; }
-.tree-card-signed { overflow: hidden; font: italic 700 4.3cqw/1.3 var(--font-display); text-overflow: ellipsis; }
+.tree-card-signed { overflow: hidden; padding-inline-end: 0.8cqw; font: italic 700 4.3cqw/1.3 var(--font-display); text-overflow: ellipsis; }
 .tree-card-last { display: flex; align-items: center; justify-content: space-between; gap: 2.4cqw; margin-block-start: 1cqw; padding-block-start: 1.6cqw; border-block-start: 1px solid rgb(255 255 255 / 0.28); font: 600 3.1cqw/1.4 var(--font-body); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .tree-card-last > span { flex: none; opacity: 0.88; }
 

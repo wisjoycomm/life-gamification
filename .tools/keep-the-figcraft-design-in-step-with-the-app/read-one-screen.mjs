@@ -102,6 +102,8 @@ export async function tracePicture({ src, width, height, step, colors, smallest 
 /** Reads what stands on the page: boxes, texts and line pictures, at the place where the browser has put them. */
 export function readScreen({ pictures, height }) {
   const pen = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true });
+  // Behind a dialog one sees only the part of the page that is on the screen.
+  const down = document.querySelector('dialog[open]') ? 0 : scrollY;
   const known = new Map();
   const colorOf = (css, opacity = 1) => {
     if (!known.has(css)) {
@@ -128,7 +130,7 @@ export function readScreen({ pictures, height }) {
     const stroke = same && sides[0].width && sides[0].color ? { color: sides[0].color, width: sides[0].width, dashed: sides[0].line === 'dashed' } : undefined;
     return { fill, stroke, radii, lines: same ? [] : sides.map((side, i) => ({ ...side, i })).filter(({ width, color }) => width && color) };
   };
-  const place = (rect) => ({ x: rect.left, y: rect.top + scrollY, w: rect.width, h: rect.height });
+  const place = (rect) => ({ x: rect.left, y: rect.top + down, w: rect.width, h: rect.height });
   const sideLines = (lines, rect) => lines.map(({ width, color, i }) => {
     const { x, y, w, h } = place(rect);
     return { kind: 'rectangle', name: 'Line', fill: color, ...(i === 0 ? { x, y, w, h: width } : i === 1 ? { x: x + w - width, y, w: width, h } : i === 2 ? { x, y: y + h - width, w, h: width } : { x, y, w: width, h }) };
@@ -154,7 +156,7 @@ export function readScreen({ pictures, height }) {
     const upper = (value) => style.textTransform === 'uppercase' ? value.toUpperCase() : value;
     const write = (some, align) => {
       const left = Math.min(...some.map((line) => line.left)), right = Math.max(...some.map((line) => line.right));
-      out.push({ kind: 'text', name: some[0].words.join(' ').slice(0, 40), text: some.map((line) => upper(line.words.join(' '))).join('\n'), x: left, y: some[0].top + scrollY + (some[0].height - lineHeight) / 2, w: right - left, h: lineHeight * some.length, size, lineHeight, spacing: px(style.letterSpacing) / px(style.fontSize) * 100, align, color, ...fontOf(style) });
+      out.push({ kind: 'text', name: some[0].words.join(' ').slice(0, 40), text: some.map((line) => upper(line.words.join(' '))).join('\n'), x: left, y: some[0].top + down + (some[0].height - lineHeight) / 2, w: right - left, h: lineHeight * some.length, size, lineHeight, spacing: px(style.letterSpacing) / px(style.fontSize) * 100, align, color, ...fontOf(style) });
     };
     // A text that begins behind another one in the same line cannot be one block.
     const at = (line) => align === 'center' ? (line.left + line.right) / 2 : align ? line.right : line.left;
@@ -186,7 +188,7 @@ export function readScreen({ pictures, height }) {
         // The pen was lifted between these two points.
         if (!before || Math.hypot(at.x - before.x, at.y - before.y) > step * 1.6) parts.push([]);
         const { x, y } = new DOMPoint(at.x, at.y).matrixTransform(matrix);
-        parts.at(-1).push([x, y + scrollY]);
+        parts.at(-1).push([x, y + down]);
         before = at;
       }
       const kept = parts.filter((part) => part.length > 1).map((points) => {
@@ -205,7 +207,7 @@ export function readScreen({ pictures, height }) {
     const w = px(style.width), h = px(style.height), alpha = opacity * Number(style.opacity), looks = box(style, { width: w, height: h }, alpha);
     if (!w || !h || (!looks.fill && !looks.stroke)) return;
     const own = getComputedStyle(el), free = style.position === 'absolute';
-    const x = rect.left + px(own.borderLeftWidth) + (free ? px(style.left) : px(own.paddingLeft)), y = rect.top + scrollY + px(own.borderTopWidth) + (free ? px(style.top) : (rect.height - h) / 2);
+    const x = rect.left + px(own.borderLeftWidth) + (free ? px(style.left) : px(own.paddingLeft)), y = rect.top + down + px(own.borderTopWidth) + (free ? px(style.top) : (rect.height - h) / 2);
     out.push({ kind: 'frame', name: 'Mark', x, y, w, h, ...looks, children: [] });
   };
 
@@ -224,16 +226,32 @@ export function readScreen({ pictures, height }) {
       out.push({ kind: 'frame', name: 'Picture', ...place(rect), ...box(style, rect, alpha), clip: true, children: shapes.map(({ color: [r, g, b], points }) => ({ kind: 'vector', name: 'Shape', parts: [{ points: points.map(([u, v]) => [x + u, y + v]), closed: true }], fill: { r, g, b, a: 1 }, stroke: { color: { r, g, b, a: 1 }, width: 1 } })) });
       return;
     }
+    if (el.matches('.tree-card-gems i')) {
+      const { x, y, w, h } = place(rect);
+      out.push({ kind: 'vector', name: 'Gem', parts: [{ points: [[x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2]], closed: true }], fill: colorOf(style.backgroundColor, alpha) });
+      return;
+    }
     if (el.tagName.toLowerCase() === 'svg') { if (!hidden) { const inside = []; drawing(el, alpha, inside); if (inside.length) out.push({ kind: 'frame', name: 'Icon', ...place(rect), children: inside }); } return; }
 
-    const looks = hidden ? { radii: [0, 0, 0, 0], lines: [] } : box(style, rect, alpha), clips = /hidden|clip|auto|scroll/.test(style.overflow) && el !== document.body && rect.height > 0;
+    const looks = hidden ? { radii: [0, 0, 0, 0], lines: [] } : box(style, rect, alpha);
+    // The edge of a card runs through several colors. Its second one is the one that tells the rarity.
+    if (el.matches('.tree-card-body')) looks.fill = colorOf(style.backgroundImage.match(/rgba?\([^)]+\)/g)?.[1] ?? '#fff', alpha);
+    const clips = /hidden|clip|auto|scroll/.test(style.overflow) && el !== document.body && rect.height > 0;
     const seen = looks.fill || looks.stroke || looks.lines.length, inside = seen || clips ? [] : out;
     const inner = clips ? { left: Math.max(clip.left, rect.left), right: Math.min(clip.right, rect.right), top: Math.max(clip.top, rect.top), bottom: Math.min(clip.bottom, rect.bottom) } : clip;
+    // The dark ends of a card, in steps, because a fill of the design file has one color.
+    if (el.matches('.tree-card-words')) for (const [from, to, colors] of [[0, 0.22, [[8, 20, 36, 0.62], [8, 20, 36, 0]]], [0.71, 1, [[6, 18, 24, 0], [6, 18, 24, 0.66], [6, 18, 24, 0.9]]]]) {
+      const { x, y, w, h } = place(rect), steps = 14, tall = (to - from) * h / steps;
+      for (let i = 0; i < steps; i++) {
+        const at = (i + 0.5) / steps * (colors.length - 1), a = colors[Math.floor(at)], b = colors[Math.floor(at) + 1], [r, g, blue, strong] = a.map((v, c) => v + (b[c] - v) * (at % 1));
+        inside.push({ kind: 'rectangle', name: 'Shade', x, y: y + from * h + i * tall, w, h: tall, fill: { r: r / 255, g: g / 255, b: blue / 255, a: Math.round(strong * alpha * 1000) / 1000 } });
+      }
+    }
     if (!hidden) pseudo(el, '::before', rect, alpha, inside);
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !hidden) {
       const words = el.tagName === 'SELECT' ? el.selectedOptions[0]?.text : el.type === 'file' ? 'Chọn tệp…' : /checkbox|radio|range/.test(el.type) ? '' : el.value || el.placeholder;
       const size = px(style.fontSize), lineHeight = Math.round(size * 1.4);
-      if (words) inside.push({ kind: 'text', name: 'Value', text: words, x: rect.left + px(style.paddingLeft) + 1, y: rect.top + scrollY + (rect.height - lineHeight) / 2, w: Math.max(20, rect.width - px(style.paddingLeft) - px(style.paddingRight)), h: lineHeight, size, lineHeight, spacing: 0, color: colorOf(style.color, alpha * (el.value ? 1 : 0.6)), ...fontOf(style) });
+      if (words) inside.push({ kind: 'text', name: 'Value', text: words, x: rect.left + px(style.paddingLeft) + 1, y: rect.top + down + (rect.height - lineHeight) / 2, w: Math.max(20, rect.width - px(style.paddingLeft) - px(style.paddingRight)), h: lineHeight, size, lineHeight, spacing: 0, color: colorOf(style.color, alpha * (el.value ? 1 : 0.6)), ...fontOf(style) });
       if (/checkbox|radio/.test(el.type) && !seen) inside.push({ kind: 'frame', name: 'Choice', ...place(rect), fill: colorOf('#fff'), stroke: { color: colorOf('#8C857B'), width: 1.5 }, radii: Array(4).fill(el.type === 'radio' ? rect.width / 2 : 3), lines: [], children: [] });
     }
     if ((el.type === 'range' || el.tagName === 'PROGRESS') && !hidden) {
@@ -243,7 +261,7 @@ export function readScreen({ pictures, height }) {
     }
     if (style.display === 'list-item' && /^disc/.test(style.listStyleType) && !hidden) {
       const size = px(style.fontSize), lineHeight = px(style.lineHeight) || size * 1.4;
-      inside.push({ kind: 'text', name: 'Dot', text: style.listStyleType === 'disc' ? '\u2022' : style.listStyleType === 'disclosure-open' ? '\u25BE' : '\u25B8', x: style.listStyleType === 'disc' ? rect.left - 14 : rect.left + px(style.paddingLeft), y: rect.top + scrollY, w: 8, h: lineHeight, size, lineHeight, spacing: 0, color: colorOf(style.color, alpha), ...fontOf(style) });
+      inside.push({ kind: 'text', name: 'Dot', text: style.listStyleType === 'disc' ? '\u2022' : style.listStyleType === 'disclosure-open' ? '\u25BE' : '\u25B8', x: style.listStyleType === 'disc' ? rect.left - 14 : rect.left + px(style.paddingLeft), y: rect.top + down, w: 8, h: lineHeight, size, lineHeight, spacing: 0, color: colorOf(style.color, alpha), ...fontOf(style) });
     }
     const level = (node) => { if (node.nodeType !== 1) return 0; const s = getComputedStyle(node); return s.position === 'static' ? 0 : px(s.zIndex) || 0.5; };
     for (const node of [...el.childNodes].map((node) => [level(node), node]).sort((a, b) => a[0] - b[0]).map(([, node]) => node)) {

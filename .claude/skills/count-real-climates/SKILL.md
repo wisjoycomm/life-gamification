@@ -8,3 +8,4 @@ Open a job file only when you do that job.
 | When | Job |
 |---|---|
 | A new place needs its weather, or the numbers of one look wrong | [`jobs/count-the-weather-of-a-real-place.md`](jobs/count-the-weather-of-a-real-place.md) |
+| Many places should be compared, a planned place is added, or someone asks which weather a place really has | [`jobs/count-every-weather-of-many-places.md`](jobs/count-every-weather-of-many-places.md) |

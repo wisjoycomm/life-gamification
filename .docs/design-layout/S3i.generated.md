@@ -1,25 +1,25 @@
 # S3i · Vùng đất
 Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
 
-- frame `S3i · Vùng đất` @(540,3462) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+- frame `S3i · Vùng đất` @(540,3550) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 289 flat shapes)
+        - (a painted picture: 326 flat shapes)
       - frame `Vùng đất của bạn` @(8,493.6) 374×274.4 fill #FFFFFF/0.902 stroke #E5E0D3 1px r22 clip
         - text `Vùng đất của bạn` @(11,20) 140.1×21.9 fill #1C1917 "Vùng đất của bạn" Playfair Display Bold 16.96/21.95px
         - frame `focus-dew` @(194.6,18.6) 116.4×24.8 fill #E9F5EE r12.4
           - text `2250 giọt sương` @(10,3.1) 102.4×16.9 fill #2D6A4F "2250 giọt sương" Inter Bold 12.05/16.86px
         - text `×` @(330.3,17) 21.5×28 fill #1C1917 "×" Inter Semi Bold 20/28px center
         - frame `Đi tới` @(11,59) 352×78 clip
-          - frame `ui-button` @(44.7,0) 114.7×36 fill #E9F5EE stroke #2D6A4F 1px r18
-            - text `Đồi cỏ Chim Ca` @(9,8.7) 96.7×16.8 fill #2D6A4F "Đồi cỏ Chim Ca" Inter Semi Bold 11.97/16.76px center
-          - frame `ui-button` @(165.4,0) 141.8×36 fill #FFFFFF stroke #E5DFD3 1px r18
-            - text `Hồ nước Hoàng Hôn` @(9,8.7) 123.8×16.8 fill #57534E "Hồ nước Hoàng Hôn" Inter Semi Bold 11.99/16.78px center
-          - frame `ui-button` @(27.4,42) 158.5×36 fill #FFFFFF stroke #E5DFD3 1px r18
-            - text `Vườn Zen Trăng Thanh` @(9,8.7) 140.5×16.9 fill #57534E "Vườn Zen Trăng Thanh" Inter Semi Bold 12.04/16.85px center
-          - frame `ui-button` @(191.8,42) 132.8×36 fill #FFFFFF stroke #E5DFD3 1px r18
-            - text `Bãi biển Xanh Biếc` @(9,8.7) 114.8×16.8 fill #57534E "Bãi biển Xanh Biếc" Inter Semi Bold 11.98/16.77px center
+          - frame `ui-button` @(53.1,0) 113.8×36 fill #E9F5EE stroke #2D6A4F 1px r18
+            - text `Đồi cỏ Ẩn Mình` @(9,8.7) 95.8×16.8 fill #2D6A4F "Đồi cỏ Ẩn Mình" Inter Semi Bold 11.98/16.77px center
+          - frame `ui-button` @(172.9,0) 126×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Hồ nước Chim Ca` @(9,8.7) 108×16.8 fill #57534E "Hồ nước Chim Ca" Inter Semi Bold 12/16.8px center
+          - frame `ui-button` @(42.8,42) 139×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Vườn Zen Mơ Màng` @(9,8.7) 121×16.8 fill #57534E "Vườn Zen Mơ Màng" Inter Semi Bold 12/16.8px center
+          - frame `ui-button` @(187.8,42) 121.3×36 fill #FFFFFF stroke #E5DFD3 1px r18
+            - text `Bãi biển Ban Mai` @(9,8.7) 103.3×16.9 fill #57534E "Bãi biển Ban Mai" Inter Semi Bold 12.03/16.85px center
         - text `Vách đá · trồng xong 1 cây nữa` @(14.4,144.1) 181.2×16.8 fill #57534E "Vách đá · trồng xong 1 cây nữa" Inter Medium 12.02/16.82px
         - text `Ruộng bậc thang · Premium` @(201.6,144.1) 164×16.8 fill #57534E "Ruộng bậc thang · Premium" Inter Medium 12/16.8px
         - text `Vịnh đá · Premium` @(134.9,164.9) 110.2×16.8 fill #57534E "Vịnh đá · Premium" Inter Medium 12.02/16.83px

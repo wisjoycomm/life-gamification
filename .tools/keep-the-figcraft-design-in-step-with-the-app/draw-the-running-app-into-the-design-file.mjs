@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readScreen, tracePicture } from './read-one-screen.mjs';
 import { drawStatesAndCases, screensOfCases } from './draw-states-and-cases.mjs';
-import { pages, screens } from './screens-and-flow.mjs';
+import { linksLine, refLine } from './links.mjs';
+import { clock, pages, screens } from './screens-and-flow.mjs';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const { values } = parseArgs({ options: {
@@ -57,20 +58,27 @@ const withPremium = structuredClone(storageState);
 withPremium.origins[0].indexedDB.find(({ name }) => name === 'lifeos').stores.find(({ name }) => name === 'sync')
   .records.push({ value: { id: 'main', account: { id: 'kai', email: 'kai@example.com' }, signedIn: true, premium: true, rejected: [] } });
 
+/** Signed in without Premium, in a party with one friend. */
+const withParty = structuredClone(withPremium);
+withParty.origins[0].indexedDB.find(({ name }) => name === 'lifeos').stores.find(({ name }) => name === 'sync').records.at(-1).value.premium = false;
+const party = { code: 'KAILAN', me: 'kai', streak: 3, now: new Date(clock).toISOString(), members: [{ id: 'kai', name: 'Kai', online: true, today: true }, { id: 'lan', name: 'Lan', online: true, today: true }] };
+
 /** A young tree in the middle of the garden, on a phone. */
 const byYoungTree = ({ points }) => points.every(([x, y]) => x > 110 && x < 280 && y > 380 && y < 580);
 
 async function read(id, browser, tracer) {
   const started = performance.now(), screen = screens[id], view = screen.wide ? desktop : phone;
-  const context = await browser.newContext({ viewport: view, ...look, ...(!screen.new && { storageState: screen.premium ? withPremium : storageState }) }), page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  const context = await browser.newContext({ viewport: view, ...look, ...(!screen.new && { storageState: screen.premium ? withPremium : screen.party ? withParty : storageState }) }), page = await context.newPage();
+  page.setDefaultTimeout(30_000);
   page.on('pageerror', (error) => errors.push(`${id}: ${error.message}`));
-  // Ten in the morning of a fixed day, so that a picture does not depend on when it was made. Players cannot choose the
-  // weather, and at this hour the home number 1 below has clear weather (weatherAt in web/src/ui/focus/weather.ts).
-  await page.addInitScript(() => { const Real = Date, off = new Real(2027, 0, 4, 10).getTime() - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; });
+  if (screen.party) await page.route('**/api/v1/party', (route) => route.fulfill({ json: party }));
+  // A fixed time, so that a picture does not depend on when it was made. Players cannot choose the weather, and at ten in
+  // the morning of that day the home number 22 below has clear weather (weatherAt in web/src/ui/focus/climate.ts).
+  const time = screen.clock ?? clock;
+  await page.addInitScript((time) => { const Real = Date, off = time - Real.now(); window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(Real.now() + off); } static now() { return Real.now() + off; } }; }, time);
   if (!screen.new) {
-    const at = new Date(2027, 0, 4, 10).getTime(), focus = typeof screen.focus === 'function' ? screen.focus() : screen.focus ?? {};
-    const text = JSON.stringify({ introduced: true, home: 1, kept: ['hills'], place: null, history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, `"at":${at}`);
+    const focus = typeof screen.focus === 'function' ? screen.focus() : screen.focus ?? {};
+    const text = JSON.stringify({ introduced: true, home: 22, kept: ['hills'], place: null, history: [{ status: 'grown', target: 'INT', note: '', minutes: 50 }], ...focus }).replaceAll(/"at":(\d{13})/g, (all, at) => at > begun ? `"at":${time}` : all); // A session that ends `now`.
     await page.addInitScript((patch) => { const saved = JSON.parse(localStorage['lifeos-focus'] ?? '{"state":{},"version":0}'); Object.assign(saved.state, JSON.parse(patch)); localStorage['lifeos-focus'] = JSON.stringify(saved); }, text);
   }
   await page.goto(new URL(screen.new ? '/' : `/#${screen.view}`, values.url).href);
@@ -86,23 +94,26 @@ async function read(id, browser, tracer) {
     await page.setViewportSize({ width: view.width, height });
     await page.waitForTimeout(500);
   }
-  // A picture of a tree is a sketch until the app has painted it.
-  await page.waitForFunction(() => ![...document.querySelectorAll('.tree-picture')].some((el) => el.checkVisibility() && !el.querySelector('img')?.complete), undefined, { timeout: 25_000 });
+  // A picture of a tree is a sketch until the app has painted it. Behind a dialog the app paints nothing more.
+  await page.waitForFunction(() => ![...document.querySelectorAll('.tree-picture')].some((el) => !el.matches('.tree-card-live') && !document.querySelector('dialog[open]') && el.checkVisibility() && !el.querySelector('img')?.complete), undefined, { timeout: 25_000 });
   // Canvases, images and drawings with very many parts become flat shapes.
   const marked = await page.evaluate(() => [...document.querySelectorAll('canvas, img, svg')].filter((el) => {
     const { width, height: h } = el.getBoundingClientRect(), { position, pointerEvents } = getComputedStyle(el);
     // The layer for sparks and the like lies over the whole page and is empty.
     if (position === 'fixed' && pointerEvents === 'none') return false;
+    // What a dialog keeps out of sight below the screen cannot be photographed.
+    const { top, bottom } = el.getBoundingClientRect();
+    if (top >= innerHeight || bottom <= 0) return false;
     return width > 30 && h > 30 && el.checkVisibility() && (el.tagName !== 'svg' || el.querySelectorAll('*').length > 250);
   }).map((el, i) => { el.dataset.figPicture = i; const { x, y, width, height: h } = el.getBoundingClientRect(); return { x, y, width, height: h, big: width * h > 60_000 }; }));
   const pictures = [];
   for (const [i, { big, ...clip }] of marked.entries()) {
-    const only = await page.addStyleTag({ content: `body * { visibility: hidden !important } [data-fig-picture="${i}"], [data-fig-picture="${i}"] * { visibility: visible !important }` });
+    const only = await page.addStyleTag({ content: `dialog::backdrop { background: none !important } body * { visibility: hidden !important } [data-fig-picture="${i}"], [data-fig-picture="${i}"] * { visibility: visible !important }` });
     const src = `data:image/png;base64,${(await page.screenshot({ clip })).toString('base64')}`;
     await only.evaluate((style) => style.remove());
     // The page allows no images from data: addresses in every place, so an empty page does the work.
     const trace = (how) => tracer.evaluate(tracePicture, { src, width: clip.width, height: clip.height, ...how });
-    const shapes = await trace(big ? { step: screen.wide ? 4 : 2.2, colors: 22, smallest: 16 } : clip.width > 200 ? { step: 1, colors: 14, smallest: 5 } : { step: 2, colors: 10, smallest: 8 });
+    const shapes = await trace(big && screen.sharp ? { step: 1.3, colors: 32, smallest: 8 } : big ? { step: screen.wide ? 4 : 2.2, colors: 22, smallest: 16 } : clip.width > 200 ? { step: 1, colors: 14, smallest: 5 } : { step: 2, colors: 10, smallest: 8 });
     // The rough picture would lose a young tree, so that part lies on top once more with more detail.
     if (big && screen.fine) shapes.push(...(await trace({ step: 1.2, colors: 26, smallest: 5 })).filter(byYoungTree));
     pictures.push(shapes);
@@ -116,8 +127,8 @@ async function read(id, browser, tracer) {
   return { ...drawn, width: view.width, height, spots };
 }
 const wanted = values.only?.split(',') ?? [...new Set([...pages.flatMap((page) => page.rows.flatMap((row) => row.screens.filter(Boolean))), ...screensOfCases])];
-const drawn = {}, queue = [...wanted];
-await Promise.all([browser, ...more].map(async (own) => { const tracer = await own.newPage(); for (let id = queue.shift(); id; id = queue.shift()) try { drawn[id] = await read(id, own, tracer); } catch (error) { errors.push(`${id}: ${error.message.split('\n').slice(0, 3).join(' ')}`); } }));
+const begun = Date.now() - 60_000, drawn = {}, tried = new Set(), queue = [...wanted];
+await Promise.all([browser, ...more].map(async (own) => { const tracer = await own.newPage(); for (let id = queue.shift(); id; id = queue.shift()) try { drawn[id] = await read(id, own, tracer); } catch (error) { if (!tried.has(id)) { tried.add(id); queue.push(id); continue; } errors.push(`${id}: ${error.message.split('\n').slice(0, 3).join(' ')}`); } }));
 await Promise.all([browser, ...more].map((own) => own.close()));
 if (errors.length) { console.error(errors.join('\n')); if (!values.only) process.exit(1); }
 
@@ -201,10 +212,11 @@ if (!values.only) for (const page of pages) {
   const id = newPage(page.name), wide = page.rows[0].screens.some((name) => screens[name]?.wide), step = (wide ? desktop.width : phone.width) + (wide ? 100 : 150);
   words(id, page.title, 0, -190, 1600, 40, { family: 'Playfair Display', weight: 700 });
   words(id, page.note, 0, -128, 1900, 18, { weight: 500, color: soft });
+  words(id, linksLine, 0, -98, 2300, 14, { weight: 600, color: indigo });
   const places = {};
   let y = 0;
   for (const row of page.rows) {
-    if (row.title) { words(id, row.title, 0, y - 40, 1400, 26, { family: 'Playfair Display', weight: 700 }); words(id, row.note, 0, y, 1600, 15, { weight: 500, color: soft }); y += 90; } else y += 20;
+    if (row.title) { words(id, row.title, 0, y - 40, 1400, 26, { family: 'Playfair Display', weight: 700 }); words(id, row.note, 0, y, 1600, 15, { weight: 500, color: soft }); if (row.ref) words(id, refLine(row.ref), 0, y + 24, 1900, 13, { weight: 600, color: indigo }); y += row.ref ? 112 : 90; } else y += 20;
     row.screens.forEach((name, column) => {
       if (!name) return;
       const { width, height, background, children, spots } = drawn[name], x = column * step;

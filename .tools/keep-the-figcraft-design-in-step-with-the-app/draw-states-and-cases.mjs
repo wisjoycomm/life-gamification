@@ -1,4 +1,5 @@
 // Draws the pages of states-and-cases.mjs with small copies of the screens. draw-the-running-app-into-the-design-file.mjs calls it.
+import { linksLine, refLine } from './links.mjs';
 import { cases, growth, states } from './states-and-cases.mjs';
 
 export const screensOfCases = [...states.cards, ...growth.steps, ...cases.rows.flatMap(({ steps }) => steps)].map(({ screen }) => screen).filter(Boolean);
@@ -54,7 +55,8 @@ export function drawStatesAndCases({ newPage, write, words, hex, drawn, screens 
     const frame = write(page, { kind: 'frame', name: `Ảnh nhỏ · ${screen} · ${screens[screen].name}`, x, y, w: W, h: H, fill: background, stroke: { color: edge, width: 1 }, radii: round(16), clip: true, children: [] }, 0, 0);
     for (const child of children) write(frame, small(child, K), 0, 0);
     const spot = tap && spots[tap - 1];
-    if (spot) write(page, { kind: 'rectangle', name: 'Nút được bấm', x: x + spot.x * K - 4, y: y + spot.y * K - 4, w: spot.width * K + 8, h: spot.height * K + 8, stroke: { color: hex(color), width: 3 }, radii: round(14) }, 0, 0);
+    // A button further down than the small picture shows gets no outline.
+    if (spot && (spot.y + spot.height / 2) * K < H) write(page, { kind: 'rectangle', name: 'Nút được bấm', x: x + spot.x * K - 4, y: y + spot.y * K - 4, w: spot.width * K + 8, h: spot.height * K + 8, stroke: { color: hex(color), width: 3 }, radii: round(14) }, 0, 0);
   };
   const heading = (page, { title, note }, x, y) => {
     words(page, title, x, y, 1700, 26, { family: 'Playfair Display', weight: 700 });
@@ -63,6 +65,7 @@ export function drawStatesAndCases({ newPage, write, words, hex, drawn, screens 
   const top = (page, { title, note }) => {
     words(page, title, 0, -260, 1700, 40, { family: 'Playfair Display', weight: 700 });
     words(page, note, 0, -198, 2100, 18, { weight: 500, color: soft });
+    words(page, linksLine, 0, -168, 2300, 14, { weight: 600, color: hex('3730A3') });
   };
 
   // ---- The states.
@@ -156,7 +159,8 @@ export function drawStatesAndCases({ newPage, write, words, hex, drawn, screens 
     // Beside the title: how it ends for the tree.
     const wide = row.result.length * 9 + 28, from = Math.round(row.title.length * 13.6) + 30;
     write(second, { kind: 'frame', name: 'Kết quả', x: from, y: y + 4, w: wide, h: 28, fill: hex(row.color), radii: round(14), children: [{ kind: 'text', name: row.result, text: row.result, x: from + 6, y: y + 9, w: wide - 12, h: 18, size: 13, lineHeight: 18, spacing: 0, family: 'Inter', weight: 700, color: white, align: 'center' }] }, 0, 0);
-    y += 84;
+    words(second, refLine(row.ref, row.ref[0] === 'hunt' ? 'Săn cảnh hiếm' : 'Luật'), 0, y + 64, 1900, 13, { weight: 600, color: hex('3730A3') });
+    y += 106;
     row.steps.forEach((item, i) => {
       const x = i * step;
       picture(second, item, x, y, row.color);

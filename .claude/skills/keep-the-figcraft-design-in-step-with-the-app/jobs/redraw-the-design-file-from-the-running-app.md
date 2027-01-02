@@ -1,6 +1,6 @@
 # Redraw the design file from the running app
 
-1. When a screen came, went, or is reached another way: change the list in `.tools/keep-the-figcraft-design-in-step-with-the-app/screens-and-flow.mjs` first (the screens, the rows, the arrows, the words above a screen). When a rule of the Focus session changed (`web/src/store/focus.ts`): change the words in `states-and-cases.mjs` beside it, which holds page A (states, numbers, open questions) and page B (each case, step by step).
+1. When a screen came, went, or is reached another way: change the list in `.tools/keep-the-figcraft-design-in-step-with-the-app/screens-and-flow.mjs` first (the screens, the rows, the arrows, the words above a screen). When a rule of the Focus session changed (`web/src/store/focus.ts`): change the words in `states-and-cases.mjs` beside it, which holds page A (states, numbers, open questions) and page B (each case, step by step). Rows and cases carry a `ref` to their part of `.docs/focus-garden-flow.md` and to the code: keep both true. `links.mjs` holds the addresses of the docs, the sheet and the code, which stand as text on every page.
 2. Build and start the web app on a free port (`npm run build`, then `npx next start -p 3115 -H 127.0.0.1` in `web/`). The account server is not needed.
 3. Draw. It takes about three minutes with four cores, so run it in the background:
    ```bash
