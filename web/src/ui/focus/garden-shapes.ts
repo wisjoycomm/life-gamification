@@ -107,7 +107,7 @@ export function drawFallingLeafShape(
     return;
   }
 
-  if (shape === "willow") {
+  if (shape === "willow" || shape === "palm") {
     const L = size * 1.45;
     const W = size * 0.34;
     const [p0x, p0y] = pt(-L, 0);
@@ -190,6 +190,14 @@ export function drawPlantedSeed(
     g.moveTo(cx - 0.8 * s, cy - 2.6 * s)
       .quadraticCurveTo(cx - 1.8 * s, cy + 0.6 * s, cx - 0.4 * s, cy + 3.4 * s)
       .stroke({ color: dye(0xa7f3d0), width: 1.0 * s, cap: "round", alpha: alpha * 0.85 });
+    return;
+  }
+
+  if (choice === "palm") {
+    // The stone of a date: long, with a deep line down its middle
+    g.moveTo(cx, cy - 5.8 * s).bezierCurveTo(cx + 3.3 * s, cy - 4 * s, cx + 3.5 * s, cy + 4 * s, cx, cy + 6 * s).bezierCurveTo(cx - 3.5 * s, cy + 4 * s, cx - 3.3 * s, cy - 4 * s, cx, cy - 5.8 * s).closePath().fill({ color: dye(0xa9774a), alpha })
+      .ellipse(cx - 1.3 * s, cy - 0.4 * s, 0.8 * s, 3.2 * s).fill({ color: dye(0xdcae78), alpha: alpha * 0.8 });
+    g.moveTo(cx + 0.5 * s, cy - 4.4 * s).quadraticCurveTo(cx + 0.9 * s, cy, cx + 0.5 * s, cy + 4.6 * s).stroke({ color: dye(0x5d3a20), width: 0.9 * s, cap: "round", alpha: alpha * 0.85 });
     return;
   }
 

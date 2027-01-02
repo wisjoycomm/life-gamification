@@ -3,7 +3,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import { useLang } from "../../config/language";
 import { ACTIVITIES } from "../../core-engine/activities";
-import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, sightAt, timesWithered, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
+import { focusChoices, focusNoteLimit, focusRemaining, isRooted, canCancel, deathCostsWis, holdLeft, holdLimitMs, nearestChoice, sightAt, timesWithered, treeIn, useFocusStore, witherLimit, wiltAt, type FocusTarget } from "../../store/focus";
 import { currentPlace, firstPlace, PLACE_KINDS, TREES_TO_OPEN } from "../../store/places";
 import { usePremium } from "../use-premium";
 import { cheer, usePartyStore } from "../../store/party";
@@ -30,6 +30,7 @@ import {
   isMysterySeed,
   RARITY_LABELS,
   shownRarity,
+  growsIn,
   TREE_SPECIES,
 } from "./garden-pcg";
 import { gardenMood } from "./garden-mood";
@@ -286,12 +287,14 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const farewell = session?.status === "running" && justDied !== null && now - justDied.completedAt < farewellMs;
   const died = !session || farewell ? justDied : null;
   const lastLife = timesWithered(activeTree) === witherLimit - 1;
-  const wilt = died ? 1 : wiltAt(focus, now);
-  const husk = died ? 1 : lastLife && session?.status === "paused" ? dyingHusk * wilt : 0;
+  /** A look at a place where the tree of this garden cannot grow shows the one that waits there. */
+  const elsewhere = preview && !growsIn(activeTree.species, biome) ? treeIn(focus, biome) : null;
+  const wilt = elsewhere ? Number(Boolean(elsewhere.withered)) : died ? 1 : wiltAt(focus, now);
+  const husk = elsewhere ? 0 : died ? 1 : lastLife && session?.status === "paused" ? dyingHusk * wilt : 0;
   const seeds = engine?.profile.mysterySeeds ?? 0;
   const seedGrows = isMysterySeed(activeTree.seed);
   const grownDone = Boolean(justMatured && !session);
-  const shownTree = grownDone && justMatured ? justMatured : died ?? activeTree;
+  const shownTree = elsewhere ?? (grownDone && justMatured ? justMatured : died ?? activeTree);
   /** The kind of place that the newest tree has opened. */
   const opened = grownDone && placesSeenAt !== forest.length ? PLACE_KINDS.find(({ id }) => TREES_TO_OPEN[id] === forest.length && !focus.kept.includes(id)) : undefined;
   // The tree that has just grown up stands in front until the next session starts.
@@ -302,7 +305,8 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
   const milestones = useMemo(() => ({ reached, open }), [reached, open]);
   const openGoals = (soul?.goals ?? []).filter((goal) => goal.progress < 100).slice(0, 3);
   const chosenGoal = openGoals.find((goal) => goal.id === goalId);
-  const forestBehind = useMemo(() => grownDone ? forest.slice(0, -1) : forest, [forest, grownDone]);
+  // Behind the garden stand the trees that can grow there.
+  const forestBehind = useMemo(() => (grownDone ? forest.slice(0, -1) : forest).filter(({ species }) => growsIn(species, biome)), [forest, grownDone, biome]);
   const shownTreeData = useMemo(
     () => generateProceduralTree(shownTree.seed, { species: shownTree.species, variantIndex: shownTree.variantIndex }),
     [shownTree.seed, shownTree.species, shownTree.variantIndex],
@@ -319,7 +323,7 @@ export function FocusGarden({ buddies = [], online = 0 }: { buddies?: readonly F
     ? Math.min(1, Math.max(0, liveTreeMinutes / shownTree.targetMinutes))
     : 0;
   // A tree that withers keeps its size, though the minutes of its session are lost. While it recovers it slowly takes its true one.
-  const stood = (died ?? activeTree).stood ?? 0, pictured = grownDone ? treeProgress : treeProgress + Math.max(0, Math.min(1, stood / shownTree.targetMinutes) - treeProgress) * wilt;
+  const stood = (elsewhere ?? died ?? activeTree).stood ?? 0, pictured = grownDone ? treeProgress : treeProgress + Math.max(0, Math.min(1, stood / shownTree.targetMinutes) - treeProgress) * wilt;
   const stage = growthStage(treeProgress), nextStage = GROWTH_STAGES[stage + 1];
   const speciesLabel = (treeProgress < COLOR_SHOWS ? shownTreeData.label : shownTreeData.variantName)[lang];
   const rarity = shownRarity(shownTreeData, treeProgress);

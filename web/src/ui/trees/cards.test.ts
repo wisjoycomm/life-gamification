@@ -53,6 +53,6 @@ test("a link holds the whole card and nothing that the player wrote", () => {
 
 test("a broken or forged link opens no card", () => {
   const link = (parts: unknown) => `card-${btoa(JSON.stringify(parts))}`;
-  for (const hash of ["card-", "card-%%%", link({}), link([2, "a", "b", 1, "oak", null, 1, 180]), link([1, "a", "b", 1, "palm", null, 1, 180]), link([1, "a", "b", -1, "oak", null, 1, 180]),
+  for (const hash of ["card-", "card-%%%", link({}), link([2, "a", "b", 1, "oak", null, 1, 180]), link([1, "a", "b", 1, "cactus", null, 1, 180]), link([1, "a", "b", -1, "oak", null, 1, 180]),
     link([1, "a", "b", 1, "oak", null, 1, 180, "moon", 1, "rain", 1, 1]), link([1, "a", "b", 1, "oak", null, 1, 180, "lake", 1, "frogs", 1, 1])]) expect(readCardLink(hash)).toBeNull();
 });

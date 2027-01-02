@@ -20,6 +20,7 @@ import {
   RARITY_LABELS,
   SPECIES_VARIANTS,
   TREE_MUTATIONS,
+  growsIn,
   TREE_SPECIES,
   TREE_WONDERS,
   variantColors,
@@ -303,7 +304,7 @@ const oneInColor = (species: TreeSpecies, variant: number, premium: boolean) => 
 /** Any tree that can grow. Every mix of species, color, form and wonder can be chosen here. */
 export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth: number }; trees: readonly Traits[]; onClose: () => void }) {
   const lang = useLang(), t = text[lang];
-  const { activeTree, session, selectSpecies } = useFocusStore(), premium = usePremium();
+  const state = useFocusStore(), { activeTree, session, selectSpecies } = state, premium = usePremium();
   const [kind, setKind] = useState(start.kind);
   const [nth, setNth] = useState(start.nth);
   // The first one is the kind as the album shows it. Each one after it has a self of its own.
@@ -356,7 +357,7 @@ export function KindDialog({ start, trees, onClose }: { start: { kind: Kind; nth
       <div className="tree-actions">
         <Button className="paper-secondary" onClick={() => setNth(nth + 1)}>{t.another}</Button>
         {locked && <ButtonLink href="#premium">{t.see}</ButtonLink>}
-        {premium && variant !== "mystery" && !session && (
+        {premium && variant !== "mystery" && !session && growsIn(species, currentPlace(state, premium).biome) && (
           <Button onClick={() => { selectSpecies(species); window.location.hash = "focus"; }}>{isRooted(activeTree) ? t.chooseNext(label) : t.choose(label)}</Button>
         )}
       </div>

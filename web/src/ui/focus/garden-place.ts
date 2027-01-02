@@ -86,6 +86,13 @@ export function hillPlan(land: number) {
   return { home: choices.at(52, 88, 128), house: choices.pick(3), brook: choices.often(0.45, false), choices };
 }
 
+/** One desert, seen from four places. */
+const DESERT_VIEWS = ["dunes", "oasis", "village", "stones"] as const;
+const DESERT_NAMES: Record<(typeof DESERT_VIEWS)[number], LangText> = {
+  dunes: { en: "Dunes", vi: "Cồn cát" }, oasis: { en: "Oasis", vi: "Ốc đảo" }, village: { en: "Village", vi: "Làng đất" }, stones: { en: "Stone Desert", vi: "Đồng đá" },
+};
+export const desertView = (land: number) => DESERT_VIEWS[choicesOf(land, 0x3c6ef372).pick(4)];
+
 const NAMES: readonly LangText[] = [
   { en: "Misty", vi: "Sương Sớm" }, { en: "Quiet", vi: "Tĩnh Lặng" }, { en: "Golden", vi: "Nắng Vàng" }, { en: "Silver", vi: "Ánh Bạc" },
   { en: "Windy", vi: "Lộng Gió" }, { en: "Hidden", vi: "Ẩn Mình" }, { en: "Morning", vi: "Ban Mai" }, { en: "Evening", vi: "Hoàng Hôn" },
@@ -96,6 +103,6 @@ export const placeWord = (land: number) => Math.imul(land, 0x9e3779b1) >>> 28;
 
 /** A name of its own for every place, such as "Misty Lake". */
 export function placeName({ biome, land }: Place): LangText {
-  const kind = GARDEN_BIOMES.find(({ id }) => id === biome)!.label, word = NAMES[placeWord(land)];
+  const kind = biome === "desert" ? DESERT_NAMES[desertView(land)] : GARDEN_BIOMES.find(({ id }) => id === biome)!.label, word = NAMES[placeWord(land)];
   return { en: `${word.en} ${kind.en}`, vi: `${kind.vi} ${word.vi}` };
 }

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import {
   AVERAGE_TREE_GROWTH_MINUTES,
+  growsIn,
   COLOR_SHOWS,
   computeCelestial,
   computeMoonPhase,
@@ -197,12 +198,12 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   }
 
   const growthDurations = TREE_SPECIES.map((s) => s.growthMinutes);
-  const avgGrowth = growthDurations.reduce((acc, m) => acc + m, 0) / growthDurations.length;
+  const atHome = TREE_SPECIES.filter(({ id }) => growsIn(id, "hills")), avgGrowth = atHome.reduce((acc, { growthMinutes }) => acc + growthMinutes, 0) / atHome.length;
   expect(avgGrowth).toBe(AVERAGE_TREE_GROWTH_MINUTES);
   expect(new Set(growthDurations).size).toBe(TREE_SPECIES.length);
 
   const variantTotal = TREE_SPECIES.reduce((acc, s) => acc + getSpeciesVariants(s.id).length, 0);
-  expect(variantTotal).toBe(26);
+  expect(variantTotal).toBe(30);
 
   const flameA = generateProceduralTree(42, { species: "blossom", variantIndex: 2 });
   const sakuraB = generateProceduralTree(42, { species: "blossom", variantIndex: 0 });
@@ -264,11 +265,12 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
       expect(mTree.mutation).toBe(mut.id);
       expect(mTree.mutationLabel).toBe(mut.label);
       expect(mTree.mutationRarity).toBe(mut.rarity);
-      // The boughs of a pine are rings of leaves, not branches.
+      // The boughs of a pine are rings of leaves, not branches, and a palm has only its trunk and its fronds.
       if (sp.id === "pine") expect(mTree.clumps.length, `${mut.id}: rings of a pine`).toBeGreaterThanOrEqual(7);
+      else if (sp.id === "palm") expect(mTree.branches.filter(({ frond }) => frond).length, `${mut.id}: fronds of a palm`).toBeGreaterThanOrEqual(14);
       else expect(mTree.branches.length, `${mut.id}:${sp.id} branches`).toBeGreaterThanOrEqual(35);
       expect(leafCount(mTree), `${mut.id}:${sp.id} leaves`).toBeGreaterThanOrEqual(120);
-      if (sp.id !== "pine") expect(mTree.branches.some((seg) => seg.depth === 4), `${mut.id}:${sp.id} depth 4`).toBe(true);
+      if (sp.id !== "pine" && sp.id !== "palm") expect(mTree.branches.some((seg) => seg.depth === 4), `${mut.id}:${sp.id} depth 4`).toBe(true);
       for (const seg of mTree.branches) {
         expect(Number.isFinite(seg.x0) && Number.isFinite(seg.y1)).toBe(true);
       }

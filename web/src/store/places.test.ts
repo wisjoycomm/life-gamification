@@ -1,7 +1,7 @@
 import { afterEach, expect, test } from "vitest";
 import { GARDEN_BIOMES, generateForestSlots } from "../ui/focus/garden-pcg";
 import { landShape, placeName } from "../ui/focus/garden-place";
-import { useFocusStore } from "./focus";
+import { treeIn, useFocusStore } from "./focus";
 import { useSync } from "./syncWorker";
 import { currentPlace, dewOf, findLand, firstPlace, ownedPlaces, placePrice, TREES_TO_OPEN } from "./places";
 
@@ -78,4 +78,42 @@ test("the grown trees stand on every land", () => {
     }
     for (const { xMin, xMax } of shape.islets) expect(xMax - xMin).toBeGreaterThan(40);
   }
+});
+
+test("the desert has a tree of its own, and the one of home waits for its player", () => {
+  reset(TREES_TO_OPEN.desert);
+  const store = useFocusStore.getState(), oak = store.activeTree, desert = firstPlace(77, "desert"), hills = firstPlace(77, "hills");
+  store.visit(firstPlace(77, "beach"));
+  expect(useFocusStore.getState()).toMatchObject({ activeTree: oak, waiting: [] });
+  store.visit(desert);
+  const palm = useFocusStore.getState().activeTree;
+  expect(palm).toMatchObject({ species: "palm", grownMinutes: 0 });
+  expect(useFocusStore.getState().waiting).toEqual([oak]);
+  expect(treeIn(useFocusStore.getState(), "lake")).toEqual(oak);
+  // What both have grown is worth dew.
+  useFocusStore.setState({ activeTree: { ...palm, grownMinutes: 45 } });
+  expect(dewOf(useFocusStore.getState())).toBe(390 * TREES_TO_OPEN.desert + 10 + 45);
+  // During a session the tree cannot leave.
+  store.toggle(1000);
+  store.visit(hills);
+  expect(useFocusStore.getState()).toMatchObject({ place: desert, activeTree: { seed: palm.seed } });
+  useFocusStore.setState({ session: null });
+  store.visit(hills);
+  expect(useFocusStore.getState()).toMatchObject({ activeTree: oak, waiting: [{ seed: palm.seed, grownMinutes: 45 }] });
+  store.visit(desert);
+  expect(useFocusStore.getState()).toMatchObject({ activeTree: { seed: palm.seed, grownMinutes: 45 }, waiting: [oak] });
+});
+
+test("the choice of Premium counts only where the tree grows", () => {
+  reset(TREES_TO_OPEN.desert);
+  asPremium();
+  useFocusStore.setState({ preferredSpecies: "blossom" });
+  const store = useFocusStore.getState();
+  store.visit(firstPlace(77, "desert"));
+  expect(useFocusStore.getState().activeTree.species).toBe("palm");
+  store.selectSpecies("palm");
+  store.visit(firstPlace(77, "hills"));
+  useFocusStore.setState({ waiting: [], activeTree: { ...start.activeTree, species: "palm" }, place: firstPlace(77, "desert") });
+  store.visit(firstPlace(77, "zen"));
+  expect(useFocusStore.getState().activeTree.species).not.toBe("palm");
 });

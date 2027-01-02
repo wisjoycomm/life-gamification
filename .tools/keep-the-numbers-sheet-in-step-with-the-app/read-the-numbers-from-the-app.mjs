@@ -15,7 +15,7 @@ registerHooks({ resolve(name, context, next) {
 } });
 const focus = new URL('../../web/src/ui/focus/', import.meta.url), load = (name) => import(new URL(name, focus).href);
 const [climate, pcg, weather, places, visits] = await Promise.all([load('climate.ts'), load('garden-pcg.ts'), load('weather.ts'), load('../../store/places.ts'), load('visits.ts')]);
-const label = Object.fromEntries(weather.WEATHERS.map(({ id, label }) => [id, label.vi])), ROLLED = ['rainbow', 'aurora', 'meteors', 'petals', 'hail', 'blizzard'];
+const label = Object.fromEntries(weather.WEATHERS.map(({ id, label }) => [id, label.vi])), ROLLED = ['rainbow', 'aurora', 'meteors', 'petals', 'hail', 'blizzard', 'sandstorm'];
 
 // store/focus.ts starts the whole app, so its numbers are read as text.
 const source = readFileSync(new URL('../../store/focus.ts', focus), 'utf8');
@@ -53,7 +53,7 @@ console.log(JSON.stringify({
   forms: pcg.TREE_MUTATIONS.map(({ id, label: name, rarity: rare, weight, summary }) => ({ id, name: name.vi, rarity: rare, weight, looks: summary.vi })),
   wonders: pcg.TREE_WONDERS.map(({ id, label: name, weight, summary }) => ({ id, name: name.vi, weight, looks: summary.vi })),
   wondersPremium: wonders(pcg.rollSeed), wondersMystery: wonders(pcg.rollMysterySeed), rarityPremium: rarity(pcg.rollSeed), rarityMystery: rarity(pcg.rollMysterySeed),
-  species: pcg.TREE_SPECIES.map(({ id, label: name, shapeSummary }) => ({ id, name: name.vi, looks: shapeSummary.vi, minutes: pcg.getSpeciesGrowthMinutes(id) })),
+  species: pcg.TREE_SPECIES.map(({ id, label: name, shapeSummary }) => ({ id, name: name.vi, looks: shapeSummary.vi, minutes: pcg.getSpeciesGrowthMinutes(id), /** How many species grow where it does. */ among: pcg.speciesOf(pcg.GARDEN_BIOMES.find((biome) => pcg.growsIn(id, biome.id)).id).length })),
   stages: pcg.GROWTH_STAGES.map(({ label: name, from }) => ({ name: name.vi, from })),
   colors: pcg.TREE_SPECIES.flatMap(({ id: species, label: name }) => {
     const normal = pcg.SPECIES_VARIANTS[species].length, premium = pcg.PREMIUM_VARIANTS[species].length;

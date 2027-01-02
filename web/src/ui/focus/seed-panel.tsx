@@ -4,8 +4,10 @@ import type { ReactNode } from "react";
 import { useLang } from "../../config/language";
 import { isRooted, useFocusStore } from "../../store/focus";
 import { useStore } from "../../store/store";
+import { currentPlace } from "../../store/places";
+import { usePremium } from "../use-premium";
 import { Button } from "../primitives";
-import { isMysterySeed, TREE_SPECIES, type TreeSpecies } from "./garden-pcg";
+import { growsIn, isMysterySeed, TREE_SPECIES, type TreeSpecies } from "./garden-pcg";
 import { usePanel } from "./use-panel";
 
 const text = {
@@ -31,6 +33,7 @@ const PICTURES: Record<TreeSpecies | "auto", ReactNode> = {
   blossom: <><ellipse cy="1.4" rx="3.8" ry="4.8" fill="#e69db0" /><ellipse cx="-1" cy=".8" rx="1.1" ry="2.3" fill="#fce7f3" opacity=".85" /><g transform="translate(2.2 -3.4)">{[0, 72, 144, 216, 288].map((turn) => <circle key={turn} cy="-2.1" r="1.6" fill="#f9a8d4" transform={`rotate(${turn})`} />)}<circle r="1.1" fill="#facc15" /></g></>,
   fruit: <><path d="M0-3.6L.4-6.8" stroke="#5c4033" strokeWidth="1.3" strokeLinecap="round" /><ellipse cx="3" cy="-5.2" rx="2.6" ry="1.3" fill="#22c55e" /><circle cy="1.4" r="4.9" fill="#e11d48" /><circle cx="-1.5" cy="-.1" r="1.8" fill="#fda4af" opacity=".6" /></>,
   willow: <><path d="M0-5.4Q4.4-.5 0 5.6-4.4-.5 0-5.4z" fill="#3b8c66" /><path d="M-.8-2.6Q-1.8.6-.4 3.4M0 5.2Q2.4 7.2 1.2 8.6" fill="none" stroke="#7fdcb0" strokeLinecap="round" /></>,
+  palm: <><path d="M0-6.8C4.2-5 4.4 4.6 0 7-4.4 4.6-4.2-5 0-6.8z" fill="#a9774a" /><ellipse cx="-1.6" cy="-.4" rx=".9" ry="3.6" fill="#dcae78" opacity=".8" /><path d="M.6-5Q1.1 0 .6 5.2" fill="none" stroke="#5d3a20" strokeLinecap="round" /></>,
   pine: <><path d="M0-7.4Q5.6-1.6 4.2 4.2 0 8-4.2 4.2-5.6-1.6 0-7.4z" fill="#4f2d1a" />{SCALES.map(({ x, y, r, fill }, i) => <ellipse key={i} cx={x} cy={y + 1} rx={r} ry="1.5" fill={fill} />)}</>,
 };
 
@@ -38,7 +41,8 @@ const PICTURES: Record<TreeSpecies | "auto", ReactNode> = {
 export function SeedPanel({ onClose }: { onClose: () => void }) {
   const lang = useLang(), t = text[lang], { activeTree, preferredSpecies, selectSpecies, plantMysterySeed } = useFocusStore();
   const heading = usePanel(onClose), rooted = isRooted(activeTree), mystery = useStore((state) => state.engine?.profile.mysterySeeds ?? 0);
-  const seeds = [{ id: "auto" as const, name: t.random, sub: t.any }, ...TREE_SPECIES.map(({ id, short, growthMinutes }) => ({ id, name: short[lang], sub: t.minutes(growthMinutes) }))];
+  const state = useFocusStore(), { biome } = currentPlace(state, usePremium());
+  const seeds = [{ id: "auto" as const, name: t.random, sub: t.any }, ...TREE_SPECIES.filter(({ id }) => growsIn(id, biome)).map(({ id, short, growthMinutes }) => ({ id, name: short[lang], sub: t.minutes(growthMinutes) }))];
   return (
     <div className="focus-dock focus-choices" role="dialog" aria-label={t.title}>
       <h2 className={rooted ? undefined : "sr-only"} ref={heading} tabIndex={-1}>{rooted ? t.next : t.title}</h2>

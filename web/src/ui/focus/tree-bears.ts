@@ -8,7 +8,7 @@ const BEARS = {
   acorn: { size: 1.35, many: 1.3 }, keys: { size: 1.7, many: 1.3 }, ginkgo: { size: 1.2, many: 1.5 },
   fig: { size: 1.35, many: 1.5 }, apple: { size: 1.15, many: 0.9 }, mandarin: { size: 1.1, many: 1 },
   lemon: { size: 1.1, many: 1 }, peach: { size: 1.2, many: 0.9 }, plum: { size: 0.95, many: 1.15 },
-  pear: { size: 1.2, many: 0.9 }, starfruit: { size: 1.4, many: 0.9 },
+  pear: { size: 1.2, many: 0.9 }, starfruit: { size: 1.4, many: 0.9 }, dates: { size: 1, many: 1 },
   // Flowers
   oakStar: { size: 1.35, many: 1.5 }, cherry: { size: 1, many: 1.1 }, wisteria: { size: 1.15, many: 0.75 },
   flame: { size: 1.15, many: 1 }, cassia: { size: 1.1, many: 0.8 }, bells: { size: 1.1, many: 0.95 },
@@ -235,6 +235,20 @@ const DRAW: Record<Bears, Draw> = {
     blade(g, 0, -1.1, 2.9, 0.72, Math.PI / 2, color, a);
     blade(g, 0, -0.9, 2.4, 0.44, Math.PI / 2, middle, a);
     g.circle(0, 0.62, 0.32).fill({ color: second, alpha: a }).circle(0, 0.62, 0.17).fill({ color: middle, alpha: a });
+  },
+
+  dates({ g, a, r, color, second, middle, shade }) {
+    // A bow of thin orange stems with the dates in rows, longest in the middle.
+    const stem = shade(0xd99a3c);
+    g.moveTo(0, -0.5).quadraticCurveTo(0.1, 0.1, 0, 0.9).stroke({ color: stem, width: Math.max(0.5, r * 0.22), alpha: a, cap: "round" });
+    for (let k = 0; k < 7; k++) {
+      const turn = (k - 3) / 3, long = 2.9 - 1.15 * turn * turn, x = turn * 1.25;
+      g.moveTo(0, 0.5).quadraticCurveTo(x * 0.9, 0.75, x, 0.5 + long * 0.9).stroke({ color: stem, width: Math.max(0.3, r * 0.07), alpha: a * 0.9 });
+    }
+    for (let row = 0; row < 6; row++) for (let k = 0; k < 7; k++) {
+      const turn = ((k + (row % 2) * 0.5) - 3.1) / 3.1, long = 2.9 - 1.15 * turn * turn, t = (row + 1.4) / 6.6, x = turn * 1.25 * Math.min(1, 0.45 + t), y = 0.62 + long * 0.94 * t;
+      g.ellipse(x, y, 0.235, 0.33).fill({ color: (row * 3 + k) % 4 === 0 ? second : (row + k) % 3 === 0 ? dark(color, 0.22) : color, alpha: a }).ellipse(x - 0.07, y - 0.1, 0.07, 0.12).fill({ color: middle, alpha: a * 0.6 });
+    }
   },
 
   // The cones of a cedar stand on the branch, those of a spruce are long and hang.

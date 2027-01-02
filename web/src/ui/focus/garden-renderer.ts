@@ -36,7 +36,7 @@ import { drawReactionStyle, moveReactions, starFalls } from "./garden-reactions"
 import { drawSky, moveSky } from "./garden-sky";
 import { drawGhostPreview, drawHeroTree } from "./garden-tree";
 import { moveShowers } from "./garden-showers";
-import { moveRunningWater, moveWeather } from "./garden-weather";
+import { drawFarAir, moveRunningWater, moveWeather } from "./garden-weather";
 import { drawAnimatedWonders } from "./garden-wonders";
 import { isWindy } from "./weather";
 
@@ -407,6 +407,7 @@ function stepAnimation(garden: Garden, dt: number) {
   swayForestAndGrass(garden, breezeWave);
   drawBreeze(garden);
   drawWaterGlints(garden);
+  drawFarAir(garden);
   moveRunningWater(garden);
   moveParticles(garden, dt);
   drawRaritySparkles(garden, dt);

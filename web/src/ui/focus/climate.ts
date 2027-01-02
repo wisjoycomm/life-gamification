@@ -12,9 +12,9 @@ import type { Weather } from "./weather";
 const HOUR = 3_600_000, DAY = 24 * HOUR;
 
 /** The weathers that come by themselves. What is left of a month is clear. */
-const COMMON = ["storm", "snow", "rain", "drizzle", "mist", "wind", "cloud"] as const;
+const COMMON = ["storm", "snow", "rain", "drizzle", "mist", "wind", "cloud", "dust", "heat"] as const;
 type Common = (typeof COMMON)[number];
-type Event = "rainbow" | "aurora" | "meteors" | "petals" | "hail" | "blizzard";
+type Event = "rainbow" | "aurora" | "meteors" | "petals" | "hail" | "blizzard" | "sandstorm";
 
 export type Climate = {
   /** The region, and the name of its climate. */
@@ -104,6 +104,17 @@ export const CLIMATES: Record<GardenBiome, Climate> = {
     parts: { drizzle: [110, 136, 77, 83], rain: [102, 136, 99, 62], storm: [113, 138, 98, 46] },
     days: { rainbow: 61 },
   },
+  // Errachidia airport, 602100, on the edge of the Sahara.
+  desert: {
+    region: { en: "Edge of the Sahara, Morocco", vi: "Rìa Sahara, Maroc" }, name: { en: "Hot desert climate", vi: "Hoang mạc nóng" }, latitude: 31.1,
+    shares: {
+      cloud: [71, 73, 87, 63, 74, 48, 16, 32, 84, 62, 74, 75], wind: [5, 15, 61, 86, 72, 94, 56, 56, 35, 11, 9, 4], mist: [0, 1, 0, 1, 1, 0, 0, 0, 2, 3, 3, 5],
+      dust: [7, 3, 25, 23, 7, 13, 11, 26, 5, 5, 2, 0], heat: [0, 0, 0, 2, 37, 218, 495, 423, 103, 3, 0, 0],
+      rain: [8, 27, 13, 6, 4, 4, 1, 2, 10, 9, 8, 4], storm: [0, 1, 10, 7, 11, 5, 12, 28, 29, 17, 2, 0],
+    },
+    parts: { wind: [105, 44, 86, 170], storm: [53, 17, 105, 243], dust: [73, 124, 119, 87], heat: [20, 19, 196, 158] },
+    days: { rainbow: 18, hail: 0.4, sandstorm: 1.2 },
+  },
 };
 
 /** A number from 0 to 1 that always belongs to these two. */
@@ -144,6 +155,7 @@ const isOpen = (weather: Weather) => weather === "clear" || weather === "wind";
 /** What has to be true first. Only then does luck decide. */
 const CONDITIONS: Record<Event, (place: Place, now: number) => boolean> = {
   blizzard: (place, now) => weatherAt(place, now) === "snow",
+  sandstorm: (place, now) => ["dust", "wind"].includes(weatherAt(place, now)),
   /** Ice needs the warm air of the day, or a thunderstorm. */
   hail(place, now) {
     const weather = weatherAt(place, now), hour = new Date(now).getHours();
@@ -168,8 +180,8 @@ const CONDITIONS: Record<Event, (place: Place, now: number) => boolean> = {
     return sun > 0 && sun < 42 && !WET.includes(weatherAt(place, now)) && weatherAt(place, now) !== "snow" && WET.includes(weatherAt(place, now - HOUR));
   },
 };
-/** The rarest first: when two could come in the same moment, the first one does. */
-const EVENTS: readonly Event[] = ["blizzard", "hail", "meteors", "aurora", "petals", "rainbow"];
+/** When two could come in the same moment, the first one does. A new one goes to the end: its place is part of the dice. */
+const EVENTS: readonly Event[] = ["blizzard", "hail", "meteors", "aurora", "petals", "rainbow", "sandstorm"];
 
 /** Nobody can count on a sight, however long the session. */
 export const MOST_LUCK = 0.3;
@@ -210,6 +222,7 @@ const SEEN: Record<GardenBiome, Partial<Record<Weather, number>>> = {
   beach: { storm: 6, rainbow: 0.41, meteors: 0.49 },
   terraces: { storm: 4.35, rainbow: 0.63, hail: 0.01, meteors: 0.25 },
   bay: { storm: 3.17, rainbow: 0.61, meteors: 0.55 },
+  desert: { storm: 3.9, rainbow: 0.06, hail: 0.01, sandstorm: 0.06, meteors: 0.9 },
 };
 const REGIONS = Object.values(SEEN);
 /** The sights that a region can have, the most common first. */

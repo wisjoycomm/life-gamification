@@ -16,7 +16,7 @@ const running = (left) => ({ id: 'one', status: 'running', endsAt: clock + left 
 const lost = [{ status: 'withered' }], pine = { ...tree(0, { sessions: [] }), species: 'pine', seed: 12, targetMinutes: 330 };
 const giveUp = async (page) => { await page.locator('.focus-abandon').click(); await page.waitForTimeout(3000); };
 /** The evening of a real find: with this land and this session the app itself finds the aurora after 60 minutes (huntAt in web/src/ui/focus/climate.ts). */
-const night = Date.UTC(2026, 11, 10, 15, 30), lapland = { biome: 'lake', land: 2 };
+const night = Date.UTC(2026, 11, 10, 15, 30), lapland = { biome: 'lake', land: 2 }, oasis = { biome: 'desert', land: 8 };
 const byAurora = { kept: ['hills', 'lake'], place: lapland, bought: [lapland], duration: 90, forest: forest(2), history: lost };
 const showCard = async (page) => {
   await page.waitForFunction(() => [...document.querySelectorAll('.tree-card-button .tree-picture')].every((el) => el.getBoundingClientRect().top > innerHeight || el.querySelector('img')?.complete));
@@ -48,6 +48,7 @@ export const screens = {
   S3h: { name: 'Hạt giống', view: 'focus', premium: true, focus: { activeTree: tree(150), forest: forest(7) }, after: open('seeds') },
   S3i: { name: 'Vùng đất', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: open('places'), press: ['.focus-places .focus-start'] },
   S3j: { name: 'Tìm vùng đất mới', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await open('places')(page); await page.locator('.focus-places .focus-start').click(); } },
+  S3x: { name: 'Sa mạc: cây riêng của vùng', view: 'focus', focus: { activeTree: { ...tree(230), species: 'palm', seed: 7, variantIndex: 0, targetMinutes: 360 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'desert'], place: oasis, bought: [oasis] } },
   // Only for the page with the cases (states-and-cases.mjs).
   S3m: { name: 'Cây đang hồi lại', view: 'focus', focus: { activeTree: tree(150, { withered: true, withers: 1 }), forest: forest(7), history: lost, session: running(28) } },
   S3n: { name: 'Hỏi lại trước khi trồng cây mới', view: 'focus', focus: { activeTree: tree(150), forest: forest(7), history: lost, session: running(20) }, after: async (page) => { await giveUp(page); await page.locator('.focus-replant').click(); }, press: ['.focus-replant'] },
@@ -110,7 +111,7 @@ export const pages = [
       { ref: ['flow', 'web/src/ui/focus/index.tsx', 'web/src/store/focus.ts'], title: 'A · Một phiên tập trung', note: 'Đường chính. Mở app là vào thẳng Vườn.', screens: ['S3', 'S3a', 'S3b', 'S3c', 'S3d'] },
       { ref: ['flow', 'web/src/ui/focus/index.tsx'], title: 'A1 · Lần đầu dùng', note: 'Không có màn chào. Xong phiên đầu thì cây lớn lên như một đoạn phim, rồi SOUL hỏi một mục tiêu. Chỉ một lần.', screens: ['S0', 'S0a', 'S0b'] },
       { ref: ['wither', 'web/src/store/focus.ts'], title: 'B · Khi phiên bị gián đoạn, và việc của phiên', note: 'Bỏ cuộc thì cây héo dần, còn 15 giây để đổi ý. Héo 3 lần thì cây chết.', screens: [null, 'S3e', 'S3f', 'S3g', 'S3l'] },
-      { ref: ['places', 'web/src/ui/focus/place-panel.tsx', 'web/src/store/places.ts'], title: 'C · Hàng nút ở dưới Vườn', note: 'Mỗi bảng mở ngay tại chỗ hàng nút. Đóng bằng × là về lại Vườn.', screens: [null, 'S3i', 'S3j'], from: 'S3' },
+      { ref: ['places', 'web/src/ui/focus/place-panel.tsx', 'web/src/store/places.ts'], title: 'C · Hàng nút ở dưới Vườn', note: 'Mỗi bảng mở ngay tại chỗ hàng nút. Đóng bằng × là về lại Vườn.', screens: [null, 'S3i', 'S3j', 'S3x'], from: 'S3' },
       { ref: ['cards', 'web/src/ui/trees/', 'web/src/store/cards.ts'], title: 'C1 · Thẻ: săn, giữ, khoe, tặng', note: 'Mỗi cây trưởng thành là một thẻ. Cảnh hiếm nhất mà cây đã gặp quyết định tranh và độ hiếm của thẻ.', screens: ['S3k', 'S13b', 'S13', 'S13a', 'S13d', 'S13e'] },
       { title: 'D · Tab SOUL và tab Cài đặt', note: 'Ba tab: Vườn, SOUL, Cài đặt. Kế hoạch và Bạn bè nằm trong Cài đặt.', screens: ['S7', 'S9', 'S11', 'S2', 'S5'], from: 'tab' },
       { title: 'E · Các trang trong Cài đặt, khóa Kho', note: 'Mật khẩu là tùy chọn. Ai đã bật thì S6 cũng hiện trong SOUL và Bạn bè.', screens: ['S11a', 'S11e', 'S11c', 'S11d', 'S11b', 'S11f', 'S6'] },
@@ -120,12 +121,12 @@ export const pages = [
     arrows: [
       ['S0', 1, 'S0a', 'Xong phiên đầu'], ['S0a', 0, 'S0b', 'Hết phim'], ['S3', 1, 'S3a', 'Bắt đầu'], ['S3a', 0, 'S3b', 'Đủ giờ'], ['S3b', 1, 'S3c', 'Hoàn thành'], ['S3c', 0, 'S3d', 'Đủ phút'],
       ['S3', 2, 'S3e', 'Chọn việc'], ['S3a', 1, 'S3f', 'Bỏ cuộc'], ['S3f', 3, 'S3g', 'Hết 15 giây'], ['S3a', 0, 'S3g', 'Rời app quá 25 giây'], ['S3g', 0, 'S3l', 'Héo lần thứ 3'],
-      ['S3i', 1, 'S3j', 'Tìm đất'], ['S3k', 0, 'S13b', 'Cây đủ phút'], ['S13b', 1, 'S13', 'Đóng, rồi mở'], ['S13', 1, 'S13a', 'Chạm thẻ'], ['S13a', 3, 'S13d', 'Tặng thẻ'], ['S11', 1, 'S2', 'Kế hoạch'], ['S14a', 1, 'S3h', 'Hạt giống'],
+      ['S3i', 1, 'S3j', 'Tìm đất'], ['S3j', 1, 'S3x', 'Nhận sa mạc'], ['S3k', 0, 'S13b', 'Cây đủ phút'], ['S13b', 1, 'S13', 'Đóng, rồi mở'], ['S13', 1, 'S13a', 'Chạm thẻ'], ['S13a', 3, 'S13d', 'Tặng thẻ'], ['S11', 1, 'S2', 'Kế hoạch'], ['S14a', 1, 'S3h', 'Hạt giống'],
     ],
     // What leads to a screen from far away stands above it.
     ways: {
       S14: 'S11 ③ Premium', S14b: 'S14a ③ Thời tiết', S14c: 'S14a ② Vùng đất', S3i: 'S3 ④ Vùng đất', S13: 'S3 ③ Bộ sưu tập', S3k: 'Cứ 15 phút quay số một lần', S13b: 'Hoàn thành phiên cuối của cây', S13a: '① cây sống · ② gửi link thẻ · ③ tặng', S13d: 'Mã giữ nguyên, chữ ký đổi', S13e: 'Mở link #card-… bạn gửi', S7: 'Tab SOUL', S9: 'Từ Kế hoạch: Xem Báo cáo', S11: 'Tab Cài đặt', S5: 'S11 ② Bạn bè',
-      S3f: '① quay lại phiên · ② cây này chết, trồng cây mới · ③ héo luôn', S3g: '① Bắt đầu: cây hồi lại dần', S3b: 'Chỉ còn Hoàn thành', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3e: 'Chọn xong tự đóng',
+      S3f: '① quay lại phiên · ② cây này chết, trồng cây mới · ③ héo luôn', S3g: '① Bắt đầu: cây hồi lại dần', S3b: 'Chỉ còn Hoàn thành', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3x: 'Cây cũ chờ ở nhà, giữ nguyên phút', S3e: 'Chọn xong tự đóng',
       S11a: 'S11 · thẻ trên cùng', S11e: 'S11 · Ngôn ngữ', S11c: 'S11 · Nhắc mỗi ngày', S11d: 'S11 · AI cho bài thi', S11b: 'S11 · Kho cá nhân', S11f: 'S11 · Sao lưu', S6: 'S11b ① Bật', S0b: '① sao rơi cắm cờ trên đồi · ② bỏ qua',
     },
   },

@@ -1,4 +1,6 @@
 import { clamp, lerpColor, tintTreeColor, WITHERED_COLORS } from "./garden-palette";
+import { POOL } from "./garden-desert";
+import { desertView } from "./garden-place";
 import { COLOR_SHOWS, computeCelestial, FORM_SHOWS, isMysterySeed, mulberry32, shownRarity } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, LOOSE_LEAVES, W, type Garden } from "./garden-scene";
 import { drawButterfly, drawFallingLeafShape, drawSparkleStar, softGlow } from "./garden-shapes";
@@ -15,6 +17,8 @@ const motionScaleOf = (garden: Garden) => (garden.reducedMotion.matches ? 0.85 :
 
 /** After dark the motes are fireflies. */
 const isFireflyTime = (garden: Garden) => garden.currentCelestial.daylight < 0.35;
+/** They need damp ground: in the desert they live only at the water. */
+const tooDry = (garden: Garden) => garden.state.biome === "desert" && desertView(garden.shape.land) !== "oasis";
 
 /** Motes, leaves, birds and the butterfly in the colors of the palette. */
 export function drawParticlesStyle(garden: Garden) {
@@ -275,9 +279,14 @@ export function swayTree(garden: Garden, dt: number, speedMul: number) {
 
   // On top of that each clump nods, its leaves tremble, and the twigs of a willow swing behind the wind.
   const nod = (0.3 + garden.gust * 0.7) * breezeWave;
-  const pushes = art.clumps.map(({ view, x, y, r }, i) => {
+  const pushes = art.clumps.map(({ view, x, y, r, feather }, i) => {
     const push = gustAt(HERO_X + x, HERO_Y, garden.elapsed - 0.15) * breezeWave;
     const swing = Math.sin(garden.elapsed * 1.7 + i * 1.9) * nod + push * (0.7 + Math.min(1.1, -y / 90));
+    if (feather) {
+      view.position.set(x, y);
+      view.rotation = (swing * 0.9 + Math.sin(garden.elapsed * 2.3 + i) * nod * 0.5) / Math.max(18, r);
+      return push;
+    }
     view.position.set(x + swing, y + Math.cos(garden.elapsed * 1.3 + i * 2.3) * nod * 0.5 + push * 0.4);
     view.rotation = swing / Math.max(12, r) * 0.7;
     return push;
@@ -403,6 +412,12 @@ export function drawWaterGlints(garden: Garden) {
   const { waterFxG, elapsed, currentCelestial: { x: lightX, daylight }, cachedMeadow: { farY }, air } = garden;
   const biome = garden.state.biome ?? "hills", glint = garden.palette.sunCore;
   waterFxG.clear();
+  if (biome === "desert" && desertView(garden.shape.land) === "oasis") {
+    for (let i = 0; i < 26; i++) {
+      const life = elapsed * (0.5 + (i % 7) * 0.07) + i * 0.618, shine = Math.sin((life % 1) * Math.PI) ** 2, u = Math.sin(Math.floor(life) * 12.9898 + i * 78.233), v = Math.sin(i * 2.4) * Math.sqrt(1 - u * u);
+      waterFxG.ellipse(HERO_X + u * POOL.wide * 0.84, POOL.y + v * POOL.high * 0.8, 1.9 * (0.4 + shine), 0.34).fill({ color: glint, alpha: shine * 0.8 * (1 - air.gloom * 0.75) });
+    }
+  }
   if (biome === "lake" || biome === "beach" || biome === "bay") {
     // Sparks come and go on the ripples, most of them under the sun or the moon.
     const top = farY + 13, deep = biome === "beach" ? 22 : 26;
@@ -440,10 +455,10 @@ export function drawWaterGlints(garden: Garden) {
 export function moveParticles(garden: Garden, dt: number) {
   const { motes, leaves } = garden;
   const alive = 1 - garden.wilt, moteVisible = alive > 0 && isDry(garden.air);
-  const fireflies = isFireflyTime(garden);
+  const fireflies = isFireflyTime(garden), none = fireflies && tooDry(garden);
   for (const [i, m] of motes.entries()) {
-    m.g.visible = moteVisible;
-    if (!moteVisible) continue;
+    m.g.visible = moteVisible && !none;
+    if (!m.g.visible) continue;
     if (fireflies) {
       // They wander low over the grass and blink each in its own time.
       const t = garden.elapsed * (0.22 + (i % 3) * 0.05) + m.phase * 3;

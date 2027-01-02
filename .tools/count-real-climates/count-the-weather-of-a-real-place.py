@@ -16,7 +16,8 @@ import argparse, collections, csv, datetime as D, math, os, re, urllib.request
 
 BASE = "https://noaa-global-hourly-pds.s3.amazonaws.com"
 HOUR = D.timedelta(hours=1)
-WEATHERS = ("cloud", "wind", "mist", "drizzle", "rain", "storm", "snow")
+WEATHERS = ("cloud", "wind", "mist", "drizzle", "rain", "storm", "snow", "dust", "heat")
+DUSTY = re.compile(r"^(?:\+|-)?(?:DR|BL|VC)?(?:DU|SA|SS|DS)$")
 CODE = re.compile(r"^(?:\+|-)?(?:MI|BC|PR|DR|BL|SH|TS|FZ)*(?:DZ|RA|SN|SG|PL|GR|GS|FG|BR|TS)+$")
 part_of = lambda h: 0 if h >= 22 or h < 5 else 1 if h < 10 else 2 if h < 17 else 3
 
@@ -42,6 +43,8 @@ def read(row):
         knots = max([max(int(m[1]), int(m[2] or 0)) * (1.944 if m[3] == "MPS" else 1)
                      for m in (re.match(r"^(?:\d{3}|VRB)(\d{2,3})(?:G(\d{2,3}))?(KT|MPS)$", w) for w in words) if m] or [0])
         closed = any(w[:3] in ("OVC", "BKN") or w[:2] == "VV" for w in words)
+        sand = [w for w in words if DUSTY.match(w)]
+        dust, sandstorm = bool(sand), any(w[-2:] in ("SS", "DS") or w[:2] == "BL" and vis <= 1000 for w in sand)
         ice, storm, snow, rain, drizzle = (any(c in codes for c in cs) for cs in (("GR", "GS"), ("TS",), ("SN", "SG"), ("RA",), ("DZ",)))
     else:
         code = int((row.get("MW1") or "0")[:2] or 0)
@@ -50,8 +53,13 @@ def read(row):
         cover = (row.get("GF1") or "99")[:2]
         closed = cover in ("06", "07", "08", "09")
         ice, storm = code in (87, 88, 89, 90, 96, 99), code in (17, 29) or 91 <= code <= 99
+        # Some automatic stations use another table, in which the numbers of a dust storm mean fog. Dust needs dry air.
+        warm, dew = (int(row[c][:5]) for c in ("TMP", "DEW"))
+        arid = 9999 not in (warm, dew) and warm - dew > 80
+        dust, sandstorm = arid and (6 <= code <= 9 or 30 <= code <= 35), arid and 30 <= code <= 35 and vis <= 1000
         snow, rain, drizzle = 70 <= code <= 79 or code in (85, 86), 60 <= code <= 69 or 80 <= code <= 84, 50 <= code <= 59
-    return dict(ice=ice, storm=storm, snow=snow, rain=rain, drizzle=drizzle, vis=vis, knots=knots, closed=closed)
+    return dict(ice=ice, storm=storm, snow=snow, rain=rain, drizzle=drizzle, vis=vis, knots=knots, closed=closed,
+                dust=dust, sandstorm=sandstorm, warm=-99 if row["TMP"][:5] == "+9999" else int(row["TMP"][:5]) / 10)
 
 
 def kind(reports):
@@ -59,10 +67,14 @@ def kind(reports):
     for what in ("storm", "snow", "rain", "drizzle"):
         if has(what):
             return what
+    if has("dust"):
+        return "dust"
     if min(r["vis"] for r in reports) < 1000:
         return "mist"
     if max(r["knots"] for r in reports) >= 17:
         return "wind"
+    if max(r["warm"] for r in reports) >= 35:
+        return "heat"
     return "cloud" if sum(r["closed"] for r in reports) * 2 >= len(reports) else "clear"
 
 
@@ -102,6 +114,7 @@ def main():
             dark.add(t.date())
     found = lambda test: len({t.date() for t, r in hours.items() if any(map(test, r))}) / years
     print(f"days a year: rainbow possible {len(bow) / years:.0f}, clear dark night {len(dark) / years:.0f}, ice from the sky {found(lambda r: r['ice']):.1f}, "
+          f"sandstorm {found(lambda r: r['sandstorm']):.1f}, "
           f"blizzard {found(lambda r: r['snow'] and r['knots'] >= 30 and r['vis'] <= 800):.1f}, " + ", ".join(f"{w} {len({t.date() for t, k in kinds.items() if k == w}) / years:.0f}" for w in WEATHERS))
 
 

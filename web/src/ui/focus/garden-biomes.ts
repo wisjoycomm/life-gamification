@@ -355,10 +355,10 @@ export function drawBeach(garden: Garden, celestial: CelestialState, light: SkyL
   return sand;
 }
 
-/** Ripples of the wind, shells, a starfish and driftwood on the dry sand. */
-export function drawSand(garden: Garden, light: SkyLight, celestial: CelestialState) {
+/** Ripples of the wind, shells, a starfish and driftwood on the dry sand. `desert`: only the ripples, in the colors of the dunes. */
+export function drawSand(garden: Garden, light: SkyLight, celestial: CelestialState, desert = false) {
   const g = garden.meadowG, rng = randomOf(garden, 0x5bd1e995), sun = sunSide(celestial), stones = stoneColors(garden, light), { tint } = light, { mirror: m, land } = garden.shape, { at } = choicesOf(land, 0x1f35a7bd);
-  const night = 1 - celestial.daylight, shade = lerpColor(tint(0xb08f5c, 0.9), 0x27345c, night * 0.6), shine = lerpColor(tint(0xfff3cf, 0.8), 0x5f6f9c, night * 0.6);
+  const night = 1 - celestial.daylight, shade = lerpColor(tint(desert ? 0xa9683f : 0xb08f5c, 0.9), 0x27345c, night * 0.6), shine = lerpColor(tint(desert ? 0xffe0ae : 0xfff3cf, 0.8), 0x5f6f9c, night * 0.6);
   // Low dunes: soft wide humps, bright toward the sun.
   for (let i = 0; i < 20; i++) {
     const y = 200 + rng() * 200, size = 0.6 + (y - 180) / 170, x = -110 + rng() * (W + 220);
@@ -379,6 +379,7 @@ export function drawSand(garden: Garden, light: SkyLight, celestial: CelestialSt
     const y = 184 + rng() ** 0.8 * 218, r = (0.14 + rng() * 0.22) * (0.6 + (y - 180) / 150);
     g.ellipse(-110 + rng() * (W + 220), y, r * 1.3, r).fill({ color: i % 3 ? shade : shine, alpha: 0.5 });
   }
+  if (desert) return;
   const pearl = tint(0xfff1e0, 0.6), rose = tint(0xe9a48f, 0.7), coral = tint(0xe07a4f, 0.78);
   for (let i = 0; i < 16; i++) {
     const y = 192 + rng() ** 1.3 * 170, x = -60 + rng() * (W + 120), r = (1.1 + rng()) * (0.7 + (y - 180) / 130), turn = (rng() - 0.5) * 1.4;

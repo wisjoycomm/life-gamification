@@ -24,16 +24,16 @@ from openpyxl.utils import get_column_letter as letter
 from openpyxl.worksheet.table import Table
 
 HEAD, RARITY = PatternFill("solid", fgColor="F0EBE0"), {"Common": ("Thường", "F4F4F4"), "Rare": ("Hiếm", "D5E8EF"), "Epic": ("Sử thi", "F9E2A8"), "Mythic": ("Thần thoại", "E3D5FA")}
-WEATHERS = ["cloud", "rain", "drizzle", "mist", "wind", "storm", "snow"]
+WEATHERS = ["cloud", "rain", "drizzle", "mist", "wind", "dust", "heat", "storm", "snow"]
 CONDITION = {
     "rainbow": "Trời vừa tạnh mưa trong 1 giờ, mặt trời cao dưới 42°", "aurora": "Trời quang, 21–3 giờ, trời tối hẳn",
     "meteors": "10 đêm có mưa sao băng, trời quang, tối hẳn", "petals": "Ban ngày 4–12 tháng 4, không mưa", "hail": "Đang giông, hoặc mưa lúc 11–19 giờ",
-    "blizzard": "Đang có tuyết", "storm": "Không quay số: có khi thời tiết vùng đó đang giông", "snow": "Không quay số: có khi thời tiết vùng đó đang tuyết",
+    "blizzard": "Đang có tuyết", "sandstorm": "Đang có bụi hoặc gió", "storm": "Không quay số: có khi thời tiết vùng đó đang giông", "snow": "Không quay số: có khi thời tiết vùng đó đang tuyết",
 }
 BEARS = {
     "acorn": "Quả sồi", "keys": "Quả có cánh", "ginkgo": "Quả bạch quả", "fig": "Sung", "apple": "Táo", "mandarin": "Quýt", "lemon": "Chanh vàng", "peach": "Đào", "plum": "Mận", "pear": "Lê",
     "starfruit": "Khế", "oakStar": "Hoa sao", "cherry": "Hoa anh đào", "wisteria": "Hoa tử đằng", "flame": "Hoa phượng", "cassia": "Hoa muồng", "bells": "Hoa chuông", "magnolia": "Hoa mộc lan",
-    "lotus": "Hoa sen", "catkin": "Hoa đuôi sóc", "pussy": "Nụ liễu tơ", "plume": "Bông lau", "barrel": "Nón tròn", "longCone": "Nón dài", "rosette": "Nón hoa hồng", "globes": "Quả cầu", "crystal": "Nón pha lê",
+    "lotus": "Hoa sen", "catkin": "Hoa đuôi sóc", "pussy": "Nụ liễu tơ", "plume": "Bông lau", "barrel": "Nón tròn", "longCone": "Nón dài", "rosette": "Nón hoa hồng", "globes": "Quả cầu", "crystal": "Nón pha lê", "dates": "Chà là",
 }
 STORY = {
     "nest": ("Làm tổ", "Mang cành về 4 lần, nằm nghỉ rồi bay đi. Sau đó tổ có sẵn và nó có thể quay về"), "sit": ("Đậu hót", "Đứng trong cỏ, hót, rồi bay đi"),
@@ -50,7 +50,7 @@ PAGES = {
     "Nơi × thời tiết": ("Một năm bao nhiêu ngày gặp từng kiểu ở từng nơi, số liệu thật", "hunt", "4. Thời tiết và săn cảnh hiếm", "Chưa có màn", ".tools/count-real-climates/days-of-every-weather.json"),
     "Nơi theo tháng": ("Tháng nào gặp gì ở từng nơi", "hunt", "4. Thời tiết và săn cảnh hiếm", "Chưa có màn", ".tools/count-real-climates/days-of-every-weather.json"),
     "Săn cảnh hiếm": ("App đang dùng: mỗi cảnh ở mỗi vùng, điều kiện, tỉ lệ theo độ dài phiên, độ hiếm", "hunt", "4. Thời tiết và săn cảnh hiếm", "S3k, S13b; trường hợp 14", FOCUS + "climate.ts"),
-    "Thời tiết theo tháng": ("App đang dùng: 7 vùng, 12 tháng và 4 buổi", "hunt", "4. Thời tiết và săn cảnh hiếm", "S3, S3k", FOCUS + "climate.ts"),
+    "Thời tiết theo tháng": ("App đang dùng: mọi vùng, 12 tháng và 4 buổi", "hunt", "4. Thời tiết và săn cảnh hiếm", "S3, S3k", FOCUS + "climate.ts"),
     "Loài và màu": ("Mọi loài và màu cây, hoa quả, cơ hội ở Free, Premium và hạt bí ẩn", "tree", "3. Từ hạt tới cây", "S3h, S13c", FOCUS + "garden-pcg.ts"),
     "Cây hiếm": ("Dáng hiếm, điều kỳ diệu và bậc của cây", "tree", "3. Từ hạt tới cây", "S13a, S13c", FOCUS + "garden-pcg.ts"),
     "Giai đoạn lớn": ("Bao nhiêu phút thì tới giai đoạn nào", "tree", "3. Từ hạt tới cây", "Trang A, hàng Cây lớn lên thế nào", FOCUS + "garden-pcg.ts"),
@@ -180,10 +180,10 @@ KINDS = {
     "deepCold": ("Băng tuyết", "Rét cắt", None, "Hơi thở thành khói, khói bếp đứng thẳng", "Từ -25 °C trở xuống", "counted"),
     "wind": ("Gió, cát", "Gió", "wind", "Cỏ rạp từng đợt, lá bay", "Gió từ 31 km/giờ", "counted"),
     "gale": ("Gió, cát", "Gió giật", None, "Cành cong, bụi và lá cuốn", "Gió từ 63 km/giờ", "counted"),
-    "dust": ("Gió, cát", "Bụi bay", None, "Trời vàng nhạt", "Gió đưa bụi, đất khô", "counted"),
-    "sandstorm": ("Gió, cát", "Bão cát", None, "Tường cát cam tràn tới, rồi mờ hẳn", "Gió mạnh trên đất khô, nhìn xa dưới 1 km", "counted"),
+    "dust": ("Gió, cát", "Bụi cát", "dust", "Trời vàng nhạt", "Gió đưa bụi, đất khô", "counted"),
+    "sandstorm": ("Gió, cát", "Bão cát", "sandstorm", "Tường cát cam tràn tới, rồi mờ hẳn", "Gió mạnh trên đất khô, nhìn xa dưới 1 km", "counted"),
     "dustDevil": ("Gió, cát", "Lốc bụi", None, "Cột bụi nhỏ xoay qua đồng", "Trưa nắng gắt, đất trống", "counted"),
-    "heat": ("Nóng", "Nắng gắt", None, "Màu cháy nắng, bóng ngắn", "Từ 35 °C", "counted"),
+    "heat": ("Nóng", "Nắng gắt", "heat", "Màu cháy nắng, bóng ngắn", "Từ 35 °C", "counted"),
     "shimmer": ("Nóng", "Hơi nóng rung rinh", None, "Chân trời rung như mặt nước", "Từ 32 °C, trời khô, nắng cao, ít gió", "counted"),
     "clearNight": ("Bầu trời", "Dải Ngân Hà", None, "Dải sao sáng vắt ngang trời", "Đêm tối hẳn, không mây. Số ngày là đêm CÓ THỂ thấy, chưa trừ đêm có trăng", "counted"),
     "midnightSun": ("Bầu trời", "Mặt trời nửa đêm", None, "Nắng vàng lúc 0 giờ", "Mùa hè trên vòng cực. Tính theo vĩ độ", "counted"),
@@ -198,7 +198,7 @@ KINDS = {
     "glowSea": ("Theo mùa", "Biển phát sáng", None, "Sóng lóe xanh trong đêm", "Đêm tối, nước ấm có tảo sáng", "maldives phuket florida halong"),
     "iceDrift": ("Theo mùa", "Băng trôi", None, "Tảng băng lững lờ trên nước", "Cuối đông và mùa hè vùng cực", "svalbard nuuk reykjavik quebec yellowknife"),
 }
-DRAWN = {"Sồi", "Thông", "Anh đào", "Liễu"}
+DRAWN = {"Sồi", "Thông", "Anh đào", "Liễu", "Chà là"}
 
 
 def plan():
@@ -243,7 +243,7 @@ def places(book, n):
     page = Page(book, "Khí hậu và nơi", [24, 9, 34, 12, 10, 24, 14, 11, 11, 10, 60, 24, 22])
     page.note(f"{len(groups)} nhóm khí hậu, mỗi nhóm nhiều nơi: {len(found)} nơi có thật, {sum(bool(p['built']) for p in found)} nơi đang có trong app. Mỗi nơi có nhiều góc nhìn (trang Góc nhìn).")
     page.note("Nhiệt độ và thời tiết đếm từ trạm gần nhất, 2020–2024. Trạm có thể thấp hơn hoặc ấm hơn cảnh thật. Mã Köppen, cây và góc nhìn ghi theo trí nhớ, sẽ tra lại trước khi vẽ.")
-    page.note("Cây của nơi chưa gắn vào app: bây giờ cây nào cũng mọc được ở mọi nơi.")
+    page.note("Trong app, chà là chỉ mọc ở rìa Sahara, và ở đó chỉ có nó. 5 loài còn lại mọc ở mọi nơi khác.")
     rows = []
     for p in found:
         r, seen = app.get(p["built"]), {k: v for k, v in p["by"].items() if v}
@@ -257,8 +257,8 @@ def views(book, n):
     found = plan()
     page = Page(book, "Góc nhìn", [24, 34, 46, 44])
     page.note(f"{sum(len(p['views']) for p in found)} góc nhìn của {len(found)} nơi. Cùng một nơi, đứng chỗ khác thì thành nền khác.")
-    page.note("App bây giờ: 7 nơi, mỗi nơi 1 kiểu nền, đất ngẫu nhiên nên núi, bờ, cây cỏ của mỗi người khác nhau. Góc thứ hai trở đi chưa làm.")
-    rows = [[p["group"], p["name"], view, "Đang có" if p["built"] and not i else "Chưa làm"] for p in found for i, view in enumerate(p["views"])]
+    page.note(f"App bây giờ: {sum(bool(p['built']) for p in found)} nơi. Rìa Sahara có đủ 4 góc, mỗi mảnh đất là một góc. Nơi khác mới có 1 góc. Đất ngẫu nhiên nên núi, bờ, cây cỏ của mỗi người khác nhau.")
+    rows = [[p["group"], p["name"], view, "Đang có" if p["built"] and i < p.get("drawn", 1) else "Chưa làm"] for p in found for i, view in enumerate(p["views"])]
     page.sheet.freeze_panes = f"C{page.table('GocNhin', ['Nhóm khí hậu', 'Nơi thật', 'Góc nhìn', 'Trong app'], rows)}"
 
 
@@ -291,12 +291,12 @@ def calendar(book, n):
 
 def colors(book, n):
     page = Page(book, "Loài và màu", [14, 26, 18, 12, 11, 16, 12, 9, 11])
-    page.note(f"{len(n['colors'])} màu của {len(n['species'])} loài. Cơ hội: trong 100 hạt mới, bao nhiêu hạt là đúng loài và màu này. Hạt bí ẩn chỉ cho màu bí ẩn. Premium chọn được loài, không chọn được màu.")
+    page.note(f"{len(n['colors'])} màu của {len(n['species'])} loài. Cơ hội: trong 100 hạt mới, bao nhiêu hạt là đúng loài và màu này, ở nơi loài đó mọc. Hạt bí ẩn chỉ cho màu bí ẩn. Premium chọn được loài, không chọn được màu.")
     page.row += 1
     premium = page.value("Hạt có màu Premium", n["premiumColorChance"], "0%")
-    share, minutes = len(n["species"]), {s["name"]: s["minutes"] for s in n["species"]}
-    rows = [[c["species"], c["color"], BEARS[c["bears"]], {"free": "Mọi người", "premium": "Premium", "mystery": "Hạt bí ẩn"}[c["kind"]], 1 / share / c["many"] if c["kind"] == "free" else 0,
-             f"=(1-{premium})/{share}/{c['many']}" if c["kind"] == "free" else f"={premium}/{share}/{c['many']}" if c["kind"] == "premium" else 0, 1 / share if c["kind"] == "mystery" else 0, None, None, minutes[c["species"]]] for c in n["colors"]]
+    shares, minutes = {s["name"]: s["among"] for s in n["species"]}, {s["name"]: s["minutes"] for s in n["species"]}
+    rows = [[c["species"], c["color"], BEARS[c["bears"]], {"free": "Mọi người", "premium": "Premium", "mystery": "Hạt bí ẩn"}[c["kind"]], 1 / shares[c["species"]] / c["many"] if c["kind"] == "free" else 0,
+             f"=(1-{premium})/{shares[c['species']]}/{c['many']}" if c["kind"] == "free" else f"={premium}/{shares[c['species']]}/{c['many']}" if c["kind"] == "premium" else 0, 1 / shares[c["species"]] if c["kind"] == "mystery" else 0, None, None, minutes[c["species"]]] for c in n["colors"]]
     first = page.table("Mau", ["Loài", "Màu", "Hoa, quả", "Ai có", "Cơ hội, Free", "Cơ hội, Premium", "Cơ hội, hạt bí ẩn", "Lá", "Hoa, quả", "Phút để lớn"], rows, {5: "0.0%", 6: "0.0%", 7: "0%"})
     page.sheet.cell(first - 1, 9).value = "Màu hoa, quả"
     for i, c in enumerate(n["colors"]):
@@ -306,7 +306,7 @@ def colors(book, n):
 
 
 def ages(book, n):
-    page = Page(book, "Giai đoạn lớn", [18, 12, *[13] * 5, 44])
+    page = Page(book, "Giai đoạn lớn", [18, 12, *[13] * len(n["species"]), 44])
     page.note("Phút tập trung cần có để cây tới giai đoạn đó.")
     shows = {"Cây non": "Hiện màu lá", "Ra nhánh": "Hiện dáng hiếm", "Sum suê": "Hiện điều kỳ diệu", "Trưởng thành": "Thành thẻ. Phút thừa chuyển sang hạt sau"}
     page.table("TuoiCay", ["Giai đoạn", "Từ", *[s["name"] for s in n["species"]], "Lúc này"],
@@ -326,7 +326,7 @@ def trees(book, n):
                [lambda row, f=f: [f["name"], RARITY[f["rarity"]][0], f["weight"], f"={form}*C{row}/SUM({weights})", f'=IF(B{row}="Hiếm",0,C{row}/(SUM({weights})-SUMIF({kinds},"Hiếm",{weights})))', f["looks"]] for f in n["forms"]], {4: "0.0%", 5: "0.0%"}, title="Dáng hiếm")
     page.table("KyDieu", ["Điều kỳ diệu", "Trọng số", "Hạt thường", "Hạt bí ẩn", "Cho bản", "Trông thế nào"], [[w["name"], w["weight"], round(n["wondersPremium"][w["id"]], 3), round(n["wondersMystery"][w["id"]], 3), "Premium", w["looks"]] for w in n["wonders"]], {3: "0.0%", 4: "0.0%"}, title="Điều kỳ diệu (đếm từ 300.000 hạt, một cây có thể có nhiều)")
     page.table("BacCay", ["Bậc của cây", "Hạt thường", "Hạt bí ẩn"], [[{"none": "Không hiếm"}.get(k) or RARITY[k][0], round(n["rarityPremium"][k], 3), round(n["rarityMystery"][k], 3)] for k in ("none", "Rare", "Epic", "Mythic")], {2: "0.0%", 3: "0.0%"}, title="Cộng lại (đếm từ 300.000 hạt)")
-    page.table("Loai", ["Loài", "Phút để lớn", "Cơ hội", "Trông thế nào"], [[s["name"], s["minutes"], 1 / len(n["species"]), s["looks"]] for s in n["species"]], {2: "0", 3: "0%"}, title="Loài cây (Premium chọn được)")
+    page.table("Loai", ["Loài", "Phút để lớn", "Cơ hội", "Mọc ở", "Trông thế nào"], [[s["name"], s["minutes"], 1 / s["among"], "Rìa Sahara" if s["id"] == "palm" else "Mọi nơi khác", s["looks"]] for s in n["species"]], {2: "0", 3: "0%"}, title="Loài cây (Premium chọn được)")
 
 
 def rules(book, n):

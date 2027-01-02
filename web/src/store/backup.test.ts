@@ -88,7 +88,7 @@ it("rejects files that are not a usable backup", async () => {
     (b) => { delete b.snapshot.profile.stats.SOUL; },
     (b) => { b.plan.quests = {}; },
     (b) => { b.vault.plain[0].scope = "other"; },
-    (b) => { b.local["lifeos-focus"] = forest({ ...tree, species: "palm" }); },
+    (b) => { b.local["lifeos-focus"] = forest({ ...tree, species: "cactus" }); },
     (b) => { const saved = JSON.parse(forest(tree)); saved.state.bought = [{ biome: "moon", land: 3 }]; b.local["lifeos-focus"] = JSON.stringify(saved); },
     (b) => { b.local["lifeos-focus"] = forest({ ...tree, sessions: [{ at: 1, minutes: "25", note: "x" }] }); },
     (b) => { b.outbox[0].clientEventId = "other"; },

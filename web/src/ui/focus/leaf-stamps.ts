@@ -1,9 +1,9 @@
 import type { Texture } from "pixi.js";
 import type { TreeColorVariant, TreeSpecies } from "./garden-pcg";
 
-export type LeafShape = "leaf" | "oval" | "lobed" | "maple" | "ginkgo" | "blossom" | "willow" | "needle";
+export type LeafShape = "leaf" | "oval" | "lobed" | "maple" | "ginkgo" | "blossom" | "willow" | "needle" | "palm";
 
-const SPECIES_LEAF: Record<TreeSpecies, LeafShape> = { oak: "lobed", blossom: "blossom", fruit: "oval", willow: "willow", pine: "needle" };
+const SPECIES_LEAF: Record<TreeSpecies, LeafShape> = { oak: "lobed", blossom: "blossom", fruit: "oval", willow: "willow", pine: "needle", palm: "palm" };
 export const leafShapeOf = (species: TreeSpecies, colors: TreeColorVariant): LeafShape => colors.leaf ?? SPECIES_LEAF[species];
 
 /** Grey pictures of leaves. A sprite gives them their color with its tint. */
@@ -29,6 +29,9 @@ const OUTLINES: Record<Exclude<LeafShape, "blossom" | "needle">, (ctx: Ctx, side
   },
   willow(ctx, side) {
     ctx.bezierCurveTo(0.24, side * 0.17, 0.66, side * 0.13, 1, 0);
+  },
+  palm(ctx, side) {
+    ctx.bezierCurveTo(0.16, side * 0.085, 0.6, side * 0.075, 1, 0);
   },
   lobed(ctx, side) {
     ctx.quadraticCurveTo(0.1, side * 0.2, 0.24, side * 0.22);
@@ -80,7 +83,7 @@ function paintLeaf(ctx: Ctx, shape: Exclude<LeafShape, "blossom" | "needle">, x:
     ctx.lineTo(0, side * -0.012);
     ctx.fill();
   }
-  if (shape !== "willow") {
+  if (shape !== "willow" && shape !== "palm") {
     // The midrib shines, and the veins that leave it lie in fine shade.
     ctx.lineCap = "round";
     ctx.strokeStyle = grey(light * 0.72);
@@ -154,6 +157,11 @@ function paintNeedles(ctx: Ctx, x: number, y: number, length: number, rng: Rng) 
 function paintSpray(ctx: Ctx, size: number, shape: LeafShape, rng: Rng) {
   const mid = size / 2;
   if (shape === "needle") return paintNeedles(ctx, mid, size * 0.06, size * 0.9, rng);
+  if (shape === "palm") {
+    // Three narrow leaflets side by side: a feather is made of many of them.
+    for (const [i, [foot, length]] of ([[0.07, 0.84], [0.0, 0.98], [0.1, 0.9]] as const).entries()) paintLeaf(ctx, shape, size * foot, mid + (i - 1) * size * 0.07, size * length, (i - 1) * 0.07 + (rng() - 0.5) * 0.04, 0.8 + i * 0.09);
+    return;
+  }
   if (shape === "blossom") {
     const blooms = [[0, 0], [1, 0.6], [1, 0.57], [1, 0.62], [1, 0.58], [1, 0.6]].map(([ring, far], i) => ({ ring, angle: i * 1.2566 + rng() * 0.5, far }));
     for (const { ring, angle, far } of [...blooms.slice(1), blooms[0]]) {
