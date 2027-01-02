@@ -1,11 +1,11 @@
 # S3g · Cây héo
 Coordinates are relative to the parent. Root 390×844. Frames are absolutely positioned (no auto-layout in source).
 
-- frame `S3g · Cây héo` @(1620,2338) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
+- frame `S3g · Cây héo` @(1620,2404) 390×844 fill #FAF8F4 stroke #D6CFC2 1.5px r28 clip
   - frame `body` @(0,0) 390×844 fill #FAF8F4
     - frame `Focus Garden` @(0,0) 390×776 fill #EFEAE0 clip
       - frame `Picture` @(0,0) 390×776 clip
-        - (a painted picture: 231 flat shapes)
+        - (a painted picture: 224 flat shapes)
       - frame `focus-bubble` @(88.5,12) 213×56.8 fill #FFFFFF/0.8 stroke #E5E0D3 1px r18
         - text `Phong đỏ thẫm đã héo` @(25.9,9) 161.1×20 fill #1C1917 "Phong đỏ thẫm đã héo" Playfair Display Bold 15.01/20.01px center
         - text `Héo 1/3 lần · bắt đầu để cứu cây` @(11,30.1) 191×16.8 fill #57534E "Héo 1/3 lần · bắt đầu để cứu cây" Inter Medium 12/16.8px center
