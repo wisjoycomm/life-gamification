@@ -56,12 +56,12 @@ Figcraft: `S3f`, `S3g`, `S3l`, `S3n`; B·4 tới B·11 và B·13. Code: [`hold`]
 
 Mọi thứ của cây nằm sẵn trong hạt, nhưng hiện ra dần. Vì vậy không ai bỏ hạt để quay lại số được.
 
-1. **Loài**: theo vùng. Rìa Sahara chỉ có chà là, Đà Nẵng chỉ có dừa, Hạ Long chỉ có đa; 5 loài còn lại mọc ở 5 vùng kia, ngẫu nhiên đều. Premium chọn được trong các loài của vùng, chỉ khi hạt chưa có phiên nào.
-2. **Màu** (hiện ở 16%): 38 màu thường, 16 màu Premium, 8 màu của hạt bí ẩn. Mỗi màu có hoa, quả hoặc nón riêng.
+1. **Loài**: theo vùng. Rìa Sahara chỉ có chà là, Đà Nẵng chỉ có dừa, Hạ Long chỉ có đa, Quebec chỉ có phong, đảo Crete chỉ có ô liu, chân núi Kilimanjaro chỉ có keo tán dù, hẻm núi nước Mỹ chỉ có bách xù; 5 loài còn lại mọc ở 5 vùng kia, ngẫu nhiên đều. Premium chọn được trong các loài của vùng, chỉ khi hạt chưa có phiên nào.
+2. **Màu** (hiện ở 16%): 54 màu thường, 24 màu Premium, 12 màu của hạt bí ẩn. Mỗi màu có hoa, quả hoặc nón riêng.
 3. **Dáng hiếm** (hiện ở 36%) và **điều kỳ diệu** (hiện ở 64%): chỉ có ở Premium.
 4. **Nét riêng**: mỗi cây lệch màu, hoa, lá một chút, nên không có hai cây giống hệt.
 
-Figcraft: trang A, hàng "Cây lớn lên thế nào". Code: [`describeTree`](../web/src/ui/focus/garden-pcg.ts#L1119-L1124), [`rollTreeMutation`](../web/src/ui/focus/garden-pcg.ts#L990), [`rollTreeWonders`](../web/src/ui/focus/garden-pcg.ts#L1039), [`tree-self.ts`](../web/src/ui/focus/tree-self.ts). Sheet: [Loài và màu], [Cây hiếm], [Giai đoạn lớn].
+Figcraft: trang A, hàng "Cây lớn lên thế nào". Code: [`describeTree`](../web/src/ui/focus/garden-pcg.ts#L1150-L1155), [`rollTreeMutation`](../web/src/ui/focus/garden-pcg.ts#L1021), [`rollTreeWonders`](../web/src/ui/focus/garden-pcg.ts#L1070), [`tree-self.ts`](../web/src/ui/focus/tree-self.ts). Sheet: [Loài và màu], [Cây hiếm], [Giai đoạn lớn].
 
 <a id="hunt"></a>
 ## 4. Thời tiết và săn cảnh hiếm
@@ -86,7 +86,7 @@ flowchart TD
 - **Đích đến là 45 kiểu**: 17 kiểu đang có, 28 kiểu chưa làm (mưa như trút, mưa bóng mây, sương muối, mưa băng, bụi kim cương, Dải Ngân Hà, biển mây, mặt trời nửa đêm…). Mỗi kiểu có điều kiện và số ngày thật ở từng nơi trong sheet.
 - Tuyết và giông không quay số: có khi thời tiết của vùng đang như vậy.
 
-Figcraft: `S3k`, `S14b`; B·14; trang A, bảng "May rủi nằm ở đâu". Code: [`weatherAt`](../web/src/ui/focus/climate.ts#L135-L141), [`CONDITIONS`](../web/src/ui/focus/climate.ts#L156), [`luckOf`](../web/src/ui/focus/climate.ts#L192-L195), [`huntAt`](../web/src/ui/focus/climate.ts#L201), [`sightRarity`](../web/src/ui/focus/climate.ts#L233), [`sightAt`](../web/src/store/focus.ts#L198-L204). Sheet: [Săn cảnh hiếm], [Kiểu thời tiết], [Nơi × thời tiết], [Nơi theo tháng], [Thời tiết theo tháng].
+Figcraft: `S3k`, `S14b`; B·14; trang A, bảng "May rủi nằm ở đâu". Code: [`weatherAt`](../web/src/ui/focus/climate.ts#L171-L177), [`CONDITIONS`](../web/src/ui/focus/climate.ts#L192), [`luckOf`](../web/src/ui/focus/climate.ts#L228-L231), [`huntAt`](../web/src/ui/focus/climate.ts#L237), [`sightRarity`](../web/src/ui/focus/climate.ts#L273), [`sightAt`](../web/src/store/focus.ts#L198-L204). Sheet: [Săn cảnh hiếm], [Kiểu thời tiết], [Nơi × thời tiết], [Nơi theo tháng], [Thời tiết theo tháng].
 
 <a id="cards"></a>
 ## 5. Thẻ
@@ -103,7 +103,7 @@ Figcraft: hàng C1 (`S3k`, `S13b`, `S13`, `S13a`, `S13d`, `S13e`); B·15, B·16.
 <a id="places"></a>
 ## 6. Vùng đất
 
-**Đang có 8 vùng (8 trong 56 nơi).** Mỗi vùng là một nơi có thật, với khí hậu đo ở sân bay gần đó:
+**Đang có 12 vùng (12 trong 56 nơi).** Mỗi vùng là một nơi có thật, với khí hậu đo ở sân bay gần đó:
 
 | Cảnh | Nơi thật | Khí hậu | Mở bằng |
 |---|---|---|---|
@@ -113,25 +113,29 @@ Figcraft: hàng C1 (`S3k`, `S13b`, `S13`, `S13a`, `S13d`, `S13e`); B·15, B·16.
 | Bãi biển | Đà Nẵng, Việt Nam | Nhiệt đới gió mùa | 5 cây |
 | Vách đá | Bờ tây Ireland | Hải dương nhiều gió | 8 cây |
 | Sa mạc | Rìa Sahara, Maroc | Hoang mạc nóng | 12 cây |
+| Đồi phong | Quebec, Canada | Lục địa ẩm | 16 cây |
+| Đảo ô liu | Đảo Crete, Hy Lạp | Địa Trung Hải | 20 cây |
 | Ruộng bậc thang | Mù Cang Chải, Việt Nam | Cận nhiệt đới núi cao | Premium |
 | Vịnh đá | Vịnh Hạ Long, Việt Nam | Cận nhiệt đới gió mùa | Premium |
+| Thảo nguyên | Chân núi Kilimanjaro, Tanzania | Xavan nhiệt đới | Premium |
+| Hẻm núi | Hẻm núi tây nam nước Mỹ | Bán khô hạn | Premium |
 
-**Đích đến: 15 nhóm khí hậu, 56 nơi có thật, 181 góc nhìn.** 48 nơi chưa làm. Ba quy tắc:
+**Đích đến: 15 nhóm khí hậu, 56 nơi có thật, 182 góc nhìn.** 44 nơi chưa làm. Ba quy tắc:
 
 1. **Một khí hậu có nhiều nơi.** Ví dụ hoang mạc nóng có rìa Sahara, Wadi Rum, sa mạc Ả Rập, trung tâm nước Úc.
-2. **Một nơi có nhiều góc nhìn.** Ví dụ Đà Nẵng: bãi biển, từ núi Sơn Trà nhìn xuống, đèo Hải Vân, bờ sông Hàn ban đêm. **Cả 8 vùng trong app đã có đủ 4 góc.** Mỗi mảnh đất là một góc ([`viewOf`, `VIEWS`](../web/src/ui/focus/garden-place.ts)). Đất có từ trước vẫn giữ góc cũ, nên vườn và thẻ cũ không đổi. Người chơi mới và đất mới tìm được có cả 4 góc; tìm đất thì ưu tiên góc chưa có.
+2. **Một nơi có nhiều góc nhìn.** Ví dụ Đà Nẵng: bãi biển, từ núi Sơn Trà nhìn xuống, đèo Hải Vân, bờ sông Hàn ban đêm. **Cả 12 vùng trong app đã có đủ 4 góc.** Mỗi mảnh đất là một góc ([`viewOf`, `VIEWS`](../web/src/ui/focus/garden-place.ts)). Đất có từ trước vẫn giữ góc cũ, nên vườn và thẻ cũ không đổi. Người chơi mới và đất mới tìm được có cả 4 góc; tìm đất thì ưu tiên góc chưa có.
 3. **Một nơi có mọi thời tiết mà nơi đó có thật**, không phải 2–3 kiểu. Theo sheet, phần lớn nơi có từ 16 tới 34 kiểu.
 
 Danh sách đầy đủ: [Khí hậu và nơi], [Góc nhìn], [Nơi × thời tiết]. Dữ liệu gốc: [`places-and-views.json`](../.tools/count-real-climates/places-and-views.json) và [`days-of-every-weather.json`](../.tools/count-real-climates/days-of-every-weather.json).
 
-**Cây gắn với nơi.** Chà là chỉ mọc ở sa mạc, dừa chỉ ở Đà Nẵng, đa chỉ ở Hạ Long, và ở đó không có cây nào khác. Khi đổi sang vùng mà cây đang lớn không mọc được, cây đó **chờ ở nhà, giữ nguyên số phút**; vùng mới có cây riêng. Quay về thì cây cũ lớn tiếp. Đang có phiên thì không đổi vùng được. Rừng phía sau chỉ hiện cây mọc được ở đó, và cây cũ đã lớn lên ở đó từ trước. Code: [`moveTo`, `treeIn`](../web/src/store/focus.ts), [`growsIn`](../web/src/ui/focus/garden-pcg.ts). Năm vùng ôn đới vẫn dùng chung 5 loài.
+**Cây gắn với nơi.** Chà là chỉ mọc ở sa mạc, dừa chỉ ở Đà Nẵng, đa chỉ ở Hạ Long, phong chỉ ở Quebec, ô liu chỉ ở đảo Crete, keo chỉ ở chân núi Kilimanjaro, bách xù chỉ ở hẻm núi nước Mỹ, và ở đó không có cây nào khác. Khi đổi sang vùng mà cây đang lớn không mọc được, cây đó **chờ ở nhà, giữ nguyên số phút**; vùng mới có cây riêng. Quay về thì cây cũ lớn tiếp. Đang có phiên thì không đổi vùng được. Rừng phía sau chỉ hiện cây mọc được ở đó, và cây cũ đã lớn lên ở đó từ trước. Code: [`moveTo`, `treeIn`](../web/src/store/focus.ts), [`growsIn`](../web/src/ui/focus/garden-pcg.ts). Năm vùng ôn đới vẫn dùng chung 5 loài.
 
-Mua thêm đất cùng loại bằng giọt sương. Figcraft: `S3i`, `S3j`, `S3x`, `S14c`. Code: [`CLIMATES`](../web/src/ui/focus/climate.ts#L32), [`places.ts`](../web/src/store/places.ts), [`place-panel.tsx`](../web/src/ui/focus/place-panel.tsx). Sheet: [Khí hậu và nơi], [Góc nhìn], [Luật].
+Mua thêm đất cùng loại bằng giọt sương. Figcraft: `S3i`, `S3j`, `S3x`, `S14c`; hàng C2 (`S15a` tới `S15d`). Code: [`CLIMATES`](../web/src/ui/focus/climate.ts#L32), [`places.ts`](../web/src/store/places.ts), [`place-panel.tsx`](../web/src/ui/focus/place-panel.tsx). Sheet: [Khí hậu và nơi], [Góc nhìn], [Luật].
 
 <a id="premium"></a>
 ## 7. Free và Premium
 
-Free: mọi thứ ngẫu nhiên, chỉ cây thường, 6 vùng. Premium: chọn loài, màu riêng, dáng hiếm, điều kỳ diệu, hạt bí ẩn, 2 vùng nữa, chọn thời tiết và âm thanh. Không thêm XP, không dễ hơn.
+Free: mọi thứ ngẫu nhiên, chỉ cây thường, 8 vùng. Premium: chọn loài, màu riêng, dáng hiếm, điều kỳ diệu, hạt bí ẩn, 4 vùng nữa, 3 loài nữa (đa, keo, bách xù), chọn thời tiết và âm thanh. Không thêm XP, không dễ hơn.
 
 Figcraft: hàng F (`S14`, `S14a`, `S3h`, `S14b`, `S14c`). Code: [`premium.ts`](../web/src/store/premium.ts). Bảng so sánh: [`game-design.md`](./game-design.md), mục 10.3.
 
@@ -143,15 +147,15 @@ Figcraft: hàng F (`S14`, `S14a`, `S3h`, `S14b`, `S14c`). Code: [`premium.ts`](.
 3. Vẽ lại Figcraft: [`redraw-the-design-file-from-the-running-app.md`](../.claude/skills/keep-the-figcraft-design-in-step-with-the-app/jobs/redraw-the-design-file-from-the-running-app.md).
 4. Sửa luật ở file này.
 
-[Khí hậu và nơi]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.1
-[Góc nhìn]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.2
-[Kiểu thời tiết]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.3
-[Nơi × thời tiết]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.4
-[Nơi theo tháng]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.5
-[Săn cảnh hiếm]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.6
-[Thời tiết theo tháng]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.7
-[Loài và màu]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.8
-[Cây hiếm]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.9
-[Giai đoạn lớn]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.10
-[Luật]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.11
-[Chim ghé]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_bh89qqf2wc.12
+[Khí hậu và nơi]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.1
+[Góc nhìn]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.2
+[Kiểu thời tiết]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.3
+[Nơi × thời tiết]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.4
+[Nơi theo tháng]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.5
+[Săn cảnh hiếm]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.6
+[Thời tiết theo tháng]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.7
+[Loài và màu]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.8
+[Cây hiếm]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.9
+[Giai đoạn lớn]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.10
+[Luật]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.11
+[Chim ghé]: https://claude.ai/artifact/4q3vNHKF8EtDxegPdXzabF#sheet-sht_k9dfz9c2rw.12

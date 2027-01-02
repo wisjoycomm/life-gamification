@@ -45,8 +45,8 @@ REPO = "https://github.com/wisjoycomm/life-gamification/blob/main/"
 DOCS, DESIGN, FOCUS, STORE = REPO + ".docs/focus-garden-flow.md", REPO + "design/lifeos-rpg-screens.figcraft", "web/src/ui/focus/", "web/src/store/"
 # Every page: what is in it, its part of the docs (anchor, name), the screens in the FigCraft file, and the code.
 PAGES = {
-    "Khí hậu và nơi": ("15 nhóm khí hậu, mỗi nhóm nhiều nơi có thật; cây, nhiệt độ, nơi nào đang có trong app", "places", "6. Vùng đất", "S3i, S3j, S14c", STORE + "places.ts"),
-    "Góc nhìn": ("Mỗi nơi đứng ở những chỗ nào, chỗ nào đã vẽ", "places", "6. Vùng đất", "S3i, S3j", FOCUS + "garden-place.ts"),
+    "Khí hậu và nơi": ("15 nhóm khí hậu, mỗi nhóm nhiều nơi có thật; cây, nhiệt độ, nơi nào đang có trong app", "places", "6. Vùng đất", "S3i, S3j, S14c; hàng C2", STORE + "places.ts"),
+    "Góc nhìn": ("Mỗi nơi đứng ở những chỗ nào, chỗ nào đã vẽ", "places", "6. Vùng đất", "S3i, S3j; hàng C2", FOCUS + "garden-place.ts"),
     "Kiểu thời tiết": ("Mọi kiểu thời tiết và ánh sáng: trông ra sao, khi nào có, ở đâu, đã làm chưa", "hunt", "4. Thời tiết và săn cảnh hiếm", "S14b", FOCUS + "weather.ts"),
     "Nơi × thời tiết": ("Một năm bao nhiêu ngày gặp từng kiểu ở từng nơi, số liệu thật", "hunt", "4. Thời tiết và săn cảnh hiếm", "Chưa có màn", ".tools/count-real-climates/days-of-every-weather.json"),
     "Nơi theo tháng": ("Tháng nào gặp gì ở từng nơi", "hunt", "4. Thời tiết và săn cảnh hiếm", "Chưa có màn", ".tools/count-real-climates/days-of-every-weather.json"),

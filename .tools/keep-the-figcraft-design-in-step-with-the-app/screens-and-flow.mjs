@@ -51,6 +51,8 @@ export const screens = {
   S3i: { name: 'Vùng đất', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: open('places'), press: ['.focus-places .focus-start'] },
   S3j: { name: 'Tìm vùng đất mới', view: 'focus', focus: { activeTree: tree(150), forest: forest(7) }, after: async (page) => { await open('places')(page); await page.locator('.focus-places .focus-start').click(); } },
   S3x: { name: 'Sa mạc: cây riêng của vùng', view: 'focus', focus: { activeTree: { ...tree(230), species: 'palm', seed: 7, variantIndex: 0, targetMinutes: 360 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'desert'], place: oasis, bought: [oasis] } },
+  S15a: { name: 'Đồi phong: Quebec', view: 'focus', focus: { activeTree: { ...tree(230), species: 'maple', seed: 7, variantIndex: 0, targetMinutes: 285 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'maples'], place: { biome: 'maples', land: WIDE + 1 }, bought: [{ biome: 'maples', land: WIDE + 1 }] } },
+  S15b: { name: 'Đảo ô liu: Crete', view: 'focus', focus: { activeTree: { ...tree(300), species: 'olive', seed: 44, variantIndex: 0, targetMinutes: 375 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'island'], place: { biome: 'island', land: WIDE + 2 }, bought: [{ biome: 'island', land: WIDE + 2 }] } },
   // Only for the page with the cases (states-and-cases.mjs).
   S3m: { name: 'Cây đang hồi lại', view: 'focus', focus: { activeTree: tree(150, { withered: true, withers: 1 }), forest: forest(7), history: lost, session: running(28) } },
   S3n: { name: 'Hỏi lại trước khi trồng cây mới', view: 'focus', focus: { activeTree: tree(150), forest: forest(7), history: lost, session: running(20) }, after: async (page) => { await giveUp(page); await page.locator('.focus-replant').click(); }, press: ['.focus-replant'] },
@@ -69,6 +71,8 @@ export const screens = {
   S14a: { name: 'Vườn của Premium', view: 'focus', premium: true, focus: { activeTree: tree(150, { variantIndex: 101 }), forest: forest(7), place: { biome: 'terraces', land: 4 }, bought: [{ biome: 'terraces', land: 4 }] }, press: ['[data-opens=seeds]', '[data-opens=places]', '[data-opens=air]'] },
   S14b: { name: 'Thời tiết và âm thanh', view: 'focus', premium: true, focus: { activeTree: tree(150), forest: forest(7) }, after: open('air') },
   S14c: { name: 'Vùng đất của Premium', view: 'focus', premium: true, focus: { activeTree: { ...tree(190), species: 'banyan', variantIndex: 0, targetMinutes: 420 }, waiting: [tree(150)], forest: forest(7), place: { biome: 'bay', land: WIDE + 2 }, bought: [{ biome: 'bay', land: WIDE + 2 }] }, after: open('places') },
+  S15c: { name: 'Thảo nguyên: Kilimanjaro', view: 'focus', premium: true, focus: { activeTree: { ...tree(290), species: 'acacia', seed: 31, variantIndex: 0, targetMinutes: 345 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'savanna'], place: { biome: 'savanna', land: WIDE + 1 }, bought: [{ biome: 'savanna', land: WIDE + 1 }] } },
+  S15d: { name: 'Hẻm núi: nước Mỹ', view: 'focus', premium: true, focus: { activeTree: { ...tree(330), species: 'juniper', seed: 44, variantIndex: 0, targetMinutes: 405 }, waiting: [tree(150)], forest: forest(7), kept: ['hills', 'canyon'], place: { biome: 'canyon', land: WIDE + 6 }, bought: [{ biome: 'canyon', land: WIDE + 6 }] } },
   G0: { name: 'Hạt giống', view: 'focus', fine: true, focus: { activeTree: tree(0), forest: [] } },
   G1: { name: 'Nảy mầm', view: 'focus', fine: true, focus: { activeTree: tree(22), forest: [] } },
   G2: { name: 'Cây non', view: 'focus', fine: true, focus: { activeTree: tree(80), forest: [] } },
@@ -114,6 +118,7 @@ export const pages = [
       { ref: ['flow', 'web/src/ui/focus/index.tsx'], title: 'A1 · Lần đầu dùng', note: 'Không có màn chào. Xong phiên đầu thì cây lớn lên như một đoạn phim, rồi SOUL hỏi một mục tiêu. Chỉ một lần.', screens: ['S0', 'S0a', 'S0b'] },
       { ref: ['wither', 'web/src/store/focus.ts'], title: 'B · Khi phiên bị gián đoạn, và việc của phiên', note: 'Bỏ cuộc thì cây héo dần, còn 15 giây để đổi ý. Héo 3 lần thì cây chết.', screens: [null, 'S3e', 'S3f', 'S3g', 'S3l'] },
       { ref: ['places', 'web/src/ui/focus/place-panel.tsx', 'web/src/store/places.ts'], title: 'C · Hàng nút ở dưới Vườn', note: 'Mỗi bảng mở ngay tại chỗ hàng nút. Đóng bằng × là về lại Vườn.', screens: [null, 'S3i', 'S3j', 'S3x'], from: 'S3' },
+      { ref: ['places', 'web/src/ui/focus/garden-place.ts', 'web/src/ui/focus/climate.ts'], title: 'C2 · Mỗi vùng một nơi có thật, một khí hậu, một loài cây', note: '12 vùng, mỗi vùng 4 góc nhìn. Hai vùng đầu mở bằng cây trưởng thành, hai vùng sau của Premium.', screens: ['S15a', 'S15b', 'S15c', 'S15d'] },
       { ref: ['cards', 'web/src/ui/trees/', 'web/src/store/cards.ts'], title: 'C1 · Thẻ: săn, giữ, khoe, tặng', note: 'Mỗi cây trưởng thành là một thẻ. Cảnh hiếm nhất mà cây đã gặp quyết định tranh và độ hiếm của thẻ.', screens: ['S3k', 'S13b', 'S13', 'S13a', 'S13d', 'S13e'] },
       { title: 'D · Tab SOUL và tab Cài đặt', note: 'Ba tab: Vườn, SOUL, Cài đặt. Kế hoạch và Bạn bè nằm trong Cài đặt.', screens: ['S7', 'S9', 'S11', 'S2', 'S5'], from: 'tab' },
       { title: 'E · Các trang trong Cài đặt, khóa Kho', note: 'Mật khẩu là tùy chọn. Ai đã bật thì S6 cũng hiện trong SOUL và Bạn bè.', screens: ['S11a', 'S11e', 'S11c', 'S11d', 'S11b', 'S11f', 'S6'] },
@@ -128,7 +133,7 @@ export const pages = [
     // What leads to a screen from far away stands above it.
     ways: {
       S14: 'S11 ③ Premium', S14b: 'S14a ③ Thời tiết', S14c: 'S14a ② Vùng đất', S3i: 'S3 ④ Vùng đất', S13: 'S3 ③ Bộ sưu tập', S3k: 'Cứ 15 phút quay số một lần', S13b: 'Hoàn thành phiên cuối của cây', S13a: '① cây sống · ② gửi link thẻ · ③ tặng', S13d: 'Mã giữ nguyên, chữ ký đổi', S13e: 'Mở link #card-… bạn gửi', S7: 'Tab SOUL', S9: 'Từ Kế hoạch: Xem Báo cáo', S11: 'Tab Cài đặt', S5: 'S11 ② Bạn bè',
-      S3f: '① quay lại phiên · ② cây này chết, trồng cây mới · ③ héo luôn', S3g: '① Bắt đầu: cây hồi lại dần', S3b: 'Chỉ còn Hoàn thành', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3x: 'Cây cũ chờ ở nhà, giữ nguyên phút', S3e: 'Chọn xong tự đóng',
+      S3f: '① quay lại phiên · ② cây này chết, trồng cây mới · ③ héo luôn', S3g: '① Bắt đầu: cây hồi lại dần', S3b: 'Chỉ còn Hoàn thành', S3l: '① Trồng hạt mới · ② Bộ sưu tập giữ cây chết', S3d: '① Bộ sưu tập · ② Đất mới · Bắt đầu: trồng hạt tiếp', S3j: 'Mua bằng giọt sương', S3x: 'Cây cũ chờ ở nhà, giữ nguyên phút', S15a: 'Mở ở 16 cây trưởng thành', S15b: 'Mở ở 20 cây trưởng thành', S15c: 'Của Premium, mở ngay', S15d: 'Của Premium, mở ngay', S3e: 'Chọn xong tự đóng',
       S11a: 'S11 · thẻ trên cùng', S11e: 'S11 · Ngôn ngữ', S11c: 'S11 · Nhắc mỗi ngày', S11d: 'S11 · AI cho bài thi', S11b: 'S11 · Kho cá nhân', S11f: 'S11 · Sao lưu', S6: 'S11b ① Bật', S0b: '① sao rơi cắm cờ trên đồi · ② bỏ qua',
     },
   },
