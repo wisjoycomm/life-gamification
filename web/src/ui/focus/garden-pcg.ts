@@ -1,13 +1,14 @@
 import { colorsOfSelf, lightsOf, rollTreeSelf, shiftColor, type TreeSelf } from "./tree-self";
 import type { Bears } from "./tree-bears";
+import { FAR_MYSTERY, FAR_PREMIUM, FAR_VARIANTS } from "./tree-colors-far";
 import type { LangText } from "../../core-engine/text";
 import type { LeafShape } from "./leaf-stamps";
 import { growPalm, hangDates, isPalm, type Frond } from "./tree-palm";
 import { decorate, growClumps, growSkirts, hangStrands, linkBranches, pointOnQuad, standUp, type LeafClump, type WillowStrand, type Crowned } from "./tree-crown";
 
-export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm" | "coconut" | "banyan";
+export type TreeSpecies = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm" | "coconut" | "banyan" | "acacia" | "olive" | "maple" | "juniper";
 
-export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay" | "desert";
+export type GardenBiome = "hills" | "lake" | "zen" | "cliff" | "beach" | "terraces" | "bay" | "desert" | "maples" | "island" | "savanna" | "canyon";
 
 /** The order never changes: the first land of each kind comes from its place here. `premium`: only Premium has it. */
 export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText; premium?: true }[] = [
@@ -19,6 +20,10 @@ export const GARDEN_BIOMES: readonly { id: GardenBiome; label: LangText; premium
   { id: "terraces", label: { en: "Terraces", vi: "Ruộng bậc thang" }, premium: true },
   { id: "bay", label: { en: "Karst Bay", vi: "Vịnh đá" }, premium: true },
   { id: "desert", label: { en: "Desert", vi: "Sa mạc" } },
+  { id: "maples", label: { en: "Maple Hills", vi: "Đồi phong" } },
+  { id: "island", label: { en: "Olive Island", vi: "Đảo ô liu" } },
+  { id: "savanna", label: { en: "Savanna", vi: "Thảo nguyên" }, premium: true },
+  { id: "canyon", label: { en: "Canyon", vi: "Hẻm núi" }, premium: true },
 ];
 
 export type TreeColorVariant = {
@@ -207,9 +212,13 @@ export const TREE_SPECIES: readonly {
   { id: "palm", label: { en: "Date Palm", vi: "Cây chà là" }, short: { en: "Date palm", vi: "Chà là" }, growthMinutes: 360, shapeSummary: { en: "A bare trunk with a crown of long feathers", vi: "Thân trơn, ngọn xòe lá dài" } },
   { id: "coconut", label: { en: "Coconut Palm", vi: "Cây dừa" }, short: { en: "Coconut", vi: "Dừa" }, growthMinutes: 315, shapeSummary: { en: "A slender trunk that leans to the sea", vi: "Thân mảnh, nghiêng ra biển" } },
   { id: "banyan", label: { en: "Banyan", vi: "Cây đa" }, short: { en: "Banyan", vi: "Đa" }, growthMinutes: 420, shapeSummary: { en: "A wide crown with roots that hang to the ground", vi: "Tán rộng, rễ phụ buông xuống đất" } },
+  { id: "acacia", label: { en: "Umbrella Thorn", vi: "Cây keo" }, short: { en: "Acacia", vi: "Keo" }, growthMinutes: 345, shapeSummary: { en: "A flat crown, open like an umbrella", vi: "Tán phẳng, xòe như chiếc ô" } },
+  { id: "olive", label: { en: "Olive Tree", vi: "Cây ô liu" }, short: { en: "Olive", vi: "Ô liu" }, growthMinutes: 375, shapeSummary: { en: "A thick, knotted trunk under silver leaves", vi: "Thân già vặn xoắn, lá ánh bạc" } },
+  { id: "maple", label: { en: "Sugar Maple", vi: "Cây phong" }, short: { en: "Maple", vi: "Phong" }, growthMinutes: 285, shapeSummary: { en: "A tall round crown in the colors of autumn", vi: "Tán tròn cao, rực màu thu" } },
+  { id: "juniper", label: { en: "Juniper", vi: "Cây bách xù" }, short: { en: "Juniper", vi: "Bách xù" }, growthMinutes: 405, shapeSummary: { en: "A twisted trunk that holds on to the rock", vi: "Thân vặn xoắn, bám trên đá" } },
 ];
 /** Trees that grow in only one kind of place. There nothing else grows, and the others grow everywhere else. */
-const HOMES: Partial<Record<TreeSpecies, GardenBiome>> = { palm: "desert", coconut: "beach", banyan: "bay" };
+const HOMES: Partial<Record<TreeSpecies, GardenBiome>> = { palm: "desert", coconut: "beach", banyan: "bay", acacia: "savanna", olive: "island", maple: "maples", juniper: "canyon" };
 export const speciesOf = (biome: GardenBiome): TreeSpecies[] => {
   const own = TREE_SPECIES.filter(({ id }) => HOMES[id] === biome);
   return (own.length > 0 ? own : TREE_SPECIES.filter(({ id }) => !HOMES[id])).map(({ id }) => id);
@@ -224,6 +233,7 @@ export function getSpeciesGrowthMinutes(species: TreeSpecies): number {
 }
 
 export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> = {
+  ...FAR_VARIANTS,
   oak: [
     {
       name: { en: "Emerald Oak", vi: "Sồi lục bảo" },
@@ -634,6 +644,7 @@ export const SPECIES_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> 
 
 /** Colors that only a Mystery Seed grows. */
 const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
+  ...FAR_MYSTERY,
   oak: {
     name: { en: "Nebula Oak", vi: "Sồi tinh vân" },
     bark: [0x3a3350, 0x241f36, 0x5b5078],
@@ -718,6 +729,7 @@ const MYSTERY_VARIANTS: Record<TreeSpecies, TreeColorVariant> = {
 };
 /** Colors that only Premium grows. A tree has one of them by its `variantIndex`, counted from PREMIUM_COLORS. */
 export const PREMIUM_VARIANTS: Record<TreeSpecies, readonly TreeColorVariant[]> = {
+  ...FAR_PREMIUM,
   oak: [
     {
       name: { en: "Snow Maple", vi: "Phong tuyết" },
@@ -985,6 +997,25 @@ const SPECIES_BARK: Record<TreeSpecies, BarkStyle> = {
   palm: "ringed",
   coconut: "scarred",
   banyan: "gnarled",
+  acacia: "furrowed",
+  olive: "gnarled",
+  maple: "furrowed",
+  juniper: "gnarled",
+};
+
+/** How the trees of the far regions are built, each number from one to another: length and width of the trunk, how it leans, how it bends, and how wide the roots are. Then how far the first limbs open, and the reach of the crown. */
+const BUILD: Partial<Record<TreeSpecies, { long: Span; wide: Span; tilt: number; bend: Span; roots: Span; arc: number; reach: number }>> = {
+  acacia: { long: [39, 57], wide: [10, 12.4], tilt: 0.16, bend: [0.06, 0.2], roots: [1.5, 1.8], arc: 0.8, reach: 118 },
+  olive: { long: [23, 30], wide: [20, 25], tilt: 0.26, bend: [0.3, 0.52], roots: [1.6, 1.95], arc: 0.98, reach: 92 },
+  maple: { long: [33, 41], wide: [15.5, 19], tilt: 0.07, bend: [0, 0.12], roots: [1.7, 2], arc: 0.74, reach: 96 },
+  juniper: { long: [26, 34], wide: [18.5, 23], tilt: 0.34, bend: [0.42, 0.66], roots: [1.7, 2.1], arc: 0.92, reach: 84 },
+};
+type Span = readonly [number, number];
+/** An umbrella thorn carries all its leaves at one height, `from` times as high as its trunk: what grows above that is pressed flat, and wider. */
+const UMBRELLA = { from: 1.4, press: 0.3, widen: 1.2 };
+const flatten = <P extends { x: number; y: number }>(point: P, level: number): P => {
+  const up = clamp(point.y / level, 0, 1), x = point.x * (1 + (UMBRELLA.widen - 1) * up), far = Math.abs(x);
+  return { ...point, x: far > 96 ? Math.sign(x) * (96 + 22 * Math.tanh((far - 96) / 22)) : x, y: point.y < level ? level + (point.y - level) * UMBRELLA.press : point.y };
 };
 
 export function rollTreeMutation(seed: number): TreeMutation {
@@ -1137,7 +1168,7 @@ export function generateProceduralTree(
     : TREE_SPECIES[Math.floor(rng() * speciesOf("hills").length)];
   const species = picked.id;
   /** A banyan grows its limbs like an oak. */
-  const broad = species === "oak" || species === "banyan";
+  const broad = species === "oak" || species === "banyan" || species === "maple", build = BUILD[species];
   const barkStyle = SPECIES_BARK[species];
   const kindColors = variantColors(species, variantOf(safeSeed, species, rng(), options?.variantIndex));
   const self = treeSelfOf(seed), colors = self ? colorsOfSelf(kindColors, self) : kindColors, lights = self && lightsOf(self);
@@ -1152,12 +1183,12 @@ export function generateProceduralTree(
   const asymmetry = range(rng, -0.35, 0.35);
 
   const rootSpreadMul = mutation === "ancient_banyan" ? 1.32 : mutation === "twin_trunks" || mutation === "heart_arch" ? 1.18 : 1;
-  const rootLeft = (isPalm(species) ? range(rng, 1.3, 1.5) : broad
+  const rootLeft = (build ? range(rng, ...build.roots) : isPalm(species) ? range(rng, 1.3, 1.5) : broad
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
       : range(rng, 1.48, 1.76)) * clamp(girthFactor, 0.9, 1.16) * rootSpreadMul;
-  const rootRight = (isPalm(species) ? range(rng, 1.3, 1.5) : broad
+  const rootRight = (build ? range(rng, ...build.roots) : isPalm(species) ? range(rng, 1.3, 1.5) : broad
     ? range(rng, 1.82, 2.22)
     : species === "fruit"
       ? range(rng, 1.35, 1.58)
@@ -1167,7 +1198,7 @@ export function generateProceduralTree(
   const windDir = leanDir;
 
   const trunkLen = (
-    broad
+    build ? range(rng, ...build.long) : broad
       ? range(rng, 30, 41)
       : species === "fruit"
         ? range(rng, 19, 27)
@@ -1179,7 +1210,7 @@ export function generateProceduralTree(
   ) * stature;
 
   const trunkW = (
-    broad
+    build ? range(rng, ...build.wide) : broad
       ? range(rng, 19.5, 24.0)
       : species === "fruit"
         ? range(rng, 16.0, 19.5)
@@ -1193,6 +1224,7 @@ export function generateProceduralTree(
 
   const trunkTilt = mutation === "windswept"
     ? windDir * range(rng, 0.44, 0.62)
+    : build ? leanDir * range(rng, 0.3, 1) * build.tilt
     : species === "blossom"
       ? leanDir * range(rng, 0.24, 0.48)
       : species === "willow"
@@ -1225,6 +1257,7 @@ export function generateProceduralTree(
     ? -windDir * range(rng, 0.30, 0.44) * trunkLen
     : mutation === "twisted_spiral"
       ? leanDir * range(rng, 0.42, 0.56) * trunkLen
+      : build ? -leanDir * range(rng, ...build.bend) * trunkLen
       : species === "blossom"
         ? -leanDir * range(rng, 0.30, 0.50) * trunkLen
         : species === "pine"
@@ -1396,7 +1429,7 @@ export function generateProceduralTree(
               : range(rng, -0.24, 0.24)
       ) * length;
 
-      const xBound = (species === "fruit" && mutation !== "lantern_canopy" ? clamp(72 * widthFactor, 58, 88) : clamp(112 * widthFactor, 86, 118));
+      const xBound = (species === "fruit" && mutation !== "lantern_canopy" ? clamp(72 * widthFactor, 58, 88) : build && mutation !== "lantern_canopy" ? clamp(build.reach * widthFactor, build.reach * 0.8, Math.min(118, build.reach * 1.15)) : clamp(112 * widthFactor, 86, 118));
       const yMin = -(species === "fruit" && mutation === "none" ? clamp(96 * stature, 72, 112) : clamp(118 * stature, 78, 126));
       const x1 = customTarget ? clamp(customTarget.x1, -xBound, xBound) : clamp(x0 + Math.cos(angle) * length, -xBound, xBound);
       const y1 = customTarget ? clamp(customTarget.y1, yMin, -12) : clamp(y0 + Math.sin(angle) * length, yMin, -12);
@@ -1618,10 +1651,10 @@ export function generateProceduralTree(
         continue;
       }
 
-      if (broad && depth === 0) {
+      if ((broad || build) && depth === 0) {
         // Variable 3-5 gnarled primary limbs staggered along upper trunk
         const oakCount = rng() < 0.25 ? 3 : rng() < 0.78 ? 4 : 5;
-        const spreadArc = 1.06 * clamp(widthFactor, 0.84, 1.20);
+        const spreadArc = (build?.arc ?? 1.06) * clamp(widthFactor, 0.84, 1.20);
         for (let i = 0; i < oakCount; i++) {
           const frac = oakCount > 1 ? (i / (oakCount - 1)) * 2 - 1 : 0;
           const off = frac * spreadArc + range(rng, -0.12, 0.12);
@@ -1757,6 +1790,15 @@ export function generateProceduralTree(
     archOrbs.forEach(([ox, oy], idx) => maybePushOrb(ox, oy, 0.66 + idx * 0.04, false));
   }
 
+  if (species === "acacia" && mutation !== "heart_arch") {
+    const level = branches[0].y1 * UMBRELLA.from;
+    for (const seg of branches) {
+      const from = flatten({ x: seg.x0, y: seg.y0 }, level), bow = flatten({ x: seg.cx, y: seg.cy }, level), to = flatten({ x: seg.x1, y: seg.y1 }, level);
+      Object.assign(seg, { x0: from.x, y0: from.y, cx: bow.x, cy: bow.y, x1: to.x, y1: to.y });
+    }
+    for (const spot of [...aerialRoots, ...glowOrbs]) Object.assign(spot, flatten(spot, level));
+    for (const root of aerialRoots) root.len = Math.min(root.len, -root.y - 2);
+  }
   if (species !== "pine" && !palm) {
     standUp(branches, [...aerialRoots, ...glowOrbs], mutation === "windswept" ? 36 : 8);
     linkBranches(branches);

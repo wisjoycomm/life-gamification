@@ -5,15 +5,16 @@ import { lerpColor } from "./garden-palette";
 /** `size` and `many` are for one item and for the whole tree, next to the usual ones of the species. */
 const BEARS = {
   // Fruit
-  acorn: { size: 1.35, many: 1.3 }, keys: { size: 1.7, many: 1.3 }, ginkgo: { size: 1.2, many: 1.5 },
+  acorn: { size: 1.35, many: 1.3 }, keys: { size: 1.7, many: 1.3 }, smallKeys: { size: 1, many: 1.4 }, ginkgo: { size: 1.2, many: 1.5 },
   fig: { size: 1.35, many: 1.5 }, apple: { size: 1.15, many: 0.9 }, mandarin: { size: 1.1, many: 1 },
   lemon: { size: 1.1, many: 1 }, peach: { size: 1.2, many: 0.9 }, plum: { size: 0.95, many: 1.15 },
   pear: { size: 1.2, many: 0.9 }, starfruit: { size: 1.4, many: 0.9 }, dates: { size: 1, many: 1 }, coconut: { size: 1.35, many: 0.8 },
+  olives: { size: 1, many: 1.3 }, berries: { size: 1, many: 1.5 },
   // Flowers
   oakStar: { size: 1.35, many: 1.5 }, cherry: { size: 1, many: 1.1 }, wisteria: { size: 1.15, many: 0.75 },
   flame: { size: 1.15, many: 1 }, cassia: { size: 1.1, many: 0.8 }, bells: { size: 1.1, many: 0.95 },
   magnolia: { size: 1.45, many: 0.72 }, lotus: { size: 1.25, many: 0.85 }, catkin: { size: 1.3, many: 1.8 },
-  pussy: { size: 1.25, many: 1.8 }, plume: { size: 1.7, many: 1.4 },
+  pussy: { size: 1.25, many: 1.8 }, plume: { size: 1.7, many: 1.4 }, puff: { size: 0.95, many: 1.7 },
   // Cones
   barrel: { size: 1.05, many: 1.2 }, longCone: { size: 1, many: 1.3 }, rosette: { size: 1.45, many: 1.7 },
   globes: { size: 1.2, many: 1.6 }, crystal: { size: 1.2, many: 1.2 },
@@ -33,6 +34,15 @@ function blade(g: Graphics, x: number, y: number, long: number, wide: number, tu
   const c = Math.cos(turn), s = Math.sin(turn), at = (along: number, aside: number) => [x + c * along - s * aside, y + s * along + c * aside] as const;
   g.moveTo(x, y).quadraticCurveTo(...at(long * 0.45, wide), ...at(long, 0)).quadraticCurveTo(...at(long * 0.45, -wide), x, y).closePath().fill({ color, alpha });
 }
+/** Two wings with a seed each: the propellers of a maple. */
+const keys: Draw = ({ g, a, wood, r, color, second }) => {
+  g.moveTo(0, -1.1).lineTo(0, -0.25).stroke({ color: wood, width: Math.max(0.4, r * 0.1), alpha: a });
+  for (const side of [-1, 1]) {
+    g.moveTo(side * 0.1, -0.3).bezierCurveTo(side * 0.9, -0.5, side * 1.6, 0.4, side * 1.35, 1.1).bezierCurveTo(side * 0.95, 0.95, side * 0.6, 0.35, side * 0.1, 0.12).closePath().fill({ color: side < 0 ? second : color, alpha: a })
+      .moveTo(side * 0.3, -0.1).quadraticCurveTo(side * 0.95, 0.1, side * 1.22, 0.85).stroke({ color: dark(color), width: Math.max(0.3, r * 0.06), alpha: a * 0.6 })
+      .ellipse(side * 0.24, -0.08, 0.3, 0.25).fill({ color: dark(color, 0.4), alpha: a });
+  }
+};
 const petals = (g: Graphics, count: number, long: number, wide: number, colorOf: (i: number) => number, alpha: number, from = 0) => {
   for (let i = 0; i < count; i++) blade(g, 0, 0, long, wide, from + (i * Math.PI * 2) / count, colorOf(i), alpha);
 };
@@ -81,15 +91,7 @@ const DRAW: Record<Bears, Draw> = {
     acorn(f, -0.5, -0.2, 0.72);
     acorn({ ...f, color: lerpColor(f.color, 0x7f9a3f, 0.45) }, 0.55, 0.05, 0.62);
   },
-  keys({ g, a, wood, r, color, second }) {
-    // Two wings with a seed each: the propellers of a maple.
-    g.moveTo(0, -1.1).lineTo(0, -0.25).stroke({ color: wood, width: Math.max(0.4, r * 0.1), alpha: a });
-    for (const side of [-1, 1]) {
-      g.moveTo(side * 0.1, -0.3).bezierCurveTo(side * 0.9, -0.5, side * 1.6, 0.4, side * 1.35, 1.1).bezierCurveTo(side * 0.95, 0.95, side * 0.6, 0.35, side * 0.1, 0.12).closePath().fill({ color: side < 0 ? second : color, alpha: a })
-        .moveTo(side * 0.3, -0.1).quadraticCurveTo(side * 0.95, 0.1, side * 1.22, 0.85).stroke({ color: dark(color), width: Math.max(0.3, r * 0.06), alpha: a * 0.6 })
-        .ellipse(side * 0.24, -0.08, 0.3, 0.25).fill({ color: dark(color, 0.4), alpha: a });
-    }
-  },
+  keys, smallKeys: keys,
   ginkgo(f) {
     for (const [x, y] of [[-0.55, 0.55], [0.5, 0.9]] as const) {
       f.g.moveTo(0, -1.2).lineTo(x, y - 0.5).stroke({ color: f.shade(0x8c8a3e), width: Math.max(0.4, f.r * 0.1), alpha: f.a }).ellipse(x, y, 0.55, 0.62).fill({ color: lerpColor(f.color, 0xd98a2b, 0.3), alpha: f.a });
@@ -229,6 +231,12 @@ const DRAW: Record<Bears, Draw> = {
       f.g.ellipse(side * 0.34, y, 0.33, 0.44).fill({ color: i % 2 ? f.second : f.color, alpha: f.a }).ellipse(side * 0.26, y - 0.14, 0.13, 0.18).fill({ color: 0xffffff, alpha: f.a * 0.6 });
     }
   },
+  puff({ g, a, color, second, middle }) {
+    // A ball of fine threads.
+    g.circle(0, 0, 1.05).fill({ color, alpha: a * 0.3 }).circle(0, 0, 0.72).fill({ color, alpha: a * 0.85 });
+    for (let i = 0; i < 12; i++) { const t = (i * Math.PI) / 6; g.circle(Math.cos(t) * 0.86, Math.sin(t) * 0.86, 0.17).fill({ color: i % 2 ? second : color, alpha: a }); }
+    g.circle(-0.18, -0.2, 0.36).fill({ color: second, alpha: a * 0.9 }).circle(0.16, 0.18, 0.16).fill({ color: middle, alpha: a });
+  },
   plume({ g, a, color, second, middle }) {
     // A feather of fire with an eye.
     g.circle(0, 0.7, 1.35).fill({ color, alpha: a * 0.15 });
@@ -269,6 +277,19 @@ const DRAW: Record<Bears, Draw> = {
     petals(g, 7, 0.95, 0.4, (i) => (i % 2 ? wood : lerpColor(wood, second, 0.3)), a);
     petals(g, 5, 0.6, 0.3, () => lerpColor(wood, second, 0.55), a, 0.4);
     g.circle(0, 0, 0.17).fill({ color: dark(wood, 0.4), alpha: a });
+  },
+  olives(f) {
+    for (const [x, y, s] of [[-0.5, 0.25, 0.56], [0.52, 0.7, 0.6]] as const) {
+      stalk(f, -1.1, y - s * 1.1, x * 0.7);
+      f.g.ellipse(x, y, s * 0.8, s * 1.12).fill({ color: f.color, alpha: f.a }).ellipse(x - s * 0.2, y - s * 0.22, s * 0.42, s * 0.64).fill({ color: f.second, alpha: f.a * 0.6 }).ellipse(x - s * 0.28, y - s * 0.5, s * 0.16, s * 0.2).fill({ color: f.middle, alpha: f.a * 0.9 });
+    }
+    blade(f.g, 0, -0.9, 1.5, 0.28, -0.5, f.leaf, f.a);
+  },
+  berries({ g, a, color, second, middle }) {
+    // Blue, with a bloom like dust on them.
+    for (const [x, y, s] of [[-0.6, -0.1, 0.5], [0.55, -0.25, 0.46], [0.02, 0.6, 0.54]] as const) {
+      g.circle(x, y, s).fill({ color, alpha: a }).circle(x - s * 0.16, y - s * 0.18, s * 0.66).fill({ color: second, alpha: a * 0.55 }).circle(x - s * 0.34, y - s * 0.38, s * 0.2).fill({ color: middle, alpha: a * 0.85 });
+    }
   },
   globes({ g, a, r, color, second }) {
     // Small balls of thick plates.

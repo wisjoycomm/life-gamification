@@ -443,7 +443,7 @@ export function evalFairyLanternCycle(
 
 export type FallingBodyKind = "leaf" | "flower" | "fruit";
 
-export type FallingLeafShape = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm" | "coconut" | "banyan" | "petal";
+export type FallingLeafShape = "oak" | "blossom" | "fruit" | "willow" | "pine" | "palm" | "coconut" | "banyan" | "acacia" | "olive" | "maple" | "juniper" | "petal";
 
 /** Distance-weighted shake drop probability: intense near tap, tapering across whole canopy. */
 export function evalShakeDropChance(dist: number, shakeStress: number, kind: FallingBodyKind): number {

@@ -1,5 +1,6 @@
 import { drawSand, stoneColors } from "./garden-biomes";
 import { drawDesertFloor, PLAIN } from "./garden-desert";
+import { drawRedEarth } from "./garden-views-canyon";
 import { boulder } from "./garden-land";
 import { clamp, lerpColor, WITHERED_COLORS } from "./garden-palette";
 import type { Graphics } from "pixi.js";
@@ -93,14 +94,16 @@ export function drawGround(garden: Garden, celestial: CelestialState, light: Sky
     // A sunlit clearing under the tree. It has no edge.
     for (let i = 0; wilt < 1 && i < 8; i++) {
       const part = 1 - i / 8;
-      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(0xe2dc7c, 0.9), alpha: (0.02 + celestial.daylight * 0.035) * (1 - wilt) * (1 - garden.cover) });
+      meadowG.ellipse(HERO_X, HERO_Y + 7, 104 * part, 18 * part).fill({ color: tint(p.sunlit[1], 0.9), alpha: (0.02 + celestial.daylight * 0.035) * (1 - wilt) * (1 - garden.cover) });
     }
   }
+
+  if (place.biome === "canyon") drawRedEarth(garden, light);
 
   // Flowers grow in drifts of one color.
   const accentFlower = garden.state.target === "PROF" ? p.blossomProf : p.blossomInt;
   const petals = shape.flowers ? FLOWERS[shape.flowers] : [p.flower, accentFlower, p.sakuraMid, 0xc9b6ee];
-  const carpet = meadowCarpet(shape.land || garden.state.seed, biome, garden.state.lush);
+  const carpet = meadowCarpet(shape.land || garden.state.seed, place.biome === "canyon" ? "canyon" : biome, garden.state.lush);
 
   // What grows in the desert is half dry.
   const dry = (color: number, dead: number) => lerpColor(tint(desert ? lerpColor(color, 0xb9a35e, 0.5) : color, 0.85), dead, wilt);

@@ -19,9 +19,9 @@ function noise(x: number, y: number, seed: number) {
   return top + (bottom - top) * sy;
 }
 
-/** Sand keeps only a few clumps at the sides. */
-const isSand = (biome: GardenBiome | null) => biome === "beach" || biome === "desert";
-const bare = (biome: GardenBiome | null, x: number, y: number, seed: number) => isSand(biome) && Math.abs(x - HERO_X) < 118 + noise(x / 60 + 9, y / 13, seed) * 46;
+/** Sand and red earth keep only a few clumps at the sides. */
+const isSand = (biome: GardenBiome | null) => biome === "beach" || biome === "desert" || biome === "canyon";
+const bare = (biome: GardenBiome | null, x: number, y: number, seed: number) => isSand(biome) && Math.abs(x - HERO_X) < (biome === "canyon" ? 58 : 118) + noise(x / 60 + 9, y / 13, seed) * 46;
 const LOWEST = 404;
 const highest = (biome: GardenBiome | null, x: number) =>
   biome === "beach" ? 184 : sampleMeadowY(Math.max(0, Math.min(W, x))) + 3;

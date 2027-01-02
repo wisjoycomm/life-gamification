@@ -204,7 +204,7 @@ test("procedural tree generation is deterministic, bounded, and spans all specie
   expect(new Set(growthDurations).size).toBe(TREE_SPECIES.length);
 
   const variantTotal = TREE_SPECIES.reduce((acc, s) => acc + getSpeciesVariants(s.id).length, 0);
-  expect(variantTotal).toBe(38);
+  expect(variantTotal).toBe(54);
 
   const flameA = generateProceduralTree(42, { species: "blossom", variantIndex: 2 });
   const sakuraB = generateProceduralTree(42, { species: "blossom", variantIndex: 0 });

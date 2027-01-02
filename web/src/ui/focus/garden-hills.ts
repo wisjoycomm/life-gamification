@@ -106,7 +106,8 @@ function drawRollingHills(garden: Garden, celestial: CelestialState, light: SkyL
   return ground;
 }
 
-const biomes: Record<GardenBiome, typeof drawRollingHills> = { hills: drawRollingHills, lake: drawLake, zen: drawZen, cliff: drawCliff, beach: drawBeach, terraces: drawTerraces, bay: drawBay, desert: drawDesert };
+/** The regions that came later draw every view in garden-views.ts. */
+const biomes: Partial<Record<GardenBiome, typeof drawRollingHills>> = { hills: drawRollingHills, lake: drawLake, zen: drawZen, cliff: drawCliff, beach: drawBeach, terraces: drawTerraces, bay: drawBay, desert: drawDesert };
 
 /** The land behind the tree. Returns the color of the ground in front. */
 export function drawHills(garden: Garden, celestial: CelestialState, light: SkyLight): number {
@@ -127,7 +128,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
   // Three mountain ranges, the farthest almost lost in the sky. One side of each lies in the sun.
   const [farthest, farRange, nearRange] = garden.shape.ranges.map((line): Line => (x) => fy + line(x));
   const faint = view.mountains ?? (isHome === "bay" ? 0.3 : isHome === "beach" ? 0.5 : 1), haze = garden.currentHorizonColor, sun = celestial.x < HERO_X ? -1 : 1;
-  const bluish = lerpColor(tint(0x7fa0b4, 0.8), garden.currentSkyStops[1], 0.25), rangeCol = tint(biome === "desert" ? 0xb98e74 : p.farHill, 0.85);
+  const bluish = lerpColor(tint(0x7fa0b4, 0.8), garden.currentSkyStops[1], 0.25), rangeCol = tint(biome === "desert" || biome === "canyon" ? 0xb98e74 : p.farHill, 0.85);
   const sunny = lerpColor(garden.currentHaloColor, haze, 0.4), shaded = lerpColor(bluish, tint(0x4b6480), 0.45);
   for (const [line, color, light, dark, deep, mist] of [
     [farthest, lerpColor(bluish, haze, 0.62), 0.3, 0.16, 26, 0.1],
@@ -140,7 +141,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
     // Uphill to the right means that the slope looks to the left.
     slopes(farHillsG, line, sun, sunny, light * faint * (0.25 + 0.75 * celestial.daylight), deep);
     slopes(farHillsG, line, -sun, shaded, dark * faint, deep);
-    if ((biome === "desert" ? view.snow : garden.shape.snow) && biome !== "bay" && biome !== "terraces" && line !== nearRange) snowCaps(farHillsG, line, fy - (line === farthest ? 52 : 40), lerpColor(tint(0xffffff, 0.75), haze, 0.18), 0.3 * faint);
+    if ((biome === "desert" ? view.snow : biome !== "savanna" && biome !== "island" && garden.shape.snow) && biome !== "bay" && biome !== "terraces" && line !== nearRange) snowCaps(farHillsG, line, fy - (line === farthest ? 52 : 40), lerpColor(tint(0xffffff, 0.75), haze, 0.18), 0.3 * faint);
     hazeUnder(farHillsG, line, haze, mist, 12, 4, floor);
   }
   if (!isHome) {
@@ -150,7 +151,7 @@ export function drawHills(garden: Garden, celestial: CelestialState, light: SkyL
     return ground;
   }
   if (biome !== "desert") drawMilestones(garden, nearRange, light);
-  const ground = biomes[biome](garden, celestial, light);
+  const ground = biomes[biome]!(garden, celestial, light);
   // Here the dunes stand before the mountains, and the flags on the dunes.
   if (biome === "desert") drawMilestones(garden, desertRidge(garden), light);
   return ground;

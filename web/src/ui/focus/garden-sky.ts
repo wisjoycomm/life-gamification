@@ -1,5 +1,5 @@
 import type { Container, Sprite } from "pixi.js";
-import { clamp, DAWN_SKY, lerpColor, NIGHT_SKY_STOPS, sampleSky, snowed } from "./garden-palette";
+import { clamp, DAWN_SKY, lerpColor, NIGHT_SKY_STOPS, paletteOf, sampleSky, snowed } from "./garden-palette";
 import { computeMoonPhase, type CelestialState } from "./garden-pcg";
 import { H, HERO_X, HERO_Y, W, type Garden } from "./garden-scene";
 import { drawMoonPhase, drawSparkleStar } from "./garden-shapes";
@@ -17,7 +17,7 @@ export type Cloud = { view: Container; body: Sprite; lit: Sprite; x: number; y: 
 export function drawSky(garden: Garden, celestial: CelestialState) {
   const { app, skyMesh, skyBg, starsG, moonG, grainSprite } = garden;
   const { daylight, twilight, starAlpha, bodyAlpha, kind, x: cx, y: cy } = celestial;
-  const p = garden.palette;
+  const p = garden.palette = paletteOf(garden.state.biome);
   const { wilt } = garden, toDry = (color: number, dead: number) => color + (dead - color) * wilt;
 
   // Night turns to day, and in between the low sun paints the sky.

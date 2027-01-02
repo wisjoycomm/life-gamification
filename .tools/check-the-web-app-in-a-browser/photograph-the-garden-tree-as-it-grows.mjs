@@ -80,7 +80,7 @@ try {
 await fetch(values.url).catch(() => stop(`Nothing answers at ${values.url}. Start the web app first.`));
 
 // TREE_SPECIES in web/src/ui/focus/garden-pcg.ts.
-const MINUTES = { oak: 390, blossom: 210, fruit: 270, willow: 300, pine: 330, palm: 360, coconut: 315, banyan: 420 };
+const MINUTES = { oak: 390, blossom: 210, fruit: 270, willow: 300, pine: 330, palm: 360, coconut: 315, banyan: 420, acacia: 345, olive: 375, maple: 285, juniper: 405 };
 const list = (text) => text.split(',');
 const [width, height] = values.size.split('x').map(Number);
 const crop = values.crop && (([x, y, w, h]) => ({ x, y, width: w, height: h }))(values.crop.split(',').map(Number));
@@ -130,7 +130,7 @@ await Promise.all(Array.from({ length: values.scale > 1 ? 2 : 4 }, async () => {
         session: dies !== undefined ? { status: 'running', endsAt: Date.now() + 25 * 60_000 } : wilt === 1 || dead ? null : { status: 'running', endsAt: Date.now() + 50 * 60_000 - (wilt ? 5 * 60_000 * (1 - wilt) ** (1 / 0.7) : 0) },
         activeTree: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], ...(wilt && { withered: true }), ...(dies !== undefined && { withers: 2, grownMinutes: Math.max(0, at * target - 25) }) },
         ...(dead && { justDied: { seed: row.seed, species: row.species, variantIndex: row.variant, grownMinutes: at * target, targetMinutes: target, sessions: [{ at: 1, minutes: 1, note: '' }], completedAt: 1, wis: false } }),
-        forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: { desert: 'palm', beach: 'coconut', bay: 'banyan' }[row.biome] ?? kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
+        forest: Array.from({ length: forest }, (_, i) => ({ seed: 100 + i * 37, species: { desert: 'palm', beach: 'coconut', bay: 'banyan', savanna: 'acacia', island: 'olive', maples: 'maple', canyon: 'juniper' }[row.biome] ?? kinds[i % 5], grownMinutes: 300, targetMinutes: 300, completedAt: i })),
       } }));
     }, { row, at, wilt, dies, dead: values.dead, forest: Number(values.forest), target: MINUTES[row.species], weather: row.weather });
     await page.goto(`${values.url}/#focus`);

@@ -1,0 +1,61 @@
+/** The colors of the trees that each have one far region as their home: umbrella thorn, olive, sugar maple and juniper. */
+import type { TreeColorVariant } from "./garden-pcg";
+
+type Far = "acacia" | "olive" | "maple" | "juniper";
+type Colors = readonly [en: string, vi: string, bark: TreeColorVariant["bark"], foliage: TreeColorVariant["foliage"], first: number, second: number, middle: number];
+const BEARS = { acacia: "puff", olive: "olives", maple: "smallKeys", juniper: "berries" } as const;
+const KIND = { acacia: "flower", olive: "fruit", maple: "fruit", juniper: "fruit" } as const;
+const colors = (species: Far) => ([en, vi, bark, foliage, adornmentPrimary, adornmentSecondary, adornmentCenter]: Colors): TreeColorVariant =>
+  ({ name: { en, vi }, bark, foliage, bears: BEARS[species], adornmentKind: KIND[species], adornmentPrimary, adornmentSecondary, adornmentCenter });
+const all = (species: Far, rows: readonly Colors[]) => rows.map(colors(species));
+
+export const FAR_VARIANTS: Record<Far, readonly TreeColorVariant[]> = {
+  acacia: all("acacia", [
+    ["Umbrella Thorn", "Keo tán dù", [0x6b5440, 0x433427, 0x95785c], [0x3c5a28, 0x5c7f35, 0x86a648, 0xc3d37a], 0xfbf3d4, 0xffffff, 0xf3d98a],
+    ["Fever Tree", "Keo vỏ vàng", [0xa6a04e, 0x6d6a30, 0xd3cc7c], [0x4a6b2c, 0x74963a, 0xa3c04f, 0xdcea8c], 0xf7d24a, 0xffee9e, 0xfff8d8],
+    ["Dry Season Thorn", "Keo mùa khô", [0x7a5a44, 0x4c372a, 0xa57f63], [0x6e6a2c, 0x96903c, 0xc0b455, 0xe9dd90], 0xfdeccb, 0xffffff, 0xe8b86a],
+    ["Red Thorn", "Keo vỏ đỏ", [0x8a4f38, 0x573022, 0xb87658], [0x2f5a3c, 0x4a7f4c, 0x76a764, 0xb5d596], 0xf7c9d2, 0xffeef1, 0xffe39a],
+  ]),
+  olive: all("olive", [
+    ["Cretan Olive", "Ô liu Crete", [0x7c7265, 0x50483f, 0xaaa08f], [0x4f6347, 0x768a63, 0xa3b38a, 0xd6dfc2], 0x3a2b45, 0x77618a, 0xf0e8ff],
+    ["Green Olive", "Ô liu xanh", [0x75695a, 0x4a4238, 0xa19482], [0x46633a, 0x6c8c4b, 0x9bb56b, 0xd0dfa2], 0x8fa63a, 0xcbd977, 0xfbffdc],
+    ["Silver Olive", "Ô liu lá bạc", [0x867f76, 0x58534c, 0xb5ada2], [0x5f7471, 0x8aa09b, 0xb7c8c2, 0xe8f0ea], 0x53375a, 0x93729c, 0xfbeeff],
+    ["Blushing Olive", "Ô liu chín hồng", [0x77614f, 0x4b3c31, 0xa58a74], [0x5a6a3e, 0x84924f, 0xafb873, 0xdfe2ab], 0xa0405a, 0xd98a94, 0xfff0ef],
+  ]),
+  maple: all("maple", [
+    ["Scarlet Maple", "Phong đỏ", [0x6a5a52, 0x433833, 0x94827a], [0x86191c, 0xc12a22, 0xf2432a, 0xff6a3c], 0xc98a4a, 0xecbf7c, 0xfff0cc],
+    ["Amber Maple", "Phong hổ phách", [0x6d5b4c, 0x45392f, 0x988371], [0xa8480d, 0xdf7512, 0xff921a, 0xffae2e], 0xb5533a, 0xe48f66, 0xffe7cc],
+    ["Summer Maple", "Phong mùa hè", [0x66594d, 0x40372f, 0x8f8071], [0x23512f, 0x3a7a3e, 0x62a352, 0xabd37a], 0x9dbb52, 0xd3e08a, 0xfbffd6],
+    ["Crimson Gold Maple", "Phong vàng đỏ", [0x63544c, 0x3e3430, 0x8c7a70], [0x9a2418, 0xe05020, 0xff8420, 0xffb534], 0xd0473c, 0xf39a7c, 0xfff0dc],
+  ]),
+  juniper: all("juniper", [
+    ["Utah Juniper", "Bách xù sa mạc", [0x8b7461, 0x59493d, 0xbda48c], [0x355036, 0x54734a, 0x7f9b64, 0xbccb93], 0x5a6fa8, 0xa5b6df, 0xf2f6ff],
+    ["Blue Juniper", "Bách xù xanh lam", [0x847569, 0x544a42, 0xb6a594], [0x2f5560, 0x4b7b85, 0x7ca8ab, 0xbedcd8], 0x47508f, 0x8f9bd4, 0xeef1ff],
+    ["Golden Juniper", "Bách xù vàng", [0x856650, 0x554032, 0xb5917a], [0x6a701f, 0x989a2c, 0xc8c14a, 0xf0e78e], 0x4f5f9c, 0x9dabd9, 0xf2f5ff],
+    ["Silverwood Juniper", "Bách xù gỗ bạc", [0xa39c93, 0x6d6862, 0xd3ccc1], [0x3c5f48, 0x5d8564, 0x8cb08a, 0xcae0bd], 0x8a5a4a, 0xc79a85, 0xfff1e8],
+  ]),
+};
+export const FAR_PREMIUM: Record<Far, readonly TreeColorVariant[]> = {
+  acacia: all("acacia", [
+    ["Snowcap Thorn", "Keo đỉnh tuyết", [0x6d7078, 0x464951, 0x9b9fa9], [0x7f9bb0, 0xafc8d6, 0xdcebf1, 0xffffff], 0xf2b6c6, 0xffe6ec, 0xfff3b8],
+    ["Ember Thorn", "Keo than hồng", [0x4f3630, 0x33221e, 0x7a574c], [0x8f2a24, 0xd1502b, 0xf58a3c, 0xffcf78], 0xffe9a0, 0xfffbe0, 0xffffff],
+  ]),
+  olive: all("olive", [
+    ["Moonlight Olive", "Ô liu ánh trăng", [0x6f7488, 0x484c5d, 0xa0a6bb], [0x6a7fae, 0x9db1d6, 0xcfdcf2, 0xffffff], 0xe5b84e, 0xffe6a0, 0xffffff],
+    ["Aegean Olive", "Ô liu biển Aegea", [0x6b6a66, 0x454441, 0x9b9a93], [0x155e78, 0x2a8fa6, 0x62c1c8, 0xbdeee4], 0xf7f1e0, 0xffffff, 0xffe08a],
+  ]),
+  maple: all("maple", [
+    ["Rose Maple", "Phong hồng", [0x6b535a, 0x45353a, 0x987a83], [0xa83a6a, 0xd96592, 0xf598b8, 0xffd6e4], 0xf0b85a, 0xffe2a4, 0xffffff],
+    ["Frost Maple", "Phong sương giá", [0x6c7482, 0x474d59, 0x9ca5b5], [0x5f8fb8, 0x93bddb, 0xc8e2f1, 0xffffff], 0xd6455c, 0xf78f9f, 0xffe6ea],
+  ]),
+  juniper: all("juniper", [
+    ["Turquoise Juniper", "Bách xù ngọc lam", [0x8d6350, 0x5c3f33, 0xc0907a], [0x0f6d70, 0x1fa39d, 0x66d2c2, 0xc4f6e4], 0xf2a24a, 0xffd99a, 0xffffff],
+    ["Canyon Juniper", "Bách xù đá đỏ", [0x6b4a40, 0x452e28, 0x9a7265], [0x7e3524, 0xb95a38, 0xe08a57, 0xffc79a], 0x4fb0b5, 0xb0e8e2, 0xffffff],
+  ]),
+};
+export const FAR_MYSTERY: Record<Far, TreeColorVariant> = {
+  acacia: colors("acacia")(["Sunfall Thorn", "Keo hoàng hôn", [0x4a3350, 0x2f2035, 0x715278], [0x6a1f6e, 0xb8337f, 0xf2686b, 0xffc66e], 0xfff0a0, 0xffffff, 0xff8a5a]),
+  olive: colors("olive")(["Athena's Olive", "Ô liu thần Athena", [0x8a7a55, 0x5b4f36, 0xc2ad7c], [0x8a7420, 0xc9a936, 0xf0d568, 0xfff7c4], 0x4fc7c0, 0xc0fff4, 0xffffff]),
+  maple: colors("maple")(["Firelight Maple", "Phong lửa đêm", [0x3a2c3c, 0x251b27, 0x5e4a61], [0x5a1454, 0xb31f52, 0xff5a3c, 0xffd35a], 0xffe27a, 0xfff7c8, 0xffffff]),
+  juniper: colors("juniper")(["Starfall Juniper", "Bách xù sao rơi", [0x454a66, 0x2c3045, 0x6d7496], [0x1c2f6e, 0x3a5cb5, 0x7b9df0, 0xdce8ff], 0xffd868, 0xfff6cc, 0xffffff]),
+};

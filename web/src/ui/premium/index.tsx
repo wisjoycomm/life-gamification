@@ -5,6 +5,7 @@ import { useLang } from "../../config/language";
 import { isApp } from "../../platform";
 import { useSync } from "../../store/syncWorker";
 import { GARDEN_BIOMES, PREMIUM_COLORS, PREMIUM_VARIANTS, TREE_SPECIES, type GardenBiome, type TreeSpecies } from "../focus/garden-pcg";
+import { WIDE_LAND } from "../focus/garden-place";
 import { Button, ButtonLink, Card } from "../primitives";
 import { SettingsBack } from "../settings/parts";
 import { TreePicture } from "../trees/tree-picture";
@@ -22,8 +23,8 @@ const text = {
     compare: "What each edition has",
     rows: [
       ["Seed", "By chance", "Your choice"],
-      ["Trees", "7 species", "+Banyan, 16 colors, rare forms, wonders"],
-      ["Places", "6 kinds", "+Terraces, Karst Bay"],
+      ["Trees", "9 species", "+Banyan, umbrella thorn, juniper, 24 colors, rare forms, wonders"],
+      ["Places", "8 kinds", "+Terraces, Karst Bay, Savanna, Canyon"],
       ["Weather & sounds", "By chance", "Your choice"],
     ],
     fair: "Premium is only for looks. It gives no extra XP or stats.",
@@ -34,8 +35,8 @@ const text = {
     compare: "Mỗi bản có gì",
     rows: [
       ["Hạt giống", "Ngẫu nhiên", "Tự chọn"],
-      ["Cây", "7 loài", "+Cây đa, 16 màu riêng, dáng hiếm, điều kỳ diệu"],
-      ["Cảnh", "6 kiểu", "+Ruộng bậc thang, Vịnh đá"],
+      ["Cây", "9 loài", "+Cây đa, cây keo, bách xù, 24 màu riêng, dáng hiếm, điều kỳ diệu"],
+      ["Cảnh", "8 kiểu", "+Ruộng bậc thang, Vịnh đá, Thảo nguyên, Hẻm núi"],
       ["Thời tiết & âm thanh", "Ngẫu nhiên", "Tự chọn"],
     ],
     fair: "Premium chỉ để đẹp hơn, không cho thêm XP hay chỉ số.",
@@ -46,6 +47,7 @@ const text = {
 /** A tree in a color of Premium for each of its places. */
 const VIEWS: Partial<Record<GardenBiome, { land: number; seed: number; species: TreeSpecies; color: number }>> = {
   terraces: { land: 3, seed: 11, species: "oak", color: 1 }, bay: { land: 2, seed: 11, species: "banyan", color: 0 },
+  savanna: { land: WIDE_LAND + 1, seed: 31, species: "acacia", color: 0 }, canyon: { land: WIDE_LAND + 1, seed: 12, species: "juniper", color: 0 },
 };
 const NO_FOREST: never[] = [];
 const PLACES = GARDEN_BIOMES.filter(({ premium }) => premium);

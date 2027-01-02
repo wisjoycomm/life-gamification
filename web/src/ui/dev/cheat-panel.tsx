@@ -19,6 +19,7 @@ import {
   type TreeWonderKind,
 } from "../focus/garden-pcg";
 import { sightsOf } from "../focus/climate";
+import { WIDE_LAND } from "../focus/garden-place";
 import { sampleProfile } from "../status/status-data";
 import {
   getDevHourOverride,
@@ -182,7 +183,7 @@ export function CheatPanel() {
           grownMinutes: mins,
           targetMinutes: mins,
           completedAt: Date.now(),
-          sessions: [{ at: Date.now(), minutes: mins, note: "", sight: { place: { biome, land: 1 + Math.floor(Math.random() * 999) }, weather: sights[Math.floor(Math.random() * sights.length)], at: Date.now() - idx * 8_640_000, wild: true } }],
+          sessions: [{ at: Date.now(), minutes: mins, note: "", sight: { place: { biome, land: WIDE_LAND + 1 + Math.floor(Math.random() * 999) }, weather: sights[Math.floor(Math.random() * sights.length)], at: Date.now() - idx * 8_640_000, wild: true } }],
         };
       });
       return { session: null, awaySince: null, justMatured: null, justDied: null, forest: [...state.forest, ...added] };

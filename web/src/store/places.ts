@@ -17,7 +17,7 @@ export type PlaceData = {
 type Grown = { forest: readonly { targetMinutes: number }[]; activeTree: { grownMinutes: number }; /** Trees that grow on in other places. */ waiting?: readonly { grownMinutes: number }[] };
 
 /** How many grown trees open a kind of place. The kinds of Premium need none. */
-export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8, desert: 12, terraces: 0, bay: 0 };
+export const TREES_TO_OPEN: Record<GardenBiome, number> = { hills: 0, lake: 1, zen: 3, beach: 5, cliff: 8, desert: 12, maples: 16, island: 20, terraces: 0, bay: 0, savanna: 0, canyon: 0 };
 /** The kinds in the order in which they open, and those of Premium after them. */
 export const PLACE_KINDS = [...GARDEN_BIOMES].sort((a, b) => Number(a.premium ?? false) - Number(b.premium ?? false) || TREES_TO_OPEN[a.id] - TREES_TO_OPEN[b.id]);
 export const isPremiumPlace = (biome: GardenBiome) => Boolean(GARDEN_BIOMES.find(({ id }) => id === biome)!.premium);

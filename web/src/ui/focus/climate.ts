@@ -115,6 +115,42 @@ export const CLIMATES: Record<GardenBiome, Climate> = {
     parts: { wind: [105, 44, 86, 170], storm: [53, 17, 105, 243], dust: [73, 124, 119, 87], heat: [20, 19, 196, 158] },
     days: { rainbow: 18, hail: 0.4, sandstorm: 1.2 },
   },
+  // Quebec airport, 717080.
+  maples: {
+    region: { en: "Quebec, Canada", vi: "Québec, Canada" }, name: { en: "Humid continental climate", vi: "Lục địa ẩm" }, latitude: 46.8,
+    shares: {
+      cloud: [325, 286, 354, 325, 367, 447, 458, 440, 396, 430, 399, 328], wind: [45, 73, 112, 171, 142, 100, 79, 51, 66, 66, 75, 85], mist: [5, 2, 5, 5, 1, 1, 7, 5, 9, 8, 6, 9], drizzle: [4, 4, 8, 9, 8, 7, 7, 12, 11, 17, 22, 12], rain: [8, 26, 57, 138, 132, 160, 112, 135, 106, 151, 100, 92], storm: [0, 0, 1, 0, 4, 11, 18, 10, 3, 1, 0, 1], snow: [375, 325, 205, 63, 4, 0, 0, 0, 0, 14, 131, 290],
+    },
+    parts: { mist: [146, 235, 18, 15], wind: [45, 76, 189, 78], drizzle: [114, 137, 82, 69], storm: [94, 49, 116, 138] },
+    days: { rainbow: 3, hail: 9, blizzard: 2.6 },
+  },
+  // Heraklion airport, 167540.
+  island: {
+    region: { en: "Crete, Greece", vi: "Đảo Crete, Hy Lạp" }, name: { en: "Mediterranean climate", vi: "Địa Trung Hải" }, latitude: 35.3,
+    shares: {
+      cloud: [159, 149, 180, 92, 97, 21, 4, 4, 40, 96, 188, 207], wind: [193, 185, 186, 177, 78, 101, 179, 98, 77, 65, 102, 106], drizzle: [8, 2, 4, 0, 0, 0, 0, 0, 1, 1, 4, 9], rain: [113, 73, 67, 24, 19, 6, 0, 1, 10, 16, 52, 77], storm: [10, 9, 8, 2, 6, 4, 0, 4, 4, 13, 9, 8], snow: [1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0], dust: [0, 0, 0, 6, 1, 0, 0, 0, 0, 0, 1, 0], heat: [0, 0, 0, 0, 2, 4, 10, 7, 1, 0, 0, 0],
+    },
+    parts: { wind: [72, 94, 150, 75], storm: [103, 69, 114, 107], dust: [36, 149, 118, 116], heat: [12, 44, 248, 72] },
+    days: { rainbow: 14, hail: 0.4 },
+  },
+  // Kilimanjaro airport, 637910.
+  savanna: {
+    region: { en: "Foot of Kilimanjaro, Tanzania", vi: "Chân núi Kilimanjaro, Tanzania" }, name: { en: "Tropical savanna climate", vi: "Xavan nhiệt đới" }, latitude: -3.4,
+    shares: {
+      cloud: [317, 284, 373, 647, 699, 650, 658, 574, 482, 335, 426, 301], wind: [70, 47, 60, 7, 2, 2, 4, 12, 16, 41, 46, 58], mist: [0, 0, 1, 0, 1, 0, 1, 1, 0, 0, 0, 1], drizzle: [0, 0, 1, 4, 2, 1, 1, 1, 2, 2, 3, 1], rain: [22, 10, 16, 61, 24, 12, 4, 4, 4, 9, 39, 9], storm: [19, 21, 23, 18, 1, 0, 0, 0, 0, 1, 10, 13], dust: [7, 16, 9, 1, 0, 0, 0, 0, 5, 12, 22, 12], heat: [5, 13, 8, 0, 0, 0, 0, 0, 0, 1, 3, 0],
+    },
+    parts: { cloud: [94, 139, 109, 56], wind: [127, 13, 55, 216], rain: [117, 165, 60, 69], storm: [106, 44, 107, 138], dust: [62, 0, 123, 218], heat: [0, 0, 240, 135] },
+    days: { rainbow: 7, hail: 1.4, sandstorm: 1 },
+  },
+  // Grand Canyon airport, 723783. No one there reports hail, so there is none.
+  canyon: {
+    region: { en: "Grand Canyon, USA", vi: "Grand Canyon, Hoa Kỳ" }, name: { en: "Cold semi-arid climate", vi: "Bán khô hạn lạnh" }, latitude: 36,
+    shares: {
+      cloud: [125, 104, 161, 51, 50, 48, 112, 117, 99, 57, 78, 125], wind: [72, 133, 194, 246, 276, 272, 144, 123, 114, 132, 117, 84], mist: [14, 1, 6, 0, 1, 1, 0, 0, 2, 1, 3, 10], rain: [11, 8, 25, 13, 6, 10, 28, 34, 22, 15, 10, 18], storm: [0, 0, 0, 1, 3, 3, 17, 24, 6, 3, 0, 0], snow: [80, 56, 84, 14, 1, 0, 0, 0, 0, 8, 19, 49], dust: [0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0], heat: [0, 0, 0, 0, 0, 1, 8, 0, 0, 0, 0, 0],
+    },
+    parts: { mist: [150, 197, 24, 40], wind: [16, 64, 240, 59], rain: [67, 69, 137, 125], storm: [23, 18, 232, 104], heat: [0, 0, 311, 45] },
+    days: { rainbow: 17, blizzard: 1.8 },
+  },
 };
 
 /** A number from 0 to 1 that always belongs to these two. */
@@ -131,7 +167,7 @@ function textDice(text: string, n: number) {
 
 /** A weather stays for three hours. */
 const SPELL = 3 * HOUR;
-/** The clock of the player is the clock of the garden, also for the month: every region lies in the north. */
+/** The clock of the player is the clock of the garden, also for the month: every region lies in the north, or so near the equator that it makes no difference. */
 export function weatherAt({ biome, land }: Place, now: number): Weather {
   const date = new Date(now), hour = date.getHours(), month = date.getMonth();
   const part = hour >= 22 || hour < 5 ? 0 : hour < 10 ? 1 : hour < 17 ? 2 : 3, { shares, parts } = CLIMATES[biome];
@@ -223,6 +259,10 @@ const SEEN: Record<GardenBiome, Partial<Record<Weather, number>>> = {
   terraces: { storm: 4.35, rainbow: 0.63, hail: 0.01, meteors: 0.25 },
   bay: { storm: 3.17, rainbow: 0.61, meteors: 0.55 },
   desert: { storm: 3.9, rainbow: 0.06, hail: 0.01, sandstorm: 0.06, meteors: 0.9 },
+  maples: { snow: 41.9, storm: 1.68, rainbow: 0.04, hail: 0.49, meteors: 0.29, blizzard: 0.3 },
+  island: { snow: 0.09, storm: 2.5, rainbow: 0.08, hail: 0.01, meteors: 0.75 },
+  savanna: { storm: 3.54, rainbow: 0.01, hail: 0.02, sandstorm: 0.05, meteors: 0.53 },
+  canyon: { snow: 9.35, storm: 2.42, rainbow: 0.06, meteors: 0.76, blizzard: 0.04 },
 };
 const REGIONS = Object.values(SEEN);
 /** The sights that a region can have, the most common first. */

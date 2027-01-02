@@ -107,7 +107,7 @@ export function drawFallingLeafShape(
     return;
   }
 
-  if (shape === "willow" || shape === "palm" || shape === "coconut") {
+  if (shape === "willow" || shape === "palm" || shape === "coconut" || shape === "olive") {
     const L = size * 1.45;
     const W = size * 0.34;
     const [p0x, p0y] = pt(-L, 0);
@@ -198,6 +198,31 @@ export function drawPlantedSeed(
     g.circle(cx, cy + 0.4 * s, 5.3 * s).fill({ color: dye(0x7a5233), alpha }).ellipse(cx - 1.7 * s, cy - 1.3 * s, 1.7 * s, 2.3 * s).fill({ color: dye(0xb98a5c), alpha: alpha * 0.7 });
     for (const [x, y] of [[0.6, 0.2], [2.5, 0.7], [1.3, 2.2]] as const) g.circle(cx + x * s, cy + y * s, 0.7 * s).fill({ color: dye(0x3b2416), alpha });
     for (const x of [-3.6, -1.2, 3.4]) g.moveTo(cx + x * 0.5 * s, cy - 4.4 * s).quadraticCurveTo(cx + x * 1.3 * s, cy + 0.4 * s, cx + x * 0.5 * s, cy + 5 * s).stroke({ color: dye(0x573822), width: 0.5 * s, alpha: alpha * 0.55 });
+    return;
+  }
+
+  if (choice === "acacia") {
+    // A hard brown seed with the pale horseshoe that every acacia has
+    g.ellipse(cx, cy + 0.4 * s, 4 * s, 5.4 * s).fill({ color: dye(0x6b4527), alpha }).ellipse(cx, cy + 0.6 * s, 2.3 * s, 3.5 * s).stroke({ color: dye(0xcf9f62), width: 0.8 * s, alpha: alpha * 0.9 }).ellipse(cx - 1.6 * s, cy - 2.2 * s, 0.8 * s, 1.3 * s).fill({ color: dye(0xe9c795), alpha: alpha * 0.7 });
+    return;
+  }
+
+  if (choice === "olive") {
+    g.ellipse(cx, cy + 0.5 * s, 4 * s, 5.4 * s).fill({ color: dye(0x6f7f2e), alpha }).ellipse(cx - 1.2 * s, cy - 0.7 * s, 1.7 * s, 2.9 * s).fill({ color: dye(0xb9c667), alpha: alpha * 0.75 }).ellipse(cx - 1.6 * s, cy - 2.2 * s, 0.6 * s, 0.9 * s).fill({ color: dye(0xfaffd8), alpha: alpha * 0.9 }).circle(cx, cy - 4.7 * s, 0.7 * s).fill({ color: dye(0x4b3a20), alpha });
+    return;
+  }
+
+  if (choice === "maple") {
+    // The two-winged key that turns in the wind
+    for (const side of [-1, 1]) g.moveTo(cx + side * 0.6 * s, cy - 3.4 * s).bezierCurveTo(cx + side * 5 * s, cy - 4.6 * s, cx + side * 8 * s, cy + 0.6 * s, cx + side * 6.4 * s, cy + 5 * s).bezierCurveTo(cx + side * 4.6 * s, cy + 3.4 * s, cx + side * 2.8 * s, cy + 0.4 * s, cx + side * 0.6 * s, cy - 0.6 * s).closePath().fill({ color: dye(side < 0 ? 0xd98a4a : 0xc26a35), alpha })
+      .moveTo(cx + side * 1.4 * s, cy - 2.2 * s).quadraticCurveTo(cx + side * 4.8 * s, cy - 1 * s, cx + side * 5.8 * s, cy + 3.4 * s).stroke({ color: dye(0xf3c58a), width: 0.6 * s, alpha: alpha * 0.8 });
+    for (const side of [-1, 1]) g.ellipse(cx + side * 1.5 * s, cy - 1.8 * s, 1.9 * s, 1.6 * s).fill({ color: dye(0x7a3d22), alpha });
+    return;
+  }
+
+  if (choice === "juniper") {
+    g.circle(cx, cy + 0.6 * s, 4.9 * s).fill({ color: dye(0x4b5c96), alpha }).circle(cx - 1 * s, cy - 0.6 * s, 3.1 * s).fill({ color: dye(0x9fb0dc), alpha: alpha * 0.6 }).circle(cx - 1.9 * s, cy - 1.9 * s, 0.9 * s).fill({ color: dye(0xf1f5ff), alpha: alpha * 0.9 });
+    for (const turn of [-2.4, -1.57, -0.74]) g.moveTo(cx, cy - 3.6 * s).lineTo(cx + Math.cos(turn) * 1.6 * s, cy - 3.6 * s + Math.sin(turn) * 1.6 * s).stroke({ color: dye(0x2f3c66), width: 0.7 * s, cap: "round", alpha });
     return;
   }
 

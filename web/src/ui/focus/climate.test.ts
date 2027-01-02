@@ -64,7 +64,7 @@ test("a sight needs its condition: no aurora by day or away from the north, no b
     const time = new Date(sight.at);
     if (sight.weather === "aurora") { expect(biome).toBe("lake"); expect(sunHeight({ biome }, sight.at)).toBeLessThan(0); }
     if (sight.weather === "petals") { expect(biome).toBe("zen"); expect(time.getMonth()).toBe(3); }
-    if (sight.weather === "sandstorm") { expect(biome).toBe("desert"); expect(["dust", "wind"]).toContain(weatherAt({ biome, land: 2 }, sight.at)); }
+    if (sight.weather === "sandstorm") { expect(["desert", "savanna"]).toContain(biome); expect(["dust", "wind"]).toContain(weatherAt({ biome, land: 2 }, sight.at)); }
     if (sight.weather === "rainbow") expect(sunHeight({ biome }, sight.at - 60_000)).toBeGreaterThan(0);
   }
   expect(luckOf({ biome: "beach" }, "aurora")).toBe(0);

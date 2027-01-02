@@ -20,7 +20,7 @@ export function frontMeadow(garden: Garden, celestial: CelestialState, light: Sk
   const { tint } = light;
   const ground = meadowColor(garden, light);
   range(garden.meadowG, garden.shape.meadow, ground, 1, 0, 250);
-  sunnyEdge(garden.meadowG, garden.shape.meadow, tint(0xd9dc84), 0.3 + celestial.daylight * 0.5);
+  sunnyEdge(garden.meadowG, garden.shape.meadow, tint(garden.palette.sunlit[0]), 0.3 + celestial.daylight * 0.5);
   return ground;
 }
 

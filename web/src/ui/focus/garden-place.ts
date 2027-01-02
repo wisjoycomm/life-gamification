@@ -108,16 +108,21 @@ export const VIEWS: Record<GardenBiome, readonly View[]> = {
   terraces: [view("terraces", "Terraces", "Ruộng bậc thang"), view("mound", "Round Hills", "Đồi mâm xôi", { mountains: 0.8, sounds: { stream: 0.3 } }), view("hamlet", "Cloud Hamlet", "Bản trong mây"), view("mill", "Water Wheel", "Suối cọn nước", { sounds: { stream: 0.9 } })],
   bay: [view("bay", "Karst Bay", "Vịnh đá"), view("peak", "Island Peak", "Đỉnh đảo", { mountains: 0, water: [122, 48], sounds: { waves: 0.2 } }), view("floating", "Floating Village", "Làng chài", { mountains: 0.2, water: [144, 32], sounds: { waves: 0.4 } }), view("cave", "Cave Mouth", "Cửa hang", { mountains: 0.2, water: [144, 30], sounds: { waves: 0.5 } })],
   desert: [view("dunes", "Dunes", "Cồn cát", { mountains: 0.16 }), view("oasis", "Oasis", "Ốc đảo", { mountains: 0.45, sounds: { stream: 0.3 } }), view("village", "Village", "Làng đất", { snow: true }), view("stones", "Stone Desert", "Đồng đá", { mountains: 0.3 })],
+  maples: [view("redhills", "Red Hills", "Đồi lá đỏ", { mountains: 0.3 }), view("mirror", "Mirror Lake", "Hồ gương", { mountains: 0.25, water: [146, 28], sounds: { waves: 0.15 } }), view("sugarhouse", "Sugar Cabin", "Nhà nấu đường phong", { mountains: 0.3 }), view("greatriver", "Great River", "Sông lớn", { mountains: 0.4, water: [145, 29], sounds: { waves: 0.3 } })],
+  island: [view("grove", "Olive Grove", "Vườn ô liu", { mountains: 0, water: [136, 11], sounds: { waves: 0.2 } }), view("gorge", "Gorge", "Hẻm đá", { mountains: 0, sounds: { stream: 0.3 } }), view("cove", "Turquoise Cove", "Vịnh ngọc", { mountains: 0, water: [140, 34], sounds: { waves: 0.6 } }), view("whitetown", "White Village", "Làng trắng", { mountains: 0, water: [138, 18], sounds: { waves: 0.3 } })],
+  savanna: [view("plain", "Snow Peak Plain", "Đồng cỏ đỉnh tuyết", { mountains: 0 }), view("waterhole", "Waterhole", "Vũng nước voi", { mountains: 0.2, water: [157, 15], sounds: { stream: 0.1 } }), view("kopje", "Rock Island", "Gò đá", { mountains: 0.2 }), view("flamingos", "Flamingo Lake", "Hồ hồng hạc", { mountains: 0, water: [144, 30], sounds: { waves: 0.2 } })],
+  canyon: [view("rim", "Canyon Rim", "Mép hẻm núi", { mountains: 0 }), view("slot", "Slot Canyon", "Khe đá", { mountains: 0 }), view("towers", "Stone Towers", "Trụ đá", { mountains: 0.25 }), view("bend", "River Bend", "Khúc sông móng ngựa", { mountains: 0, sounds: { stream: 0.3 } })],
 };
 
 /**
  * Lands from this number on are seen from any of the four places. The older ones were drawn when a region had only
- * its first view, and they keep it: a garden and a card never change their picture. The desert always had all four.
+ * its first view, and they keep it: a garden and a card never change their picture. The regions that came later always had all four.
  */
 export const WIDE_LAND = 0x80000000;
-export const viewOf = ({ biome, land }: Place): View => VIEWS[biome][biome === "desert" || land >= WIDE_LAND ? choicesOf(land, 0x3c6ef372).pick(4) : 0];
+export const OLD: readonly GardenBiome[] = ["hills", "lake", "zen", "cliff", "beach", "terraces", "bay"];
+export const viewOf = ({ biome, land }: Place): View => VIEWS[biome][!OLD.includes(biome) || land >= WIDE_LAND ? choicesOf(land, 0x3c6ef372).pick(4) : 0];
 /** The region whose own ground, water and light are in the picture. Null where the view has a scene of its own, on plain grass. */
-export const homeScene = (place: Place): GardenBiome | null => (place.biome === "desert" || viewOf(place) === VIEWS[place.biome][0] ? place.biome : null);
+export const homeScene = (place: Place): GardenBiome | null => (place.biome === "desert" || OLD.includes(place.biome) && viewOf(place) === VIEWS[place.biome][0] ? place.biome : null);
 
 const NAMES: readonly LangText[] = [
   { en: "Misty", vi: "Sương Sớm" }, { en: "Quiet", vi: "Tĩnh Lặng" }, { en: "Golden", vi: "Nắng Vàng" }, { en: "Silver", vi: "Ánh Bạc" },

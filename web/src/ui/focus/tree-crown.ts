@@ -101,6 +101,10 @@ const CROWNS: Record<Crowned, CrownStyle> = {
   blossom: { gap: 19, pad: 8.5, min: 13, max: 23, squash: 0.76, size: 10.2, cover: 4 },
   fruit: { gap: 17, pad: 8, min: 12.5, max: 20, squash: 0.9, size: 10.6, cover: 4 },
   banyan: { gap: 18, pad: 8.5, min: 13.5, max: 25, squash: 0.7, size: 10.8, cover: 4.2 },
+  acacia: { gap: 17, pad: 8, min: 12.5, max: 21, squash: 0.44, size: 9.4, cover: 4.4 },
+  olive: { gap: 17, pad: 8, min: 12, max: 20, squash: 0.82, size: 10.6, cover: 3.9 },
+  maple: { gap: 18, pad: 8.5, min: 13, max: 23, squash: 0.88, size: 11.6, cover: 4 },
+  juniper: { gap: 16, pad: 7, min: 10.5, max: 17, squash: 0.78, size: 10.5, cover: 4 },
   willow: { gap: 14, pad: 7, min: 12.5, max: 17, squash: 0.7, size: 13.5, cover: 2.4 },
 };
 /** The open middle of a Heart Arch stays free of leaves. */

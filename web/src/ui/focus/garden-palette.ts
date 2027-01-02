@@ -1,3 +1,5 @@
+import type { GardenBiome } from "./garden-pcg";
+
 export type Palette = {
   night: boolean;
   sky: readonly [number, number, number, number];
@@ -34,6 +36,8 @@ export type Palette = {
   flower: number;
   /** Base, middle and tip of the grass: in shade, plain and in the sun. */
   blades: readonly (readonly [number, number, number])[];
+  /** The rim of the meadow in the sun, and the clearing under the tree. */
+  sunlit: readonly [number, number];
 };
 
 export const PALETTE: Palette = {
@@ -70,7 +74,18 @@ export const PALETTE: Palette = {
   grass: 0x47703c,
   flower: 0xfffaf0,
   blades: [[0x2c5133, 0x3b6639, 0x598343], [0x3b6639, 0x56823f, 0x88aa4c], [0x56823f, 0x7ea04a, 0xc6c968]],
+  sunlit: [0xd9dc84, 0xe2dc7c],
 };
+
+/** The ground of the far regions has colors of its own: fallen leaves, dry herbs, golden grass and red earth. */
+const GROUNDS: Partial<Record<GardenBiome, Partial<Palette>>> = {
+  maples: { farHill: 0xa9a28c, farTree: 0x8a7a5e, midHill: 0xa39a5a, meadow: 0x979a48, meadowShadow: 0x66702f },
+  island: { farHill: 0xa9aea0, farTree: 0x7f8f70, midHill: 0xa8a468, meadow: 0xa8a45c, meadowShadow: 0x74743a, meadowContour: 0x676533, grass: 0x6f7a3c, blades: [[0x4f5f34, 0x6c7a40, 0x97a058], [0x6c7a40, 0x949a50, 0xc6c47c], [0x949a50, 0xbdb868, 0xeae0a0]] },
+  savanna: { farHill: 0xb3b193, farTree: 0x8f9565, midHill: 0xbfa75e, meadow: 0xbfa252, meadowShadow: 0x8a7232, meadowContour: 0x7d672e, grass: 0x9c8238, blades: [[0x6d5b28, 0x8f7836, 0xb8a050], [0x8f7836, 0xb89c4a, 0xe0cb7e], [0xb0954a, 0xd6bd68, 0xf6e7a6]], sunlit: [0xf7e3a0, 0xf3dd92] },
+  canyon: { farHill: 0xc0937a, farTree: 0x8a8a68, midHill: 0xb5714c, meadow: 0xb56d47, meadowShadow: 0x7f4630, meadowContour: 0x743f2c, grass: 0x7d7b48, blades: [[0x6a5f3a, 0x8a7f4c, 0xb3a566], [0x8a7f4c, 0xaea062, 0xd8c98c], [0xaea062, 0xcfbf80, 0xf2e6b4]], sunlit: [0xffc28a, 0xf3b583] },
+};
+const PALETTES = Object.fromEntries(Object.entries(GROUNDS).map(([biome, ground]) => [biome, { ...PALETTE, ...ground }])) as Partial<Record<GardenBiome, Palette>>;
+export const paletteOf = (biome: GardenBiome | undefined): Palette => (biome && PALETTES[biome]) ?? PALETTE;
 
 export const WITHERED_COLORS = {
   skyTint: 0xe2dcd2,

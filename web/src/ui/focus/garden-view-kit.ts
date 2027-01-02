@@ -31,13 +31,13 @@ export type Kit = ReturnType<typeof viewKit>;
 export type Scene = (kit: Kit) => Line;
 
 /** The two banks beside the tree, where the grown trees stand, and the meadow in front. Returns the color of the ground. */
-export function banks(kit: Kit, { edge, green = kit.tint(kit.p.midHill, 0.9), light = 0xd9dc84 }: { edge?: number; green?: number; light?: number } = {}) {
+export function banks(kit: Kit, { edge, green = kit.tint(kit.p.midHill, 0.9), light = 0xd9dc84, blade = 0xb9c766 }: { edge?: number; green?: number; light?: number; blade?: number } = {}) {
   const { garden, mid, rng, tint, p, day, shape: { bank } } = kit;
   if (edge !== undefined) range(mid, (x) => bank(x) - 0.7, edge, 1, 0, 240);
   const line: Line = (x) => bank(x) + (edge === undefined ? 0 : 1);
   range(mid, line, green, 1, 0, 240);
   roundHill(mid, line, tint(light), tint(p.meadowShadow), 0.35 + day * 0.5);
-  grassySlope(mid, rng, line, tint(0xb9c766), tint(p.meadowShadow));
+  grassySlope(mid, rng, line, tint(blade), tint(p.meadowShadow));
   for (const draw of kit.later) draw();
   return frontMeadow(garden, kit.celestial, kit.light);
 }
@@ -68,10 +68,10 @@ export function massif({ sun, stones: { lit, dark } }: Kit, g: Graphics, line: L
 }
 
 /** Cliffs that fall straight into the sea, one behind the other: [x of the edge, height, how far away]. The land lies on the `way` side of the edge. */
-export function seaCliffs(kit: Kit, sea: number, walls: readonly (readonly [x: number, high: number, fog: number, foot: number])[], way: number) {
+export function seaCliffs(kit: Kit, sea: number, walls: readonly (readonly [x: number, high: number, fog: number, foot: number])[], way: number, [stone, sunny, shadow, green]: readonly [number, number, number, number] = [0x6d665c, 0xc9b48f, 0x35383e, kit.p.midHill]) {
   const { mid, rng, c, sun, white } = kit;
   for (const [x, high, fog, foot] of walls) {
-    const base = sea + foot, rock = c(0x6d665c, fog), lit = c(0xc9b48f, fog), dark = c(0x35383e, fog), grass = c(kit.p.midHill, fog, 0.9), fresh = c(0xcdd680, fog);
+    const base = sea + foot, rock = c(stone, fog), lit = c(sunny, fog), dark = c(shadow, fog), grass = c(green, fog, 0.9), fresh = c(0xcdd680, fog);
     const top: Line = (px) => { const away = (px - x) * way; return base - high * (1 + 0.1 * soft(away / (high * 1.6)) + 0.03 * Math.sin(px * 0.09 + high)) ; };
     const steps = 14, edge = Array.from({ length: steps + 1 }, (_, i): [number, number] => [x - way * ((i / steps) ** 2 * high * 0.16 + (rng() - 0.5) * high * 0.035 + (i % 4 === 0 ? high * 0.02 : 0)), base - high * (1 - i / steps)]);
     const end = way > 0 ? W + 220 : -220, crest: number[] = [];
